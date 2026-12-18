@@ -5,6 +5,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
 
+const mode = vi.hoisted(() => ({ advanced: false }));
+vi.mock("@/lib/interface-mode", () => ({
+  readAdvancedMode: () => mode.advanced,
+  useAdvancedMode: () => mode.advanced,
+}));
+
 vi.mock("./ChatMarkdown", async (importOriginal) => ({
   ...await importOriginal<typeof import("./ChatMarkdown")>(),
   ChatMarkdown: ({ text }: { text: string }) => createElement("p", { "data-md": "" }, text),
@@ -18,7 +24,6 @@ vi.mock("@/lib/cloud-guest", () => ({ useCanWriteIn: () => true, useReactor: () 
 vi.mock("./ModelPicker", () => ({ ModelPicker: () => null }));
 
 const { ChatView } = await import("./ChatView");
-const { setAdvancedMode } = await import("@/lib/interface-mode");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
 const reply = "Found it.\n\n```ts\nconst a = 1;\n\nconst b = 2;\n```\n\nWant me to run it?";
@@ -122,14 +127,14 @@ describe("conversational replies", () => {
     expect(bubbleOf().getAttribute("data-chat-bubble")).toBe("simple");
     expect([...bubbleOf().classList]).not.toContain("bg-card");
     expect([...bubbleOf().classList]).not.toContain("bubble-finish");
-    setAdvancedMode(true);
+    mode.advanced = true;
     try {
       await draw(profile({}));
       expect(bubbleOf().getAttribute("data-chat-bubble")).toBe("");
       expect(bubbleOf().classList).not.toContain("bg-card");
       expect(bubbleOf().className).toContain("max-w-[min(var(--chat-prose-max),var(--chat-card-pct))]");
     } finally {
-      setAdvancedMode(false);
+      mode.advanced = false;
     }
   });
 });

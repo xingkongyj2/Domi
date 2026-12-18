@@ -18,7 +18,6 @@ import { ThreadConcurrencySettings } from "../../ThreadConcurrencySettings";
 import { KeysPage } from "../../keys/KeysPage";
 import { ExperimentalFeaturesRow, NewBotEffortRow } from "../../AppSettingsRows";
 import { useSettingsShell } from "../settings-shell";
-import { AdvancedPagePart, AdvancedSection } from "../AdvancedSection";
 
 export function AiPage() {
   return <>
@@ -29,9 +28,9 @@ export function AiPage() {
     <SettingsGroup label={t("keys.section.helpers")} block="ai-keys">
       <KeysPage bare flat only={["helpers"]} />
     </SettingsGroup>
-    <AdvancedSection anchor="backup-model"><SettingsGroup label={t("settings.ai.backupModel")} block="backup-model"><AutomaticRecoverySettings /></SettingsGroup></AdvancedSection>
-    <AdvancedSection anchor="routing"><DecisionModelSettings /></AdvancedSection>
-    <AdvancedSection anchor="images"><ImageGenerationSettings /></AdvancedSection>
+    <SettingsGroup label={t("settings.ai.backupModel")} block="backup-model"><AutomaticRecoverySettings /></SettingsGroup>
+    <DecisionModelSettings />
+    <ImageGenerationSettings />
   </>;
 }
 
@@ -39,28 +38,28 @@ export function BotsPage() {
   const { ctx } = useSettingsShell();
   const config = useStoreSelector((state) => state.config);
   return <>
-    <AdvancedPagePart anchor="about-you"><SettingsGroup label={t("settings.bots.aboutYou")} block="about-you"
+    <SettingsGroup label={t("settings.bots.aboutYou")} block="about-you"
       footnote={ctx.here || !ctx.desktop ? t("settings.bots.aboutYouHome", { app: productName() }) : undefined}>
       <Card><ProfileFields /></Card>
-    </SettingsGroup></AdvancedPagePart>
-    <AdvancedPagePart anchor="new-bots"><SettingsGroup label={t("settings.bots.newBots")} block="new-bots">
+    </SettingsGroup>
+    <SettingsGroup label={t("settings.bots.newBots")} block="new-bots">
       <SettingsRows><NewBotEffortRow /><DefaultBotSettings simple /></SettingsRows>
-    </SettingsGroup></AdvancedPagePart>
-    <AdvancedSection anchor="limits" also={["parallel", "group-turns", "keep-warm"]}><SettingsGroup label={t("settings.simple.more.limits")} block="limits">
+    </SettingsGroup>
+    <SettingsGroup label={t("settings.simple.more.limits")} block="limits">
       <SettingsRows selectWidth={160}>
         <div data-settings-block="group-turns" className="contents"><RoomTurnTimeoutSettings /></div>
         <ThreadConcurrencySettings />
         <div data-settings-block="keep-warm" className="contents"><CacheKeepWarmSettings /></div>
       </SettingsRows>
-    </SettingsGroup></AdvancedSection>
-    {skillsLibraryEnabled(config) && <AdvancedPagePart anchor="skills"><div data-settings-block="skills"><SkillsSection /></div></AdvancedPagePart>}
-    <AdvancedSection anchor="early"><div data-settings-block="early"><ExperimentalFeaturesRow /></div></AdvancedSection>
+    </SettingsGroup>
+    {skillsLibraryEnabled(config) && <div data-settings-block="skills"><SkillsSection /></div>}
+    <div data-settings-block="early"><ExperimentalFeaturesRow /></div>
   </>;
 }
 
 export function DesktopsPage() {
   const { ctx } = useSettingsShell();
   return <>
-    {ctx.savedSteps && <AdvancedSection anchor="automation"><SettingsGroup label={t("settings.desktops.automation")} block="automation"><SettingsRows><SavedStepsRow /></SettingsRows></SettingsGroup></AdvancedSection>}
+    {ctx.savedSteps && <SettingsGroup label={t("settings.desktops.automation")} block="automation"><SettingsRows><SavedStepsRow /></SettingsRows></SettingsGroup>}
   </>;
 }

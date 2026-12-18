@@ -1,4 +1,4 @@
-import { Inbox } from "lucide-react";
+import { House } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { closeInbox, openInbox, readInboxLine, useInboxPanel, useInboxSupport, useInboxView } from "@/state/inbox";
@@ -59,7 +59,7 @@ export function SidebarInboxRow({ icons, large, compact = false, rail = false, r
           open ? "bg-composer text-ink shadow-(--shadow-float)" : "text-ink-secondary hover:bg-ink/[0.045] hover:text-ink",
         )}
       >
-        <Inbox size={17} strokeWidth={2} aria-hidden="true" />
+        <House size={17} strokeWidth={2} aria-hidden="true" />
         {(count > 0 || activity) && (
           <span
             aria-hidden="true"
@@ -91,7 +91,7 @@ export function SidebarInboxRow({ icons, large, compact = false, rail = false, r
           open && "bg-raised text-ink",
         )}
       >
-        <Inbox size={20} aria-hidden="true" />
+        <House size={20} aria-hidden="true" />
         {count > 0 && (
           <span
             aria-hidden="true"
@@ -126,7 +126,7 @@ export function SidebarInboxRow({ icons, large, compact = false, rail = false, r
           )}
         >
           <span className="relative flex size-5 shrink-0 items-center justify-center text-ink-secondary">
-            <Inbox size={17} strokeWidth={2} aria-hidden="true" />
+            <House size={17} strokeWidth={2} aria-hidden="true" />
             {running && <span data-inbox-running="" aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-panel bg-success" />}
           </span>
           <span className={cn("min-w-0 flex-1 truncate text-[13.5px] leading-5 text-ink", activity ? "font-semibold" : "font-medium")}>
@@ -165,7 +165,7 @@ export function SidebarInboxRow({ icons, large, compact = false, rail = false, r
         )}
       >
         <span className="relative flex size-5 shrink-0 items-center justify-center text-ink-secondary">
-          <Inbox size={large ? 17 : 16} strokeWidth={2} aria-hidden="true" />
+          <House size={large ? 17 : 16} strokeWidth={2} aria-hidden="true" />
           {running && <span data-inbox-running="" aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-panel bg-success" />}
         </span>
         <span className={cn("min-w-0 flex-1 truncate text-[13.5px] leading-5 text-ink", activity ? "font-semibold" : "font-medium")}>{t("inbox.panel.title")}</span>

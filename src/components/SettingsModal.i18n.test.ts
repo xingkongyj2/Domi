@@ -35,8 +35,7 @@ afterEach(() => {
 
 describe("Settings in another language", () => {
   const NAV = ["settings.page.bots", "settings.page.desktops", "settings.page.spending", "settings.page.data",
-    "settings.page.browser", "settings.section.general", "settings.section.appearance", "settings.page.devices",
-    "settings.advancedMode.title"] as const;
+    "settings.page.browser", "settings.section.general", "settings.section.appearance", "settings.page.devices"] as const;
 
   it("renders in the language the picker selected, and re-renders in the next one", async () => {
     for (const locale of ["zh", "en"] as const) {

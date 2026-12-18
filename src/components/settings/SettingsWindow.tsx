@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { t } from "@/lib/i18n";
+import { publishedAppId } from "@/lib/published-app-navigation";
 import { scrollWithin } from "@/lib/scroll-within";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
-import { setAdvancedMode } from "@/lib/interface-mode";
 import { api, type ConfigStatus } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { shortcutLabel } from "../ShortcutHint";
@@ -18,7 +18,7 @@ import { useSwitchToComputer } from "./inert";
 import { KEY_CATALOG, keyHidden, keyMatches, type KeyEntry } from "../keys/key-catalog";
 import { openKeySettings } from "../keys/key-focus";
 import { useSettingsContext, useSettingsPlace } from "./settings-context";
-import { needsAdvanced, pageById, resolveSettingsTarget, searchSettings, visiblePages, type SearchHit, type SettingsPageId } from "./settings-index";
+import { pageById, resolveSettingsTarget, searchSettings, visiblePages, type SearchHit, type SettingsPageId } from "./settings-index";
 import { SettingsShellContext, type SettingsShell, type SettingsSub } from "./settings-shell";
 import { SettingsNav, hitLabel, pageLabel } from "./SettingsNav";
 import { SettingsPageHeader } from "./SettingsPageHeader";
@@ -31,8 +31,7 @@ function markOpened(): void {
 }
 
 /** Opening a found row: scroll the pane (only the pane) to it, focus its control and mark it for a moment. */
-export function revealAnchor(scroller: HTMLElement | null, anchor: string | null): void {
-  if (!scroller || !anchor) return;
+function revealAnchor(scroller: HTMLElement, anchor: string): (() => void) | undefined {
   const block = scroller.querySelector<HTMLElement>(`[data-settings-block="${CSS.escape(anchor)}"]`);
   if (!block) return;
   // A row (a block drawn as `contents` has no box of its own) lands a third of the way down the pane, focused and lit.
@@ -45,7 +44,12 @@ export function revealAnchor(scroller: HTMLElement | null, anchor: string | null
     target.querySelector<HTMLElement>("input, select, textarea, button")?.focus({ preventScroll: true });
   } else scrollWithin(scroller, block, "start", (header?.offsetHeight ?? 96) + 8);
   target.setAttribute("data-settings-highlight", "");
-  window.setTimeout(() => target.removeAttribute("data-settings-highlight"), 1200);
+  const clearHighlight = () => target.removeAttribute("data-settings-highlight");
+  const timer = window.setTimeout(clearHighlight, 1200);
+  return () => {
+    window.clearTimeout(timer);
+    clearHighlight();
+  };
 }
 
 export interface SettingsWindowProps {
@@ -60,7 +64,8 @@ export function SettingsWindow({ navigation, topBar = false }: SettingsWindowPro
   const place = useSettingsPlace();
   const narrow = useMediaQuery(PHONE_LAYOUT, false);
   const target = resolveSettingsTarget(section, ctx);
-  const [anchor, setAnchor] = useState<string | null>(target.anchor ?? null);
+  const sectionAnchor = useStoreSelector((state) => state.appSettingsAnchor);
+  const anchor = sectionAnchor ?? target.anchor ?? null;
   const [narrowPage, setNarrowPage] = useState(section !== "overview");
   const [query, setQuery] = useState("");
   const [searchInContent, setSearchInContent] = useState(false);
@@ -72,7 +77,10 @@ export function SettingsWindow({ navigation, topBar = false }: SettingsWindowPro
   const standaloneNavRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { setAnchor(target.anchor ?? null); setNarrowPage((open) => open || section !== "overview"); }, [section, target.anchor]);
+  useEffect(() => {
+    setNarrowPage((open) => open || section !== "overview");
+    setSearchInContent(false);
+  }, [section, anchor]);
   useEffect(() => window.ogb?.onOpenAppSettings?.(() => { setQuery(""); setSearchInContent(false); }), []);
   useEffect(markOpened, []);
   useEffect(() => {
@@ -91,8 +99,8 @@ export function SettingsWindow({ navigation, topBar = false }: SettingsWindowPro
     };
   }, []);
 
-  const hits = useMemo(() => searchSettings(query, ctx, (entry) => hitLabel({ entry, elsewhere: false, score: 0 }, place, ctx.desktop),
-    (candidate) => pageLabel(candidate, place, ctx.desktop)), [query, ctx, place]);
+  const hits = useMemo(() => searchSettings(query, ctx, (entry) => hitLabel({ entry, elsewhere: false, score: 0 }, ctx.desktop),
+    (candidate) => pageLabel(candidate, ctx.desktop)), [query, ctx]);
 
   const keyHits = useMemo(() => (ctx.client || !query.trim() ? [] : KEY_CATALOG.filter((entry) => entry.section !== "ai" && !keyHidden(entry.id, config) && keyMatches(entry, query.trim().toLowerCase(), config)).slice(0, 8)), [ctx.client, query, config]);
   const openKey = (entry: KeyEntry) => { setQuery(""); setSearchInContent(false); setNarrowPage(true); dispatch(entry.uses ? openKeySettings(entry.uses, entry.id) : openKeySettings(entry.id)); };
@@ -101,9 +109,7 @@ export function SettingsWindow({ navigation, topBar = false }: SettingsWindowPro
   const go = (next: SettingsPageId, nextAnchor?: string) => {
     setNarrowPage(true);
     setSearchInContent(false);
-    if (next === target.page) setAnchor(nextAnchor ?? null);
-    dispatch({ type: "toggleAppSettings", open: true, section: next });
-    if (nextAnchor) window.setTimeout(() => setAnchor(nextAnchor), 0);
+    dispatch({ type: "toggleAppSettings", open: true, section: next, anchor: nextAnchor });
   };
   const openHit = (hit: SearchHit) => {
     const entry = hit.entry;
@@ -113,28 +119,28 @@ export function SettingsWindow({ navigation, topBar = false }: SettingsWindowPro
     if (hit.elsewhere) { computer.open?.(); return; }
     go(entry.page, entry.anchor);
   };
-  /** Clearing the search puts away an Advanced setting it showed in Simple. */
-  const search = (next: string) => {
-    setQuery(next);
-    if (next.trim() || ctx.advanced) return;
-    if (!page.when(ctx)) dispatch({ type: "toggleAppSettings", open: true, section: "overview" });
-    else if (anchor && needsAdvanced({ page: target.page, anchor }, ctx)) setAnchor(null);
-  };
-  /** Turning Advanced off on a page Simple doesn't show lands on the place's Overview; anywhere else it stays put. */
-  const setAdvanced = (on: boolean) => {
-    if (!on && !pageById(target.page).when({ ...ctx, advanced: false })) dispatch({ type: "toggleAppSettings", open: true, section: "overview" });
-    setAdvancedMode(on);
-  };
-
+  const appDetail = target.page === "publishedApps" && publishedAppId(anchor) !== null;
   const showList = narrow && !narrowPage;
   const compact = !narrow && navigation?.compact === true;
   const showSearch = compact && searchInContent;
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      if (anchor) revealAnchor(scrollRef.current, anchor);
-      else if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    if (!anchor) {
+      scroller.scrollTop = 0;
+      return;
+    }
+    let clear = revealAnchor(scroller, anchor);
+    if (clear) return clear;
+    const observer = new MutationObserver(() => {
+      clear = revealAnchor(scroller, anchor);
+      if (clear) observer.disconnect();
     });
-    return () => window.cancelAnimationFrame(frame);
+    observer.observe(scroller, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      clear?.();
+    };
   }, [anchor, target.page, showList, showSearch]);
   const findSearch = useCallback(() => {
     const root = !narrow && !compact
@@ -176,9 +182,9 @@ export function SettingsWindow({ navigation, topBar = false }: SettingsWindowPro
   }, [close, findSearch, narrow, compact]);
 
   const shell: SettingsShell = { ctx, place, page: target.page, anchor, go, narrow, setSub, setHeaderAction };
-  const missing = target.missing ? pageLabel(pageById(target.missing), place, ctx.desktop) : undefined;
-  const navProps = { ctx, place, pages, current: narrow ? null : target.page, query, hits, narrow,
-    onQuery: search, onOpen: go, onHit: openHit, keyHits, onKey: openKey, onClose: close, onAdvanced: setAdvanced };
+  const missing = target.missing ? pageLabel(pageById(target.missing), ctx.desktop) : undefined;
+  const navProps = { ctx, place, pages, current: narrow ? null : target.page, query, hits, narrow, searchOpen: showSearch,
+    onQuery: setQuery, onOpen: go, onHit: openHit, keyHits, onKey: openKey, onClose: close };
   const closeSearch = () => { setSearchInContent(false); setQuery(""); };
   const back = narrow && !showList ? sub?.onBack ?? (() => { setNarrowPage(false); setQuery(""); }) : close;
   const closeLabel = `${t("settings.close")} (${shortcutLabel("close-panel")})`;
@@ -195,25 +201,29 @@ export function SettingsWindow({ navigation, topBar = false }: SettingsWindowPro
           <SettingsNav {...navProps} compact={compact} onSearch={() => setSearchInContent(true)} />, navigation.node,
         )}
         {!narrow && standalone && <div className="contents" ref={standaloneNavRef}><SettingsNav {...navProps} /></div>}
-        <WorkspaceContent ref={contentRef} data-settings-inline aria-labelledby="app-settings-title" tabIndex={-1}
-          data-settings-page-open={target.page} data-settings-advanced={ctx.advanced ? "" : undefined}
-          className="overflow-hidden text-ink outline-none [--settings-edge:var(--color-hairline)]">
+        <WorkspaceContent ref={contentRef} data-settings-inline data-settings-look="simple" aria-labelledby="app-settings-title" tabIndex={-1}
+          data-settings-page-open={target.page}
+          className="overflow-hidden text-ink outline-none">
           <span id="app-settings-title" className="sr-only">{t("settings.title")}</span>
           {(narrow || (navigation !== undefined && !topBar)) && (
             <ToolPageHeader besideSidebar={!narrow} backLabel={narrow && !showList ? sub?.back ?? t("settings.backTo") : t("settings.close")} onBack={back}>
               <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold leading-6 tracking-tight text-ink">
-                {narrow && !showList ? sub?.short ?? sub?.title ?? pageLabel(page, place, ctx.desktop) : t("settings.title")}
+                {narrow && !showList ? sub?.short ?? sub?.title ?? pageLabel(page, ctx.desktop) : t("settings.title")}
               </h1>
               {narrow && !showList && <ToolPageActions>{closeButton}</ToolPageActions>}
             </ToolPageHeader>
           )}
           {showList ? <SettingsNav {...navProps} /> : showSearch ? (
             <SettingsNav {...navProps} searchOnly onClose={closeSearch} />
+          ) : appDetail ? (
+            <div data-settings-page-body={target.page} className="flex min-h-0 flex-1 flex-col">
+              <SettingsPageBody key={target.page} page={target.page} />
+            </div>
           ) : (
             <div ref={scrollRef} data-settings-scroll data-settings-content=""
               className="min-h-0 flex-1 overflow-y-auto px-4 pb-12 [scrollbar-gutter:stable] md:px-6">
               <div className="mx-auto flex w-full max-w-[580px] flex-col">
-                <SettingsPageHeader page={page} ctx={ctx} place={place} narrow={narrow} missing={missing} peek={!ctx.advanced && !page.when(ctx) && !anchor} sub={sub} action={headerAction} />
+                <SettingsPageHeader page={page} ctx={ctx} place={place} narrow={narrow} missing={missing} sub={sub} action={headerAction} />
                 <div key={target.page} data-settings-page-body={target.page} className="flex flex-col gap-6">
                   {page.owner === "place" && config === null
                     ? unreachable ? <SettingsUnreachable place={place.name} onRetry={() => void api<ConfigStatus>("/api/config").then((config) => dispatch({ type: "configStatus", config })).catch(() => {})} />

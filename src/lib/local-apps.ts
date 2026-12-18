@@ -1,5 +1,3 @@
-// The person's saved apps: one list for the whole window, read once and kept fresh after each change, and which app is
-// open in its own view, if any.
 import { useSyncExternalStore } from "react";
 import type { AppDocument } from "../../shared/app";
 import type { LocalApp, LocalAppsList } from "../../shared/local-apps";
@@ -9,7 +7,6 @@ import { afterRemoved, afterRenamed, tidyInstalled } from "@/lib/local-app-insta
 export type LocalAppsState = { status: "idle" | "loading" | "failed"; apps: readonly LocalApp[] | null };
 
 let state: LocalAppsState = { status: "idle", apps: null };
-let openId: string | null = null;
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
@@ -108,23 +105,7 @@ export async function fetchLocalAppDocument(id: string, rev?: number, signal?: A
   return api<AppDocument>(`${localAppDocumentPath(id)}?${query}`, { signal });
 }
 
-export function openLocalApp(id: string | null): void {
-  if (openId === id) return;
-  openId = id;
-  for (const listener of listeners) listener();
-}
-
-export function openLocalAppId(): string | null {
-  return openId;
-}
-
-export function useOpenLocalApp(): string | null {
-  return useSyncExternalStore(subscribe, () => openId, () => openId);
-}
-
-/** Test seam: forget the list and the open app. */
 export function resetLocalApps(apps: readonly LocalApp[] | null = null): void {
   loading = null;
-  openId = null;
   changed({ status: "idle", apps });
 }

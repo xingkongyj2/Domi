@@ -20,7 +20,7 @@ import { anySidePanel, botPanelFloats, panelsMovingSidebar, type OpenSidePanels 
 import {
   ActivityPanel, AppPreviewPanel, BotSettingsDialog, ComputerPanel, EmptyChatShell, FilePreviewPanel, FirstConversationTour, ForkPanel,
   GroupView, GuidedTour, InboxPanel, KeyboardShortcutsModal, DomiWelcome, NoEngines, NotificationRail,
-  NotificationsPanel, preloadScreens, ProfileOnboardingGate, PublishedAppsPage, RemoteAgentSettingsPanel, RoomFeedView,
+  NotificationsPanel, preloadScreens, ProfileOnboardingGate, RemoteAgentSettingsPanel, RoomFeedView,
   RoomPanel, SettingsModal, SkillBurgersPage, TriggersPage, WebPanelPage, WelcomeGate,
 } from "@/components/lazy-screens";
 import { useAdvancedMode } from "@/lib/interface-mode";
@@ -43,6 +43,7 @@ import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
 import { WindowFrameBar } from "@/components/WindowFrameBar";
 import { AppTopBar } from "@/components/AppTopBar";
 import { navigateBack, navigateForward, useNavigationHistoryTracker } from "@/lib/navigation-history";
+import { useSettingsContext } from "@/components/settings/settings-context";
 import { cn } from "@/lib/cn";
 import { PublishTemplateHost } from "@/components/publish-template";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -55,7 +56,7 @@ import { useThreadCycleKeys } from "@/components/thread-cycle";
 import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
 import { botUnreadCount, showBrowserUnread } from "@/lib/bot-unread";
 import { useConnectLink } from "@/lib/use-connect-link";
-import { isSettingsPage } from "@/components/settings/settings-index";
+import { isSettingsPage, resolveSettingsTarget } from "@/components/settings/settings-index";
 import { useBotListDrawer } from "@/hooks/use-bot-list-drawer";
 import { useRememberedSidePanel } from "@/hooks/use-remembered-side-panel";
 import { closeSidePanels } from "@/lib/page-open";
@@ -123,10 +124,13 @@ const ShellEffects = memo(function ShellEffects({
   useExternalChatLinks(state, dispatch);
   useDesktopNotificationOpens(state, dispatch);
   usePresence(state, dispatch);
+  const settingsContext = useSettingsContext();
+  const settingsPage = state.appSettingsOpen ? resolveSettingsTarget(state.appSettingsSection, settingsContext) : undefined;
   useNavigationHistoryTracker({
     state,
     inboxFullPage,
     inboxReading,
+    settings: settingsPage && { page: settingsPage.page, anchor: state.appSettingsAnchor ?? settingsPage.anchor },
     dispatch,
   });
   return null;
@@ -338,9 +342,10 @@ function Shell() {
   const phoneLayout = useMediaQuery(PHONE_LAYOUT, false);
   const calendarFocus = shell.activeView === "routines" && shell.routinesFocusView === "calendar";
   const framed = windowFramed(capabilities);
-  const unifiedTopBar = !phoneLayout && !calendarFocus && !remoteClient;
-  const forceFrameBar = capabilities.windowChrome === "win-caption" && !calendarFocus;
   const settingsOpen = shell.appSettingsOpen;
+  const workspaceTopBar = !phoneLayout && !calendarFocus && !remoteClient;
+  const unifiedTopBar = workspaceTopBar || (settingsOpen && !phoneLayout && !remoteClient);
+  const forceFrameBar = capabilities.windowChrome === "win-caption" && (!calendarFocus || settingsOpen);
   const [settingsNavigation, setSettingsNavigation] = useState<SidebarNavigationSlot | null>(null);
   const workspaceFocus = useRef<HTMLElement | null>(null);
   const wasSettingsOpen = useRef(false);
@@ -397,10 +402,11 @@ function Shell() {
         dispatch({ type: "toggleShortcuts", open: true });
         return;
       }
-      if (current.appSettingsOpen && e.key !== ",") return;
 
+      const historyEnabled = (workspaceTopBar || current.appSettingsOpen)
+        && !(current.appSettingsOpen && e.target instanceof HTMLElement && e.target.closest('[aria-modal="true"]'));
       if (
-        unifiedTopBar && !isMacPlatform() && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat
+        historyEnabled && !isMacPlatform() && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat
         && (e.key === "ArrowLeft" || e.key === "ArrowRight")
         && !(e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]"))
       ) {
@@ -412,6 +418,13 @@ function Shell() {
 
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;
+      if (historyEnabled && !e.shiftKey && !e.altKey && !e.repeat && (e.key === "[" || e.key === "]")) {
+        e.preventDefault();
+        if (e.key === "[") navigateBack();
+        else navigateForward();
+        return;
+      }
+      if (current.appSettingsOpen && e.key !== ",") return;
       const bots = shortcutBots(current.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")));
       const step = e.shiftKey ? botCycleStep(e) : null;
       const newThreadKey = e.key.toLowerCase() === "t" && !e.shiftKey && !e.altKey;
@@ -420,7 +433,7 @@ function Shell() {
         if (e.shiftKey || newThreadKey) {
           const selected = current.bots.find((bot) => bot.id === current.selectedId && !bot.hidden);
           if (!e.repeat && selected) dispatch({ type: "newTask", botId: selected.id });
-        } else if (unifiedTopBar) {
+        } else if (workspaceTopBar) {
           openCreateHub();
         } else {
           dispatch({ type: "newBot" });
@@ -437,10 +450,6 @@ function Shell() {
           e.preventDefault();
           openBot(dispatch, next);
         }
-      } else if (unifiedTopBar && !e.shiftKey && !e.altKey && !e.repeat && (e.key === "[" || e.key === "]")) {
-        e.preventDefault();
-        if (e.key === "[") navigateBack();
-        else navigateForward();
       } else if (e.key === "," && !e.shiftKey && !e.altKey && !e.repeat) {
         e.preventDefault();
         dispatch({ type: "toggleAppSettings", open: true });
@@ -448,7 +457,7 @@ function Shell() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [storeRef, showThreads, dispatch, unifiedTopBar]);
+  }, [storeRef, showThreads, dispatch, workspaceTopBar]);
 
   useThreadCycleKeys();
   useReadShownChatOnFocus();
@@ -530,7 +539,7 @@ function Shell() {
   );
 
   return (
-    <div data-look="app" data-app-shell={unifiedTopBar ? "unified" : undefined} className={cn("relative flex h-full flex-col", framed && "bg-frame")}
+    <div data-look="app" data-app-shell={unifiedTopBar ? "unified" : undefined} className={cn("relative flex h-full flex-col", (framed || inboxFullPage) && "bg-frame")}
       onFocusCapture={settingsOpen ? undefined : (event) => { workspaceFocus.current = event.target; }}
       onClickCapture={drawerOpen && !settingsOpen ? noteDrawerAction : undefined} onKeyDownCapture={drawerOpen && !settingsOpen ? noteDrawerAction : undefined}>
       <ShellEffects
@@ -599,8 +608,6 @@ function Shell() {
         <WebPanelPage />
       ) : shell.activeView === "skill-burgers" && skillBurger ? (
         <SkillBurgersPage />
-      ) : shell.activeView === "published-apps" ? (
-        <PublishedAppsPage />
       ) : shell.activeView === "routines" ? (
         <TriggersPage onBack={closeCalendar} onOpenRoom={openCalendarRoom} />
       ) : chiefStep ? (

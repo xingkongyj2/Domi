@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Inbox, Users, X } from "lucide-react";
+import { House, Users, X } from "lucide-react";
 import { useEffect, useMemo } from "react";
 
 import { sayFrameDrawn } from "@/lib/chrome-rail";
@@ -6,7 +6,6 @@ import { cn } from "@/lib/cn";
 import { useLiveToolIds } from "@/hooks/use-live-tool-ids";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
-import { useNavigationHistoryControls } from "@/lib/navigation-history";
 import { useWebPanels } from "@/lib/web-panel-preferences";
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { effectivePlace, liveScreenSurface } from "@/lib/place";
@@ -20,41 +19,12 @@ import { rememberComputerPanelOpen } from "@/lib/computer-panel-focus";
 import { BotAvatar } from "./Avatar";
 import { captionChrome, useDesktopCapabilities, windowFrameable, windowFramed } from "./DesktopCapabilities";
 import { HeaderThreadTabs, useThreadTabsShown } from "./HeaderThreadTabs";
+import { NavHistoryButtons } from "./NavHistoryButtons";
 import { NotificationBell } from "./NotificationsPanel";
 import { SidePanelIcon, SidebarModeIcon, type SidebarMode } from "./SidePanelIcon";
 
 const TOP_BAR_ICON_BUTTON =
   "flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-secondary transition-colors duration-[120ms] hover:bg-ink/[0.06] hover:text-ink active:bg-ink/[0.08] disabled:pointer-events-none disabled:opacity-35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
-
-function NavHistoryButtons() {
-  const { canGoBack, canGoForward, goBack, goForward } = useNavigationHistoryControls();
-  return (
-    <div role="group" aria-label={t("chat.navigation")} className="flex shrink-0 items-center gap-0.5">
-      <button
-        type="button"
-        data-nav-back=""
-        disabled={!canGoBack}
-        onClick={goBack}
-        aria-label={t("chat.navigationBack")}
-        title={t("chat.navigationBack")}
-        className={TOP_BAR_ICON_BUTTON}
-      >
-        <ArrowLeft size={15} aria-hidden="true" className="rtl:-scale-x-100" />
-      </button>
-      <button
-        type="button"
-        data-nav-forward=""
-        disabled={!canGoForward}
-        onClick={goForward}
-        aria-label={t("chat.navigationForward")}
-        title={t("chat.navigationForward")}
-        className={TOP_BAR_ICON_BUTTON}
-      >
-        <ArrowRight size={15} aria-hidden="true" className="rtl:-scale-x-100" />
-      </button>
-    </div>
-  );
-}
 
 const UNTITLED_TASKS = new Set(["New thread", "New task"]);
 
@@ -150,7 +120,6 @@ export function AppTopBar({
     : undefined;
   const viewTitle =
     activeView === "routines" ? t("sidebar.nav.automations")
-      : activeView === "published-apps" ? t("sidebar.nav.publishedApps")
         : activeView === "skill-burgers" ? t("skillBurger.list.title")
           : activeWebPanel ? activeWebPanel.name
             : null;
@@ -181,8 +150,8 @@ export function AppTopBar({
         )}
       >
         {!railOnly && (
-          <div className={cn("flex items-center", split ? "gap-0.5" : "gap-1.5")} style={noDragStyle}>
-            {!page && <NavHistoryButtons />}
+          <div className={cn("relative start-1 flex items-center", split ? "gap-0.5" : "gap-1.5")} style={noDragStyle}>
+            <NavHistoryButtons buttonClassName={TOP_BAR_ICON_BUTTON} />
             {sidebarModeButton}
           </div>
         )}
@@ -199,8 +168,8 @@ export function AppTopBar({
         )}
       >
         {railOnly && (
-          <div className={cn("flex shrink-0 items-center gap-1", showTopTabs ? "self-center" : "col-start-1 justify-self-start")} style={noDragStyle}>
-            {!page && <NavHistoryButtons />}
+          <div className={cn("relative start-1 flex shrink-0 items-center gap-1", showTopTabs ? "self-center" : "col-start-1 justify-self-start")} style={noDragStyle}>
+            <NavHistoryButtons buttonClassName={TOP_BAR_ICON_BUTTON} />
             {sidebarModeButton}
           </div>
         )}
@@ -212,7 +181,7 @@ export function AppTopBar({
             <span data-top-bar-title="" className="truncate px-2 text-[13.5px] font-medium leading-5 text-ink">{page.title}</span>
           ) : inboxOpen ? (
             <span data-top-bar-title="" className="flex min-w-0 items-center gap-2 px-2 text-[13.5px] font-medium leading-5 text-ink">
-              <Inbox size={15} strokeWidth={2} aria-hidden="true" className="shrink-0 text-ink-secondary" />
+              <House size={15} strokeWidth={2} aria-hidden="true" className="shrink-0 text-ink-secondary" />
               <span className="truncate">{t("inbox.panel.title")}</span>
             </span>
           ) : activeView === "chat" && bot ? (
@@ -302,7 +271,7 @@ export function AppTopBar({
         </div>
         )}
 
-        <div className={cn("flex shrink-0 items-center gap-1", showTopTabs ? "self-center" : "col-start-3 justify-self-end")} style={noDragStyle}>
+        <div className={cn("relative start-1 flex shrink-0 items-center gap-1", showTopTabs ? "self-center" : "col-start-3 justify-self-end")} style={noDragStyle}>
           {page && (
             <button type="button" aria-label={page.closeLabel} title={page.closeLabel} onClick={page.onClose} className={TOP_BAR_ICON_BUTTON}>
               <X size={16} aria-hidden="true" />

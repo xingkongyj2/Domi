@@ -41,14 +41,14 @@ The app has three places: the **sidebar** (bots and conversations), the
 where they belong instead of adding new places.
 
 - **No new header buttons.** The chat header shows the bot, its model and its
-  screen; Advanced mode's composer shows the model under its field instead. Anything else goes in the bot panel, a menu or the command palette.
+  screen. The composer shows the model under its field. Other controls go in
+  the bot panel, a menu or the command palette.
   A button that exists only while the conversation has what it shows (its
   pinned message) is fine: it opens a menu and is gone when there is nothing
   to show. One exception: **New thread** (a plus, also ⌘T) sits at the end of the
-  header in both modes, because starting a thread is an everyday action people
+  header because starting a thread is an everyday action people
   look for at the top. With Thread tabs on, the bot's threads take the pill's
-  place in the header as tabs, with the plus at their end. With it off, Simple
-  mode's pill opens a bot's threads once it has two, and the plus sits at their end.
+  place in the header as tabs, with the plus at their end.
 - **No count badges and no "needs you" summaries** above the sidebar list or
   in the header. A status mark on the row it belongs to is fine.
 - **Settings for one bot live in its bot panel.** App-wide settings live in
@@ -57,19 +57,15 @@ where they belong instead of adding new places.
   the behaviour automatic with a good default. An optional field on something
   the person sets up is fine. One exception: **Settings → Features**, a short
   list of plain on/off switches for whole features some people don't want
-  (Skill Burger, thread tabs, room feed). It's there so
-  Simple mode can turn off one feature at a time without switching to
-  Advanced. A switch goes there only when its off state is clean: the feature
-  is hidden whole, and nothing the person made is lost.
+  (Skill Burger, thread tabs, room feed). A switch belongs here when turning
+  it off hides the whole feature and preserves the person's work.
 - **No new asks.** No new permission asks, approval cards, confirm dialogs,
   nags or waits that interrupt the person, and no default below Full access.
   A bot gets on with the work; a change that needs undoing gets **Undo**.
 - **Bots set themselves up.** A new bot asks its questions in chat
   (`/setup`). Don't add form fields for things the bot can learn by asking.
-- **Simple mode comes first.** It is the default for new installs. Design the
-  Simple version, then decide what Advanced adds (see [section 13](#13-simple-and-advanced-mode)).
 - **Don't hide everyday features.** A thing most people use must be reachable
-  in two clicks from the chat in Simple mode.
+  in two clicks from the chat.
 
 ## 3. Colour
 
@@ -142,8 +138,7 @@ Rules:
 - **Buttons size their own labels.** `.ui-button` and its variants set the
   size and weight; don't add text classes to them.
 - **Stick to the table.** No 16px or 18px body text. Nothing under 12px
-  except keycaps and tiny badges, in both modes: Advanced uses the same scale
-  as Simple.
+  except keycaps and tiny badges.
 - **Three weights:** 415 for text (`font-normal`), 500 for names, labels and
   timestamps, 600 for titles and for speaker names in transcripts. No 700.
 - **Sentence case everywhere.** Titles, buttons, menu items and labels.
@@ -167,9 +162,11 @@ element's job and never a pixel value:
 | Cards, menus, popovers, sidebar rows and pinned bots | 12px | `rounded-xl` |
 | Dialogs | 14px | `.ui-modal` |
 | Bubbles, cards in the transcript | 18px; a bubble in a run of its sender's bubbles keeps a 6px tail at its bottom corner on its own side (`joinedCorners`) | `rounded-4xl` |
-| Composer | 22px (18px once it wraps, and always in Advanced mode, whose field sits above a footer row) | set by the composer |
+| Composer | 18px with the field above a footer row | set by the composer |
 | Window panes | 0 | |
 
+- **Home cards use the workspace panel surface.** The page shows the frame
+  behind them. Each card carries the panel's fill, radius and shadow.
 - **No in-between values** (`rounded-[10px]`, `rounded-[14px]`). Pick the step
   for the element's job.
 - **A nested shape is smaller than its container.** A card (12) in a dialog
@@ -254,19 +251,25 @@ element's job and never a pixel value:
 
 - **Only floating things cast shadows:** menus, popovers and dialogs. Use
   `menu-surface` or `popover-surface`, which carry each skin's shadow. Cards
-  in the page are flat, with a `hairline` border or a tint. Two things in the
+  in the page are flat, with a `hairline` border or a tint, except for the
+  Home and Settings cards described below. Two things in the
   chat also float, over the scrolling transcript: the chat header's pill and
   controls (`shadow-(--shadow-float)`, through `ELEVATED_FLOAT`) and the
   composer (`shadow-(--shadow-composer)`, through `ELEVATED_COMPOSER`). The
   lift shows on light grounds only; in Daylight the composer drops its 0.5px
   ring at rest and gets it back on hover and focus.
+- **Home and Settings use the sidebar's floating surface.** Use the theme's
+  `composer` fill and `--shadow-float` through `FLOAT_SURFACE`. In SheetMate
+  this is white with a soft shadow. In Midnight the surface is dark and the
+  fill separates it from the page. Retire the gray card fill and perimeter
+  strokes for these pages. Keep subtle row dividers and visible keyboard focus.
 - **Simple's chat header has no band.** The transcript runs up to the
   window's top edge under the floating pill and buttons and fades in, in even
   steps, over the header's 60px (a mask on the scroller, so any skin's ground
   shows through). A solid band cut messages off at the header; the floating
   controls already carry their own lift. Advanced keeps its band.
 - **Borders are 1px `hairline`.** Panes meet on a 0.5px `edge`. An element in
-  the page gets a border or a tint, not both, and no shadow. Floating surfaces
+  the page usually gets a border or a tint, with no shadow. Floating surfaces
   take their surface class, which already balances all three. One exception:
   a bot's bubble is a tint finished with a faint top-lit sheen and a 0.5px
   inset line of ink at 6% (`BOT_BUBBLE_FINISH`), on light grounds only; a
@@ -375,23 +378,14 @@ Before a UI change is done, it handles each of these:
   Arabic or Hebrew text, no avatar.
 - **Narrow window, touch screen, light and dark skins.**
 
-## 13. Simple and Advanced mode
+## 13. Settings and tools
 
-`useAdvancedMode()` from `src/lib/interface-mode.ts` tells you which mode is
-on. Simple is the default for new installs.
-
-- **Simple mode shows what a person needs to talk to bots and get work done.**
-  Tokens, usage, inspectors, raw logs and developer tools belong in Advanced.
-- **Advanced adds; it doesn't rearrange.** The same thing sits in the same
-  place in both modes. Advanced may show more rows or more detail.
-  One exception: where Advanced already shows something in place (a bot's
-  threads as a tree under its row), Simple may offer a shortcut to the same
-  thing there instead of a second copy of it: a menu, or the threads unfolded
-  under the bot's row, that opens on a click of a small chevron, never on
-  hover. A second: Advanced mode's composer puts
-  the field on its own line with a footer row under it, and the model and
-  effort picker sits in that footer, next to the + menu both modes share.
-- **Switching modes never loses data.**
+- The app has one interface. Settings search and sidebar navigation expose the
+  same controls, subject to device capabilities and permissions.
+- General contains language, typing and notifications. Appearance contains
+  the theme, typography, chat width and layout.
+- The composer puts the model and effort picker below the message field
+  beside the add menu.
 
 ## 14. Accessibility
 
@@ -435,8 +429,7 @@ on. Simple is the default for new installs.
 
 - [ ] It follows sections 1–14, or the PR changes this file and says why.
 - [ ] Only tokens, the radius scale, the type table and existing components.
-- [ ] Checked in **Midnight and Daylight**, in **Simple mode** (and Advanced
-      if you touched it), at 1440×900 and at a narrow width.
+- [ ] Checked in **Midnight and SheetMate**, at 1440×900 and at a narrow width.
 - [ ] Every state in [section 12](#12-states) handled.
 - [ ] Works with the keyboard alone; focus is visible throughout.
 - [ ] New strings go through `t()`; `pnpm i18n:check` passes.

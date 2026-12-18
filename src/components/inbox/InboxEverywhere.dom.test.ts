@@ -76,17 +76,17 @@ describe("the Inbox row", () => {
     setInboxView(placeView([approval, question, news, read, settled]));
     await mount(row());
     expect(document.querySelector("[data-inbox-count]")?.textContent).toBe("3");
-    expect(inboxButton()!.getAttribute("aria-label")).toBe("Inbox, 3 waiting");
+    expect(inboxButton()!.getAttribute("aria-label")).toBe("Home, 3 waiting");
     expect(waitingCount(placeView([approval, question, news, read, settled]))).toBe(3);
   });
 
   it("stays with no count when nothing waits, and before the list arrives", async () => {
     await mount(row());
-    expect(inboxButton()!.textContent).toContain("Inbox");
+    expect(inboxButton()!.textContent).toContain("Home");
     expect(document.querySelector("[data-inbox-count]")).toBeNull();
     setInboxView(placeView([read, settled]));
     await mount(row());
-    expect(inboxButton()!.getAttribute("aria-label")).toBe("Inbox");
+    expect(inboxButton()!.getAttribute("aria-label")).toBe("Home");
     expect(document.querySelector("[data-inbox-count]")).toBeNull();
   });
 

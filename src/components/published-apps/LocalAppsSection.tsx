@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 
 import type { LocalApp } from "../../../shared/local-apps";
 import { t } from "@/lib/i18n";
-import { changeLocalApp, hideLocalApp, loadLocalApps, openLocalApp, removeLocalApp, useLocalApps } from "@/lib/local-apps";
+import { changeLocalApp, hideLocalApp, loadLocalApps, removeLocalApp, useLocalApps } from "@/lib/local-apps";
 import { addLocalAppToDesktop, installLocalApp, removeLocalAppFromDesktop, uninstallLocalApp, useAppInstall } from "@/lib/local-app-install";
 import type { Action, AppState } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -42,7 +42,7 @@ type Line = { kind: "removed"; app: LocalApp; undo(): void } | { kind: "failed";
 
 /** "On this computer" (or "In this Cloud"): the apps saved here, as tiles, each opening in its own view. */
 /** `alone`: the published list is empty too, so an empty section speaks for the whole page. */
-export function LocalAppsSection({ place, alone = false }: { place: "computer" | "cloud"; alone?: boolean }) {
+export function LocalAppsSection({ place, alone = false, onOpen, onLeave }: { place: "computer" | "cloud"; alone?: boolean; onOpen: (id: string) => void; onLeave?: () => void }) {
   const bots = useStoreSelector((state) => state.bots);
   const dispatch = useStoreDispatch();
   const { apps, status } = useLocalApps();
@@ -94,7 +94,7 @@ export function LocalAppsSection({ place, alone = false }: { place: "computer" |
   };
   const goToChat = (app: LocalApp) => {
     const action = chatOfApp(app, { bots });
-    return action ? () => dispatch(action) : undefined;
+    return action ? () => { onLeave?.(); dispatch(action); } : undefined;
   };
 
   const title = t(place === "cloud" ? "localApps.section.cloud" : "localApps.section.computer");
@@ -123,7 +123,7 @@ export function LocalAppsSection({ place, alone = false }: { place: "computer" |
         <ul aria-label={title} className={`mt-3 ${APP_GRID}`}>
           {apps.map((app) => (
             <LocalAppCard key={app.id} app={app} bot={bots.find((bot) => bot.id === app.botId)}
-              onOpen={() => openLocalApp(app.id)} onOpenWindow={openAppWindow(app.id)} onRename={(name) => rename(app, name)}
+              onOpen={() => onOpen(app.id)} onOpenWindow={openAppWindow(app.id)} onRename={(name) => rename(app, name)}
               onGoToChat={goToChat(app)} onRemove={() => remove(app)} install={installOf(app)} />
           ))}
         </ul>

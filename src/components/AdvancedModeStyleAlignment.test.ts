@@ -31,7 +31,7 @@ import { HelperIntro } from "./HelperIntro";
 import { sidePanelCls } from "./bot-panel/side-panel";
 import { Card } from "./bot-panel/rows";
 import { RichTable } from "./RichTable";
-import { SidebarFooterNav } from "./SidebarFooterNav";
+import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
 import { SidebarInboxRow } from "./SidebarInboxRow";
 import { BotListItem, GroupListItem } from "./Sidebar";
 import { SidebarSimpleBotCard } from "./SidebarSimpleBotCard";
@@ -259,7 +259,7 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
     expect(all.find((item) => item.key === "archived")?.badge).toBe("3");
   });
 
-  it("aligns sidebar inbox row and footer nav rows to SheetMate floating cards", () => {
+  it("aligns Home and Automations to SheetMate floating cards", () => {
     const inboxHtml = renderToStaticMarkup(
       createElement(StoreProvider, null, createElement(SidebarInboxRow, {
         icons: false,
@@ -271,25 +271,13 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
     expect(inboxHtml).toContain("h-9");
     expect(inboxHtml).toContain("rounded-xl");
 
-    const footerHtml = renderToStaticMarkup(
-      createElement(StoreProvider, null, createElement(SidebarFooterNav, {
-        density: "comfortable",
-      })),
+    const automationsHtml = renderToStaticMarkup(
+      createElement(StoreProvider, null, createElement(SidebarAutomationsRow)),
     );
-    expect(footerHtml).toContain("h-9");
-    expect(footerHtml).toContain("rounded-xl");
-    expect(footerHtml).toContain("text-[13.5px]");
+    expect(automationsHtml).toContain("h-9");
+    expect(automationsHtml).toContain("rounded-xl");
+    expect(automationsHtml).toContain("text-[13.5px]");
 
-    const collapsedFooterHtml = renderToStaticMarkup(
-      createElement(StoreProvider, null, createElement(SidebarFooterNav, {
-        density: "comfortable",
-        collapsed: true,
-        onToggleCollapsed: () => {},
-      })),
-    );
-    expect(collapsedFooterHtml).toContain('data-sidebar-tools-collapsed=""');
-    expect(collapsedFooterHtml).toContain("rounded-xl");
-    expect(collapsedFooterHtml).toContain("bg-composer/60");
   });
 
   it("unifies bot bubbles, chief badge, code blocks, tables, helper intro, and tool pills", () => {

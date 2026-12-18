@@ -1,6 +1,6 @@
 import { MentionText } from "./MentionText";
 import { parseAppLink } from "../../electron/app-link.mjs";
-import { openLocalApp } from "@/lib/local-apps";
+import { openPublishedApp } from "@/lib/published-app-navigation";
 import type { MentionPeer } from "@/lib/mentions";
 import { createContext, Fragment, useContext, useMemo, useRef, type ReactNode } from "react";
 import { openBot, openThread, useStore, type Action, type AppState, type Bot, type Group, type ThreadTarget } from "@/state/store";
@@ -79,8 +79,7 @@ export function ThreadLink({ target, ambiguous, children }: { target: ThreadLink
 export function openChatLink(dispatch: (action: Action) => void, link: string, state: AppState, threadsShown: boolean): boolean {
   const appId = parseAppLink(link)?.id;
   if (appId) {
-    openLocalApp(appId);
-    dispatch({ type: "showPublishedApps" });
+    dispatch(openPublishedApp(appId));
     return true;
   }
   const openOwner = (id: string) => {

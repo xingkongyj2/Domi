@@ -17,7 +17,7 @@ import { openBotContextMenu, useVisibleMessages, type BotRowProps } from "./Side
 import { sidebarBotStatus } from "./SidebarBotActivity";
 import { botRowDropClass, BotDropLine } from "./SidebarBotDrag";
 import { SidebarChatItemActions } from "./SidebarChatItemActions";
-import { AvatarActivityDot, heroRowSurface, heroUnselectedSurface, RowDot, rowSelectedSurface, rowSurface } from "./SidebarRowMarkers";
+import { AvatarActivityDot, RowDot, rowSelectedSurface, rowSurface } from "./SidebarRowMarkers";
 import { SIMPLE_ROW_FOCUS } from "./SidebarSimpleTop";
 import { isWorking, threadRecency, useRelativeNow } from "./SidebarThreadRow";
 import { botChatGroups, openBotChatCount, selectBotChat, shortChatTime, type BotChatTask } from "./sidebar-bot-chats";
@@ -427,10 +427,8 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
         className={cn(
           "flex w-full items-center gap-1 px-2.5 text-left transition-all duration-150",
           manager ? "h-[52px] rounded-[14px]" : "h-[42px] rounded-xl",
-          focused
-            ? rowSelectedSurface
-            : manager ? heroUnselectedSurface : "hover:bg-ink/[0.045]",
-          manager ? heroRowSurface(focused) : rowSurface(focused),
+          focused ? rowSelectedSurface : "hover:bg-ink/[0.045]",
+          rowSurface(focused),
         )}
       >
         {renamingBot ? (

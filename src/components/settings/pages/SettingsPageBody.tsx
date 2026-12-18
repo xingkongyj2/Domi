@@ -2,15 +2,15 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { SettingsPageId } from "../settings-index";
 import { useSettingsShell } from "../settings-shell";
 import { SettingsSkeletonCard } from "../SettingsStates";
-import { OverviewPage } from "./OverviewPage";
 
 type PageComponent = ComponentType<Record<string, never>>;
 type PageLoader = () => Promise<PageComponent>;
 
-const LOADERS: Partial<Record<SettingsPageId, PageLoader>> = {
+const LOADERS: Record<SettingsPageId, PageLoader> = {
   ai: async () => (await import("./PlacePages")).AiPage,
   assistants: async () => (await import("./AssistantMarketPage")).AssistantMarketPage,
   skillMarket: async () => (await import("./SkillMarketPage")).SkillMarketPage,
+  publishedApps: async () => (await import("../../published-apps/PublishedAppsPage")).PublishedAppsSettings,
   bots: async () => (await import("./PlacePages")).BotsPage,
   desktops: async () => (await import("./PlacePages")).DesktopsPage,
   transfer: async () => (await import("./DataPages")).ImportExportPage,
@@ -21,7 +21,7 @@ const LOADERS: Partial<Record<SettingsPageId, PageLoader>> = {
   features: async () => (await import("./FeaturesPage")).FeaturesPage,
 };
 
-const resolved = new Map<SettingsPageId, PageComponent>([["overview", OverviewPage]]);
+const resolved = new Map<SettingsPageId, PageComponent>();
 const inflight = new Map<SettingsPageId, Promise<PageComponent>>();
 
 export function preloadSettingsPage(page: SettingsPageId): Promise<PageComponent | undefined> {

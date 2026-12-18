@@ -5,8 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeEvent } from "../../shared/runtime-events";
 import type { Message } from "@/state/store";
 import { noteTurnEvent, resetTurnLive } from "@/state/turn-status";
-import { setAdvancedMode } from "@/lib/interface-mode";
 import { SidebarWorkingStep, useHeldText } from "./SidebarWorkingStep";
+
+const mode = vi.hoisted(() => ({ advanced: false }));
+vi.mock("@/lib/interface-mode", () => ({
+  readAdvancedMode: () => mode.advanced,
+  useAdvancedMode: () => mode.advanced,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -45,13 +50,13 @@ describe("sidebar working line", () => {
   });
 
   it("keeps Advanced mode's words for a page as they were", () => {
-    setAdvancedMode(true);
+    mode.advanced = true;
     try {
       const write: Message = { id: "w", at: 1, role: "bot", kind: "activity", tool: { name: "Write", step: { activity: "write", target: "lisbon.html" } } };
       act(() => root.render(createElement(SidebarWorkingStep, { bot, last: write })));
       expect(phrase()).toBe("Writing a file");
     } finally {
-      setAdvancedMode(false);
+      mode.advanced = false;
       localStorage.clear();
     }
   });

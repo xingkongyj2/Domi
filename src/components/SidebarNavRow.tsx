@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
+export const SIDEBAR_NAV_SHAPE = "h-9 rounded-xl";
 export const SIDEBAR_NAV_HOVER = "hover:bg-ink/[0.045] hover:text-ink";
 
 export function SidebarNavRow({
@@ -36,8 +37,9 @@ export function SidebarNavRow({
       aria-current={active ? "page" : undefined}
       {...props}
       className={cn(
-        "relative flex items-center rounded-xl transition-[background-color,box-shadow,color] duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
-        rail || iconsOnly ? "mx-auto size-9 shrink-0 justify-center" : "h-9 w-full gap-2.5 px-3 text-left",
+        SIDEBAR_NAV_SHAPE,
+        "relative flex items-center transition-[background-color,box-shadow,color] duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+        rail || iconsOnly ? "mx-auto size-9 shrink-0 justify-center" : "w-full gap-2.5 px-3 text-left",
         active ? "bg-composer text-ink shadow-(--shadow-float)" : cn("text-ink/85", SIDEBAR_NAV_HOVER),
         className,
       )}

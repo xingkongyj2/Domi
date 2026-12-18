@@ -3,8 +3,13 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const mode = vi.hoisted(() => ({ advanced: false }));
+vi.mock("@/lib/interface-mode", () => ({
+  readAdvancedMode: () => mode.advanced,
+  useAdvancedMode: () => mode.advanced,
+}));
+
 import { resetAiSwitch, useAiSwitch } from "@/lib/ai-switch";
-import { setAdvancedMode } from "@/lib/interface-mode";
 import { forgetStops } from "@/lib/stop-turn";
 import { runtimeFrameAction, StoreContext, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import type { RuntimeEvent } from "../../shared/runtime-events";
@@ -60,7 +65,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = "";
-  setAdvancedMode(false);
+  mode.advanced = false;
   delete (window as { ogb?: unknown }).ogb;
   resetAiSwitch();
 });
@@ -103,7 +108,7 @@ describe("first-reply rescue row", () => {
   });
 
   it("in Simple mode, opens the bot panel's picker for this turn, and leaves the turn running", () => {
-    setAdvancedMode(false);
+    mode.advanced = false;
     render(row());
     act(() => button("Switch AI")!.click());
     expect(dispatch.mock.calls).toEqual([[expect.objectContaining({ type: "toggleSettings", open: true, section: "model", botId: "bot-1" })]]);
@@ -112,7 +117,7 @@ describe("first-reply rescue row", () => {
   });
 
   it("in Advanced mode, opens the header's model chip for this turn, and leaves the turn running", () => {
-    setAdvancedMode(true);
+    mode.advanced = true;
     render(row());
     act(() => button("Switch AI")!.click());
     expect(dispatch).not.toHaveBeenCalled();
@@ -121,7 +126,7 @@ describe("first-reply rescue row", () => {
   });
 
   it("hands the picker back to the running turn once the row's own turn is over", () => {
-    setAdvancedMode(true);
+    mode.advanced = true;
     render(row());
     act(() => button("Switch AI")!.click());
     expect(headerBot!.busy).toBe(false);
@@ -131,7 +136,7 @@ describe("first-reply rescue row", () => {
 
   it.each([
     ["a remote client in Advanced mode, whose header has no model chip", () => {
-      setAdvancedMode(true);
+      mode.advanced = true;
       (window as { ogb?: unknown }).ogb = { remoteClient: { active: true } };
       render(row());
     }],

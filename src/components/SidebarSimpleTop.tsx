@@ -53,7 +53,7 @@ export function DomiWordmark({ label = "Domi", className }: { label?: string; cl
   );
 }
 
-export function SidebarBrandHeader({ compact = false }: { compact?: boolean }) {
+export function SidebarBrandHeader({ compact = false, className }: { compact?: boolean; className?: string }) {
   const customBrand = brandStatus().source === "file";
   const name = productName("en");
   const wordmarkHeight = compact ? "h-5" : "h-6";
@@ -64,6 +64,7 @@ export function SidebarBrandHeader({ compact = false }: { compact?: boolean }) {
       className={cn(
         "flex w-full min-w-0 items-center justify-center gap-1.5",
         compact ? "px-1.5" : "px-3 py-1",
+        className,
       )}
     >
       {!customBrand && <DomiMark className={cn(iconSize, "-translate-y-0.5")} />}
@@ -95,19 +96,19 @@ export const SIMPLE_TOP_TOGGLE = `${SIMPLE_TOP} ${ELEVATED_CONTROL} ${ELEVATED_T
 /** Quiet borderless toolbar button used in Simple sidebar top row and rail. */
 export const SIDEBAR_GHOST_BUTTON = `flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-secondary transition-colors duration-[120ms] hover:bg-ink/[0.06] hover:text-ink active:bg-ink/[0.08] ${SIMPLE_TOP_FOCUS}`;
 
-/** Top-level Simple sidebar menu row: transparent at rest, soft tint on hover. */
-export const SIDEBAR_NAV_ROW = `flex h-9 w-full min-w-0 items-center gap-2.5 rounded-xl px-3 text-left text-[13.5px] font-medium leading-5 text-ink/85 transition-[background-color,box-shadow,color] duration-150 ${SIMPLE_ROW_FOCUS}`;
-
-const NAV_KBD = "ms-auto shrink-0 rounded-md border border-ink/[0.08] px-1.5 font-sans text-[11px] font-normal leading-5 text-ink-tertiary";
-
 export function shortcutPrefix(): string {
   return isMacPlatform() ? "⌘" : "Ctrl+";
 }
 
-export function SidebarNavHeader({ children }: { children: ReactNode }) {
+export function SidebarNavHeader({ actions, children }: { actions?: ReactNode; children?: ReactNode }) {
   return (
     <div data-sidebar-nav-top="" className="flex flex-col gap-0.5 px-3 pb-0.5 pt-0">
-      <SidebarBrandHeader />
+      {actions ? (
+        <div className="flex items-center gap-2">
+          <SidebarBrandHeader className="justify-start" />
+          <div className="flex shrink-0 items-center gap-1">{actions}</div>
+        </div>
+      ) : <SidebarBrandHeader />}
       {children}
     </div>
   );
@@ -126,8 +127,9 @@ export function SidebarSimpleNavTop({
 }) {
   useActiveLocale();
   const mod = shortcutPrefix();
+  const buttonClass = cn(SIMPLE_CORNER_BUTTON, "size-9 touch:size-10");
   return (
-    <SidebarNavHeader>
+    <SidebarNavHeader actions={<>
       <button
         type="button"
         data-sidebar-search-item=""
@@ -136,13 +138,9 @@ export function SidebarSimpleNavTop({
         onClick={onSearch}
         aria-label={t("sidebar.searchAria")}
         title={`${t("sidebar.search")} (${mod}K)`}
-        className={cn(SIDEBAR_NAV_ROW, "hover:bg-ink/[0.045]")}
+        className={buttonClass}
       >
-        <span className="flex size-5 shrink-0 items-center justify-center text-ink-secondary">
-          <Search size={17} strokeWidth={2} aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1 truncate">{t("sidebar.search")}</span>
-        <kbd className={NAV_KBD}>{mod}K</kbd>
+        <Search size={16} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -152,15 +150,11 @@ export function SidebarSimpleNavTop({
         onClick={onCreate}
         aria-label={t("sidebar.newAction")}
         title={`${t("sidebar.newAction")} (${mod}N)`}
-        className={cn(SIDEBAR_NAV_ROW, "hover:bg-ink/[0.045]")}
+        className={buttonClass}
       >
-        <span className="flex size-5 shrink-0 items-center justify-center text-ink-secondary">
-          <SquarePlus size={17} strokeWidth={2} aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1 truncate">{t("sidebar.newAction")}</span>
-        <kbd className={NAV_KBD}>{mod}N</kbd>
+        <SquarePlus size={16} aria-hidden="true" />
       </button>
-    </SidebarNavHeader>
+    </>} />
   );
 }
 
@@ -222,6 +216,7 @@ export function SidebarSimpleSearchBar({
   clearLabel = t("sidebar.searchClose"),
   onKeyDown,
   inputData,
+  className,
 }: {
   query: string;
   onQuery: (query: string) => void;
@@ -231,12 +226,13 @@ export function SidebarSimpleSearchBar({
   clearLabel?: string;
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   inputData?: { [attribute: `data-${string}`]: string };
+  className?: string;
 }) {
   useActiveLocale();
   return (
     <div
       data-sidebar-search-bar=""
-      className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full bg-ink/[0.045] pl-3 pr-2 text-ink-secondary transition-colors hover:bg-ink/[0.065] focus-within:bg-composer focus-within:shadow-(--shadow-float)"
+      className={cn("flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full bg-ink/[0.045] pl-3 pr-2 text-ink-secondary transition-colors hover:bg-ink/[0.065] focus-within:bg-composer focus-within:shadow-(--shadow-float)", className)}
     >
       <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
       <input
@@ -256,7 +252,10 @@ export function SidebarSimpleSearchBar({
       {query && (
         <button
           type="button"
-          onClick={() => onQuery("")}
+          onClick={(event) => {
+            event.currentTarget.parentElement?.querySelector("input")?.focus();
+            onQuery("");
+          }}
           aria-label={clearLabel}
           title={clearLabel}
           className="flex size-5 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink"

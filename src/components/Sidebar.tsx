@@ -67,6 +67,7 @@ import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useFeature } from "@/lib/use-feature";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
+import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
 import { SidebarInboxRow } from "./SidebarInboxRow"; import { SidebarActiveThreads } from "./SidebarActiveThreads"; import { setAttentionPinned, useAttentionPinned } from "./inbox/attention-pinned"; import { closeInbox, useInboxPanel, useInboxSupport } from "@/state/inbox";
 import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
@@ -84,7 +85,7 @@ import { attentionHasRunningWork, attentionJump, crossBotAttentionThreads, hasCr
 import { SidebarNoBots } from "./SidebarTiles";
 import { BotContextMenu } from "./SidebarBotMenu";
 export { BotContextMenu };
-import { AvatarActivityDot, heroRowSurface, heroUnselectedSurface, RowDot, RowStatusText, rowSelectedSurface, rowSurface } from "./SidebarRowMarkers";
+import { AvatarActivityDot, RowDot, RowStatusText, rowSelectedSurface, rowSurface } from "./SidebarRowMarkers";
 
 
 import { SidebarAttentionPanel } from "./SidebarAttentionPanel";
@@ -730,8 +731,8 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
               ? "pl-2.5 pr-2.5 group-hover:pr-[5.25rem] group-focus-within:pr-[5.25rem] max-md:pr-9 touch:pr-[5.25rem]"
               : "pl-2.5 pr-2.5 group-hover:pr-9 group-focus-within:pr-9 max-md:pr-9 touch:pr-9",
         ),
-    rowSelected ? rowSelectedSurface : heroCard ? heroUnselectedSurface : "hover:bg-ink/[0.045]",
-    heroCard ? heroRowSurface(rowSelected) : rowSurface(rowSelected),
+    rowSelected ? rowSelectedSurface : "hover:bg-ink/[0.045]",
+    rowSurface(rowSelected),
   );
   const { waiting, working, failed, teammateWait, queued } = sidebarBotStatus(bot, pendingQueued, visible);
   const { unread, noticing } = useBotUnread(bot); const beat = useMotionBeat(mascotMotion?.kind, mascotMotion?.nonce ?? 0);
@@ -1285,6 +1286,11 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
         </>
       )}
       {!q && !(topBar && !phone && density === "icons") && <SidebarInboxRow icons={density === "icons"} large={!advanced} compact={!phone && density !== "icons"} rail={density === "icons"} running={inboxRunning} onOpened={phone ? onClose : undefined} />}
+      {!q && !(topBar && !phone && density === "icons") && (
+        <div className={density === "icons" ? "pb-1" : "px-3 pb-1"}>
+          <SidebarAutomationsRow iconsOnly={density === "icons"} onOpened={phone ? onClose : undefined} />
+        </div>
+      )}
       {universalPins && pinnedBots.length > 0 && !simpleDesk && (
         <div
           data-sidebar-universal-pins=""

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Saved apps on the apps page: the section, its cards and their actions, and one app open in its own view.
-import { act, createElement } from "react";
+import { act, createElement, useSyncExternalStore } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,7 +27,7 @@ vi.mock("@/state/api", () => ({ api: fixture.api, ApiError: FakeApiError }));
 
 const { PublishedAppsPage } = await import("./PublishedAppsPage");
 const { REMOVE_UNDO_MS } = await import("./LocalAppsSection");
-const { openLocalApp, resetLocalApps } = await import("@/lib/local-apps");
+const { resetLocalApps } = await import("@/lib/local-apps");
 const { resetAppInstall } = await import("@/lib/local-app-install");
 
 const NOW = Date.parse("2026-11-26T12:00:00Z");
@@ -44,6 +44,22 @@ let host: HTMLElement;
 let saved: LocalApp[];
 let published: unknown[];
 const calls: Array<{ method: string; path: string; body?: unknown }> = [];
+
+let open: string | null = null;
+const openListeners = new Set<() => void>();
+const subscribeToApp = (listener: () => void) => {
+  openListeners.add(listener);
+  return () => { openListeners.delete(listener); };
+};
+const openLocalApp = (id: string | null) => {
+  open = id;
+  for (const listener of openListeners) listener();
+};
+
+function AppsFixture() {
+  const id = useSyncExternalStore(subscribeToApp, () => open);
+  return createElement(PublishedAppsPage, { open: id, onOpen: openLocalApp });
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
@@ -78,6 +94,7 @@ beforeEach(() => {
     }
     return { app: found };
   });
+  open = null;
   resetLocalApps();
   host = document.createElement("div");
   document.body.append(host);
@@ -86,7 +103,7 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setTimeout(resolve, 0)); });
-const show = async () => { await act(async () => root.render(createElement(PublishedAppsPage))); await settle(); };
+const show = async () => { await act(async () => root.render(createElement(AppsFixture))); await settle(); };
 const card = (id: string) => host.querySelector<HTMLElement>(`[data-local-app="${id}"]`)!;
 const button = (within: ParentNode, name: string) => [...within.querySelectorAll("button")].find((one) => (one.getAttribute("aria-label") ?? one.textContent?.trim()) === name)!;
 const menuItem = (name: string) => [...([...document.querySelectorAll("[role=menu]")].at(-1)?.querySelectorAll<HTMLElement>("[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]") ?? [])]

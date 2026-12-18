@@ -318,7 +318,7 @@ describe("the button that hides and shows the window's rail of places", () => {
 
 describe("sidebar head and foot", () => {
   it.each(["comfortable", "icons"] as const)(
-    "puts the top row and search in the head, the places in the foot, and the fading list between at %s density",
+    "puts search and Automations in the head and keeps the fading list between the head and foot at %s density",
     (density) => {
       fixture.density = density;
       const html = render();
@@ -333,13 +333,12 @@ describe("sidebar head and foot", () => {
       const list = at('data-scroll-fade-frame=""');
       const foot = at('data-glass-bar="bottom"');
       const automations = at('data-sidebar-nav="automations"');
-      const places = at('data-sidebar-nav="team-map"');
       expect(head).toBeLessThan(topRow);
       expect(topRow).toBeLessThan(search);
       expect(search).toBeLessThan(list);
       expect(list).toBeLessThan(foot);
-      expect(foot).toBeLessThan(automations);
-      expect(automations).toBeLessThan(places);
+      expect(search).toBeLessThan(automations);
+      expect(automations).toBeLessThan(list);
       expect(html.match(/data-sidebar-nav="automations"/g)).toHaveLength(1);
       expect(html.match(/data-glass-frame=""/g)).toHaveLength(1);
       expect(at("data-glass-frame")).toBeLessThan(head);
@@ -348,23 +347,22 @@ describe("sidebar head and foot", () => {
 });
 
 describe("sidebar foot in Simple mode", () => {
-  it("puts the account avatar and Settings button in the foot, with Automations and Team map in the account menu", () => {
+  it("puts the account avatar and Settings button in the foot", () => {
     fixture.advanced = false;
     const html = render();
     const foot = html.slice(html.indexOf('data-glass-bar="bottom"'));
     expect(foot).toContain('data-sidebar-footer="simple"');
-    expect(html).not.toContain('data-sidebar-nav="automations"');
-    expect(html).not.toContain('data-sidebar-nav="team-map"');
+    expect(foot).not.toContain('data-sidebar-nav="automations"');
     expect(foot.indexOf("data-sidebar-account")).toBeGreaterThan(-1);
     expect(foot.indexOf("data-sidebar-account")).toBeLessThan(foot.indexOf('data-sidebar-settings="true"'));
   });
 
-  it("keeps one Automations row and Settings button in the foot in Advanced mode", () => {
+  it("keeps one Automations row above the footer and Settings in the footer", () => {
     fixture.advanced = true;
     const html = render();
     expect(html).not.toContain('data-sidebar-nav="routines"');
     expect(html.match(/data-sidebar-nav="automations"/g)).toHaveLength(1);
-    expect(html.indexOf('data-sidebar-nav="automations"')).toBeGreaterThan(html.indexOf('data-glass-bar="bottom"'));
+    expect(html.indexOf('data-sidebar-nav="automations"')).toBeLessThan(html.indexOf('data-glass-bar="bottom"'));
     expect(html.indexOf('data-sidebar-settings="true"')).toBeGreaterThan(html.indexOf('data-glass-bar="bottom"'));
   });
 });

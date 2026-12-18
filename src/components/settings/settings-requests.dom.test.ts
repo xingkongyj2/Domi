@@ -80,21 +80,19 @@ const open = async () => {
   requests.length = 0;
   flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section: "overview" }));
   await settle();
-  expect(document.querySelector("[data-settings-page-body='overview']")).not.toBeNull();
+  expect(document.querySelector("[data-settings-page-body='ai']")).not.toBeNull();
 };
 const close = async () => {
   flushSync(() => dispatch({ type: "toggleAppSettings", open: false }));
   await settle();
 };
 
-describe("opening Settings on Overview", () => {
-  it("asks for the session once, and once each for what the phone row needs", async () => {
+describe("opening Settings", () => {
+  it("opens AI from an old Overview link", async () => {
     expect(seen.config, "the store holds the config before Settings opens").not.toBeNull();
     await open();
-    expect(gets("/api/auth/session")).toBe(1);
-    expect(gets("/api/auth/sessions")).toBe(1);
-    expect(gets("/api/config")).toBe(1);
-    expect(document.querySelector("[data-glance='devices']")?.textContent).toContain("Not set up");
+    expect(document.querySelector("[data-settings-page='overview']")).toBeNull();
+    expect(document.querySelector("[data-default-bot-shown]")).toBeNull();
     await close();
   });
 

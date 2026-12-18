@@ -3,11 +3,20 @@ import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const server = vi.hoisted(() => ({ calls: [] as Array<{ path: string; method: string; body?: unknown }>, view: null as null | { rows: Array<{ id: string; tab: string; kind?: string; unread?: boolean }> } }));
+const server = vi.hoisted(() => ({
+  calls: [] as Array<{ path: string; method: string; body?: unknown }>,
+  view: null as null | { rows: Array<{ id: string; tab: string; kind?: string; unread?: boolean }> },
+  replies: new Map<string, string>(),
+}));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("../../state/api", () => ({
   api: vi.fn(async (path: string, init?: RequestInit) => {
     server.calls.push({ path, method: init?.method ?? "GET", ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}) });
+    const thread = /^\/api\/threads\/([\w-]+)\/messages\?/.exec(path)?.[1];
+    if (thread) {
+      const text = server.replies.get(thread);
+      return { messages: text ? [{ id: "reply", role: "bot", kind: "text", text }] : [] };
+    }
     const done = /^\/api\/inbox\/([\w-]+)\/done$/.exec(path);
     if (done && server.view) server.view = { ...server.view, rows: server.view.rows.map((row) => (row.id === done[1] ? { ...row, tab: "done", unread: false } : row)) };
     if (path === "/api/inbox/read-all" && server.view) server.view = { ...server.view, rows: server.view.rows.map((row) => (row.unread && row.kind === "result"
@@ -40,6 +49,7 @@ const shown = (view: InboxView) => { server.view = view; setInboxView(view); };
 beforeEach(() => {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   server.calls.length = 0;
+  server.replies.clear();
   dispatch.mockClear();
   shown(inboxView());
 });
@@ -263,6 +273,20 @@ describe("the inbox's bot and status filters", () => {
     const select = document.querySelector<HTMLSelectElement>(selector)!;
     select.value = value;
     select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  it("puts an assistant waiting for a reply first on Home and opens the matching conversation", async () => {
+    server.replies.set("ben-0", "Reviewed the draft and highlighted three edits.");
+    openInbox();
+    await mount(createElement(InboxPanel, { fullPage: true }), [ben, ada]);
+    const cards = document.querySelectorAll("[data-home-assistant]");
+    expect(cards).toHaveLength(2);
+    expect(cards[0]?.textContent).toContain("Ada asking");
+    expect(cards[1]?.textContent).toContain("Reviewed the draft and highlighted three edits.");
+    expect(document.querySelector("details")?.open).toBe(true);
+    await click('[data-home-assistant="ada"]');
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ threadId: "ada-ask" }));
+    expect(currentInboxPanel().open).toBe(false);
   });
 
   it("lists every bot that has a conversation, and keeps the lists whole until the person picks", async () => {

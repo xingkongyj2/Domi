@@ -1,3 +1,5 @@
+export const FLOAT_SURFACE = "bg-composer shadow-(--shadow-float)";
+
 export const ELEVATED_CONTROL = "bg-composer ring-1 ring-inset ring-ink/[0.07]";
 /** A card in the conversation, a question or an approval: the floating surface, resting on the page without a shadow. */
 export const ELEVATED_CARD = "bg-composer ring-[0.5px] ring-ink/10";

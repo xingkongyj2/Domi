@@ -1,7 +1,5 @@
-import { AppWindow, ChevronsUpDown, Globe, Rocket, Zap } from "lucide-react";
-import { useMemo } from "react";
+import { AppWindow, ChevronsUpDown, Globe } from "lucide-react";
 
-import { automationsFrom, hasUnseenProblemRun } from "@/lib/automations";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { useWebPanels } from "@/lib/web-panel-preferences";
@@ -11,15 +9,6 @@ import { useStore } from "@/state/store";
 import { ToolsMarkIcon } from "./PlaceIcons";
 import { SidebarNavRow } from "./SidebarNavRow";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
-
-export function useAutomationsNeedYou(): boolean {
-  const { state } = useStore();
-  return useMemo(() => hasUnseenProblemRun(automationsFrom({
-    routines: state.routines,
-    runs: state.routineRuns,
-    bots: state.bots,
-  })), [state.routines, state.routineRuns, state.bots]);
-}
 
 export function SidebarFooterNav({
   density,
@@ -40,32 +29,11 @@ export function SidebarFooterNav({
   const toolbar = advanced && !iconsOnly && toolsLayout === "toolbar";
   const iconSize = 17;
   const tone = (active: boolean) => (active ? "text-ink" : "text-ink-secondary");
-  const automationsNeedYou = useAutomationsNeedYou();
-  const automationsRow = <SidebarNavRow
-    id="automations"
-    label={t("sidebar.nav.automations")}
-    tourId="nav-automations"
-    iconsOnly={iconsOnly || toolbar}
-    active={state.activeView === "routines"}
-    attention={automationsNeedYou}
-    icon={(active) => <Zap size={iconSize} className={tone(active)} />}
-    onClick={() => dispatch({ type: "showRoutines", view: "list" })}
-  />;
-  if (!advanced && !iconsOnly) return null;
-  if (rail) return null;
+  if (!webPanels.length || !advanced || rail) return null;
 
   const rows = (
     <>
-      {automationsRow}
-      <SidebarNavRow
-        id="published-apps"
-        label={t("sidebar.nav.publishedApps")}
-        iconsOnly={iconsOnly || toolbar}
-        active={state.activeView === "published-apps"}
-        icon={(active) => <Rocket size={iconSize} className={tone(active)} />}
-        onClick={() => dispatch({ type: "showPublishedApps" })}
-      />
-      {advanced && webPanels.map((panel) => (
+      {webPanels.map((panel) => (
         <SidebarNavRow
           key={panel.id}
           id={`web-panel-${panel.id}`}
@@ -97,13 +65,6 @@ export function SidebarFooterNav({
           <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-5 text-ink">
             {t("sidebar.tools")}
           </span>
-          <span aria-hidden="true" className="flex shrink-0 items-center gap-1.5 text-ink-tertiary/75">
-            <Zap size={12} />
-            <Rocket size={12} />
-          </span>
-          {automationsNeedYou && (
-            <span data-testid="routines-attention" className="size-2 shrink-0 rounded-full bg-danger" />
-          )}
           <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-ink/[0.05] text-ink-secondary transition-colors group-hover/tools:bg-ink/[0.09] group-hover/tools:text-ink">
             <ChevronsUpDown size={13} aria-hidden="true" />
           </span>
@@ -118,7 +79,6 @@ export function SidebarFooterNav({
         leadingIcon={<ToolsMarkIcon size={15} />}
         line
         collapsed={collapsed}
-        alert={collapsed && automationsNeedYou}
         onToggle={onToggleCollapsed}
         reorderable={false}
         dragging={false}

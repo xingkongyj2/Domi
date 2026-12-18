@@ -4,7 +4,6 @@
 import type { ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import type { Message } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -13,18 +12,15 @@ import { ModelPicker } from "./ModelPicker";
 
 export type FailedTurnAction = { label: string; onClick: () => void };
 
-const line = (text: string) => <p data-failed-turn-fix="line" className="mt-1.5 text-[13px] text-ink-secondary">{text}</p>;
-
 /** What the row offers besides Retry: `action` takes Retry's place (null: no Retry, nothing to tap), `control` sits
  * below. The model picker needs the bot's own conversation (`threadId`); a room's row and the phone layout, whose
  * header has no picker either, leave it out. */
 export function useFailedTurnFix(tool: NonNullable<Message["tool"]>, botId: string | undefined, threadId: string | undefined): { action?: FailedTurnAction | null; control?: ReactNode } {
   const dispatch = useStoreDispatch();
   const bot = useStoreSelector((state) => (botId ? state.bots.find((candidate) => candidate.id === botId) : undefined));
-  const phone = useMediaQuery(PHONE_LAYOUT), advanced = useAdvancedMode();
+  const phone = useMediaQuery(PHONE_LAYOUT);
   const fix = settingFix(tool);
   if (fix === "spend-limit") {
-    if (!advanced) return { action: null, control: line(t("chat.error.raiseSpendLimitAdvanced")) };
     return { action: { label: t("chat.error.openSpending"), onClick: () => dispatch({ type: "toggleAppSettings", open: true, section: "ai" }) } };
   }
   if (fix === "model" && bot && threadId && !phone) {

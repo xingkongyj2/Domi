@@ -22,7 +22,7 @@ describe("Settings › AI › Routing and extraction", () => {
   it("matches searches for decision, extraction, jev, typesafe, cloudflare and routing", async () => {
     const { fullContext, searchSettings } = await import("./settings/settings-index");
     const { t } = await import("@/lib/i18n");
-    const find = (query: string) => searchSettings(query, fullContext({ advanced: true }), (entry) => t(entry.labelKey), (page) => t(page.labelKey));
+    const find = (query: string) => searchSettings(query, fullContext(), (entry) => t(entry.labelKey), (page) => t(page.labelKey));
     for (const query of ["decision", "extraction", "jev", "typesafe", "cloudflare", "workers ai", "routing"]) {
       expect(find(query).some((hit) => hit.entry.anchor === "routing"), query).toBe(true);
     }

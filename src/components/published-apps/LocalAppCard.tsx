@@ -3,10 +3,12 @@ import { AppWindow, AppWindowMac, MessageSquare, MonitorDown, MonitorUp, MoreHor
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 
 import type { LocalApp } from "../../../shared/local-apps";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/memory";
 import type { Bot } from "@/state/store";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "../SidebarPopoverMenu";
+import { FLOAT_SURFACE } from "../elevated";
 import { LocalAppThumb } from "./LocalAppThumb";
 
 export { LocalAppMark } from "./LocalAppMark";
@@ -86,10 +88,10 @@ export function LocalAppCard({ app, bot, onOpen, onOpenWindow, onRename, onGoToC
     { key: "remove", label: t("localApps.card.remove"), icon: <Trash2 size={16} />, separatorBefore: true, onSelect: onRemove },
   ];
   return (
-    <li data-local-app={app.id} className="group relative flex min-w-0 flex-col rounded-2xl bg-composer shadow-(--shadow-float) ring-1 ring-inset ring-ink/[0.06] transition-[box-shadow] duration-[150ms] hover:ring-ink/[0.14] motion-reduce:transition-none">
+    <li data-local-app={app.id} className={cn(FLOAT_SURFACE, "group relative flex min-w-0 flex-col rounded-xl transition-colors hover:bg-raised-hover motion-reduce:transition-none")}>
       <button type="button" onClick={onOpen} aria-label={t("localApps.card.openOf", { name: app.name })} title={app.name}
-        className="absolute inset-0 z-[1] rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus" />
-      <div className="overflow-hidden rounded-t-2xl border-b border-ink/[0.06]">
+        className="absolute inset-0 z-[1] rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus" />
+      <div className="overflow-hidden rounded-t-xl border-b border-ink/[0.06]">
         <LocalAppThumb app={app} bot={bot} />
       </div>
       <div className="min-w-0 pb-3 pe-2 ps-3.5 pt-2">

@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { Check, Inbox, Maximize2, Minimize2, Search, X } from "lucide-react";
+import { Check, House, Maximize2, Minimize2, Search, X } from "lucide-react";
 import type { InboxRow } from "../../../shared/inbox";
 import { cn } from "@/lib/cn";
 import { useAdvancedMode } from "@/lib/interface-mode";
@@ -144,7 +144,7 @@ export const InboxPanel = memo<{ fullPage?: boolean }>(function InboxPanel({ ful
     <>
       <div className="flex h-[50px] shrink-0 items-start gap-2.5 px-[13px] pt-[13px]">
         <div data-inbox-tab-chip className="flex h-[34px] min-w-0 flex-1 items-center gap-2 ps-1 text-[14px]">
-          <Inbox size={16} aria-hidden="true" className="shrink-0 text-ink-secondary" />
+          <House size={16} aria-hidden="true" className="shrink-0 text-ink-secondary" />
           <span className="min-w-0 truncate font-medium text-ink">{t("inbox.panel.title")}</span>
           {count > 0 && <span data-inbox-tab-count className="shrink-0 tabular-nums text-ink-tertiary">{count}</span>}
         </div>
@@ -183,7 +183,7 @@ export const InboxPanel = memo<{ fullPage?: boolean }>(function InboxPanel({ ful
                     ? <p className="px-4 py-8 text-center text-[13px] text-ink-secondary">{t("inbox.noMatch")}</p>
                     : (
                       <div data-inbox-empty className="mx-auto flex max-w-[16rem] flex-col items-center px-4 py-10 text-center">
-                        <Inbox size={22} aria-hidden="true" className="text-ink-tertiary" />
+                        <House size={22} aria-hidden="true" className="text-ink-tertiary" />
                         <p className="mt-3 text-[14px] font-medium text-ink">{t("inbox.empty")}</p>
                         <p className="mt-1 text-[13px] leading-[18px] text-ink-tertiary">{t("inbox.emptyHint")}</p>
                       </div>

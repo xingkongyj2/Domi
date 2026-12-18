@@ -1,0 +1,73 @@
+import { ApiError } from "@/state/api";
+import type { NoteDocument, NoteSummary } from "../../../shared/notes";
+import { notesApi } from "./notes-api";
+
+const SAVE_DELAY_MS = 400;
+type SaveStatus = "saved" | "pending" | "error" | "conflict" | "too-large";
+
+export class NoteDraft {
+  readonly id: string;
+  text: string;
+  private persisted: string;
+  private revision: string;
+  private status: SaveStatus = "saved";
+  private inFlight = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(note: NoteDocument, private readonly onSaved: (summary: NoteSummary) => void) {
+    this.id = note.id;
+    this.text = this.persisted = note.markdown;
+    this.revision = note.revision;
+  }
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  };
+
+  getStatus = () => this.status;
+
+  private setStatus(status: SaveStatus) {
+    if (this.status === status) return;
+    this.status = status;
+    for (const listener of this.listeners) listener();
+  }
+
+  edit = (text: string) => {
+    if (text === this.text) return;
+    this.text = text;
+    if (this.status === "conflict") return;
+    this.setStatus("pending");
+    clearTimeout(this.timer);
+    this.timer = setTimeout(this.flush, SAVE_DELAY_MS);
+  };
+
+  flush = () => {
+    clearTimeout(this.timer);
+    if (this.inFlight || this.status === "conflict") return;
+    if (this.text === this.persisted && this.status !== "error") {
+      this.setStatus("saved");
+      return;
+    }
+    void this.save(this.text);
+  };
+
+  private async save(text: string) {
+    this.inFlight = true;
+    this.setStatus("pending");
+    try {
+      const { revision, ...summary } = await notesApi.save(this.id, text, this.revision);
+      this.persisted = text;
+      this.revision = revision;
+      this.onSaved(summary);
+      if (this.text === text) this.setStatus("saved");
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : undefined;
+      this.setStatus(status === 404 || status === 409 ? "conflict" : status === 413 ? "too-large" : "error");
+    } finally {
+      this.inFlight = false;
+      if (this.text !== text && this.status !== "conflict") this.flush();
+    }
+  }
+}

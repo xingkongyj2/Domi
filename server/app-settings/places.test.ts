@@ -11,16 +11,15 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const ARROW = " → ";
 
 describe("places", () => {
-  it("name a place by its path, with when only Advanced mode or one kind of place shows it", () => {
-    expect(placePath("keys")).toBe("Settings → AI → Other services");
-    expect(placePath("language")).toBe("Settings → General → Language (in Simple mode it is at Settings → This app → Language)");
-    expect(placePath("send-key")).toBe("Settings → General → Send messages with (shown in Advanced mode; the switch is at the bottom of Settings)");
-    expect(placesList()).not.toContain("appearance.advanced");
+  it("name a place by its path, and reports the window or environment when needed", () => {
+    expect(placePath("keys")).toBe("Settings → Models → Helpers and pictures");
+    expect(placePath("language")).toBe("Settings → General → Language");
+    expect(placePath("send-key")).toBe("Settings → General → Send messages with");
+    expect(placesList()).not.toContain("Advanced mode");
   });
 
   it("find a place by the person's words", () => {
-    expect(findPlaces("api key")[0]).toBe("Settings → AI → Other services");
-    expect(findPlaces("pair my phone")[0]).toMatch(/^Settings → Devices/);
+    expect(findPlaces("api key")[0]).toBe("Settings → Models → API");
     expect(findPlaces("zz")).toEqual([]);
   });
 
@@ -32,7 +31,7 @@ describe("places", () => {
 });
 
 /** Every path a place's own path starts with, after "Settings → ", longest first. */
-const REAL = [...new Set((SETTINGS_PLACES as readonly SettingsPlace[]).flatMap(({ path, simplePath }) => [path, simplePath ?? ""]).flatMap((path) => {
+const REAL = [...new Set((SETTINGS_PLACES as readonly SettingsPlace[]).map(({ path }) => path).flatMap((path) => {
   if (!path.startsWith(`Settings${ARROW}`)) return [];
   const parts = path.slice(`Settings${ARROW}`.length).replace(/ \(.*\)$/, "").split(ARROW);
   return parts.map((_, index) => parts.slice(0, index + 1).join(ARROW));
@@ -73,13 +72,13 @@ function inventedPaths(text: string): string[] {
 describe("menu paths in our own text", () => {
   it("tell a stale path from a real one", () => {
     expect(inventedPaths('"Add it in Settings → API keys."')).toEqual(["Settings → API keys.\""]);
-    expect(inventedPaths('"Sign in again in Settings → AI to keep using it."')).toEqual([]);
-    expect(inventedPaths('"open Settings → Devices → Private network → Your other computers in MausBot"')).toEqual([]);
+    expect(inventedPaths('"Sign in again in Settings → Models to keep using it."')).toEqual([]);
+    expect(inventedPaths('"open Settings → General → Language"')).toEqual([]);
     expect(inventedPaths('"open Settings → AI → API keys"')).toEqual(["Settings → AI → API keys\""]);
     expect(inventedPaths('"in System Settings → Privacy & Security"')).toEqual([]);
     expect(inventedPaths("// Settings → Computers, a comment only")).toEqual([]);
     expect(inventedPaths('"turn it on in Settings > MausBot Cloud (Advanced mode)"')).toEqual(["Settings → MausBot Cloud (Advanced mode)\""]);
-    expect(inventedPaths('"Settings › Desktops & browser › Built-in browser"')).toEqual([]);
+    expect(inventedPaths('"Settings › Appearance"')).toEqual([]);
     expect(inventedPaths('"open Settings → {section} and choose {open}"')).toEqual([]);
     expect(inventedPaths('  "call.live.needsKey": "Add it in Settings → API keys.",')).toEqual(["Settings → API keys.\","]);
   });

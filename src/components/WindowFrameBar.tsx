@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 import { captionChrome, useDesktopCapabilities, windowFrameable, windowFramed } from "./DesktopCapabilities";
 import { FrameBarPinnedPages } from "./FrameBarPinnedPages";
+import { NavHistoryButtons } from "./NavHistoryButtons";
 import { NotificationBell } from "./NotificationsPanel";
 
 export const FRAME_BAR_BUTTON = "flex size-[22px] shrink-0 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-ink/[0.07] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
@@ -28,6 +29,9 @@ export function WindowFrameBar({ notifications = false, force = false, settingsO
     >
       {/* macOS: the traffic lights span 12-72px of the window, so the first button starts at 80px. */}
       <div data-frame-bar-start className={cn("flex items-center gap-0.5", mac ? "pl-20" : "pl-2")}>
+        {settingsOpen && <div className="relative start-1 flex items-center" style={noDragStyle}>
+          <NavHistoryButtons buttonClassName={cn(FRAME_BAR_BUTTON, "disabled:pointer-events-none disabled:opacity-35")} />
+        </div>}
         <FrameBarPinnedPages />
       </div>
       <div className={settingsOpen ? "truncate px-2 text-[13px] font-medium text-ink" : undefined}>{settingsOpen && t("settings.title")}</div>

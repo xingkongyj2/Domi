@@ -6,10 +6,8 @@ import {
   Keyboard,
   LifeBuoy,
   LogOut,
-  Rocket,
   Settings as SettingsIcon,
   UserRound,
-  Zap,
 } from "lucide-react";
 
 import { useSettingsPlace } from "./settings/settings-place";
@@ -18,7 +16,7 @@ import { SignOutConfirm } from "./settings/SignOutConfirm";
 import { AboutDialog } from "./AboutDialog";
 import type { WorkspacePlace } from "./SidebarFooter";
 import { useAdvancedMode } from "@/lib/interface-mode";
-import { useAutomationsNeedYou } from "./SidebarFooterNav";
+import { useAutomationsNeedYou } from "./SidebarAutomationsRow";
 import { SettingsModal } from "./lazy-screens";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { api, useStore, type AppSettingsSection } from "@/state/store";
@@ -46,17 +44,12 @@ export function profileLabel(profile?: { name?: string; email?: string }): strin
   return profile?.name?.trim() || profile?.email?.trim() || t("sidebar.profile.you");
 }
 
-export function toolMenuItems({ activeView, automationsNeedYou, onAutomations, onPublishedApps, onSkillBurgers, archived }: {
+export function toolMenuItems({ activeView, onSkillBurgers, archived }: {
   activeView: string;
-  automationsNeedYou: boolean;
-  onAutomations: () => void;
-  onPublishedApps?: () => void;
   onSkillBurgers?: () => void;
   archived?: ArchivedBots;
 }): SidebarMenuItem[] {
   return [
-    { key: "automations", label: t("sidebar.nav.automations"), icon: <Zap size={16} />, active: activeView === "routines", attention: automationsNeedYou, onSelect: onAutomations },
-    ...(onPublishedApps ? [{ key: "published-apps", label: t("sidebar.nav.publishedApps"), icon: <Rocket size={16} />, active: activeView === "published-apps", onSelect: onPublishedApps }] : []),
     ...(onSkillBurgers ? [{ key: "skill-burgers", label: t("skillBurger.list.title"), icon: <Hamburger size={16} />, active: activeView === "skill-burgers", onSelect: onSkillBurgers }] : []),
     ...(archived?.count ? [{ key: "archived", label: t("sidebar.archived.title"), icon: <Archive size={16} />, value: String(archived.count), onSelect: archived.open }] : []),
   ];
@@ -179,7 +172,6 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
     if (menuOpen) void SettingsModal.preload().catch(() => {});
   }, [menuOpen]);
   const advancedMode = useAdvancedMode(), skillBurger = useFeature("skillBurger");
-  const automationsNeedYou = useAutomationsNeedYou();
   const place = useSettingsPlace();
   const [aboutOpen, setAboutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -209,9 +201,6 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
     ...(account || (circle && !advancedMode) ? { simple: {
       tools: toolMenuItems({
         activeView: state.activeView,
-        automationsNeedYou: account?.automationsNeedYou ?? automationsNeedYou,
-        onAutomations: () => dispatch({ type: "showRoutines", view: "list" }),
-        onPublishedApps: () => dispatch({ type: "showPublishedApps" }),
         onSkillBurgers: skillBurger ? () => dispatch({ type: "showSkillBurgers" }) : undefined,
         archived: account?.archived,
       }),

@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
 import {
   ASSISTANT_CATEGORIES,
   MARKET_ASSISTANTS,
+  marketAssistantMatches,
   type AssistantCategory,
   type MarketAssistant,
 } from "@/lib/assistant-market";
@@ -14,17 +15,6 @@ import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { Layer } from "../../Layer";
 import { SIMPLE_CARD } from "../../SettingsPrimitives";
 import { TuanziMascot } from "../../tuanzi";
-
-function findInstalledBot(bots: readonly Bot[], item: MarketAssistant): Bot | undefined {
-  const expectedName = t(item.nameKey).trim().toLowerCase();
-  const expectedBody = `tuanzi-${item.tuanziVariant}`;
-  return bots.find(
-    (bot) =>
-      !bot.hidden &&
-      (bot.name.trim().toLowerCase() === expectedName ||
-        (bot.mascotBody === expectedBody && bot.soul?.includes(item.backendModule.moduleId))),
-  );
-}
 
 function AssistantDetailModal({
   item,
@@ -53,6 +43,7 @@ function AssistantDetailModal({
         <div
           ref={dialogRef}
           role="dialog"
+          data-settings-look="simple"
           aria-modal="true"
           aria-labelledby="assistant-detail-title"
           tabIndex={-1}
@@ -185,7 +176,7 @@ export function AssistantMarketPage() {
   const installedById = useMemo(() => {
     const map = new Map<string, Bot>();
     for (const item of MARKET_ASSISTANTS) {
-      const bot = findInstalledBot(bots, item);
+      const bot = bots.find((candidate) => marketAssistantMatches(candidate, item));
       if (bot) map.set(item.id, bot);
     }
     return map;
@@ -264,7 +255,7 @@ export function AssistantMarketPage() {
         </p>
 
         <div className="flex flex-col gap-2.5">
-          <div className="flex h-9 items-center gap-2 rounded-lg border-[0.5px] border-(--settings-edge) bg-inset px-3 focus-within:border-ink/25">
+          <div className="flex h-9 items-center gap-2 settings-field-surface rounded-lg px-3 focus-within:outline-2 focus-within:outline-focus">
             <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
             <input
               value={query}

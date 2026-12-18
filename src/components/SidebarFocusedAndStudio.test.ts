@@ -291,7 +291,7 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
     expect(html).toContain("data-test-group-composer");
   });
 
-  it("renders centered Terrace Geometry Domi mark and wordmark in SidebarBrandHeader and SidebarSimpleNavTop regardless of language", async () => {
+  it("keeps the Domi mark and wordmark across languages and puts icon actions beside them", async () => {
     try {
       for (const locale of ["zh", "en"] as const) {
         await loadLocale(locale);
@@ -324,7 +324,9 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
       expect(navTop).toContain('aria-label="Domi"');
       expect(navTop).toContain("pt-0");
       expect(navTop).toContain("px-3 py-1");
-      expect(navTop).toContain("搜索");
+      expect(navTop).toMatch(/<button[^>]*data-sidebar-search-item=""[^>]*title="搜索 \((?:⌘|Ctrl\+)K\)"[^>]*><svg/);
+      expect(navTop).toMatch(/<button[^>]*data-sidebar-new-item=""[^>]*title="新建 \((?:⌘|Ctrl\+)N\)"[^>]*><svg/);
+      expect(navTop).not.toContain("<kbd");
       expect(navTop).not.toContain("多米");
       expect(navTop).not.toContain("<img");
       const mark = renderToStaticMarkup(createElement(DomiMark, { className: "size-[22px]" }));

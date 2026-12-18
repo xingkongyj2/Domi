@@ -2,9 +2,9 @@
 // shared/settings-places.ts is this list written out (scripts/gen-settings-places.ts); settings-places.test.ts fails
 // when the two differ.
 import type { SettingsPlace } from "../../../shared/settings-places.ts";
-import { ADVANCED_PAGES, fullContext, pageById, SETTINGS_INDEX, SETTINGS_PAGES, type SettingsContext, type SettingsIndexEntry, type SettingsPage } from "./settings-index.ts";
+import { fullContext, pageById, SETTINGS_INDEX, SETTINGS_PAGES, type SettingsContext, type SettingsIndexEntry, type SettingsPage } from "./settings-index.ts";
 
-const HOW_TO_OPEN = "Settings opens from the menu under the person's name at the bottom of the sidebar (or Cmd+, on a Mac, Ctrl+, elsewhere). Its first entry is named after the place (This computer, or the server's name).";
+const HOW_TO_OPEN = "Settings opens from the menu under the person's name at the bottom of the sidebar (or Cmd+, on a Mac, Ctrl+, elsewhere).";
 
 const ARROW = " → ";
 const JUMPS: Record<NonNullable<SettingsIndexEntry["jump"]>, string> = {
@@ -12,7 +12,6 @@ const JUMPS: Record<NonNullable<SettingsIndexEntry["jump"]>, string> = {
   bot: "a bot's own Settings (click the bot's name at the top of its chat)",
   shortcuts: "the keyboard shortcut list (the menu under the person's name → Keyboard shortcuts)",
 };
-const IDENTITY_PAGE: Partial<Record<SettingsPage["id"], string>> = { overview: "(the place's own name, at the top)" };
 
 const SEEN = { here: {}, elsewhere: { here: false }, browser: { desktop: false, here: false, home: false } } satisfies Record<string, Partial<SettingsContext>>;
 const SEEN_ON: Record<string, string> = {
@@ -39,13 +38,13 @@ export function buildSettingsPlaces(labels: Readonly<Record<string, string>>): S
     if (!text) throw new Error(`no English label for ${key}`);
     return fill(text);
   };
-  const pagePath = (page: SettingsPage) => `Settings${ARROW}${IDENTITY_PAGE[page.id] ?? label(page.labelKey)}`;
+  const pagePath = (page: SettingsPage) => `Settings${ARROW}${label(page.labelKey)}`;
   const places: SettingsPlace[] = [];
   for (const page of SETTINGS_PAGES) {
     const only = onlyOn(page.when);
     places.push({
       id: `page:${page.id}`, path: pagePath(page), words: page.synonyms,
-      ...(ADVANCED_PAGES.includes(page.id) ? { advanced: true as const } : {}), ...(only ? { only } : {}),
+      ...(only ? { only } : {}),
     });
   }
   for (const entry of SETTINGS_INDEX) {
@@ -57,17 +56,18 @@ export function buildSettingsPlaces(labels: Readonly<Record<string, string>>): S
     const own = label(entry.labelKey);
     const section = entry.sectionKey && ![own, label(page.labelKey)].includes(label(entry.sectionKey)) ? label(entry.sectionKey) : null;
     const path = [pagePath(page), ...(section ? [section] : []), ...(own !== label(page.labelKey) ? [own] : [])].join(ARROW);
-    const advanced = Boolean(entry.advanced) || ADVANCED_PAGES.includes(entry.page);
-    const simple = entry.simple ? [pagePath(pageById(entry.simple.page)), own].join(ARROW) : undefined;
     const only = onlyOn((ctx) => page.when(ctx) && (entry.when?.(ctx) ?? true));
     places.push({
       id: entry.id, path, words: [...new Set([...(entry.topFor ?? []), ...(entry.synonyms ?? [])])],
-      ...(advanced ? { advanced: true as const } : {}), ...(simple ? { simplePath: simple } : {}), ...(only ? { only } : {}), ...(entry.note ? { note: entry.note } : {}),
+      ...(only ? { only } : {}), ...(entry.note ? { note: entry.note } : {}),
     });
   }
   places.push(
-    { id: "advanced-mode", path: `Settings${ARROW}${label("settings.advancedMode.title")} (the switch at the bottom of the list of pages)`, words: ["advanced", "simple", "advanced mode", "simple mode", "more settings"] },
     { id: "sidebar", path: "the sidebar", words: ["sidebar", "order", "pin", "group", "archive"] },
+    { id: "show-helper", path: "the helper's menu in the sidebar", words: [] },
+    { id: "domain", path: "the self-hosted server's configuration", words: [] },
+    { id: "tianshu-backdrop", path: "Duomi's chat background, via app_settings", words: [] },
+    { id: "other-assistant-backdrop", path: "the assistant's chat background, via app_settings", words: [] },
   );
   return places;
 }
@@ -76,15 +76,12 @@ export function settingsPlacesFile(labels: Readonly<Record<string, string>>): st
   return [
     "// Written by scripts/gen-settings-places.ts from Settings' own index and the English catalog; edit those, then run it.",
     "",
-    "/** A real place in Settings, as the person reads it in English. `advanced`: only Advanced mode shows it; `simplePath`:",
-    " * where Simple mode shows it instead. `only`: the one kind of place or app it shows on. `note`: what it is and the state",
-    " * it depends on, said with the path. */",
+    "/** A real place in Settings, as the person reads it in English. `only` limits the place to an app or environment.",
+    " * `note` adds context to the path. */",
     "export interface SettingsPlace {",
     "  id: string;",
     "  path: string;",
     "  words: string[];",
-    "  advanced?: true;",
-    "  simplePath?: string;",
     "  only?: string;",
     "  note?: string;",
     "}",

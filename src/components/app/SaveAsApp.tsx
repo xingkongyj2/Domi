@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Check, Grid2x2Plus, Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { loadLocalApps, openLocalApp, saveLocalApp, savedAppFor, useLocalApps } from "@/lib/local-apps";
+import { loadLocalApps, saveLocalApp, savedAppFor, useLocalApps } from "@/lib/local-apps";
+import { openPublishedApp } from "@/lib/published-app-navigation";
 import { useStoreDispatch } from "@/state/store-select";
 import { ASK_CHIP, ASK_CHIP_IDLE } from "../AskCard";
 
@@ -21,10 +22,6 @@ export function useSaveAsApp(page: { botId: string; threadId: string; messageId:
     return () => clearTimeout(timer);
   }, [room, apps]);
   const saved = savedAppFor(apps, page.threadId, page.messageId);
-  const open = (id: string) => {
-    openLocalApp(id);
-    dispatch({ type: "showPublishedApps" });
-  };
   const save = async () => {
     setBusy(true);
     setFailed(false);
@@ -36,7 +33,7 @@ export function useSaveAsApp(page: { botId: string; threadId: string; messageId:
       setBusy(false);
     }
   };
-  return { show: !room, saved, busy, failed, run: () => (saved ? open(saved.id) : void save()) };
+  return { show: !room, saved, busy, failed, run: () => (saved ? dispatch(openPublishedApp(saved.id)) : void save()) };
 }
 
 export function SaveAsAppButton({ app }: { app: ReturnType<typeof useSaveAsApp> }) {

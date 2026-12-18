@@ -2,14 +2,10 @@ import { EyeOff, UserMinus } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { DEFAULT_BOT_NAME, myDefaultBot, useViewerEmail } from "@/lib/default-bot";
 import { type Action, type Bot } from "@/state/store";
 import { Card, NavRow } from "./bot-panel/rows";
-import { SettingRow, Switch } from "./SettingsPrimitives";
 import { useStoreDispatch } from "@/state/store-select";
-import { useBotApartFromTurns } from "@/state/apart-from-turns";
 
-/** Hiding MausBot is the Settings switch turned off: one place says whether it is in the sidebar. */
 export function showDefaultBot(dispatch: (action: Action) => void, bot: Pick<Bot, "id" | "name">, shown: boolean): void {
   dispatch({ type: "updateBot", botId: bot.id, patch: { sidebarHidden: !shown } });
   if (!shown) dispatch({ type: "notice", notice: { kind: "note", botName: null, text: t("defaultBot.hidden", { name: bot.name }) } });
@@ -50,24 +46,6 @@ export function DemoteDefaultBotItem({ bot, onDone, className = "flex w-full ite
       <UserMinus size={16} className="text-ink-secondary" />
       {t("defaultBot.demote")}
     </button>
-  );
-}
-
-/** Settings → General: whether the viewer's own MausBot has a row in the sidebar. */
-export function DefaultBotSidebarRow() {
-  const viewer = useViewerEmail(), dispatch = useStoreDispatch();
-  const bot = useBotApartFromTurns((bots) => myDefaultBot(bots, viewer));
-  if (!bot) return null;
-  const shown = !bot.sidebarHidden;
-  return (
-    <SettingRow title={t("defaultBot.show.title", { name: bot.name || DEFAULT_BOT_NAME })}>
-      <Switch
-        checked={shown}
-        data-default-bot-shown=""
-        aria-label={t("defaultBot.show.title", { name: bot.name || DEFAULT_BOT_NAME })}
-        onClick={() => showDefaultBot(dispatch, bot, !shown)}
-      />
-    </SettingRow>
   );
 }
 

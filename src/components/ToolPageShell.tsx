@@ -4,17 +4,15 @@ import { ArrowLeft } from "lucide-react";
 import { captionChrome, useDesktopCapabilities, windowFramed } from "@/components/DesktopCapabilities";
 import { cn } from "@/lib/cn";
 
-// The page a Tools entry opens in place of the chat (Automations and its calendar, Published apps): one header with
-// Back, the title and the page's own controls, over the page's body.
-
 export const TOOL_PAGE_TITLE = "mr-1 text-[18px] font-semibold tracking-tight text-ink";
 
 function useMacInset(): boolean {
   return useDesktopCapabilities().capabilities.windowChrome === "mac-inset";
 }
 
-export function ToolPage({ label, children }: { label?: string; children: ReactNode }) {
-  return <main aria-label={label} className="flex h-full min-w-0 flex-1 flex-col bg-app animate-workspace-in">{children}</main>;
+export function ToolPage({ label, embedded = false, children }: { label?: string; embedded?: boolean; children: ReactNode }) {
+  const Page = embedded ? "section" : "main";
+  return <Page aria-label={label} className="flex h-full min-w-0 flex-1 flex-col bg-app animate-workspace-in">{children}</Page>;
 }
 
 /** `besideSidebar` is false while the page has the whole window (the calendar), so the title clears the Mac window

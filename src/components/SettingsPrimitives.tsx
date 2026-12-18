@@ -3,15 +3,13 @@ import { ArrowUpRight, Check, ChevronRight, Copy, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
+import { FLOAT_SURFACE } from "./elevated";
 
-/** True inside the Settings window: every primitive draws the one Settings look (cards with edges, 44/64 px rows). */
 export const SettingsLook = createContext(false);
 
 const InCard = createContext(false);
 
-/** A card: radius 12 on the card fill, with its 0.5 px edge drawn as an inset hairline above the rows (a border this thin
- * is rounded up to a whole pixel on some screens, which made cards read heavier than their 0.5 px dividers). */
-export const SIMPLE_CARD = "settings-card relative rounded-[12px] bg-menu after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_0.5px_var(--settings-edge)] after:content-['']";
+export const SIMPLE_CARD = `settings-card rounded-xl ${FLOAT_SURFACE}`;
 
 export function Switch({
   checked,
@@ -323,13 +321,10 @@ export function SettingsField({ label, children, hint }: { label: ReactNode; chi
     </div>
   );
 }
-/** A field's 0.5 px edge is an inset hairline, like a card's: a 0.5 px border is rounded up to a whole pixel on some
- * screens, which drew fields heavier than the cards and dividers around them. Keyboard focus is the 2 px ring. */
-export const FIELD_EDGE = "border-0 shadow-[inset_0_0_0_0.5px_var(--settings-edge,var(--color-hairline))]";
+export const FIELD_EDGE = "settings-field-surface border-0 shadow-[inset_0_0_0_0.5px_var(--settings-edge,var(--color-hairline))]";
 export const SETTINGS_INPUT = `h-8 w-full rounded-lg ${FIELD_EDGE} bg-app px-2 text-[13px] leading-5 text-ink outline-none placeholder:text-ink-tertiary focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus disabled:opacity-40`;
 export const SETTINGS_INLINE_INPUT = `h-7 w-20 rounded-lg ${FIELD_EDGE} bg-app px-2 text-right text-[13px] leading-5 tabular-nums text-ink outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus disabled:opacity-40`;
 
-/** The one segmented control: a 28 px pill track; the chosen part is a card-coloured pill with an edge. */
 export function Segmented<T extends string>({ value, options, onChange, label, disabled = false }: {
   value: T; options: Array<{ value: T; label: string }>; onChange: (value: T) => void; label: string; disabled?: boolean;
 }) {
@@ -338,7 +333,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, d
       {options.map((option) => (
         <button key={option.value} type="button" role="radio" aria-checked={value === option.value} disabled={disabled} onClick={() => onChange(option.value)}
           className={cn("h-6 cursor-pointer rounded-full disabled:cursor-default px-3 text-[13px] leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-focus",
-            value === option.value ? "bg-menu font-medium text-ink shadow-[inset_0_0_0_0.5px_var(--settings-edge)]" : "text-ink-secondary hover:text-ink")}>
+            value === option.value ? `${FLOAT_SURFACE} font-medium text-ink` : "text-ink-secondary hover:text-ink")}>
           {option.label}
         </button>
       ))}

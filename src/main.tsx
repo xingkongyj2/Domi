@@ -8,14 +8,11 @@ import { applyChatWidth, readChatWidth } from "./lib/chat-width";
 import { applyFont, readFont } from "./lib/fonts";
 import { applySoftwareRendering } from "./lib/software-rendering";
 import { loadTheme, startTheme } from "./lib/theme/runtime";
-import { settleInterfaceMode } from "./lib/new-look";
 import { PageBoundary } from "./components/PageBoundary";
 import { forgetEndedSession } from "./lib/session-ended";
 import { startDesktopLaunchMarks } from "./lib/launch-marks";
 import "./styles.css";
 
-// Before first paint; settleInterfaceMode must run before applySkin writes omb-skin.
-settleInterfaceMode();
 migrateDefaultBrandSkin();
 applySkinChoice(readSkinChoice());
 applyFont(readFont());

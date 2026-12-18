@@ -158,7 +158,7 @@ describe("the sidebar's Inbox row", () => {
     expect(row().dataset.sidebarInbox).toBe("0");
     expect(document.querySelector("[data-inbox-count]")).toBeNull();
     expect(row().hasAttribute("data-inbox-activity")).toBe(true);
-    expect(row().getAttribute("aria-label")).toBe("Inbox, new activity");
-    expect(row().querySelector(".font-semibold")?.textContent).toBe("Inbox");
+    expect(row().getAttribute("aria-label")).toBe("Home, new activity");
+    expect(row().querySelector(".font-semibold")?.textContent).toBe("Home");
   });
 });

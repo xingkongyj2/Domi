@@ -13,6 +13,7 @@ import { openBotContextMenu, useVisibleMessages, type BotRowProps } from "./Side
 import { sidebarBotStatus } from "./SidebarBotActivity";
 import { SidebarPlaceStatus, SidebarSettingsButton, useSimplePlace } from "./SidebarFooter";
 import { SidebarUpdateButton } from "./SidebarUpdateButton";
+import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
 import { SidebarInboxRow } from "./SidebarInboxRow";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
 import { WorkspaceAvatar } from "./SidebarSimpleGroupCard";
@@ -247,6 +248,7 @@ export function SidebarRailTopBar({
             </button>
           )}
           <SidebarInboxRow icons={false} large={false} rail running={inboxRunning} />
+          <SidebarAutomationsRow iconsOnly />
         </div>
       </div>
       {topBar && <SidebarRailSeparator />}

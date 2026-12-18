@@ -5,8 +5,6 @@ import { ImportSettings } from "../../ImportSettings";
 import { SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
 import { ThreadCleanupSettings } from "../../ThreadCleanupSettings";
 import { WorkspaceBackupSettings } from "../../WorkspaceBackupSettings";
-import { AdvancedPagePart } from "../AdvancedSection";
-import { useSettingsShell } from "../settings-shell";
 
 export function ImportExportPage() {
   return (
@@ -23,11 +21,10 @@ export function ImportExportPage() {
 }
 
 export function DataPage() {
-  const { ctx } = useSettingsShell();
   return <>
-    <AdvancedPagePart anchor="storage"><SettingsGroup label={t("settings.data.storage")} block="storage">
+    <SettingsGroup label={t("settings.data.storage")} block="storage">
       <SettingsRows><AttachmentStorageSettings /></SettingsRows>
-    </SettingsGroup></AdvancedPagePart>
-    {ctx.advanced && <ThreadCleanupSettings />}
+    </SettingsGroup>
+    <ThreadCleanupSettings />
   </>;
 }

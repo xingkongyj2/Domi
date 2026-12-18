@@ -451,11 +451,12 @@ export interface InstanceInfo extends InstanceEndpointInfo {
 
 /** A Settings page (`SettingsPageId`) or an older page name that `settings-index.ts` sends to its new page and section. */
 export type AppSettingsSection = SettingsPageId
+  | "overview"
   | "desktopWorkspaces" | "experimental" | "connections" | "decisionModel" | "imageGeneration"
   | "engines" | "companion" | "remote" | "computer" | "logins" | "activity" | "backups"
   | "skills" | "import" | "phone";
-export type SettingsPageId = "overview" | "ai" | "assistants" | "skillMarket" | "bots" | "desktops" | "transfer" | "data"
-  | "app" | "general" | "appearance" | "features";
+export type SettingsPageId = "ai" | "assistants" | "skillMarket" | "bots" | "desktops" | "transfer" | "data"
+  | "app" | "general" | "appearance" | "features" | "publishedApps";
 
 export type BotSettingsSection =
   | "overview"
@@ -489,7 +490,7 @@ export interface AppState {
   modelVariantSessions: Record<string, ModelVariantSession>;
   config: ConfigStatus | null;
   selectedId: string;
-  activeView: "chat" | "routines" | "web-panel" | "published-apps" | "skill-burgers";
+  activeView: "chat" | "routines" | "web-panel" | "skill-burgers";
   webPanelId?: string;
   routines: Routine[]; routineRunLimits?: RoutineRunLimits;
   routineRuns: RoutineRun[];
@@ -510,6 +511,7 @@ export interface AppState {
   notifications: NotificationLogEntry[];
   appSettingsOpen: boolean;
   appSettingsSection: AppSettingsSection;
+  appSettingsAnchor: string | null;
   appSettingsPhonePairing: number;
   shortcutsOpen: boolean;
   welcomeOpen: boolean;
@@ -568,7 +570,7 @@ export type Action =
   | { type: "botsOrdered"; botIds: string[] } | { type: "groupsOrdered"; groupIds: string[] }
   | { type: "sectionDeleted"; section: string; sections: string[] }
   | { type: "showRoutines"; section?: "schedule" | "logs"; view?: "calendar" | "list"; botId?: string; routineId?: string; runStatus?: RoutineRunStatusFilter }
-  | { type: "showPublishedApps" } | { type: "showSkillBurgers" } | { type: "showWebPanel"; id: string }
+  | { type: "showSkillBurgers" } | { type: "showWebPanel"; id: string }
   | { type: "showChat" }
   | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number; runLimits?: RoutineRunLimits }
   | { type: "routinesLoadFailed" } | { type: "routineRunsLoaded"; runs: RoutineRun[]; from?: number; to?: number }
@@ -710,7 +712,7 @@ export type Action =
   | { type: "focusMessage"; threadId: string; messageId: string; matchText?: string }
   | { type: "focusMessageConsumed"; nonce: number }
   | { type: "unreadDividerDone"; threadId: string }
-  | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection; phonePairing?: boolean }
+  | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection; anchor?: string; phonePairing?: boolean }
   | { type: "toggleShortcuts"; open?: boolean }
   | { type: "toggleWelcome"; open?: boolean }
   | { type: "toggleTour"; open?: boolean }
@@ -911,10 +913,10 @@ function reduceApp(state: AppState, action: Action): AppState {
     case "forkMessage": case "openForkPanel": case "forkPanelLoaded": case "forkPanelLoadFailed":
     case "forkPanelMessage": case "forkPanelActive": case "closeForkPanel":
       return reduceForkPanel(state, action);
-    case "showWebPanel": case "showPublishedApps": case "showSkillBurgers":
+    case "showWebPanel": case "showSkillBurgers":
       return {
         ...state,
-        activeView: action.type === "showWebPanel" ? "web-panel" : action.type === "showPublishedApps" ? "published-apps" : "skill-burgers",
+        activeView: action.type === "showWebPanel" ? "web-panel" : "skill-burgers",
         webPanelId: action.type === "showWebPanel" ? action.id : state.webPanelId,
         settingsOpen: false, settingsBotId: null, computerOpen: false, inspectorOpen: false, activityOpen: false, appSettingsOpen: false, mcpServersOpen: false,
       };
@@ -1466,6 +1468,7 @@ function reduceApp(state: AppState, action: Action): AppState {
         ...state,
         appSettingsOpen: open,
         appSettingsSection: action.section ?? (open ? "overview" : state.appSettingsSection),
+        appSettingsAnchor: open ? action.anchor ?? null : null,
         appSettingsPhonePairing: action.phonePairing && open ? state.appSettingsPhonePairing + 1 : 0,
       };
     }
@@ -1789,6 +1792,7 @@ export const initialState: AppState = {
   notifications: [],
   appSettingsOpen: false,
   appSettingsSection: "overview",
+  appSettingsAnchor: null,
   appSettingsPhonePairing: 0,
   shortcutsOpen: false,
   welcomeOpen: false,
@@ -2169,7 +2173,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
 
     const wrapped: React.Dispatch<Action> = (action) => {
-      store.flushFrames(); if (["select", "newTask", "switchTask", "newGroupTask", "switchGroupTask", "showChat", "showRoutines", "showWebPanel", "showPublishedApps", "showSkillBurgers"].includes(action.type)) selectionRevision.current++;
+      store.flushFrames(); if (["select", "newTask", "switchTask", "newGroupTask", "switchGroupTask", "showChat", "showRoutines", "showWebPanel", "showSkillBurgers"].includes(action.type)) selectionRevision.current++;
       // Pin before any await or optimistic state change.
       action = pinBotThreadAction(action, stateRef.current.bots); holdMarkedUnread(action, stateRef.current); const fed = feedThreadAction(action, stateRef.current); if (!fed) return; action = fed;
       if (runNewChat(action)) return;

@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setAdvancedMode } from "@/lib/interface-mode";
 import { closeInbox, openInbox } from "@/state/inbox";
 import type { AppState, Group } from "@/state/store";
 import { markVisibleGroupThreadsRead } from "@/state/read-visible";
 import { openThread, visibleNotificationThread } from "@/state/thread-navigation";
 import { feedPreview, feedThreadAction, openRoomThreadThen, openThreadBeside, catchUpOldMarks, roomFeedShows, staleUnreadThreads, takeFeedComposerWanted } from "./room-feed";
 import { roomThreadAttention } from "./room-threads";
+
+const mode = vi.hoisted(() => ({ advanced: false }));
+vi.mock("@/lib/interface-mode", () => ({
+  readAdvancedMode: () => mode.advanced,
+  useAdvancedMode: () => mode.advanced,
+}));
 
 const on = { features: { roomFeed: true, roomFeedSince: 1 } } as AppState["config"];
 /** A 0.1.181 home reports its old switch, off unless set, and no stamp. */
@@ -21,12 +26,12 @@ const state = (config: AppState["config"], extra: Partial<AppState> = {}) =>
 const narrow = () => vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
 
 beforeEach(() => {
-  setAdvancedMode(true);
+  mode.advanced = true;
 });
 
 afterEach(() => {
   closeInbox();
-  setAdvancedMode(false);
+  mode.advanced = false;
   vi.unstubAllGlobals();
 });
 
@@ -39,7 +44,7 @@ describe("the room feed", () => {
     expect(roomFeedShows(undefined, room())).toBe(false);
     expect(roomFeedShows(on, room({ dm: true }))).toBe(false);
     expect(roomFeedShows(on, room(), false)).toBe(false);
-    setAdvancedMode(false);
+    mode.advanced = false;
     expect(roomFeedShows(on, room())).toBe(false);
   });
 
@@ -125,7 +130,7 @@ describe("what the feed counts as read and on screen", () => {
   });
 
   it("in Simple mode, marks the visible room thread read even when roomFeed is enabled, except while the full-page Inbox covers it", () => {
-    setAdvancedMode(false);
+    mode.advanced = false;
     const posted: string[] = [];
     const post = (_path: string, threadId: string) => { posted.push(threadId); };
     const simpleRoom = room();

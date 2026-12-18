@@ -17,7 +17,6 @@ import { REPLY_STYLE_LABELS } from "../bot-settings/ReplyStyleField";
 import { useSlackManagementUrl } from "../bot-settings/useSlackManagement";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { useThreadApproval } from "../thread-approval";
-import { AdvancedSettingsRow } from "./AdvancedSettingsRow";
 import { BackupAis } from "./BackupAis";
 import { HeavyBotRow } from "./HeavyBotRow";
 import { SoulEditorModal } from "./SoulEditorModal";
@@ -211,7 +210,6 @@ export function SettingsPage({ bot, derived, editingInstructions = false, onEdit
         )}
       </Card>
 
-      <AdvancedSettingsRow />
 
       <BotApiCard bot={bot} panel />
 

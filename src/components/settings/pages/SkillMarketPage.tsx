@@ -131,6 +131,7 @@ function ImportSkillModal({
         <div
           ref={dialogRef}
           role="dialog"
+          data-settings-look="simple"
           aria-modal="true"
           aria-labelledby="import-skill-title"
           tabIndex={-1}
@@ -210,7 +211,7 @@ function ImportSkillModal({
                   value={sourceUrl}
                   onChange={(event) => setSourceUrl(event.target.value)}
                   placeholder={t("skillMarket.import.urlPlaceholder")}
-                  className="h-9 w-full rounded-lg border-[0.5px] border-(--settings-edge) bg-inset px-3 text-[13px] text-ink outline-none placeholder:text-ink-tertiary focus:border-ink/25"
+                  className="h-9 w-full settings-field-surface rounded-lg px-3 text-[13px] text-ink outline-none placeholder:text-ink-tertiary focus-visible:outline-2 focus-visible:outline-focus"
                 />
                 <p className="text-[12px] leading-[17px] text-ink-tertiary">
                   {t("skillMarket.import.urlHint")}
@@ -247,7 +248,7 @@ function ImportSkillModal({
                   value={markdown}
                   onChange={(event) => setMarkdown(event.target.value)}
                   placeholder={t("skillMarket.import.markdownPlaceholder")}
-                  className="w-full resize-y rounded-lg border-[0.5px] border-(--settings-edge) bg-inset p-3 font-mono text-[12px] leading-[18px] text-ink outline-none placeholder:text-ink-tertiary focus:border-ink/25"
+                  className="w-full resize-y settings-field-surface rounded-lg p-3 font-mono text-[12px] leading-[18px] text-ink outline-none placeholder:text-ink-tertiary focus-visible:outline-2 focus-visible:outline-focus"
                 />
               </div>
             )}
@@ -303,6 +304,7 @@ function SkillPreviewModal({
         <div
           ref={dialogRef}
           role="dialog"
+          data-settings-look="simple"
           aria-modal="true"
           aria-labelledby="skill-preview-title"
           tabIndex={-1}
@@ -466,7 +468,7 @@ export function SkillMarketPage() {
         </p>
 
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border-[0.5px] border-(--settings-edge) bg-inset px-3 focus-within:border-ink/25">
+          <div className="flex h-9 min-w-0 flex-1 items-center gap-2 settings-field-surface rounded-lg px-3 focus-within:outline-2 focus-within:outline-focus">
             <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
             <input
               value={query}

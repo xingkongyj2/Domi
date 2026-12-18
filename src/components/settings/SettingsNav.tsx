@@ -1,33 +1,15 @@
 import { useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { ArrowUpRight, ChevronRight, Laptop, Search } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
-import { setAdvancedMode, useAdvancedMode } from "@/lib/interface-mode";
-import { SIMPLE_ONLY } from "@/lib/simple-only";
-import { useStoreSelector } from "@/state/store-select";
-import { Switch, SettingsTag } from "../SettingsPrimitives";
 import type { SettingsPlace } from "./settings-context";
 import { OWNERS, pageById, type SearchHit, type SettingsContext, type SettingsOwner, type SettingsPage, type SettingsPageId } from "./settings-index";
 import { keySection, type KeyEntry } from "../keys/key-catalog";
-import { desktopAppVersion } from "@/lib/app-links";
 import { preloadSettingsPage } from "./pages/SettingsPageBody";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "../GlassScrollFrame";
-import { SIDEBAR_NAV_HOVER, SidebarNavRow } from "../SidebarNavRow";
+import { SIDEBAR_NAV_HOVER, SIDEBAR_NAV_SHAPE, SidebarNavRow } from "../SidebarNavRow";
 import { SidebarNavHeader, SidebarSimpleSearchBar } from "../SidebarSimpleTop";
-
-/** A place's badge as its rail circle draws it; with no colour of its own (This computer) it is a
- * quiet filled tile with an edge, so it never vanishes on the sheet. */
-export function PlaceBadge({ place, size }: { place: Pick<SettingsPlace, "kind" | "name" | "color"> & { named?: boolean }; size: number }) {
-  const glyph = size <= 14 ? 10 : size <= 20 ? 12 : 14;
-  return (
-    <span aria-hidden="true" data-place-badge={place.kind}
-      className="grid shrink-0 place-items-center bg-ink/[0.06] font-semibold leading-none text-ink-secondary shadow-[inset_0_0_0_0.5px_var(--settings-edge)]"
-      style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), fontSize: Math.max(7, Math.round(size * 0.4)) }}>
-      <Laptop size={glyph} />
-    </span>
-  );
-}
 
 export function AppIcon({ size }: { size: number }) {
   return (
@@ -38,28 +20,13 @@ export function AppIcon({ size }: { size: number }) {
   );
 }
 
-/** The place's one status line under its name: bots on This computer, running on a remote server. */
-export function usePlaceSubLine(place: SettingsPlace): string {
-  const count = useStoreSelector((state) => (place.kind === "computer" ? state.bots.length : 0));
-  if (place.kind === "computer") {
-    return count === 0 ? t("settings.place.botsNone") : count === 1 ? t("settings.place.botsOne") : t("settings.place.botsMany", { count });
-  }
-  return t("settings.place.running");
-}
-
-export function useAppSubLine(desktop: boolean): string {
-  if (!desktop) return t("settings.scope.browser");
-  return t("settings.overview.version", { version: desktopAppVersion() });
-}
-
 export function ownerLabel(owner: SettingsOwner, place: SettingsPlace, desktop: boolean): string {
   if (owner === "place") return place.name;
   return desktop ? t("settings.page.app") : t("settings.page.browser");
 }
 
-export function pageLabel(page: SettingsPage, place: SettingsPlace, desktop: boolean): string {
-  if (page.id === "overview") return place.name;
-  if (page.id === "app") return ownerLabel(page.owner, place, desktop);
+export function pageLabel(page: SettingsPage, desktop: boolean): string {
+  if (page.id === "app") return t(desktop ? "settings.page.app" : "settings.page.browser");
   return t(page.labelKey);
 }
 
@@ -101,12 +68,12 @@ export interface NavProps {
   compact?: boolean;
   onSearch?: () => void;
   searchOnly?: boolean;
-  /** the footer's Advanced mode switch */
-  onAdvanced?: (on: boolean) => void;
+  searchOpen?: boolean;
 }
 
 export function SettingsSearchField({ query, onQuery, onClose, onFirst }: { query: string; onQuery: (query: string) => void; onClose: () => void; onFirst: () => void }) {
   return <SidebarSimpleSearchBar
+    className={cn(SIDEBAR_NAV_SHAPE, "gap-2.5 [&>svg]:mx-0.5 [&>svg]:size-4")}
     inputData={{ "data-settings-search": "" }}
     query={query}
     onQuery={onQuery}
@@ -133,57 +100,40 @@ function moveFocus(event: ReactKeyboardEvent<HTMLElement>) {
   items[next]?.focus();
 }
 
-export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, onKey, onQuery, onOpen, onHit, onClose, narrow, compact = false, onSearch, searchOnly = false, onAdvanced = setAdvancedMode }: NavProps) {
+export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, onKey, onQuery, onOpen, onHit, onClose, narrow, compact = false, onSearch, searchOnly = false, searchOpen = false }: NavProps) {
   const navRef = useRef<HTMLElement>(null);
-  const lines: Record<SettingsOwner, { badge: ReactNode; name: string; page: SettingsPageId }> = {
-    place: { badge: <PlaceBadge place={place} size={20} />, name: place.name, page: "overview" },
-    app: { badge: <AppIcon size={20} />, name: ctx.desktop ? t("settings.page.app") : t("settings.page.browser"), page: "app" },
-  };
+  const currentPage = searchOpen ? null : current;
   const searchField = <SettingsSearchField query={query} onQuery={onQuery} onClose={onClose}
     onFirst={() => navRef.current?.querySelector<HTMLElement>("button[data-settings-hit], button[data-settings-key-result], button[data-settings-page]")?.focus()} />;
   return (
-    <nav ref={navRef} aria-label={t("settings.title")} className="flex min-h-0 min-w-0 flex-1 flex-col [--settings-edge:var(--color-hairline)]">
+    <nav ref={navRef} data-settings-nav="" aria-label={t("settings.title")} className="flex min-h-0 min-w-0 flex-1 flex-col [--settings-edge:var(--color-hairline)]">
       <GlassScrollFrame className="flex-1" fade>
         <GlassBar edge="top" className="z-20">
           {compact && onSearch ? (
-            <SidebarNavRow label={t("settings.searchAria")} iconsOnly icon={() => <Search size={16} aria-hidden="true" />} onClick={onSearch} />
+            <SidebarNavRow label={t("settings.searchAria")} iconsOnly icon={() => <Search size={16} aria-hidden="true" />}
+              active={searchOpen} aria-current={undefined} aria-expanded={searchOpen} onClick={onSearch} />
           ) : narrow || searchOnly ? <div className="px-3 py-2">{searchField}</div> : (
             <SidebarNavHeader><div className="flex py-1">{searchField}</div></SidebarNavHeader>
           )}
         </GlassBar>
         <GlassScroller onKeyDown={moveFocus} className={compact ? "px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "ps-3 pe-1 [scrollbar-gutter:stable]"}>
           {query.trim() && !compact ? <SearchResults ctx={ctx} place={place} hits={hits} keyHits={keyHits} onKey={onKey} query={query} onHit={onHit} /> : !searchOnly && OWNERS.map((owner, index) => {
-            const identity = lines[owner];
-            const group = pages.filter((page) => (page.navGroup ?? page.owner) === owner && page.id !== identity.page);
+            const group = pages.filter((page) => (page.navGroup ?? page.owner) === owner);
+            if (!group.length) return null;
             return (
-              <div key={owner} role="group" aria-label={identity.name} data-settings-group={owner} className={cn("flex flex-col gap-0.5", index > 0 && "mt-0.5")}>
-                <PageItem page={identity.page} label={identity.name} icon={() => identity.badge} identity current={current === identity.page}
-                  narrow={narrow} compact={compact} onOpen={() => onOpen(identity.page)} />
-                <div className="mt-0.5 flex flex-col gap-0.5">
-                  {group.map(({ id, labelKey, icon: Icon }) => <PageItem key={id} page={id} label={t(labelKey)}
-                    icon={(active) => Icon && <Icon size={16} aria-hidden="true" className={active ? "text-ink" : "text-ink-secondary"} />}
-                    current={current === id} narrow={narrow} compact={compact} onOpen={() => onOpen(id)} />)}
-                </div>
+              <div key={owner} role="group" aria-label={ownerLabel(owner, place, ctx.desktop)} data-settings-group={owner} className={cn("flex flex-col gap-0.5", index > 0 && "mt-0.5")}>
+                {group.map((page) => {
+                  const { id, icon: Icon } = page;
+                  return <PageItem key={id} page={id} label={pageLabel(page, ctx.desktop)}
+                    icon={(active) => id === "app" ? <AppIcon size={20} /> : Icon && <Icon size={16} aria-hidden="true" className={active ? "text-ink" : "text-ink-secondary"} />}
+                    current={currentPage === id} narrow={narrow} compact={compact} identity={id === "app"} onOpen={() => onOpen(id)} />;
+                })}
               </div>
             );
           })}
         </GlassScroller>
-        {!SIMPLE_ONLY && !searchOnly && (
-          <GlassBar edge="bottom"><AdvancedModeFooter compact={compact} onChange={onAdvanced} /></GlassBar>
-        )}
       </GlassScrollFrame>
     </nav>
-  );
-}
-
-function AdvancedModeFooter({ compact, onChange }: { compact: boolean; onChange: (on: boolean) => void }) {
-  const advanced = useAdvancedMode();
-  return (
-    <div data-settings-block="advanced-mode" title={t("settings.advancedMode.tooltip")}
-      className={cn("flex min-h-12 items-center gap-3", compact ? "justify-center" : "justify-between px-3")}>
-      <span id="settings-advanced-mode" className={compact ? "sr-only" : "text-[13px] leading-5 text-ink"}>{t("settings.advancedMode.title")}</span>
-      <Switch checked={advanced} compact={compact} aria-labelledby="settings-advanced-mode" data-settings-advanced-switch="" onClick={() => onChange(!advanced)} />
-    </div>
   );
 }
 
@@ -226,34 +176,29 @@ function highlight(label: string, query: string): ReactNode {
   return <>{label.slice(0, at)}<span className="font-medium">{label.slice(at, end)}</span>{label.slice(end)}</>;
 }
 
-export function hitLabel(hit: SearchHit, place: SettingsPlace, desktop: boolean): string {
-  if (hit.entry.id === "page:overview") return place.name;
+export function hitLabel(hit: SearchHit, desktop: boolean): string {
   if (hit.entry.id === "page:app") return desktop ? t("settings.page.app") : t("settings.page.browser");
   return t(hit.entry.labelKey, { app: productName(), helper: "" });
 }
 
 function HitRow({ ctx, place, hit, query, onHit }: { ctx: SettingsContext; place: SettingsPlace; hit: SearchHit; query: string; onHit: (hit: SearchHit) => void }) {
   const entry = hit.entry;
-  const label = hitLabel(hit, place, ctx.desktop);
+  const label = hitLabel(hit, ctx.desktop);
   const where = searchWhere(hit, place, ctx);
   const full = searchLocation(hit, place, ctx);
   const Icon = entry.jump ? null : pageById(entry.page).icon;
-  const tag = hit.advanced && !ctx.advanced;
   return (
     <button type="button" data-settings-hit={entry.id} onClick={() => onHit(hit)} title={full ? `${label} · ${full}` : label}
       className={cn("flex w-full cursor-pointer items-start gap-2 rounded-xl px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", SIDEBAR_NAV_HOVER)}>
       <span className="flex h-5 w-6 shrink-0 items-center justify-center text-ink-secondary">{Icon && <Icon size={16} aria-hidden="true" />}</span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span data-settings-hit-title="" className="line-clamp-2 text-[13px] leading-5 text-ink [overflow-wrap:anywhere]">{highlight(label, query)}</span>
-        {(where || tag) && (
+        {where && (
           <span data-settings-hit-location="" className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-ink-secondary">
-            {where && (
-              <span className="flex min-w-0 flex-[0_1_auto] overflow-hidden whitespace-nowrap">
-                <span className="min-w-[1.5em] shrink-[100] overflow-hidden text-ellipsis">{where.owner}</span>
-                {where.page && <span className="min-w-0 shrink overflow-hidden text-ellipsis">{` › ${where.page}`}</span>}
-              </span>
-            )}
-            {tag && <span className="flex flex-none"><SettingsTag>{t("settings.simple.advanced")}</SettingsTag></span>}
+            <span className="flex min-w-0 flex-[0_1_auto] overflow-hidden whitespace-nowrap">
+              <span className="min-w-[1.5em] shrink-[100] overflow-hidden text-ellipsis">{where.owner}</span>
+              {where.page && <span className="min-w-0 shrink overflow-hidden text-ellipsis">{` › ${where.page}`}</span>}
+            </span>
           </span>
         )}
       </span>
@@ -263,12 +208,12 @@ function HitRow({ ctx, place, hit, query, onHit }: { ctx: SettingsContext; place
 }
 
 const PAGE_OWNER: Record<SettingsPageId, SettingsOwner> = {
-  overview: "place", ai: "place", assistants: "place", skillMarket: "place", bots: "place", desktops: "place", transfer: "place",
+  ai: "place", assistants: "place", skillMarket: "place", publishedApps: "place", bots: "place", desktops: "place", transfer: "place",
   data: "place", app: "app", general: "app", appearance: "app", features: "place",
 };
 
 const PAGE_KEY: Partial<Record<SettingsPageId, Parameters<typeof t>[0]>> = {
-  ai: "settings.group.ai", assistants: "settings.page.assistants", skillMarket: "settings.page.skillMarket", bots: "settings.page.bots", desktops: "settings.page.desktops",
+  ai: "settings.group.ai", assistants: "settings.page.assistants", skillMarket: "settings.page.skillMarket", publishedApps: "publishedApps.title", bots: "settings.page.bots", desktops: "settings.page.desktops",
   transfer: "settings.page.importExport", data: "settings.page.data",
   general: "settings.section.general", appearance: "settings.section.appearance", features: "settings.page.features",
 };
@@ -277,7 +222,7 @@ const PAGE_KEY: Partial<Record<SettingsPageId, Parameters<typeof t>[0]>> = {
 export function searchWhere(hit: SearchHit, place: SettingsPlace, ctx: SettingsContext): { owner: string; page?: string } | null {
   const entry = hit.entry;
   if (entry.jump) return { owner: searchLocation(hit, place, ctx) };
-  if (entry.id.startsWith("page:") && (entry.page === "overview" || entry.page === "app")) return null;
+  if (entry.id.startsWith("page:") && entry.page === "app") return null;
   const owner = PAGE_OWNER[entry.page];
   const ownerName = hit.elsewhere ? t("rail.thisComputer") : owner === "place" ? place.name : ownerLabel(owner, place, ctx.desktop);
   const pageKey = PAGE_KEY[entry.page];
@@ -295,8 +240,8 @@ export function searchLocation(hit: SearchHit, place: SettingsPlace, ctx: Settin
   const pageKey = PAGE_KEY[entry.page];
   const parts: string[] = [ownerName];
   if (pageKey && !entry.id.startsWith("page:")) parts.push(t(pageKey));
-  const label = hitLabel(hit, place, ctx.desktop);
+  const label = hitLabel(hit, ctx.desktop);
   if (entry.sectionKey && t(entry.sectionKey) !== label) parts.push(t(entry.sectionKey));
-  if (entry.id.startsWith("page:") && (entry.page === "overview" || entry.page === "app")) return "";
+  if (entry.id.startsWith("page:") && entry.page === "app") return "";
   return parts.join(" › ");
 }

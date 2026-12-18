@@ -2,9 +2,12 @@ import { useCallback, useEffect, useRef, useSyncExternalStore, type Dispatch } f
 
 import type { RoutineRunStatusFilter } from "@/lib/routines";
 import { closeInbox, openInbox } from "@/state/inbox";
-import type { Action, AppState } from "@/state/store";
+import type { Action, AppState, SettingsPageId } from "@/state/store";
+
+type SettingsLocation = { page: SettingsPageId; anchor?: string };
 
 export type NavEntry =
+  | ({ kind: "settings" } & SettingsLocation)
   | { kind: "inbox"; reading: string | null }
   | {
       kind: "routines";
@@ -14,7 +17,6 @@ export type NavEntry =
       routineId?: string;
       runStatus?: RoutineRunStatusFilter;
     }
-  | { kind: "published-apps" }
   | { kind: "skill-burgers" }
   | { kind: "web-panel"; webPanelId: string }
   | { kind: "group"; groupId: string; threadId?: string }
@@ -42,12 +44,21 @@ export function snapshotFromApp({
   state,
   inboxFullPage,
   inboxReading,
+  settings,
 }: {
   state: HistorySourceState;
   inboxFullPage: boolean;
   inboxReading: string | null;
+  settings?: SettingsLocation;
 }): NavSnapshot | null {
   if (!state.hydrated) return null;
+
+  if (settings) {
+    return {
+      key: `settings:${settings.page}:${settings.anchor ?? ""}`,
+      entry: { kind: "settings", ...settings },
+    };
+  }
 
   if (inboxFullPage) {
     return {
@@ -71,10 +82,6 @@ export function snapshotFromApp({
     };
   }
 
-
-  if (state.activeView === "published-apps") {
-    return { key: "published-apps", entry: { kind: "published-apps" } };
-  }
 
   if (state.activeView === "skill-burgers") {
     return { key: "skill-burgers", entry: { kind: "skill-burgers" } };
@@ -187,6 +194,11 @@ export function applyNavEntry(
     closeInboxPage?: () => void;
   },
 ): void {
+  if (target.kind === "settings") {
+    dispatch({ type: "toggleAppSettings", open: true, section: target.page, anchor: target.anchor });
+    return;
+  }
+
   if (target.kind === "inbox") {
     dispatch({ type: "showChat" });
     openInboxPage(target.reading ? { reading: target.reading } : {});
@@ -207,11 +219,6 @@ export function applyNavEntry(
     return;
   }
 
-
-  if (target.kind === "published-apps") {
-    dispatch({ type: "showPublishedApps" });
-    return;
-  }
 
   if (target.kind === "skill-burgers") {
     dispatch({ type: "showSkillBurgers" });
@@ -320,19 +327,21 @@ export function useNavigationHistoryTracker({
   state,
   inboxFullPage,
   inboxReading,
+  settings,
   dispatch,
 }: {
   state: HistorySourceState;
   inboxFullPage: boolean;
   inboxReading: string | null;
+  settings?: SettingsLocation;
   dispatch: Dispatch<Action>;
 }): void {
   const historyRef = useRef<HistoryState>(EMPTY_HISTORY);
   const pendingReplayRef = useRef<{ targetKey: string; fromKey: string; expiresAt: number } | null>(null);
-  const latestRef = useRef({ state, inboxFullPage, dispatch });
-  latestRef.current = { state, inboxFullPage, dispatch };
+  const latestRef = useRef({ state, inboxFullPage, inboxReading, settings, dispatch });
+  latestRef.current = { state, inboxFullPage, inboxReading, settings, dispatch };
 
-  const snapshot = snapshotFromApp({ state, inboxFullPage, inboxReading });
+  const snapshot = snapshotFromApp({ state, inboxFullPage, inboxReading, settings });
   const snapshotKey = snapshot?.key ?? null;
 
   const syncControls = useCallback(() => {
@@ -366,7 +375,8 @@ export function useNavigationHistoryTracker({
 
   useEffect(() => {
     stepHandler = (delta: -1 | 1) => {
-      const { state: currentState, inboxFullPage: currentInboxOpen, dispatch: currentDispatch } = latestRef.current;
+      const current = latestRef.current;
+      const { state: currentState, dispatch: currentDispatch } = current;
       const stepped = stepHistory(historyRef.current, delta, (entry) => isNavEntryValid(entry, currentState));
       if (!stepped) return;
       const fromKey = historyRef.current.entries[historyRef.current.index]?.key ?? "";
@@ -377,9 +387,16 @@ export function useNavigationHistoryTracker({
         expiresAt: Date.now() + 2_000,
       };
       syncControls();
+      if (current.settings && stepped.target.entry.kind !== "settings") {
+        currentDispatch({ type: "toggleAppSettings", open: false });
+        const workspace = snapshotFromApp({
+          state: currentState, inboxFullPage: current.inboxFullPage, inboxReading: current.inboxReading,
+        });
+        if (workspace?.key === stepped.target.key) return;
+      }
       applyNavEntry(stepped.target.entry, {
         state: currentState,
-        inboxOpen: currentInboxOpen,
+        inboxOpen: current.inboxFullPage,
         dispatch: currentDispatch,
       });
     };

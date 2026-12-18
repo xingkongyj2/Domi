@@ -165,6 +165,10 @@
   --color-menu-hover: #f5f5f50f;
   --color-menu-active: #f5f5f514;
   --color-card: #1f1f1f;
+  --home-sky-sun: #a18c51;
+  --home-sky-cloud: #607e99;
+  --home-sky-rain: #428fa4;
+  --home-sky-night: #76669f;
   --color-inset: #1b1b1b;
   /* a control ON a card. The dark skins take their `raised` value, so this
      is a no-op for them; the light skins need a tone of their own, because
@@ -263,6 +267,7 @@
   /* second speed line of the mascot — contrasts against the app ground */
   --color-maus-line: #f5f5f5;
   --shadow-float: 0 0 #0000;
+  --shadow-workspace-panel: 0 1px 3px rgb(0 0 0 / 0.35), 0 0 0 0.5px rgb(255 255 255 / 0.06);
   /* The composer floats over the scrolling transcript: a soft lift with a 1px line of ink at 4%. One value for every
      skin; on a dark ground it reads as nothing, so the dark skins keep their 0.5px ring alone. */
   --shadow-composer: 0 2px 8px -1px rgb(0 0 0 / 0.05), 0 1px 2px rgb(0 0 0 / 0.03), 0 0 0 1px rgb(28 28 28 / 0.04);
@@ -282,10 +287,15 @@
 [data-skin="sheetmate"] {
   --code-color-scheme: light;
   --color-app: #fdfdfc;
+  --shadow-workspace-panel: 0 1px 3px rgb(60 50 40 / 0.035), 0 6px 20px -4px rgb(60 50 40 / 0.055);
   --color-panel: #f5f4f2;
   --color-raised: #ffffff;
   --color-raised-hover: #f0efec;
   --color-card: #f5f4f2;
+  --home-sky-sun: #c69944;
+  --home-sky-cloud: #8c9fae;
+  --home-sky-rain: #579ebc;
+  --home-sky-night: #8070b2;
   --color-inset: #faf9f7;
   --color-control: #eae9e5;
   --color-hairline: #d2cfc8;
@@ -364,12 +374,17 @@
 [data-skin="midnight"] {
   --code-color-scheme: dark;
   --color-app: #121212;
+  --shadow-workspace-panel: 0 1px 3px rgb(0 0 0 / 0.35), 0 0 0 0.5px rgb(255 255 255 / 0.06);
   --color-panel: #0e0e0e;
   --color-raised: #202020;
   --color-raised-hover: #2c2c2c;
   --color-composer: #1f1f1f;
   --color-composer-ring: #2a2a2a;
   --color-card: #1f1f1f;
+  --home-sky-sun: #a18c51;
+  --home-sky-cloud: #607e99;
+  --home-sky-rain: #428fa4;
+  --home-sky-night: #76669f;
   --color-menu: #1f1f1f;    /* = card: unchanged */
   --color-menu-hover: #f5f5f50f;
   --color-menu-active: #f5f5f514;
@@ -1360,8 +1375,6 @@ body {
   }
 }
 
-/* Settings: cards and fields edge in one faint ink line. In Midnight and Daylight the sheet is opaque, in the page
-   colour, with no shadow; every other skin keeps its glass. */
 [data-settings-look] {
   --settings-edge: color-mix(in srgb, var(--color-ink) 10%, transparent);
   --switch-on: var(--color-accent);
@@ -1567,19 +1580,13 @@ body {
   background-color: transparent;
   border-color: var(--settings-edge);
 }
-:root[data-skin="sheetmate"] [data-settings-look] .settings-card {
-  border-radius: 16px;
-  background-color: #ffffff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.03), 0 4px 16px -2px rgb(60 50 40 / 0.055);
-}
-:root[data-skin="sheetmate"] [data-settings-look] .settings-card::after {
+[data-settings-nav]:has([data-sidebar-search-bar]:focus-within) [data-settings-page][aria-current="page"] {
+  background-color: transparent;
   box-shadow: none;
+  color: color-mix(in srgb, var(--color-ink) 85%, transparent);
 }
-:root[data-skin="sheetmate"] [data-settings-look] [data-settings-page][aria-current="page"] {
-  background-color: #ffffff;
-  box-shadow:
-    0 1px 3px rgb(60 50 40 / 0.05),
-    0 2px 8px -2px rgb(60 50 40 / 0.045);
+[data-settings-nav]:has([data-sidebar-search-bar]:focus-within) [data-settings-page][aria-current="page"] svg.text-ink {
+  color: var(--color-ink-secondary);
 }
 :root[data-skin="sheetmate"] [data-settings-look] [data-settings-page]:not([aria-current="page"]):hover {
   background-color: rgb(0 0 0 / 0.04);
@@ -1608,16 +1615,14 @@ body {
   border-color: rgb(18 18 20 / 0.1);
   background-color: rgb(255 255 255 / 0.65);
 }
-:root[data-skin="sheetmate"] [data-settings-look] [data-settings-block="advanced-mode"] {
-  box-shadow: inset 0 0.5px 0 rgb(18 18 20 / 0.07);
-}
-:root[data-skin="sheetmate"] [data-settings-look] [data-settings-select] > select {
-  border-color: rgb(18 18 20 / 0.1);
-  background-color: #faf9f7;
+[data-settings-look] .settings-field-surface,
+[data-settings-look] [data-settings-select] > select {
+  border-color: transparent;
+  background-color: var(--color-app);
+  box-shadow: var(--shadow-float);
 }
 :root[data-skin="sheetmate"] [data-settings-look] [data-settings-select] > select:enabled:hover {
-  border-color: rgb(18 18 20 / 0.16);
-  background-color: #f5f4f2;
+  background-color: var(--color-raised-hover);
 }
 [data-settings-look] [data-jdxb-editor] .ui-button {
   height: 32px;
@@ -2468,7 +2473,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
     background-color: transparent;
     box-shadow: none;
   }
-  [data-sidebar] [data-sidebar-manager]:not([aria-current="page"]),
   [data-sidebar] [data-sidebar-tools-collapsed] > button {
     background-color: rgb(255 255 255 / 0.58);
     --tw-ring-color: transparent;
@@ -2476,7 +2480,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
       0 1px 2px rgb(60 50 40 / 0.03),
       0 0 0 0.5px rgb(11 11 12 / 0.055);
   }
-  [data-sidebar] [data-sidebar-manager]:not([aria-current="page"]):hover,
   [data-sidebar] [data-sidebar-tools-collapsed] > button:hover {
     background-color: rgb(255 255 255 / 0.88);
     box-shadow:
@@ -2499,7 +2502,7 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   [data-sidebar] [data-sidebar-tile]:not([aria-current="page"]):hover {
     --tile: rgb(0 0 0 / 0.035);
   }
-  [data-sidebar] :is([data-sidebar-bot-row], [data-sidebar-group-row]):not([aria-current="page"], [data-sidebar-manager]):hover {
+  [data-sidebar] :is([data-sidebar-bot-row], [data-sidebar-group-row]):not([aria-current="page"]):hover {
     background-color: rgb(0 0 0 / 0.035);
   }
   [data-sidebar] [data-sidebar-search-pill] > div {
@@ -3249,19 +3252,17 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
       border-right-width: 0;
       border-right-color: transparent;
     }
-    [data-look="app"] main {
+    [data-look="app"] main:not([data-home-workspace]) {
       margin-block: 8px;
       margin-inline-end: 8px;
       height: calc(100% - 16px);
       border-radius: 16px;
       border: 0;
-      background-color: #fdfdfc;
-      box-shadow:
-        0 1px 3px rgb(60 50 40 / 0.035),
-        0 6px 20px -4px rgb(60 50 40 / 0.055);
+      background-color: var(--color-app);
+      box-shadow: var(--shadow-workspace-panel);
       overflow: hidden;
     }
-    [data-look="app"]:not(:has(aside[data-sidebar])) main {
+    [data-look="app"]:not(:has(aside[data-sidebar])) main:not([data-home-workspace]) {
       margin-inline-start: 8px;
     }
     [data-look="app"] aside:not([data-sidebar], [data-notice], [data-cloud-setup], [data-cloud-setup-ready], [data-testid="peer-exchange"], .top-1\/2, main aside) {
@@ -3270,10 +3271,8 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
       height: calc(100% - 16px);
       border-radius: 16px;
       border: 0;
-      background-color: #fdfdfc;
-      box-shadow:
-        0 1px 3px rgb(60 50 40 / 0.035),
-        0 6px 20px -4px rgb(60 50 40 / 0.055);
+      background-color: var(--color-app);
+      box-shadow: var(--shadow-workspace-panel);
       overflow: hidden;
     }
     [data-look="app"] aside:not([data-sidebar], main aside).md\:shadow-2xl {
@@ -3284,7 +3283,7 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
       height: calc(100% - 16px);
       box-shadow: 0 4px 12px rgb(0 0 0 / 0.06), 0 18px 40px -8px rgb(0 0 0 / 0.14);
     }
-    [data-look="app"][data-app-shell="unified"] main,
+    [data-look="app"][data-app-shell="unified"] main:not([data-home-workspace]),
     [data-look="app"][data-app-shell="unified"] aside:not([data-sidebar], [data-notice], [data-cloud-setup], [data-cloud-setup-ready], [data-testid="peer-exchange"], .top-1\/2, main aside) {
       margin-top: 0;
       margin-bottom: 8px;
@@ -3676,7 +3675,7 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
       0 1px 3px rgb(0 0 0 / 0.35),
       0 0 0 0.5px rgb(255 255 255 / 0.06);
   }
-  :root[data-skin="midnight"] [data-look="app"][data-app-shell="unified"] main,
+  :root[data-skin="midnight"] [data-look="app"][data-app-shell="unified"] main:not([data-home-workspace]),
   :root[data-skin="midnight"] [data-look="app"][data-app-shell="unified"] aside:not([data-sidebar], [data-notice], [data-cloud-setup], [data-cloud-setup-ready], [data-testid="peer-exchange"], .top-1\/2, main aside) {
     margin-top: 0;
     margin-bottom: 8px;
@@ -3685,7 +3684,7 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
     border-radius: 16px;
     overflow: hidden;
   }
-  :root[data-skin="midnight"] [data-look="app"]:not(:has(aside[data-sidebar])) main {
+  :root[data-skin="midnight"] [data-look="app"]:not(:has(aside[data-sidebar])) main:not([data-home-workspace]) {
     margin: 8px;
     height: calc(100% - 16px);
     border-radius: 16px;

@@ -1,11 +1,12 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
-import { ArrowUpRight, Check, CheckCircle2, Layers, Pin, PinOff, Search, Users } from "lucide-react";
+import { ArrowUpRight, Check, CheckCircle2, ChevronDown, Layers, Pin, PinOff, Search, Users } from "lucide-react";
 import type { InboxRow } from "../../../shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { localizedTaskTitle } from "@/lib/task-title";
 import type { LocaleKey } from "@/locales";
 import type { QuickAction } from "./inbox-view";
+import { HomeOverview } from "./HomeOverview";
 import { InboxReading } from "./InboxReading";
 import { InboxRowItem } from "./InboxRow";
 import { setAttentionPinned, useAttentionPinned } from "./attention-pinned";
@@ -20,8 +21,9 @@ import {
 } from "./inbox-workbench";
 import { Select } from "../Select";
 import { BotAvatar } from "../Avatar";
+import { WORKSPACE_CARD } from "./home-card";
 import { WorkspaceAvatar } from "../WorkspaceAvatar";
-import { InboxStatusEmblem, TuanziEmptyScene, type InboxEmblemKind } from "../tuanzi";
+import { InboxStatusEmblem, type InboxEmblemKind } from "../tuanzi";
 import { formatUpdatedAt, threadRecency, threadUpdatedLabel } from "../SidebarThreadRow";
 import {
   attentionOwnerName,
@@ -186,21 +188,18 @@ type SummaryTone = "warning" | "success" | "accent";
 
 const SUMMARY_TONE_STYLES: Record<
   SummaryTone,
-  { glowVar: string; activeRing: string; emblem: InboxEmblemKind }
+  { glowVar: string; emblem: InboxEmblemKind }
 > = {
   warning: {
     glowVar: "var(--identity-orange)",
-    activeRing: "ring-warning/45",
     emblem: "waiting",
   },
   success: {
     glowVar: "var(--identity-green)",
-    activeRing: "ring-success/45",
     emblem: "working",
   },
   accent: {
     glowVar: "var(--identity-blue)",
-    activeRing: "ring-accent/45",
     emblem: "finished",
   },
 };
@@ -236,8 +235,8 @@ function SummaryCard({
         backgroundImage: `radial-gradient(85% 135% at 0% 0%, color-mix(in srgb, ${toneStyle.glowVar} ${peak}, transparent) 0%, color-mix(in srgb, ${toneStyle.glowVar} ${mid}, transparent) 42%, transparent 78%)`,
       }}
       className={cn(
-        "group relative flex cursor-pointer items-center gap-3 rounded-2xl bg-menu px-4 py-3.5 text-left shadow-(--shadow-float) ring-1 transition-all duration-150 hover:-translate-y-px hover:shadow-(--shadow-composer) motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-focus sm:px-4.5",
-        active ? toneStyle.activeRing : "ring-ink/[0.04] hover:ring-ink/[0.09]",
+        WORKSPACE_CARD,
+        "group relative flex cursor-pointer items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-focus sm:px-4.5",
       )}
     >
       <InboxStatusEmblem kind={toneStyle.emblem} count={count} active={active} size={46} />
@@ -332,6 +331,7 @@ export function InboxWorkbench({
   const activeFinishedCount = activeEntries.filter((entry) => threadStatus(entry.task) === "finished").length;
 
   const totalWaiting = inboxRows.length + activeWaitingCount;
+  const pending = waitingHeaderCount + activeWaitingCount;
   const totalWorking = activeWorkingCount;
   const totalFinished = activeFinishedCount + finishedEntries.length + doneRows.length;
   const totalUnread =
@@ -393,9 +393,10 @@ export function InboxWorkbench({
     <main
       aria-label={t("inbox.panel.title")}
       data-inbox-panel="page"
+      data-home-workspace={reading && view ? undefined : ""}
       data-look="inbox"
       onKeyDown={onKeyDown}
-      className="flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-app"
+      className={cn("flex h-full min-w-0 flex-1 flex-col overflow-hidden", reading && view ? "bg-app" : "bg-transparent")}
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {reading && view ? (
@@ -403,15 +404,16 @@ export function InboxWorkbench({
             <InboxReading view={view} row={reading} now={now} position={readPosition} onStep={onStep} closeOnOpen />
           </div>
         ) : (
-          <div className="min-h-0 flex-1 overflow-y-scroll">
-            <div className="mx-auto flex min-h-full w-full max-w-[1040px] flex-col px-6 pb-12 pt-6 sm:px-10">
-              {!hasAnyContent && !query.trim() ? (
-                <div data-inbox-empty className="my-auto flex flex-col items-center py-12 text-center">
-                  <TuanziEmptyScene kind="outputs" />
-                  <p className="mt-4 text-[16px] font-semibold text-ink">{t("inbox.empty")}</p>
-                  <p className="mt-1.5 max-w-[22rem] text-[13px] leading-5 text-ink-tertiary">{t("inbox.emptyHint")}</p>
-                </div>
-              ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="@container mx-auto flex min-h-full w-full max-w-[1080px] flex-col gap-6 px-4 pb-12 pt-6 md:px-6 xl:px-8">
+              <HomeOverview now={now} entries={[...pinnedRows, ...activeEntries, ...finishedEntries]} rows={inboxRows} onJump={onJumpThread} onOpen={onOpenRow} />
+              {(hasAnyContent || query.trim()) && (
+                <details className="group/activity" open={pending > 0}>
+                  <summary className="flex min-h-10 cursor-pointer list-none items-center gap-3 border-t border-hairline py-4 text-[17px] font-semibold tracking-[-0.01em] text-ink focus-visible:outline-focus">
+                    {t("home.activity")}
+                    {pending > 0 && <span className="text-[13px] font-medium text-ink-secondary">{t("home.pending", { count: pending })}</span>}
+                    <ChevronDown size={16} aria-hidden="true" className="ms-auto text-ink-secondary group-open/activity:rotate-180" />
+                  </summary>
                 <div className="flex flex-col gap-5">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <SummaryCard
@@ -548,7 +550,7 @@ export function InboxWorkbench({
                   <div className={cn("grid grid-cols-1 gap-6", hasSideRail && "lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start")}>
                     <div className="flex min-w-0 flex-col gap-5">
                       {visibleInboxRows.length > 0 && (
-                        <section data-inbox-list className="overflow-hidden rounded-2xl bg-menu shadow-(--shadow-float)">
+                        <section data-inbox-list className={WORKSPACE_CARD}>
                           <header className="flex items-center justify-between gap-2 border-b border-ink/[0.05] px-4 py-3">
                             <h2 className="text-[13px] font-semibold text-ink">{t("inbox.workbench.waiting")}</h2>
                             <span className="text-[12px] tabular-nums text-ink-tertiary">{visibleInboxRows.length}</span>
@@ -569,7 +571,7 @@ export function InboxWorkbench({
                       )}
 
                       {(visibleActiveThreads.length > 0 || pinnedActive) && (scope === "all" || scope === "waiting" || scope === "working") && (
-                        <section data-inbox-active className="overflow-hidden rounded-2xl bg-menu shadow-(--shadow-float)">
+                        <section data-inbox-active className={WORKSPACE_CARD}>
                           <header className="flex items-center justify-between gap-2 border-b border-ink/[0.05] px-4 py-3">
                             <div className="flex items-center gap-2">
                               <h2 className="text-[13px] font-semibold text-ink">{t("attention.title")}</h2>
@@ -604,7 +606,7 @@ export function InboxWorkbench({
                       )}
 
                       {(visibleFinishedThreads.length > 0 || visibleDoneRows.length > 0) && (
-                        <section data-inbox-finished className="overflow-hidden rounded-2xl bg-menu shadow-(--shadow-float)">
+                        <section data-inbox-finished className={WORKSPACE_CARD}>
                           <header className="flex items-center justify-between gap-2 border-b border-ink/[0.05] px-4 py-3">
                             <h2 className="text-[13px] font-semibold text-ink">{t("inbox.settled.title")}</h2>
                             <span className="text-[12px] tabular-nums text-ink-tertiary">
@@ -665,7 +667,7 @@ export function InboxWorkbench({
                       )}
 
                       {!anyVisibleStream && (
-                        <div data-inbox-filter-empty className="flex flex-col items-center gap-2 rounded-2xl bg-menu px-6 py-10 text-center shadow-(--shadow-float)">
+                        <div data-inbox-filter-empty className={cn(WORKSPACE_CARD, "flex flex-col items-center gap-2 px-6 py-10 text-center")}>
                           <CheckCircle2 size={22} aria-hidden="true" className="text-ink-tertiary" />
                           <p className="text-[13.5px] font-medium text-ink">
                             {query.trim() ? t("inbox.noMatch") : t("inbox.filter.noMatch")}
@@ -686,7 +688,7 @@ export function InboxWorkbench({
                     {hasSideRail && (
                       <div role="complementary" aria-label={t("inbox.workbench.bySource")} className="flex flex-col gap-4 lg:sticky lg:top-6">
                         {visiblePinnedThreads.length > 0 && (
-                          <section data-inbox-pinned aria-label={t("sidebar.pinnedThreads.title")} className="overflow-hidden rounded-2xl bg-menu p-2 shadow-(--shadow-float)">
+                          <section data-inbox-pinned aria-label={t("sidebar.pinnedThreads.title")} className={cn(WORKSPACE_CARD, "p-2")}>
                             <div className="flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold text-ink-secondary">
                               <Pin size={12} aria-hidden="true" />
                               <span>{t("sidebar.pinnedThreads.title")}</span>
@@ -729,7 +731,7 @@ export function InboxWorkbench({
                         )}
 
                         {ownerBuckets.length > 0 && (
-                          <section data-inbox-source-rail aria-label={t("inbox.workbench.bySource")} className="hidden overflow-hidden rounded-2xl bg-menu p-2 shadow-(--shadow-float) lg:block">
+                          <section data-inbox-source-rail aria-label={t("inbox.workbench.bySource")} className={cn(WORKSPACE_CARD, "hidden p-2 lg:block")}>
                             <div className="px-2.5 py-2 text-[12px] font-semibold text-ink-secondary">
                               {t("inbox.workbench.bySource")}
                             </div>
@@ -798,6 +800,7 @@ export function InboxWorkbench({
                     )}
                   </div>
                 </div>
+                </details>
               )}
             </div>
           </div>

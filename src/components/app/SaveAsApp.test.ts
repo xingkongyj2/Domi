@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BotEditorStore, type Message, type useStore } from "@/state/store";
-import { resetLocalApps, useOpenLocalApp } from "@/lib/local-apps";
+import { resetLocalApps } from "@/lib/local-apps";
 import type { AppPayload } from "../../../shared/app";
 import { botHtmlDocument } from "../../../shared/app-frame/document";
 import type { LocalApp } from "../../../shared/local-apps";
@@ -28,14 +28,10 @@ let saveAnswer: () => Response;
 let host: HTMLDivElement;
 let root: Root;
 
-function Opened() {
-  return createElement("output", { "data-open": useOpenLocalApp() ?? "" });
-}
 const render = async (message: Message, room = false) => {
   await act(async () => {
     root.render(createElement(BotEditorStore, { value: store, children: [
       createElement(AppMessage, { key: "row", botId: "pepper", botName: "Pepper", threadId: "t1", message, pool: createAppPool({ limit: 3 }), room }),
-      createElement(Opened, { key: "open" }),
     ] }));
   });
   await settle();
@@ -79,8 +75,7 @@ describe("Save as app", () => {
     expect(saveButton()?.textContent).toBe("Saved · Open");
     expect(document.querySelector("[role=dialog], [role=alertdialog]")).toBeNull();
     await act(async () => saveButton()!.click());
-    expect(dispatch).toHaveBeenCalledWith({ type: "showPublishedApps" });
-    expect(host.querySelector("[data-open]")?.getAttribute("data-open")).toBe(SAVED.id);
+    expect(dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "publishedApps", anchor: `local-app:${SAVED.id}` });
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
   });
 

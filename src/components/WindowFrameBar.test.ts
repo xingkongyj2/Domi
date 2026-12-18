@@ -22,7 +22,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 }));
 
 import { setLocale } from "@/lib/i18n";
-import { setAdvancedMode } from "@/lib/interface-mode";
 import { tilesClearCorner } from "./SidebarTiles";
 import { NotificationRail } from "./NotificationsPanel";
 import { WindowFrameBar } from "./WindowFrameBar";
@@ -32,7 +31,6 @@ let host: HTMLDivElement, root: Root | null = null;
 let place: Place | null;
 beforeEach(() => {
   setLocale("en");
-  setAdvancedMode(true);
   host = document.createElement("div");
   document.body.append(host);
   fixture.windowChrome = "mac-inset";

@@ -45,13 +45,14 @@ function VersionMenu({ app }: { app: LocalApp }) {
 type Loaded = { key: string; doc: AppDocument } | { key: string; failed: true };
 
 /** One saved app filling the content area: the same frame, policy and bridge as the page in its chat, under a slim header. */
-export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow }: {
+export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow, embedded }: {
   id: string;
   botOf?: (botId: string) => Bot | undefined;
   /** Absent in the app's own window, which has nothing to go back to. */
   onBack?: () => void;
   onGoToChat?: (app: LocalApp) => (() => void) | undefined;
   onOpenWindow?: () => void;
+  embedded?: boolean;
 }) {
   const { apps, status } = useLocalApps();
   const app = apps?.find((one) => one.id === id);
@@ -153,7 +154,7 @@ export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow }: {
   );
 
   return (
-    <ToolPage label={title || t("localApps.view.back")}>
+    <ToolPage label={title || t("localApps.view.back")} embedded={embedded}>
       {onBack ? (
         <ToolPageHeader backLabel={t("localApps.view.back")} onBack={onBack} backRef={back}>{header}</ToolPageHeader>
       ) : (

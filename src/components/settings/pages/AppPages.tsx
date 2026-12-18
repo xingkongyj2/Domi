@@ -19,7 +19,6 @@ import { ThemeRow } from "../../ThemeRow";
 import { useSettingsShell } from "../settings-shell";
 import { InertRow } from "../inert";
 import { WindowFrameRow } from "../../WindowFrameRow";
-import { AdvancedPagePart, AdvancedSection } from "../AdvancedSection";
 
 export function AppPage() {
   const { ctx } = useSettingsShell();
@@ -27,19 +26,11 @@ export function AppPage() {
   const [about, setAbout] = useState(false);
   const [helpCenter, setHelpCenter] = useState(false);
   return <>
-    {!ctx.advanced && (
-      <SettingsGroup label={t("settings.app.languageNotifications")} block="typing">
-        <SettingsRows selectWidth={208}>
-          <LanguageRow simple />
-          <NotificationRows />
-        </SettingsRows>
-      </SettingsGroup>
-    )}
     <SettingsGroup label={t("sidebar.menu.helpShort")} block="help">
       <SettingsRows>
         <SettingsLinkRow title={t("sidebar.menu.help")} onClick={() => setHelpCenter(true)} />
-        {ctx.advanced && <SettingsLinkRow title={t("sidebar.menu.shortcuts")} onClick={() => { dispatch({ type: "toggleAppSettings", open: false }); dispatch({ type: "toggleShortcuts", open: true }); }} />}
-        {ctx.advanced && !ctx.client && <ReplayTourRow />}
+        <SettingsLinkRow title={t("sidebar.menu.shortcuts")} onClick={() => { dispatch({ type: "toggleAppSettings", open: false }); dispatch({ type: "toggleShortcuts", open: true }); }} />
+        {!ctx.client && <ReplayTourRow />}
         <div data-settings-block="about" className="contents">
           <SettingsLinkRow title={t("settings.app.about", { app: productName() })} onClick={() => setAbout(true)} />
         </div>
@@ -53,20 +44,20 @@ export function AppPage() {
 export function GeneralPage() {
   const { ctx } = useSettingsShell();
   return <>
-    <AdvancedPagePart anchor="typing"><SettingsGroup label={t("settings.simple.group.typing")} block="typing">
+    <SettingsGroup label={t("settings.simple.group.typing")} block="typing">
       <SettingsRows selectWidth={208}>
         <LanguageRow simple />
         <SendKeyRow simple />
         <FollowUpRow simple />
       </SettingsRows>
-    </SettingsGroup></AdvancedPagePart>
-    <AdvancedPagePart anchor="notifications"><SettingsGroup label={t("notifications.title")} block="notifications">
+    </SettingsGroup>
+    <SettingsGroup label={t("notifications.title")} block="notifications">
       <SettingsRows><NotificationRows /></SettingsRows>
-    </SettingsGroup></AdvancedPagePart>
+    </SettingsGroup>
     {ctx.desktop && !ctx.client && (
-      <AdvancedPagePart anchor="startup"><SettingsGroup label={t("settings.general.startup")} block="startup">
+      <SettingsGroup label={t("settings.general.startup")} block="startup">
         <SettingsRows>{window.ogb?.openAtLogin ? <OpenAtLoginRow simple /> : <InertRow title={t("settings.openAtLogin.title")} control={<Switch checked={false} tabIndex={-1} aria-label={t("settings.openAtLogin.title")} />} />}</SettingsRows>
-      </SettingsGroup></AdvancedPagePart>
+      </SettingsGroup>
     )}
   </>;
 }
@@ -95,11 +86,11 @@ export function AppearancePage() {
     <SettingsGroup label={t("settings.appearance.chat")} block="chat">
       <SettingsRows>
         {!ctx.client && <ToolCallsRow />}
-        {ctx.advanced && <ChatWidthRow />}
-        {ctx.advanced && <FontRow />}
+        <ChatWidthRow />
+        <FontRow />
       </SettingsRows>
     </SettingsGroup>
-    <AdvancedSection anchor="appearance"><SettingsGroup label={t("settings.appearance.layout")} block="appearance">
+    <SettingsGroup label={t("settings.appearance.layout")} block="appearance">
       <SettingsRows>
         <WindowFrameRow />
         <ShowThreadsRow />
@@ -107,7 +98,7 @@ export function AppearancePage() {
         <PinnedCirclesRow />
         <UniversalPinsRow />
       </SettingsRows>
-    </SettingsGroup></AdvancedSection>
-    {ctx.advanced && <PinnedPanelsSettings />}
+    </SettingsGroup>
+    <PinnedPanelsSettings />
   </>;
 }
