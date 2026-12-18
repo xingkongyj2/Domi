@@ -9,11 +9,11 @@ import { exactQuantile, type PhaseStats } from "./phases.ts";
  * `context`: choosing what the engine is shown of the conversation. `apps`: connected apps. `mcp`: the bot's own MCP
  * servers. `workspace`: the bot's folders and skills. `ownCloud`: a hand-off's own cloud computer. `computer`: mounting
  * the place the bot works. `localVm`: the private desktop when no place was named. `checkpoint`: the project snapshot.
- * `browser`: the bot's browser. `handshakeClear`: a stopped turn's engine start still unwinding. `prompt`: the system
- * prompt. `sync`: every other synchronous stretch. `total`: all of it.
+ * `handshakeClear`: a stopped turn's engine start still unwinding. `prompt`: the system prompt. `sync`: every other
+ * synchronous stretch. `total`: all of it.
  */
 export const SETUP_STEPS = ["handoff", "engineRead", "cloudReady", "summaries", "videoFrames", "compact", "context", "apps", "mcp", "workspace", "ownCloud",
-  "computer", "localVm", "checkpoint", "browser", "handshakeClear", "prompt", "sync", "total"] as const;
+  "computer", "localVm", "checkpoint", "handshakeClear", "prompt", "sync", "total"] as const;
 export type SetupStep = (typeof SETUP_STEPS)[number];
 export type SetupMs = Partial<Record<SetupStep, number>>;
 export type SetupStats = Partial<Record<SetupStep, PhaseStats>>;

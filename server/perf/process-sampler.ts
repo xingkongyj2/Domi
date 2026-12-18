@@ -38,7 +38,6 @@ export interface ProcessReport {
   scope: "all" | "tree";
   samples: number;
   buckets: BucketReport[];
-  browsers: number;
   /** CPU the home used in the last hour that no sampled process accounts for (processes that came and went between samples), s. */
   unseen60mS: number | null;
   loop: { eluPct: number | null; eluMaxPct: number | null; driftP95Ms: number; driftMaxMs: number };
@@ -115,7 +114,7 @@ export function createProcessSampler(options: ProcessSamplerOptions) {
   const idle = options.idle ?? (options.monotonic ? () => null : loopIdleMs);
   const samples: Sample[] = [];
   let previous: { at: number; rows: Map<number, { start: string; cpuMs: number; bucket: ProcessBucket; ppid: number }>; reapedMs: number | null; totalMs: number | null } | null = null;
-  let latest: { at: number; procs: Partial<Record<ProcessBucket, number>>; rss: Partial<Record<ProcessBucket, number>>; browsers: number } | null = null;
+  let latest: { at: number; procs: Partial<Record<ProcessBucket, number>>; rss: Partial<Record<ProcessBucket, number>> } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null, due = 0, idleAtSchedule: number | null = null, running = false;
 
   const take = (list: ProcessList, driftMs: number) => {
@@ -124,14 +123,11 @@ export function createProcessSampler(options: ProcessSamplerOptions) {
     try { options.seen?.(list.rows, buckets); } catch {}
     const cpu: Partial<Record<ProcessBucket, number>> = {}, procs: Partial<Record<ProcessBucket, number>> = {}, rss: Partial<Record<ProcessBucket, number>> = {};
     const rows = new Map<number, { start: string; cpuMs: number; bucket: ProcessBucket; ppid: number }>();
-    let browsers = 0;
-    const browserPids = new Set(list.rows.filter((row) => buckets.get(row.pid) === "browser").map((row) => row.pid));
     for (const row of list.rows) {
       const bucket = buckets.get(row.pid);
       if (!bucket) continue;
       procs[bucket] = (procs[bucket] ?? 0) + 1;
       rss[bucket] = (rss[bucket] ?? 0) + row.rssBytes;
-      if (bucket === "browser" && !browserPids.has(row.ppid)) browsers += 1;
       const before = previous?.rows.get(row.pid);
       const used = before && before.start === row.start && row.cpuMs >= before.cpuMs ? row.cpuMs - before.cpuMs : previous ? row.cpuMs : 0;
       cpu[bucket] = (cpu[bucket] ?? 0) + used;
@@ -148,7 +144,7 @@ export function createProcessSampler(options: ProcessSamplerOptions) {
       while (samples.length && samples[0]!.at <= now() - HOUR) samples.shift();
     } else options.utilization?.();
     previous = { at, rows, reapedMs: list.reapedMs, totalMs: list.totalMs };
-    latest = { at: now(), procs, rss, browsers };
+    latest = { at: now(), procs, rss };
   };
 
   const tick = async () => {
@@ -198,7 +194,7 @@ export function createProcessSampler(options: ProcessSamplerOptions) {
       const elus = hour.flatMap((sample) => (sample.elu === null ? [] : [sample.elu]));
       return {
         at: latest?.at ?? null, intervalS: Math.round(options.intervalMs / 1000), scope: options.scope, samples: hour.length, buckets,
-        browsers: latest?.browsers ?? 0, unseen60mS: unseen === null ? null : round1(unseen / 1000),
+        unseen60mS: unseen === null ? null : round1(unseen / 1000),
         loop: { eluPct: elus.length ? Math.round(elus.at(-1)! * 100) : null, eluMaxPct: elus.length ? Math.round(Math.max(...elus) * 100) : null,
           driftP95Ms: Math.round(exactQuantile(drifts, 0.95)), driftMaxMs: Math.round(drifts.at(-1) ?? 0) },
       };

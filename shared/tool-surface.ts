@@ -5,7 +5,7 @@
 
 export const SCREEN_TOUCHING_TOOLS: ReadonlySet<string> = new Set([
   // cloud boat / remote computer
-  "screenshot", "click", "type_text", "press_key", "key_press", "scroll", "computer_batch", "open_url", "browser_click", "browser_fill",
+  "screenshot", "click", "type_text", "press_key", "key_press", "scroll", "computer_batch", "open_url",
   // Cua Driver (local Mac, Local VM, VPS)
   "double_click", "right_click", "drag", "hotkey", "move_cursor", "launch_app", "bring_to_front", "zoom",
 ]);
@@ -26,6 +26,5 @@ export function toolSurfaceKind(toolName: string): "computer" | null {
   const name = toolName.toLowerCase();
   if (name.startsWith("mcp__computer__") || name.startsWith("computer__") || name.startsWith("computer_")) return "computer";
   const bare = name.replace(TOOL_NAMESPACE, "");
-  if (bare === "browser_click" || bare === "browser_fill") return "computer";
   return SCREEN_TOUCHING_TOOLS.has(bare) ? "computer" : null;
 }

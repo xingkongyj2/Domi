@@ -22,7 +22,6 @@ const ADVANCED_PREFS = {
   "omb-font": "serif", "omb-chat-width": "full", "omb-show-threads": "1", "domi.sidebarToolsLayout": "toolbar",
   "domi.pinnedCircles": "1", "domi.universalPins": "1", "omb-show-run-card": "0", "omb-web-panels": "[]",
 };
-const KEPT = { "omb-skin": "lagoon", "domi.sidebarDensity": "avatars", "omb-drafts": "{}" };
 
 beforeEach(() => {
   values.clear();

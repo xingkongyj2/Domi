@@ -2,7 +2,7 @@
 //
 // What the box sees:
 //   - the image's code read-only: /usr (with /bin, /lib, /lib64 and /sbin as the links a merged-/usr Debian has), /etc,
-//     /opt (the bots' browser) and the server's own code folder, so the engine CLIs and the proxies they start run;
+//     /opt and the server's own code folder, so the engine CLIs and the proxies they start run;
 //   - its HOME read-write (the engine's own login and settings live there), with the server's data folder replaced by an
 //     empty private folder, so messages.db, config.json, logins, other bots' folders and the server's sockets are not there;
 //     on a Team Cloud that HOME is the audience's engine home instead (server/engine-homes), with only the team's engine
@@ -39,7 +39,7 @@ export interface BoxSetup {
   dataDir: string;
   /** The server's HOME: the engines' logins and settings. */
   home: string;
-  /** Folders of code the box may read: the server's own files, the bots' browser. */
+  /** Folders of code the box may read: the server's own files. */
   codeRoots: readonly string[];
   /** Folders of engine code Domi installed in the data folder, read-only at their own paths; absent ones are skipped. */
   engineRoots: readonly string[];
@@ -64,11 +64,11 @@ export interface BoxRequest {
   /** Names of `env` this process keeps although the allow-list or the workspace-credential deny would drop them: the keys
    * the person saved for this engine. Never a never-list or `OMB_` name. */
   allowEnv?: readonly string[];
-  /** More read-write paths: a permission socket, a browser profile. */
+  /** More read-write paths, such as a permission socket. */
   rw?: readonly string[];
   /** More read-only paths. */
   ro?: readonly string[];
-  /** `shared`: the host's network (a browser, which already goes through its own gate). Default `isolated`. */
+  /** `shared`: the host's network. Default `isolated`. */
   net?: BoxNet;
   /** The bot whose own folder (workspaces/<bot>) is put back; derived from a task-workspace cwd when absent. */
   botId?: string;

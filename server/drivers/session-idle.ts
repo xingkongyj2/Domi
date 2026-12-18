@@ -3,15 +3,13 @@
 //   per-chat  a conversation's engine session (Claude's stream, an ACP session in a process of its own), kept for that
 //             conversation's next turn: OMB_SESSION_IDLE_MS (10 minutes; 150 s on a box of 1.5 GB or less), 30 s for a
 //             conversation no person has in front of them, and while a person asked a prompt-cache keep-warm, until then.
-//   per-bot   a bot's browser, kept for any of its conversations: the browser idle time (Settings, 10 minutes on the
-//             desktop, 3 on a Cloud home; host/browser.ts).
 //   shared    a process several bots' conversations use (a shared ACP process): recycled 60 s after its last session
 //             (OMB_ACP_SHARED_RECYCLE_MS), a fixed time that does not shrink.
-// Where turns wait for room (a Cloud home, a self-hosted Linux server), the per-chat and per-bot times shrink as memory or
+// Where turns wait for room (a Cloud home, a self-hosted Linux server), the per-chat time shrinks as memory or
 // the pids limit fills (EngineMemory.roomFactor: the signals admission reads), down to a tenth and never below their
 // floor, and per-chat engines already kept are looked at again every couple of seconds (sweepIdleEngines), not only when
 // they went idle. Short of room, a keep-warm hold yields too. Before admission makes a new engine wait it stops the
-// engine idle longest (engine-memory.ts), and a browser with no room to open asks for the same first (host/browser.ts).
+// engine idle longest (engine-memory.ts).
 // On every host, no more per-chat engines stay idle at once than idleEngineCap allows: past it, the least recently used
 // closes as another goes idle, and its conversation's next turn resumes its session by id.
 import { availableMemory, boxMemory, type BoxMemory } from "../box-memory.ts";
@@ -19,7 +17,7 @@ import { stoppedForBotMemory } from "../bot-memory-cap.ts";
 import { ENGINE_MAX_BYTES, engineMemory, memoryFloor, type EngineMemory } from "../engine-memory.ts";
 import { onThreadSeen, seenWithin } from "../thread-presence.ts";
 
-export type IdleScope = "per-chat" | "per-bot" | "shared";
+export type IdleScope = "per-chat" | "shared";
 
 /** What the room allows of an idle time: the time scaled by `factor` (1 with room to spare, down to 0.1), never below
  * `minimumMs`. */

@@ -30,7 +30,7 @@ describe("the person's choices", () => {
     { id: "s1", kind: "shell", label: "Fetch", run: 'curl -s "$OMB_ARG_URL" -o feed.json' },
     { id: "s2_write", kind: "ai", deterministic: false, label: "Write top.md", prompt: "Write it for {url}.", input: { $step: "s1" } },
     { id: "s2", kind: "file", label: "Write top.md", path: "top.md", content: { $step: "s2_write" } },
-    { id: "s3", kind: "browser", label: "Open the page", action: "open", url: { $arg: "page" } },
+    { id: "s3", kind: "file", label: "Write the page", path: "page.html", content: { $arg: "page" } },
   ], { url: { default: "https://a.example/feed.json" }, page: { default: "https://a.example/" } });
 
   it("leaves a step out with the AI step that writes for it, and drops inputs nothing uses any more", () => {

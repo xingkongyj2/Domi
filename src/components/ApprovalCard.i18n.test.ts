@@ -208,12 +208,11 @@ describe("Brazilian Portuguese approval cards", () => {
     ["enable", "Turn on", "Ligar"],
     ["update", "Change", "Alterar"],
     ["remove", "Remove", "Remover"],
-  ] as const)("localizes the spoken and visible MCP %s actions while preserving wire options", (action, english, portuguese) => {
+  ] as const)("localizes the spoken and visible MCP %s actions while preserving wire options", (_action, english, portuguese) => {
     const { pending } = commandApproval();
     const card = pending.message.card!;
     card.title = `${english} linear?`;
     card.options = [english];
-    card.mcpRequest = { requestId: "mcp-request", botId: "bot-1", threadId: "thread-1", action, name: "linear", targetHash: "0".repeat(64) };
     expect(spokenApprovalPrompt(pending, "Mochi")).toBe(`Mochi: ${english} linear? Review the details and choose ${english} or Cancel.`);
     setLocale("pt-br");
     card.title = `${portuguese} linear?`;

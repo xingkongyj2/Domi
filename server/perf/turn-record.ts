@@ -6,7 +6,7 @@ import { PHASES, type PhaseMs } from "./phases.ts";
 import { parseSetupMs, type SetupMs } from "./setup-steps.ts";
 
 export type ToolKind = TraceToolIcon;
-const TOOL_KINDS: ReadonlySet<string> = new Set<ToolKind>(["search", "web", "browser", "computer", "phone", "files", "terminal", "memory",
+const TOOL_KINDS: ReadonlySet<string> = new Set<ToolKind>(["search", "web", "computer", "phone", "files", "terminal", "memory",
   "routine", "page", "widget", "bots", "plan", "image", "data", "app", "mcp", "tool"]);
 /** Why a turn's start waited: the plan's limit on turns at once, memory, another turn in its conversation, or nothing
  * the server held it for (its dispatch: picking the AI, preparing the turn). */

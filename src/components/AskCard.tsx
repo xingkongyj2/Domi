@@ -28,7 +28,7 @@ export function AskHeader({ asker, line, origin }: { asker: Asker; line: string;
   );
 }
 
-/** A card's place row: a small icon chip and what the card is about, such as Browser or Computer. */
+/** A card's place row: a small icon chip and what the card is about, such as Computer. */
 export type AskKicker = { icon: ReactNode; label: string; meta?: ReactNode };
 
 export function AskKickerRow({ kicker }: { kicker: AskKicker }) {

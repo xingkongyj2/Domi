@@ -22,7 +22,6 @@ function harness(handlers: Partial<StepExecutors> = {}) {
   const exec: StepExecutors = {
     shell: handlers.shell ?? ((input) => { calls.push({ kind: "shell", input }); return ok(""); }),
     app: handlers.app ?? ((input) => { calls.push({ kind: "app", input }); return ok({}); }),
-    browser: handlers.browser ?? ((input) => { calls.push({ kind: "browser", input }); return ok("opened"); }),
     file: handlers.file ?? ((input) => { calls.push({ kind: "file", input }); return ok("written"); }),
   };
   const deps: RunDeps = {

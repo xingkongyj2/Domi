@@ -35,24 +35,17 @@ describe("guided tour", () => {
 
   it("goes through the Tools menu rather than straight to the pages", () => {
     expect(step("tour.tools").onExit).toBe("openTools");
-    expect(step("tour.apps").onExit).toBe("openApps");
     expect(step("tour.automations").onEnter).toBe("openTools");
     expect(step("tour.automations").onExit).toBe("openAutomations");
     for (const s of TOUR_STEPS.filter((x) => x.anchor?.startsWith("nav-"))) expect(s.skipIfMissing).toBe(true);
   });
 
   it("rebuilds the scene on enter so a reload mid-tour resumes cleanly", () => {
-    expect(step("tour.computer-browser").onEnter).toBe("openComputer");
-    expect(step("tour.computer-browser").fallbackAnchor).toBe("computer-tabs");
-    expect(step("tour.apps").onEnter).toBe("openTools");
-    expect(step("tour.apps-panel").onEnter).toBe("openApps");
     expect(step("tour.automations-page").onEnter).toBe("openAutomations");
   });
 
   it("closes everything it opened and returns to the chat", () => {
     expect(step("tour.computer").onExit).toBe("openComputer");
-    expect(step("tour.computer-browser").onExit).toBe("closeComputer");
-    expect(step("tour.apps-panel").onExit).toBe("closeApps");
     expect(step("tour.automations-page").onExit).toBe("backToChat");
   });
 
@@ -72,9 +65,8 @@ describe("guided tour", () => {
     const simple = tourSteps(false);
     expect(simple.map((s) => s.id)).toEqual(TOUR_STEPS.map((s) => s.id));
     expect(simple.map((s) => s.anchor)).toEqual([
-      "composer", "bot-pill", "bot-pill", "computer-browser", "tools", "nav-apps", "apps-panel", "nav-automations", "automations-page", "composer",
+      "composer", "bot-pill", "bot-pill", "tools", "nav-automations", "automations-page", "composer",
     ]);
-    // Simple's header renders neither "model" nor "computer"; a step that needs them would wait forever.
     for (const s of simple) expect(["model", "computer"]).not.toContain(s.anchor);
     for (const id of ["tour.model", "tour.computer"]) {
       const simpleStep = simple.find((s) => s.id === id)!;
@@ -83,10 +75,8 @@ describe("guided tour", () => {
     }
     const simpleModel = (en as Record<string, string>)[simple.find((s) => s.id === "tour.model")!.copy!]!;
     expect(simpleModel, "Simple mode picks no model, so its tour never points at one").not.toMatch(/\bmodel\b/i);
-    // The computer step still opens the Computer panel for the next step, as its Advanced button did.
     expect(simple.find((s) => s.id === "tour.computer")!.onExit).toBe("openComputer");
     expect(simple.find((s) => s.id === "tour.model")!.placement).toBe("below");
-    expect(simple.find((s) => s.id === "tour.computer-browser")!.onEnter).toBe("openComputer");
   });
 
   it("resumes at the same step and number in either mode", () => {

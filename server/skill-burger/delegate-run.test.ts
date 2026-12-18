@@ -33,7 +33,7 @@ function team(roster: Array<{ id: string; name: string; title?: string }> = [{ i
   const status = new Map<string, { status: string; result: string; bot: string }>();
   let n = 0;
   const exec: StepExecutors = {
-    shell: async () => ({ ok: true, output: "" }), app: async () => ({ ok: true, output: {} }), browser: async () => ({ ok: true, output: "" }), file: async () => ({ ok: true, output: "" }),
+    shell: async () => ({ ok: true, output: "" }), app: async () => ({ ok: true, output: {} }), file: async () => ({ ok: true, output: "" }),
     teammates: async () => roster,
     delegate: async (input) => {
       sent.push({ botIds: input.botIds, message: input.message, ...(input.doneWhen ? { doneWhen: input.doneWhen } : {}), ...(input.rework ? { rework: true } : {}) });
@@ -158,7 +158,7 @@ describe("a step's check", () => {
     { id: "s2", kind: "shell", label: "Archive", run: "cp done.csv archive/" },
   ]);
   const runWith = (output: string, check: unknown) => {
-    const h = harness({ shell: async () => ({ ok: true, output }), app: async () => ({ ok: true, output: {} }), browser: async () => ({ ok: true, output: "" }), file: async () => ({ ok: true, output: "" }) });
+    const h = harness({ shell: async () => ({ ok: true, output }), app: async () => ({ ok: true, output: {} }), file: async () => ({ ok: true, output: "" }) });
     return { h, run: startRun({ name: "csv", botId: "b", threadId: "t", sha256: "x", workflow: shell(check) }, h.deps) };
   };
 

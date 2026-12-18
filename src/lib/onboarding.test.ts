@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   aiChoices,
   firstAis,
@@ -27,8 +27,6 @@ import {
   welcomeDue,
   welcomeViewer,
   WELCOME_VERSION,
-  markWelcomeFinished,
-  welcomeFinishedThisLaunch,
 } from "./onboarding";
 
 const done = { completedAt: "2026-09-09T10:00:00.000Z", version: WELCOME_VERSION, reelSeen: false, hintsSeen: [] };
@@ -306,10 +304,6 @@ describe("welcomeOnScreen", () => {
     second();
     expect(welcomeOnScreen()).toBe(false);
   });
-});
-
-describe("welcomeFinishedThisLaunch", () => {
-  afterEach(() => vi.unstubAllGlobals());
 });
 
 describe("the no-AI setup page", () => {

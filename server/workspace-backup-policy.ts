@@ -51,9 +51,8 @@ export function excludedWorkspaceAuthPath(path: string): boolean {
   // A dated copy of the settings file, and the copy of one that could not be understood: they hold the credentials
   // the settings file holds, so they never leave the computer they were taken on.
   if (/^config\.json\.(?:bak\.\d{8}-\d{6}(?:-\d+)?|unreadable-[0-9a-f]{12})(?:\.\d+\.[0-9a-f-]+\.tmp)?$/.test(path)) return true;
-  return /^(?:(?:providers|caddy|chrome-profile|\.agent-browser)(?:\/|$)|workspace-credentials\.json$|external-runtimes\.json$|browser-engine-key$)/.test(path) ||
-    /^(?:config\.json|webhooks\.json|workspace-credentials\.json|external-runtimes\.json|browser-engine-key|sessions\.json|tunnel-account\.json)\.\d+(?:\.[0-9a-f-]+)?\.tmp$/.test(path) ||
-    /^(?:vm-home|vm-homes\/[^/]+)\/\.browser-profiles(?:\/|$)/.test(path);
+  return /^(?:providers|caddy)(?:\/|$)|^(?:workspace-credentials|external-runtimes)\.json$/.test(path) ||
+    /^(?:config\.json|webhooks\.json|workspace-credentials\.json|external-runtimes\.json|sessions\.json|tunnel-account\.json)\.\d+(?:\.[0-9a-f-]+)?\.tmp$/.test(path);
 }
 
 export function redownloadedOrgLibraryPath(path: string): boolean {
@@ -90,13 +89,6 @@ export function installedDependencyFolder(source: string, name: string, stat: St
   if (!stat.isDirectory() && !stat.isSymbolicLink()) return false;
   if (name === "node_modules") return true;
   try { return lstatSync(join(source, "pyvenv.cfg")).isFile(); } catch { return false; }
-}
-
-/** A Chromium browser's own profile folder (it holds "Local State"), as a bot's project may keep one: its sign-ins and
- * cookies stay on the computer they were made on, and its caches are large. */
-export function browserProfileFolder(source: string, stat: Stats): boolean {
-  if (!stat.isDirectory()) return false;
-  try { return lstatSync(join(source, "Local State")).isFile(); } catch { return false; }
 }
 
 /** Up to three of `paths`, for a note that names what was left out. */

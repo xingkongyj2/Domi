@@ -20,7 +20,7 @@ vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? nul
   removeItem: (key: string) => void stored.delete(key) });
 const { settleInterfaceMode } = await import("@/lib/new-look");
 settleInterfaceMode();
-const { readAdvancedMode, setAdvancedMode } = await import("@/lib/interface-mode");
+const { setAdvancedMode } = await import("@/lib/interface-mode");
 const { Sidebar } = await import("./Sidebar");
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { setLocale, t } = await import("@/lib/i18n");

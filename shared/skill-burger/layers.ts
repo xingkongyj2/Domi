@@ -7,9 +7,9 @@ import { parseRunCommand } from "../run-command.ts";
 import { nameIsCommand } from "../tool-name.ts";
 import { PLAIN_APP_TOOL } from "./apps.ts";
 
-export type LayerKind = "shell" | "app" | "browser" | "file" | "computer" | "ai" | "decide" | "delegate";
-/** Where a step happens: a connected app, the browser, the bot's own computer, a cloud computer (VM), or the person's own computer. */
-export type LayerWhere = "app" | "browser" | "bot" | "vm" | "yourComputer";
+export type LayerKind = "shell" | "app" | "file" | "computer" | "ai" | "decide" | "delegate";
+/** Where a step happens: a connected app, the bot's own computer, a cloud computer (VM), or the person's own computer. */
+export type LayerWhere = "app" | "bot" | "vm" | "yourComputer";
 export type LayerStatus = "running" | "done" | "failed";
 
 /** The few message fields a run is read from: the same on the client and the server. */
@@ -89,8 +89,6 @@ const COMPUTER_SERVERS: Record<string, LayerWhere> = { computer: "vm", localComp
 const COMPUTER_LOOK = /^(?:screenshot|get_screen_size|exec_status|move|wait|zoom|cursor_position|list_[a-z_]+|read_[a-z_]+|get_[a-z_]+)$/;
 const FILE_WRITE = new Set(["Write", "write", "write_file", "create_file"]);
 const FILE_EDIT = new Set(["Edit", "MultiEdit", "NotebookEdit", "edit", "apply_patch", "str_replace_based_edit_tool"]);
-const BROWSER_OPEN = /(?:^|_)(?:navigate|open|open_url|goto|tab_new)$/;
-const BROWSER_LOOK = /(?:^|_)(?:snapshot|screenshot|read|get_text|status|tabs|wait|check|console|network|close|evaluate_read)$/;
 /** A status row the app writes as an activity: a lowercase word, a colon, then words, never a tool name. */
 const STATUS_ROW = /^[a-z]+: \S/;
 const COORDINATE = /(?:^|__)coordinate_bots$/;
@@ -235,14 +233,13 @@ export const isRunStep = (input: string | undefined): boolean => Boolean(input?.
 
 /** The layers one tool message stands for: none, one, or one per app of a multi-app call. */
 export function layersOf(message: RunMessage, live: ReadonlySet<string> = new Set()): BurgerLayer[] {
-  const { server, bare } = splitName(message.tool?.name ?? "");
-  return layersIn(message, live).map((layer) => ({ ...layer, where: layer.where ?? whereOf(layer, server, bare) }));
+  const { bare } = splitName(message.tool?.name ?? "");
+  return layersIn(message, live).map((layer) => ({ ...layer, where: layer.where ?? whereOf(layer, bare) }));
 }
 
-/** Where a layer ran, when its kind says it: an app, the browser, a VM command, or else the bot's own computer. */
-function whereOf(layer: Omit<BurgerLayer, "where"> & { where?: LayerWhere }, server: string | null, bare: string): LayerWhere {
+/** Where a layer ran, when its kind says it: an app, a VM command, or else the bot's own computer. */
+function whereOf(layer: Omit<BurgerLayer, "where"> & { where?: LayerWhere }, bare: string): LayerWhere {
   if (layer.kind === "app") return "app";
-  if (layer.kind === "browser" || /browser/i.test(server ?? "") || /^(?:agent_)?browser_/.test(bare)) return "browser";
   if (bare === "vm_exec") return "vm";
   if (layer.kind === "ai" && layer.tool.startsWith("COMPOSIO_")) return "app";
   return "bot";
@@ -275,7 +272,7 @@ function layersIn(message: RunMessage, live: ReadonlySet<string>): RawLayer[] {
     if (bare === "open_url" && url) {
       let host = url;
       try { host = new URL(url).host || url; } catch { /* keep the text */ }
-      return [{ ...base, id: message.id, kind: "browser", where: desk, tool: `${server}.open_url`, words: host, read: false, replay: clipped ? "ai" : "exact", args: { url } }];
+      return [{ ...base, id: message.id, kind: "computer", where: desk, tool: `${server}.open_url`, words: `Open ${host}`, read: false, replay: "ai", args: { url } }];
     }
     // Clicks, typing, keys, scrolls and drags on a desktop: done again by the AI, which looks at the screen first.
     return [{ ...base, id: message.id, kind: "computer", where: desk, tool: `${server}.${bare}`, words: sentence(bare), read: false, replay: "ai", ...(input ? { args: input } : {}) }];
@@ -310,16 +307,6 @@ function layersIn(message: RunMessage, live: ReadonlySet<string>): RawLayer[] {
   if (APP_SLUG.test(bare) && !server) {
     const layer = appLayer({ ...base, id: message.id }, bare, input, clipped);
     return layer ? [layer] : [];
-  }
-  if (/browser/i.test(server ?? "") || /^(?:agent_)?browser_/.test(bare)) {
-    if (BROWSER_LOOK.test(bare)) return [];
-    const url = text(input?.url);
-    if (BROWSER_OPEN.test(bare) && url) {
-      let host = url;
-      try { host = new URL(url).host || url; } catch { /* keep the text */ }
-      return [{ ...base, id: message.id, kind: "browser", tool: bare, words: host, read: false, replay: clipped ? "ai" : "exact", args: { url } }];
-    }
-    return [{ ...base, id: message.id, kind: "ai", tool: bare, words: sentence(bare.replace(/^(?:agent_)?browser_/, "")), read: false, replay: "ai", ...(input ? { args: input } : {}) }];
   }
   if (server) {
     // Another MCP server the person added: an app step only its own engine can call.
@@ -443,7 +430,7 @@ function looked(message: RunMessage): boolean {
   const tool = message.tool;
   if (message.kind !== "activity" || !tool?.name || isServerRow(message) || tool.ok === false) return false;
   const { bare } = splitName(tool.name);
-  return BROWSER_LOOK.test(bare) || /^(?:Read|WebFetch|read_file|view)$/.test(bare) || bare === "Bash" || bare === "shell";
+  return /^(?:Read|WebFetch|read_file|view)$/.test(bare) || bare === "Bash" || bare === "shell";
 }
 
 /** The run since the person's last ask, as layers. */

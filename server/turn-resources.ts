@@ -6,7 +6,7 @@ export type TurnOwner = {
   computerParkedOn?: string;
 };
 
-/** Whole-turn claims on app-managed resources (a desktop, a browser session, a phone), so a screenshot and its click see the same desktop. Not a shell sandbox. */
+/** Whole-turn claims on app-managed resources (a desktop, a phone), so a screenshot and its click see the same desktop. Not a shell sandbox. */
 export class TurnResources {
   private readonly owners = new Map<string, TurnOwner>();
   private readonly heldSince = new Map<string, number>();
@@ -91,7 +91,7 @@ export class TurnResources {
     return this.owners.has(resource) ? this.heldSince.get(resource) : undefined;
   }
 
-  /** Browser seats share this waitlist, so only `computer:` resources count; a turn waits on one computer at a time. */
+  /** Only `computer:` resources count; a turn waits on one computer at a time. */
   computerWaitOf(owner: TurnOwner): { resource: string; position: number } | undefined {
     for (const resource of this.waiters.keys()) {
       const position = resource.startsWith("computer:") ? this.waitPosition(resource, owner) : undefined;

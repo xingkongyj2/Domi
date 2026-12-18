@@ -60,7 +60,7 @@ describe("burger layers", () => {
       { ...multi("GMAIL_SEND_EMAIL", { recipient_email: "priya@example.com" }), tool: { name: "mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL", ok: false, input: JSON.stringify({ tools: [{ tool_slug: "GMAIL_SEND_EMAIL", arguments: {} }] }) } },
       multi("GMAIL_SEND_EMAIL", { recipient_email: "priya@example.com", subject: "Sales" }),
       tool("Read", { file_path: "/tmp/a.txt" }),
-      tool("mcp__browser__browser_snapshot", {}),
+      tool("mcp__computer__screenshot", {}),
     ];
     const layers = burgerLayers(run);
     expect(layers.map((layer) => [layer.kind, layer.app, layer.words, layer.status])).toEqual([
@@ -146,7 +146,7 @@ describe("draftWorkflow", () => {
     const draft = draftWorkflow([
       ask("tidy up"),
       multi("GMAIL_SEND_EMAIL", { recipient_email: "a@example.com", body: "[large content omitted]" }),
-      tool("mcp__browser__browser_click", { ref: "e12" }),
+      tool("mcp__computer__click", {}),
       multi("COMPOSIO_REMOTE_WORKBENCH", { code: "print(1)" }),
     ])!;
     expect(draft.workflow.steps.map((step) => [step.kind, step.kind === "ai" && step.deterministic])).toEqual([["ai", false], ["ai", false], ["ai", false]]);

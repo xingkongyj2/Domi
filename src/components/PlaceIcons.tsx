@@ -176,42 +176,6 @@ export function LocalMacIcon({ size = 18, active = false, className }: PlaceIcon
   );
 }
 
-export function BrowserWindowIcon({ size = 18, active = false, className }: PlaceIconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      className={cn("shrink-0", className)}
-    >
-      <path
-        d="M3.2 7.2A3 3 0 0 1 6.2 4.2h11.6a3 3 0 0 1 3 3v2H3.2v-2Z"
-        fill="currentColor"
-        fillOpacity={active ? 0.2 : 0.09}
-      />
-      <rect x="3.2" y="4.2" width="17.6" height="15.6" rx="3" stroke="currentColor" strokeWidth="1.65" />
-      <path d="M3.2 9.2h17.6" stroke="currentColor" strokeWidth="1.45" />
-      <circle cx="6.2" cy="6.7" r="0.85" fill="currentColor" />
-      <circle cx="8.7" cy="6.7" r="0.85" fill="currentColor" fillOpacity="0.42" />
-      <path d="M11.8 6.7h5.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeOpacity="0.48" />
-      <rect
-        x="6.2"
-        y="11.8"
-        width="5.1"
-        height="5.1"
-        rx="1.2"
-        fill="currentColor"
-        fillOpacity={active ? 0.24 : 0.12}
-        stroke="currentColor"
-        strokeWidth="1.35"
-      />
-      <path d="M13.5 12.9h4.1M13.5 15.6h2.7" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeOpacity="0.62" />
-    </svg>
-  );
-}
-
 export function ScreenOffIcon({ size = 18, active = false, className }: PlaceIconProps) {
   return (
     <svg

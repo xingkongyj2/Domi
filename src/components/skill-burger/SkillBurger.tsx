@@ -1,4 +1,4 @@
-import { Check, FileText, Globe, Monitor, Signpost, Sparkles, Terminal, Users, X, XCircle } from "lucide-react";
+import { Check, FileText, Monitor, Signpost, Sparkles, Terminal, Users, X, XCircle } from "lucide-react";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react";
 
 import { appMeta, BARE_READ } from "../../../shared/skill-burger/apps";
@@ -17,7 +17,7 @@ export function LayerIcon({ kind, app }: { kind: BurgerLayer["kind"]; app?: stri
     const meta = appMeta(app);
     return <span aria-hidden="true" title={meta.label} className="flex size-4 shrink-0 items-center justify-center rounded-[4px] bg-ink/[0.08] text-[10px] font-medium text-ink-secondary">{(meta.label[0] ?? "A").toUpperCase()}</span>;
   }
-  const Icon = kind === "shell" ? Terminal : kind === "file" ? FileText : kind === "browser" ? Globe : kind === "computer" ? Monitor : kind === "decide" ? Signpost : kind === "delegate" ? Users : Sparkles;
+  const Icon = kind === "shell" ? Terminal : kind === "file" ? FileText : kind === "computer" ? Monitor : kind === "decide" ? Signpost : kind === "delegate" ? Users : Sparkles;
   return <Icon size={16} aria-hidden="true" className={cn("shrink-0", kind === "ai" ? "text-accent-text" : "text-ink-secondary")} />;
 }
 
@@ -30,7 +30,6 @@ export function layerLine(layer: Pick<BurgerLayer, "kind" | "words" | "app"> & {
     : layer.kind === "shell" && layer.read ? t("skillBurger.layer.fetch", { site: layer.words })
     : layer.kind === "shell" ? t("skillBurger.layer.run", { what: layer.words })
     : layer.kind === "file" ? t("skillBurger.layer.write", { name: layer.words })
-    : layer.kind === "browser" ? t("skillBurger.layer.open", { site: layer.words })
     : layer.kind === "app" && layer.app && BARE_READ.test(layer.words) ? t("skillBurger.layer.readFrom", { app: appMeta(layer.app).label })
     : capital(layer.words);
   // Where it ran, when that isn't the bot's own computer or the app itself.

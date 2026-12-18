@@ -3,7 +3,7 @@
 // part and the server log, and nothing is signalled or closed. Only a number of MB set in OMB_BOT_MEMORY_MAX_MB makes it
 // act, and then only when the server is short of memory, only on the bot using the most, and in steps: what the bot left
 // running and its idle engines first, then (measured again, still over) its largest busy engine, never all at once; a
-// stopped engine's conversations then have their browsers closed. A process several bots share, or one other
+// stopped engine's conversations stop too. A process several bots share, or one other
 // conversations may join, is never stopped.
 //
 // The design's ladder is a systemd scope, then a delegated cgroup v2, then this server's own watchdog, then nothing (the
@@ -193,7 +193,7 @@ export class BotMemoryWatchdog {
     if (setting === null) return [];
     const owners = this.#options.owners();
     // Nothing a bot runs without an engine is worth a look.
-    if (!owners.some((owner) => owner.kind === "engine" && !owner.exited)) { this.#over.clear(); return []; }
+    if (!owners.some((owner) => !owner.exited)) { this.#over.clear(); return []; }
     const now = (this.#options.now ?? Date.now)();
     const rows = this.#options.list();
     const byPid = new Map(rows.map((row) => [row.pid, row]));
@@ -254,7 +254,7 @@ export class BotMemoryWatchdog {
     const top = due[0]!;
     if (top.id !== largest?.id) return [];
     const over = this.#over.get(top.id)!;
-    const engines = [...top.tally.units.values()].filter((unit) => unit.kind === "engine" && !unit.shareable);
+    const engines = [...top.tally.units.values()].filter((unit) => !unit.shareable);
     const busy = this.#options.busy ?? ((threadId: string) => runningTurns.has(threadId));
     const first = over.stepped ? [] : engines.filter((unit) => unit.exited || !unit.threads.some(busy));
     const size = (unit: FootprintUnit) => unit.pids.reduce((sum, pid) => sum + (top.sizes.get(pid) ?? 0), 0);
@@ -281,8 +281,6 @@ export class BotMemoryWatchdog {
     for (const [pid, stop] of this.#stopped) if (now - stop.at > EXPLAIN_FOR_MS) this.#stopped.delete(pid);
     const starts = new Map(rows.map((row) => [row.pid, row.start]));
     await this.#signalUnits(top.id, step.units, starts);
-    // Their conversations' browsers close on their own time (each waits for its stopped turn to let it go): the next look
-    // does not wait.
     return [done];
   }
 

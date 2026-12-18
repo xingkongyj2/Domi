@@ -22,8 +22,6 @@ function tree(): { home: string; data: string; roots: WalkRoot[] } {
   write(join(data, "workspaces", "bot1", "notes.md"), 5_000);
   write(join(data, "task-workspaces", "bot1", "t1", "out.csv"), 7_000);
   write(join(data, "task-workspaces", "bot2", "t1", "app", "node_modules", "x", "index.js"), 3_000);
-  write(join(data, "browser", "profiles", "p1", "Default", "Cookies"), 2_000);
-  write(join(data, "browser", "profiles", "p1", "Default", "Cache", "Cache_Data", "f"), 9_000);
   write(join(home, ".npm", "_cacache", "x"), 4_000);
   write(join(home, "acme-merger", "plan.md"), 1_000);
   return { home, data, roots: [{ path: home, scope: "home" }, { path: data, scope: "data" }] };
@@ -43,7 +41,7 @@ describe("disk walk", () => {
   it("counts each file once into its category and bot, walking the data folder as its own root", async () => {
     const { roots } = tree();
     const { totals } = await walkAll(roots);
-    expect(fileCounts(totals)).toEqual({ conversations: 1, bot_files: 2, packages: 2, browser_profiles: 1, browser_cache: 1, other: 1 });
+    expect(fileCounts(totals)).toEqual({ conversations: 1, bot_files: 2, packages: 2, other: 1 });
     expect(totals.bots.get("bot1")?.files).toBe(2);
     expect(totals.bots.get("bot2")?.files).toBe(1);
     expect(totals.otherUnlisted).toMatchObject({ files: 1, entries: 1 });
@@ -101,7 +99,7 @@ describe("disk walk", () => {
     const { totals } = await walkAll(roots);
     expect(totals.skipped.unreadable).toBe(1);
     expect(totals.categories.conversations.files).toBe(1);
-    expect(totals.categories.browser_cache.files).toBe(1);
+    expect(totals.categories.packages.files).toBe(2);
   });
 
   it("does not cross into another filesystem", async () => {
@@ -123,7 +121,7 @@ describe("disk walk", () => {
     const { data, roots } = tree();
     const fs: WalkFs = {
       opendir: async (path) => {
-        if (path === join(data, "browser")) rmSync(join(data, "browser"), { recursive: true, force: true });
+        if (path === join(data, "workspaces", "bot1")) rmSync(join(data, "workspaces", "bot1"), { recursive: true, force: true });
         return nodeWalkFs.opendir(path);
       },
       lstat: async (path) => {
@@ -134,7 +132,7 @@ describe("disk walk", () => {
     const { totals } = await walkAll(roots, { fs });
     expect(totals.skipped.vanished).toBe(2);
     expect(totals.categories.conversations.files).toBe(0);
-    expect(totals.categories.bot_files.files).toBe(2);
+    expect(totals.categories.bot_files.files).toBe(1);
   });
 
   it("closes every open folder when closed mid-walk", async () => {

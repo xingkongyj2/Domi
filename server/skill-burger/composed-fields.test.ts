@@ -63,7 +63,7 @@ it("resumes each composed field separately and delivers both results to the app"
         if (tool === "SLACK_SEND_MESSAGE") posts.push(args);
         return { ok: true, output: tool === "GOOGLESHEETS_BATCH_GET" ? { rows: [["North", 2000]] } : { sent: true } };
       },
-      shell: unexpected, file: unexpected, browser: unexpected,
+      shell: unexpected, file: unexpected,
     },
     events: { started() {}, ended() {} },
     save: (state) => saved.push(structuredClone(state)),

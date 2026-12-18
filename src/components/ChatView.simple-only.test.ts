@@ -70,7 +70,7 @@ describe("Simple as the only mode", () => {
     expect(head().querySelector('[data-testid="chat-more"]')).toBeNull();
     expect(document.querySelector("[data-background-activity]")).toBeNull();
 
-    window.ogb = { remoteClient: { active: true } } as NonNullable<Window["ogb"]>;
+    window.ogb = { remoteClient: { active: true } } as unknown as NonNullable<Window["ogb"]>;
     await draw();
     expect(head().querySelector('[data-testid="chat-more"]')).not.toBeNull();
     expect(document.querySelector("[data-background-activity]")).not.toBeNull();

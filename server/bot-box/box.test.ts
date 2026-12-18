@@ -68,9 +68,9 @@ describe("BoxRunner.wrap", () => {
 
   it("a shared-network box gets no proxy and no bridge", () => {
     const runner = new BoxRunner({ bwrap: "/usr/bin/bwrap", bridge, setup, denyEnv: new Set() });
-    const wrapped = runner.wrap({ command: "/opt/chrome", args: ["--headless"], env: { PATH: "/usr/bin" }, net: "shared" });
+    const wrapped = runner.wrap({ command: "/opt/example-tool", args: ["--flag"], env: { PATH: "/usr/bin" }, net: "shared" });
     expect(wrapped.env).toEqual({ PATH: "/usr/bin" });
-    expect(wrapped.args.slice(wrapped.args.indexOf("--") + 1)).toEqual(["/opt/chrome", "--headless"]);
+    expect(wrapped.args.slice(wrapped.args.indexOf("--") + 1)).toEqual(["/opt/example-tool", "--flag"]);
   });
 
   // The box's paths are POSIX paths inside it, which Windows' path module would write with drive letters and backslashes.
@@ -81,9 +81,9 @@ describe("BoxRunner.wrap", () => {
     expect(wrapped.args.join(" ")).toContain(`--bind ${relay} /run/omb/relay.sock`);
     const inner = wrapped.args.slice(wrapped.args.indexOf("--") + 1);
     expect(inner).toEqual([bridge.node, bridge.bridgeScript, "--bridge=3128=/run/omb/egress.sock", "--bridge=8799=/run/omb/harness.sock", "--relay=/run/omb/relay.sock", "--", "/data/.domi/tools/agy", "--uid="]);
-    const shared = runner.wrap({ command: "/opt/chrome", args: [], env: {}, net: "shared", relay });
+    const shared = runner.wrap({ command: "/opt/example-tool", args: [], env: {}, net: "shared", relay });
     expect(shared.args).not.toContain(relay);
-    expect(shared.args.slice(shared.args.indexOf("--") + 1)).toEqual(["/opt/chrome"]);
+    expect(shared.args.slice(shared.args.indexOf("--") + 1)).toEqual(["/opt/example-tool"]);
   });
 
   it("the env-all mutation hands over the whole environment (so the self-check can prove the allow-list)", () => {
@@ -195,42 +195,6 @@ describe("BotBox", () => {
     boxes.push(box);
     await box.start({ dataDir: temp(), home: temp(), port: 8799, denyEnv: new Set(), env: {}, log: () => {} });
     expect(await box.openRelay()).toBeNull();
-  });
-});
-
-describe("the box a bot's Chrome runs in", () => {
-  const boxes: BotBox[] = [];
-  const dirs: string[] = [];
-  afterEach(async () => {
-    for (const box of boxes.splice(0)) await box.stop();
-    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-  });
-  const temp = () => { const dir = mkdtempSync(join(tmpdir(), "omb-box-")); dirs.push(dir); return dir; };
-
-  it("is no box off a Cloud home, which is what Windows gets", () => {
-    expect(new BotBox().browserBox(9, []), "no box off a Cloud home").toBeNull();
-  });
-
-  // On, the box's gates listen on unix sockets, which Windows refuses at a file path; the box runs only on a Linux Cloud
-  // home (detect.ts says "not-linux" anywhere else).
-  it.skipIf(process.platform === "win32")("has the host's network and the read-only paths asked for, and none of HOME or the data folder", async () => {
-    const box = new BotBox();
-    boxes.push(box);
-    const dataDir = join(temp(), "home", ".domi"), home = dirname(dataDir);
-    mkdirSync(dataDir, { recursive: true });
-    await box.start({ dataDir, home, port: 8799, denyEnv: new Set(), env: {}, log: () => {}, detect: () => ({ box: "bwrap", reason: null, tools: { bwrap: "/usr/bin/bwrap", socat: null } }) });
-    const uploads = join(dataDir, "browser-uploads");
-    const browser = box.browserBox(9, [uploads])!;
-    expect(browser.bwrap).toBe("/usr/bin/bwrap");
-    const bind = (target: string) => browser.options.some((arg, i) => arg === "--bind" && browser.options[i + 2] === target);
-    expect(bind(home), "HOME is not the browser's").toBe(false);
-    expect(browser.options.join(" ")).not.toContain(`--tmpfs ${dataDir}`);
-    expect(browser.options.join(" "), "the engines are the turns' only").not.toContain(join(dataDir, "tools"));
-    expect(browser.options).not.toContain("--unshare-net");
-    expect(browser.options).toEqual(expect.arrayContaining(["--unshare-user", "--unshare-pid", "--die-with-parent"]));
-    expect(browser.options.join(" ")).toContain(`${uploads} ${uploads}`);
-    expect(browser.options.slice(browser.options.indexOf(uploads) - 1)[0]).toMatch(/^--ro-bind/u);
-    if (browser.seccomp) expect(browser.options.join(" ")).toContain("--seccomp 9");
   });
 });
 

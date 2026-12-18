@@ -325,8 +325,8 @@ function rememberLiveSpawn(child: ChildProcess, line: readonly string[]): void {
   child.once("exit", () => liveSpawns.delete(line));
 }
 
-/** `bot`: an engine running bots' turns, whose own servers that bot's browser may open on a server host.
- * `domi`: everything else (logins, probes, the browser engine itself). */
+/** `bot`: an engine running bots' turns.
+ * `domi`: everything else (logins, probes, other app processes). */
 export type CliOwner = "bot" | "domi";
 
 /** The bot box (server/bot-box): a `bot` spawn runs in it where it is on; `box` asks for one for another owner, with more
@@ -335,7 +335,7 @@ export interface BoxSpawnOptions {
   box?: boolean | Pick<BoxRequest, "rw" | "ro" | "net" | "botId" | "botThreads" | "allowEnv" | "relay" | "configured" | "engine">;
   /** On a Team Cloud, runs in its conversation's engine home though it is not a bot's engine (a keep-warm ping). */
   engineHome?: boolean;
-  /** A bot's own work that is not its engine (its browser, a helper engine): memory runs out on it first, as on a `bot`
+  /** A bot's own work that is not its engine (a helper engine): memory runs out on it first, as on a `bot`
    * spawn (oom-score.ts), with no box and no engine tracking. */
   botWork?: boolean;
 }

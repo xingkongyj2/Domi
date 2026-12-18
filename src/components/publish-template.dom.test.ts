@@ -147,7 +147,7 @@ describe("Publish in the chat's ⋯", () => {
 describe("Publish in the sidebar row's menu", () => {
   const openRowMenu = () => {
     flushSync(() => root.render(createElement("div", null,
-      createElement(BotContextMenu, { menu: { botId: bot.id, x: 10, y: 10 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(), onMoveToSection: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn() }),
+      createElement(BotContextMenu, { menu: { botId: bot.id, x: 10, y: 10 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn() }),
       createElement(PublishTemplateHost))));
     click(document.querySelector("[data-bot-menu-publish]"));
     return document.querySelector('[data-bot-menu-flyout="publish"]');

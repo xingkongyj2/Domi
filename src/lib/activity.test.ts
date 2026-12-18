@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { setLocale } from "./i18n";
 
 import { activityApp, activityLabel, groupActivityByDay, outcomeChip, type ActivityRow } from "./activity";

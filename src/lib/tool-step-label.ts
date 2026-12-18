@@ -77,7 +77,6 @@ function stepWords(tool: StepTool): string {
   if (isNoticeCode(tool.nameCode)) return activityText(tool, name);
   if (/\s/.test(name)) return name;
   const bare = name.replace(/^mcp__.+?__(?=.)/, "");
-  if (/(?:^|_)browser_/i.test(bare)) return t("toolStep.useBrowser");
   const key = STEP_KEYS[bare.toLowerCase()];
   if (key) return t(key);
   const composio = composioActionPhrase(bare);

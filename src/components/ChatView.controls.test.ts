@@ -93,7 +93,7 @@ describe("the header's right side", () => {
 
   it("keeps the panel toggle and ⋯ in a remote client's Simple header without the model pill", () => {
     fixture.advanced = false;
-    window.ogb = { remoteClient: { active: true } } as NonNullable<Window["ogb"]>;
+    window.ogb = { remoteClient: { active: true } } as unknown as NonNullable<Window["ogb"]>;
     try {
       const { markup, controls } = header();
       expect(controls).not.toContain("data-test-model-control");
@@ -160,7 +160,7 @@ describe("the Simple header", () => {
       for (const gone of ["data-chathead-role", "data-background-activity", "data-chathead-back", 'data-testid="chat-more"']) {
         expect(simple, gone).not.toContain(gone);
       }
-      window.ogb = { remoteClient: { active: true } } as NonNullable<Window["ogb"]>;
+      window.ogb = { remoteClient: { active: true } } as unknown as NonNullable<Window["ogb"]>;
       try {
         const remote = renderToStaticMarkup(createElement(ChatView, { bot: busyElsewhere }));
         expect(remote).not.toContain("data-chathead-elsewhere");
@@ -280,11 +280,9 @@ describe("header name", () => {
     }));
     const watch = (markup: string) => markup.match(/<button[^>]*data-testid="watch-screen"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
     expect(watch(working("mcp__computer__click"))).toContain(">Watch<");
-    expect(watch(working("mcp__browser__browser_snapshot", true, "auto"))).toContain(">Watch<");
     expect(watch(working("mcp__computer__click", false))).toBe("");
     expect(watch(working("Bash"))).toBe("");
     expect(watch(working("screenshot", true, "auto"))).toBe("");
-    expect(watch(working("mcp__browser__browser_snapshot", true, "cloud", true))).toBe("");
   });
 
   it("centres the bot in the header's middle column, with the controls in the last", () => {
@@ -385,7 +383,7 @@ describe("thread control placement", () => {
   it("offers trusted modes in the composer without requiring a Full bot default", () => {
     const fullBot = { ...bot, busy: false, approvalMode: "full" as const };
     expect(renderToStaticMarkup(createElement(ChatView, { bot: fullBot }))).not.toContain("Use bot’s Full access for this thread");
-    window.ogb = { approvals: { setMode: vi.fn() } } as unknown as NonNullable<Window["ogb"]>;
+    window.ogb = { approvals: { setMode: vi.fn() } } as unknown as unknown as NonNullable<Window["ogb"]>;
     expect(renderToStaticMarkup(createElement(ChatView, { bot: fullBot }))).not.toContain("Use bot’s Full access for this thread");
     renderToStaticMarkup(createElement(ChatView, { bot }));
     pickLevel("custom");
@@ -395,7 +393,7 @@ describe("thread control placement", () => {
 
   it("applies Full access from the composer at once, with or without the desktop bridge", () => {
     for (const bridge of [false, true]) {
-      if (bridge) window.ogb = { approvals: { setMode: vi.fn() } } as unknown as NonNullable<Window["ogb"]>;
+      if (bridge) window.ogb = { approvals: { setMode: vi.fn() } } as unknown as unknown as NonNullable<Window["ogb"]>;
       fixture.dispatch.mockClear();
       const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
       expect(levelRows().some((row) => row.key === "approval:custom")).toBe(bridge);
@@ -561,7 +559,7 @@ describe("thread control placement", () => {
   it("offers the matching macOS Settings and relaunch actions only for a named CUA permission failure", () => {
     fixture.platform = "darwin";
     fixture.localMessage = "Screen Recording required";
-    window.ogb = { platform: "darwin", permOpenSettings: vi.fn(), relaunch: vi.fn() } as unknown as NonNullable<Window["ogb"]>;
+    window.ogb = { platform: "darwin", permOpenSettings: vi.fn(), relaunch: vi.fn() } as unknown as unknown as NonNullable<Window["ogb"]>;
     const screen = renderToStaticMarkup(createElement(ErrorRow, {
       message: "Domi can't use this computer yet — embedded host failed: Screen Recording required. Relaunch Domi after granting any missing macOS permission.",
     }));
@@ -652,7 +650,7 @@ describe("thread control placement", () => {
   });
 
   it("offers remote clients the model picker but keeps approval changes on the host", () => {
-    window.ogb = { remoteClient: { active: true } } as NonNullable<Window["ogb"]>;
+    window.ogb = { remoteClient: { active: true } } as unknown as NonNullable<Window["ogb"]>;
     try {
       fixture.model = null;
       fixture.menus = [];
@@ -672,7 +670,7 @@ describe("thread control placement", () => {
     const plus = fixture.menus.findLast((menu) => menu.ariaLabel === "Add");
     expect(plus?.items.some((row) => row.key === "place") ?? false).toBe(advanced);
     expect(markup).not.toContain('data-testid="place-chip"');
-    const pinned = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, tasks: (bot.tasks ?? []).map((task) => ({ ...task, surface: "browser" as const })) } }));
+    const pinned = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, tasks: (bot.tasks ?? []).map((task) => ({ ...task, surface: "local" as const })) } }));
     expect(pinned.match(/data-testid="place-chip"/g) ?? []).toHaveLength(advanced ? 1 : 0);
     fixture.advanced = true;
   });

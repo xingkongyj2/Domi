@@ -199,11 +199,6 @@ export function createExecutors(context: ExecutorContext): StepExecutors {
     async app() {
       return { ok: false, error: "Connected apps are not available." };
     },
-    async browser(input) {
-      if (input.where !== "vm") return { ok: false, error: "This saved step needs a browser Skill." };
-      const answer = await context.internal("computer", "/api/internal/computer/mcp", { jsonrpc: "2.0", id: rpcId(), method: "tools/call", params: { name: "open_url", arguments: { url: input.url } } }, input.signal);
-      return answer.ok ? callText(answer.body) : { ok: false, error: String(answer.body.error ?? "the cloud computer isn't available") };
-    },
     async file(input) {
       return writeInside(context.cwd, input.path, input.content);
     },

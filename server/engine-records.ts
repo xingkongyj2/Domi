@@ -5,7 +5,7 @@
 // of the same data folder stops what that run left, and only that: a recorded leader that is still the same process (same
 // boot, same start time), and processes carrying the run's random tag (spawnCli puts it in the environment, and children
 // inherit it) that are still in a recorded leader's process group or session. A daemon an engine started that left for a
-// session of its own (an adb server, tmux, pm2, a dev server, a browser) carries the tag too, and is never touched; nothing
+// session of its own (an adb server, tmux, pm2, a dev server) carries the tag too, and is never touched; nothing
 // is ever found by name.
 import { randomBytes } from "node:crypto";
 import { execFile, execFileSync, type ChildProcess } from "node:child_process";

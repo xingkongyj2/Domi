@@ -50,8 +50,8 @@ const common = {
   when: condition.optional(),
   timeoutMs: z.number().int().min(1_000).max(600_000).optional(),
   check: checkSchema.optional(),
-  /** Where it ran, so a replay runs it in the same place: an app, the browser, the bot's computer, a cloud computer (VM), the person's computer. */
-  where: z.enum(["app", "browser", "bot", "vm", "yourComputer"]).optional(),
+  /** Where it ran, so a replay runs it in the same place: an app, the bot's computer, a cloud computer (VM), the person's computer. */
+  where: z.enum(["app", "bot", "vm", "yourComputer"]).optional(),
 };
 
 /** A case's name: a few plain words, as the person or the bot would say them ("support", "a refund"). */
@@ -60,12 +60,11 @@ export const caseName = z.string().trim().min(1).max(40).regex(/^[\p{L}\p{N}][\p
 /** One rule of a decide step: when an earlier step's output matches, the run takes `case`. */
 const caseRule = condition.extend({ case: caseName });
 
-const PLACE: Record<string, string> = { vm: "on the cloud computer", yourComputer: "on the person's own computer", browser: "in the browser" };
+const PLACE: Record<string, string> = { vm: "on the cloud computer", yourComputer: "on the person's own computer" };
 
 export const workflowStepSchema = z.discriminatedUnion("kind", [
   z.object({ ...common, kind: z.literal("shell"), run: z.string().min(1).max(20_000), cwd: z.string().max(1_000).optional(), stdin: ref.optional() }).strict(),
   z.object({ ...common, kind: z.literal("app"), app: z.string().min(1).max(64), tool: z.string().min(1).max(200), args: z.record(z.string(), z.unknown()), account: z.string().max(200).optional() }).strict(),
-  z.object({ ...common, kind: z.literal("browser"), action: z.literal("open"), url: z.union([z.string().url(), ref]) }).strict(),
   z.object({ ...common, kind: z.literal("file"), path: z.string().min(1).max(1_000), content: z.union([z.string(), ref]) }).strict(),
   z.object({
     ...common, kind: z.literal("ai"), deterministic: z.literal(false), prompt: z.string().min(1).max(4_000),
@@ -158,11 +157,11 @@ function stepLine(step: WorkflowStep, args: Workflow["args"]): string {
     ].join("\n");
   }
   if (step.kind === "decide") return `Decide: ${step.label} (${step.cases.map((one) => `"${one}"`).join(", ")})${step.prompt ? " (your judgement)" : ""}`;
-  const where = step.kind === "app" ? appMeta(step.app).label : step.kind === "ai" ? "AI" : step.kind === "shell" ? "Command" : step.kind === "file" ? "File" : "Browser";
+  const where = step.kind === "app" ? appMeta(step.app).label : step.kind === "ai" ? "AI" : step.kind === "shell" ? "Command" : step.kind === "file" ? "File" : "Step";
   const used = Object.keys(args).filter((name) => JSON.stringify(step).includes(`"$arg":"${name}"`) || (step.kind === "shell" && step.run.includes(`OMB_ARG_${name.toUpperCase()}`)));
   const detail = used.map((name) => `${args[name]!.label ?? name}: ${name}${args[name]!.default === undefined ? "" : `, default ${JSON.stringify(args[name]!.default)}`}`);
   const what = step.kind === "shell" ? ` \`${step.run.split("\n", 1)[0]!.slice(0, 120)}\`` : step.kind === "app" ? ` (${step.tool})` : "";
-  const place = step.where && PLACE[step.where] && !(step.kind === "browser" && step.where === "browser") ? ` ${PLACE[step.where]}` : "";
+  const place = step.where && PLACE[step.where] ? ` ${PLACE[step.where]}` : "";
   const fork = caseOf(step);
   const done = step.check && typeof step.check === "object" ? ` (done when: ${step.check.says.replace(/\s+/g, " ").slice(0, 200)})` : "";
   return `${fork ? `[only when ${fork.decide} is "${fork.case}"] ` : ""}${where}${place}: ${step.label}${what}${detail.length ? ` (${detail.join("; ")})` : ""}${step.kind === "ai" ? " (your judgement)" : ""}${done}`;

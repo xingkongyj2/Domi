@@ -1,7 +1,7 @@
 // A finished run as a draft workflow. Nobody fills a form: values the person typed in the ask become args (the recorded
 // value is the default); values an earlier step returned are piped from it; long text the AI wrote from something it
 // read becomes an AI step that writes it again next time. A step that can't be repeated exactly (its input was clipped
-// or masked, it ran code, it clicked in a browser, it used a temporary folder of that run) is saved as an AI step, never
+// or masked, it ran code, it used a temporary folder of that run) is saved as an AI step, never
 // guessed. Work handed to teammates is one delegate step: who, what each was asked, what done means, and how many
 // rounds of fixes the run took; the review that closed the run is an AI step. No secret is written down.
 import { redactSecretsInText } from "../redact.ts";
@@ -27,7 +27,7 @@ const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n([\s\S]*?)\n\s*\2\b/;
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const capital = (words: string) => (words ? words[0]!.toUpperCase() + words.slice(1) : words);
 
-const PLACE_WORDS: Partial<Record<BurgerLayer["where"], string>> = { vm: "on the cloud computer", yourComputer: "on the person's own computer", browser: "in the browser" };
+const PLACE_WORDS: Partial<Record<BurgerLayer["where"], string>> = { vm: "on the cloud computer", yourComputer: "on the person's own computer" };
 
 /** "Kiwi, Rio and Miso". */
 export function namesLine(names: readonly string[]): string {
@@ -41,7 +41,6 @@ export function layerLabel(layer: Pick<BurgerLayer, "kind" | "words" | "app"> & 
   switch (layer.kind) {
     case "shell": return layer.read ? `Fetch ${layer.words}` : `Run ${layer.words}`;
     case "file": return `Write ${layer.words}`;
-    case "browser": return `Open ${layer.words}`;
     case "delegate": return `Ask ${namesLine(layer.words.split(", "))}`;
     default: return capital(layer.words);
   }
@@ -357,9 +356,6 @@ class Drafter {
       const content = String(layer.args.content ?? "");
       const path = String(layer.args.path).replace(CONVERSATION_FOLDER, ".");
       this.steps.push({ id, kind: "file", label, path, content: (this.value(id, content, "content", layer.afterRead, path.split(/[\\/]/).pop()) as string | WorkflowRef) });
-    } else if (layer.kind === "browser") {
-      const url = String(layer.args.url);
-      this.steps.push({ id, kind: "browser", label, action: "open", url: this.inAsk(url) ? this.askArg(url, "url") : url });
     } else {
       this.steps.push(this.ai(id, layer, label));
     }

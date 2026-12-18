@@ -4,7 +4,7 @@
  * `queue`: from the person's message being stored to its turn starting. `handshake`: from the turn starting to its engine's
  * session starting (absent on a warm engine). `ttft`: from the turn starting to the engine's first output (a token, a tool
  * call or an ask). The rest split the turn's whole time (`total`) with nothing counted twice: `model` (the engine thinking
- * and streaming), `tool` (at least one tool call open), `resource` (queued for a computer or a browser), `person` (an
+ * and streaming), `tool` (at least one tool call open), `resource` (queued for a computer), `person` (an
  * approval or a question waiting on someone), `retry` (from a retry's announcement to the engine's next event).
  */
 export const PHASES = ["queue", "handshake", "ttft", "model", "tool", "resource", "person", "retry", "total"] as const;

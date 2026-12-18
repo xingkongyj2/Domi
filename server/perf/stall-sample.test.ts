@@ -93,7 +93,7 @@ describe("stallLine", () => {
 
   it("says when the thread was outside JavaScript", () => {
     const line = stallLine({ ...base, kind: "outside-js", top: [], stack: [], thread: { state: "D", wchan: "folio_wait_bit_common" },
-      machine: { availableMB: 7, memoryFull10: 70.3, cpuSome10: null, stealPct: null }, memory: [{ bucket: "browser", rssMB: 2864, procs: 1 }] });
-    expect(line).toBe("main thread blocked 12s, outside JavaScript (thread state D, waiting in folio_wait_bit_common); memory available 7 MB, memory stall 70.3%, cpu stall ?, steal ?; largest: browser 2864 MB");
+      machine: { availableMB: 7, memoryFull10: 70.3, cpuSome10: null, stealPct: null }, memory: [{ bucket: "commands", rssMB: 2864, procs: 1 }] });
+    expect(line).toBe("main thread blocked 12s, outside JavaScript (thread state D, waiting in folio_wait_bit_common); memory available 7 MB, memory stall 70.3%, cpu stall ?, steal ?; largest: commands 2864 MB");
   });
 });

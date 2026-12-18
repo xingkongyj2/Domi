@@ -1,39 +1,33 @@
-// Each bot's footprint: the processes, threads, resident memory and CPU time of its engine processes and its browser, from
-// the process sampler's own list (no read or spawn of its own). A process is a bot's when it is, or descends from, or
-// (once its parent has gone) still runs in the process group or session of, an engine or browser process that only that
-// bot uses. An engine or browser that
-// serves several bots (a shared ACP process, a browser profile several bots use) is "shared" and never counted against
-// any one of them; nothing is ever attributed by a process's name. Privacy invariant: bot ids and numbers only.
+// Each bot's footprint: the processes, threads, resident memory and CPU time of its engine processes, from the process
+// sampler's own list (no read or spawn of its own). A process is a bot's when it is, or descends from, or (once its parent
+// has gone) still runs in the process group or session of, an engine process that only that bot uses. An engine that serves
+// several bots (a shared ACP process) is "shared" and never counted against any one of them; nothing is ever attributed by
+// a process's name. Privacy invariant: bot ids and numbers only.
 import { ID } from "./turn-record.ts";
 import type { ProcessRow } from "./process-buckets.ts";
 
-/** A process the server started for bots: an engine (spawnCli) or a browser's daemon (its session's pid file). */
+/** A process the server started for bots: an engine (spawnCli). */
 export interface FootprintOwner {
   pid: number;
   /** The start the process list shows for it, where known: a pid the system gave to another process since is not it. */
   start?: string | null;
   /** The bots it serves now. One: that bot's. More, none, or one that is not a bot id: shared. */
   botIds: readonly string[];
-  kind: "engine" | "browser";
   /** It has exited: its pid may be another process's now, but its group and session still name what it left. */
   exited?: boolean;
   /** An engine's conversations now (for the memory cap: which are running a turn). */
   threads?: readonly string[];
   /** An engine process other conversations may join (a shared ACP process): the memory cap never stops one. */
   shareable?: boolean;
-  /** A browser's session. */
-  session?: string;
 }
 
 /** What one owner record brought a bot: the record's pid and its processes now. */
 export interface FootprintUnit {
   root: number;
-  kind: FootprintOwner["kind"];
   /** The root itself has exited: what is left ran on in its group or session. */
   exited: boolean;
   shareable: boolean;
   threads: string[];
-  session?: string;
   pids: number[];
 }
 
@@ -47,10 +41,7 @@ export interface BotTally {
   /** CPU used since the previous sample by its processes, ms. */
   cpuDeltaMs: number;
   engines: number;
-  browsers: number;
   pids: number[];
-  /** Those of `pids` that belong to it through a browser (its daemon and Chrome), not an engine. */
-  browserPids: number[];
   /** Its processes by the record they count through, by that record's pid. */
   units: Map<number, FootprintUnit>;
 }
@@ -61,7 +52,7 @@ export interface Attribution {
   shared: BotTally;
 }
 
-const emptyTally = (): BotTally => ({ procs: 0, threads: 0, rssBytes: 0, cpuMs: 0, cpuDeltaMs: 0, engines: 0, browsers: 0, pids: [], browserPids: [], units: new Map() });
+const emptyTally = (): BotTally => ({ procs: 0, threads: 0, rssBytes: 0, cpuMs: 0, cpuDeltaMs: 0, engines: 0, pids: [], units: new Map() });
 
 /** Whose each row is: a bot's id, SHARED, or undefined for none (the server, its own helpers, anything else). */
 export const SHARED = "\0shared";
@@ -70,7 +61,7 @@ export function attributeRows(rows: readonly ProcessRow[], owners: readonly Foot
   const byPid = new Map(rows.map((row) => [row.pid, row]));
   // A leader the list shows with another start is another process now; one the list no longer shows (an engine that
   // exited) still names its group and session: the system gives no new process a number that still names one.
-  type Root = { label: string; kind: FootprintOwner["kind"]; pid: number; exited: boolean; shareable: boolean; threads: string[]; session?: string };
+  type Root = { label: string; pid: number; exited: boolean; shareable: boolean; threads: string[] };
   const roots = new Map<number, Root>();
   /** Leaders still running as themselves: only these name the process with their pid; the others name groups and sessions. */
   const live = new Set<number>();
@@ -81,8 +72,8 @@ export function attributeRows(rows: readonly ProcessRow[], owners: readonly Foot
     const label = ids.length === 1 && ID.test(ids[0]!) ? ids[0]! : SHARED;
     const known = roots.get(owner.pid);
     // Two records of one pid disagreeing about its bot: shared, never either bot's.
-    roots.set(owner.pid, { label: known && known.label !== label ? SHARED : label, kind: owner.kind, pid: owner.pid, exited: (known?.exited ?? true) && owner.exited === true,
-      shareable: known?.shareable === true || owner.shareable === true, threads: [...new Set([...known?.threads ?? [], ...owner.threads ?? []])], session: known?.session ?? owner.session });
+    roots.set(owner.pid, { label: known && known.label !== label ? SHARED : label, pid: owner.pid, exited: (known?.exited ?? true) && owner.exited === true,
+      shareable: known?.shareable === true || owner.shareable === true, threads: [...new Set([...known?.threads ?? [], ...owner.threads ?? []])] });
     if (!owner.exited) live.add(owner.pid);
   }
   type Label = Root | null;
@@ -109,9 +100,7 @@ export function attributeRows(rows: readonly ProcessRow[], owners: readonly Foot
     if (found === null) continue;
     const label = found.label;
     const tally = label === SHARED ? out.shared : out.bots.get(label) ?? out.bots.set(label, emptyTally()).get(label)!;
-    if (found.kind === "browser") tally.browserPids.push(row.pid);
-    const unit = tally.units.get(found.pid) ?? tally.units.set(found.pid, { root: found.pid, kind: found.kind, exited: found.exited, shareable: found.shareable, threads: found.threads,
-      ...(found.session === undefined ? {} : { session: found.session }), pids: [] }).get(found.pid)!;
+    const unit = tally.units.get(found.pid) ?? tally.units.set(found.pid, { root: found.pid, exited: found.exited, shareable: found.shareable, threads: found.threads, pids: [] }).get(found.pid)!;
     unit.pids.push(row.pid);
     tally.procs += 1;
     tally.threads = tally.threads === null || row.threads === undefined ? null : tally.threads + row.threads;
@@ -121,8 +110,7 @@ export function attributeRows(rows: readonly ProcessRow[], owners: readonly Foot
     if (previous) tally.cpuDeltaMs += before && before.start === row.start && row.cpuMs >= before.cpuMs ? row.cpuMs - before.cpuMs : row.cpuMs;
     tally.pids.push(row.pid);
     const root = live.has(row.pid) ? roots.get(row.pid) : undefined;
-    if (root?.kind === "engine") tally.engines += 1;
-    else if (root?.kind === "browser") tally.browsers += 1;
+    if (root) tally.engines += 1;
   }
   return out;
 }
@@ -138,7 +126,6 @@ export interface BotFootprintRow {
   /** Of one core, over the time since the previous sample. */
   cpuPct: number;
   engines: number;
-  browsers: number;
 }
 
 export interface BotCapReport {
@@ -199,7 +186,7 @@ export function createBotFootprints(options: BotFootprintsOptions) {
       const windowMs = latest?.windowMs ?? null;
       const row = (tally: BotTally) => ({
         procs: tally.procs, threads: tally.threads, rssMB: Math.round(tally.rssBytes / MB), cpuS: Math.round(tally.cpuMs / 100) / 10,
-        cpuPct: windowMs === null ? 0 : Math.round((tally.cpuDeltaMs / windowMs) * 100), engines: tally.engines, browsers: tally.browsers,
+        cpuPct: windowMs === null ? 0 : Math.round((tally.cpuDeltaMs / windowMs) * 100), engines: tally.engines,
       });
       const bots = [...latest?.attribution.bots ?? []].sort(([, a], [, b]) => b.rssBytes - a.rssBytes || b.procs - a.procs);
       return {
@@ -226,11 +213,11 @@ export function botFootprintLines(report: BotFootprintReport): string[] {
   if (report.at === null) return ["Per bot: not sampled yet"];
   const threads = (count: number | null) => (count === null ? "" : `, ${count} threads`);
   const one = (row: BotFootprintRow) => `bot ${row.id} ${row.procs} processes${threads(row.threads)}, ${row.rssMB} MB (most ${row.peakMB} MB), ${row.cpuS}s CPU, ${row.cpuPct}% now`
-    + `${row.engines ? `, ${row.engines} engine${row.engines === 1 ? "" : "s"}` : ""}${row.browsers ? ", browser" : ""}`;
+    + `${row.engines ? `, ${row.engines} engine${row.engines === 1 ? "" : "s"}` : ""}`;
   const shared = report.shared;
   return [
     `Per bot (${report.bots} with processes running; most memory first): ${report.shown.length ? report.shown.map(one).join("; ") : "none"}`,
     ...(report.cap ? [capLine(report.cap)] : []),
-    `  Shared by several bots: ${shared.procs} processes${threads(shared.threads)}, ${shared.rssMB} MB, ${shared.engines} engines, ${shared.browsers} browsers`,
+    `  Shared by several bots: ${shared.procs} processes${threads(shared.threads)}, ${shared.rssMB} MB, ${shared.engines} engines`,
   ];
 }

@@ -4,12 +4,11 @@ import { signInWaits } from "../../shared/sign-in-request";
 import type { ComputerHelpRef } from "../../shared/wire";
 import { viewerPillState } from "@/lib/handoff";
 import { answerSignIn } from "@/lib/sign-in";
-import type { Bot } from "@/state/store";
 import { useStoreSelector } from "@/state/store-select";
 import { ViewerPill } from "./ViewerPill";
 
 /** The request a bot's place waits on, when it is this one: the card whose Take over opened the viewer while it still
- * waits, else the newest request for the browser, or for its computer. */
+ * waits, else the newest request for its computer. */
 export function useWaitingHelp(botId: string): ComputerHelpRef | null {
   const help = useStoreSelector((state) => state.computerControl?.[botId]?.help ?? null);
   const opened = useStoreSelector((state) => {
@@ -34,8 +33,8 @@ function useDone(help: ComputerHelpRef | null, onCollapse: () => void) {
 }
 
 /**
- * The person's hold on the tab the desktop app's native pane shows: while held, the bot may only read it. Taken and
- * handed back through the app, which names the tab; a hold this view took goes back when the view goes.
+ * The person's hold on the desktop app's pane: while held, the bot may only read it. Taken and handed back through the
+ * app, which names the pane; a hold this view took goes back when the view goes.
  */
 export function DesktopViewerPill({ botId, inControl, busy: changing, onTake, onStop, onCollapse }: {
   botId: string;

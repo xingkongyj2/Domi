@@ -1,4 +1,4 @@
-// What each path on a Cloud home's volume is, by where the server, its engines and its browser write. The volume is HOME
+// What each path on a Cloud home's volume is, by where the server and its engines write. The volume is HOME
 // (/data, Dockerfile), and the data folder (OMB_DATA_DIR, /data/.domi) sits inside it; a path is read as segments
 // relative to one of the two. Privacy invariant: nothing here returns a name taken from the disk except a bot id (which the
 // report shows only for bots the store knows) and a name from OTHER_NAMES.
@@ -13,16 +13,12 @@ export const STORAGE_CATEGORIES = {
   conversations: "precious",
   settings: "precious",
   engine_state: "precious",
-  browser_profiles: "precious",
   bot_files: "work",
   attachments: "work",
   synced: "work",
   backups: "work",
   trash: "work",
   other: "work",
-  // Chrome rebuilds its own caches; temporary profiles are made per use (browser/chrome/profile.ts profileDir).
-  browser_cache: "rebuildable",
-  browser_engines: "rebuildable",
   // tools/npm and its siblings: engine-install.ts and engine-npm-update.ts install them again on first use.
   engine_clis: "rebuildable",
   // npm, pnpm, pip, uv, cargo and bun fetch packages again; node_modules is rebuilt by its project's install.
@@ -88,13 +84,12 @@ const DATA_FOLDERS: Readonly<Record<string, StorageCategory>> = {
   // Made again on first use: phone-screen/scrcpy-server-file.ts downloads scrcpy; service-cli.ts installs the app copy;
   // tunnel.ts prepares cloudflared in dist-native again when it is missing.
   scrcpy: "engine_clis", app: "engine_clis", "dist-native": "engine_clis",
-  // excludedWorkspaceAuthPath (workspace-backup-policy.ts): login profiles of older browser engines.
   "duckdb-extensions": "caches", cache: "caches",
   // cloud-send-files.ts and the MCP configs; tunnel.ts TUNNEL_RUNTIME_DIR.
   tmp: "temp", ".tmp": "temp", "tunnel-runtime": "temp",
 };
 
-/** `tools/<name>` in the data folder (engine-roots.ts, browser/chrome/install.ts, browser-engine.ts ENGINE_DIR). */
+/** `tools/<name>` in the data folder (engine-roots.ts). */
 const TOOL_FOLDERS: Readonly<Record<string, StorageCategory>> = {
   npm: "engine_clis", standalone: "engine_clis", "antigravity-acp": "engine_clis",
 };
@@ -104,46 +99,6 @@ const DATA_FILES: Readonly<Record<string, StorageCategory>> = {
   "perf-timings.json": "logs", "perf-stalls.json": "logs", "launch-timings.json": "logs",
 };
 const CONVERSATION_DB = /^(?:messages|runtime|bursts)\.db(?:-wal|-shm|-journal)?$/;
-
-/** Folders Chrome downloads or computes again by itself inside a profile (`<profile>/Default/<name>` or `<profile>/<name>`). */
-const CHROME_CACHES: ReadonlySet<string> = new Set([
-  "Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache", "DawnWebGPUCache", "GraphiteDawnCache", "GrShaderCache", "ShaderCache",
-  "component_crx_cache", "extensions_crx_cache", "optimization_guide_model_store", "Crashpad", "BrowserMetrics", "Safe Browsing",
-  "OnDeviceHeadSuggestModel", "screen_ai",
-]);
-/** `Service Worker/<name>`: only the fetched copies; the registrations beside them are the site's state. */
-const SERVICE_WORKER_CACHES: ReadonlySet<string> = new Set(["CacheStorage", "ScriptCache"]);
-
-/** A browser profile folder `<root>/<profile>/…`, `rest` being what is under the profile. */
-function profilePlacement(rest: readonly string[]): Placement {
-  const [first, second, third] = rest;
-  if (first === undefined) return at("browser_profiles", false);
-  if (CHROME_CACHES.has(first)) return at("browser_cache");
-  if (second === undefined) return at("browser_profiles", false);
-  if (CHROME_CACHES.has(second)) return at("browser_cache");
-  if (second !== "Service Worker") return at("browser_profiles");
-  if (third === undefined) return at("browser_profiles", false);
-  return at(SERVICE_WORKER_CACHES.has(third) ? "browser_cache" : "browser_profiles");
-}
-
-/** `browser/<name>` (browser/chrome/profile.ts browserRoot). */
-const BROWSER_ENTRIES: Readonly<Record<string, StorageCategory>> = {
-  // The bot's downloads (browser/service.ts downloadDir) and the screenshots it took (#saveScreenshot) are its work.
-  downloads: "attachments", screenshots: "attachments",
-  // workspace-id (profile.ts), the per-member profiles' record (host/browser.ts AudienceBrowsers, read to erase a deleted
-  // bot's profiles) and the panes each profile opened (pane/backend.ts marksDir).
-  "workspace-id": "browser_profiles", "audiences.json": "browser_profiles", panes: "browser_profiles",
-  // Temporary profiles, swept when unused (chrome/processes.ts); a display's runtime files (desktop/displays.ts); the
-  // calibrated identity, measured again when missing (chrome/calibrate.ts).
-  temp: "browser_cache", displays: "browser_cache", identity: "browser_cache",
-};
-
-function browserPlacement(rest: readonly string[]): Placement {
-  const [first] = rest;
-  if (first === undefined) return at("browser_profiles", false);
-  if (first === "profiles") return rest.length < 2 ? at("browser_profiles", false) : profilePlacement(rest.slice(2));
-  return at(BROWSER_ENTRIES[first] ?? "other");
-}
 
 function dataPlacement(segments: readonly string[], directory: boolean): Placement {
   const [first, second, third] = segments;
@@ -165,9 +120,6 @@ function dataPlacement(segments: readonly string[], directory: boolean): Placeme
     if (first === "bots" && third === "data-tmp") return { category: "temp", final: true, ...(botId ? { botId } : {}) };
     return { category: "bot_files", final: first !== "bots" || segments.length >= 3, ...(botId ? { botId } : {}) };
   }
-  if (first === "browser") return browserPlacement(segments.slice(1));
-  // excludedWorkspaceAuthPath: a container computer's browser logins.
-  if ((first === "vm-home" && second === ".browser-profiles") || (first === "vm-homes" && third === ".browser-profiles")) return at("browser_profiles");
   if (first === "vm-home" || first === "vm-homes") return { category: "bot_files", final: segments.length >= (first === "vm-home" ? 2 : 3) };
   if (first === "tools") {
     if (second === undefined) return at("engine_clis", false);
@@ -227,9 +179,8 @@ const HOME_PACKAGE_CACHES: ReadonlyArray<readonly [string, string, string?]> = [
   [".cargo", "registry"], [".cargo", "git"], ["go", "pkg", "mod"], [".m2", "repository"], [".gradle", "caches"], [".bun", "install", "cache"], [".yarn", "berry", "cache"],
 ];
 
-/** `~/.cache/<name>`: browser engines, package stores and caches; any other name is `other` (a token may live there). */
+/** `~/.cache/<name>`: package stores and caches; any other name is `other` (a token may live there). */
 const HOME_CACHES: Readonly<Record<string, StorageCategory>> = {
-  "ms-playwright": "browser_engines", puppeteer: "browser_engines",
   pip: "packages", uv: "packages", pnpm: "packages", yarn: "packages", "node-gyp": "packages", npm: "packages", bun: "packages",
   "pypoetry": "packages", "go-build": "packages",
   // model-catalog/catalog.ts: opencode's model list, fetched again.

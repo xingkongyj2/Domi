@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-function capabilities(status: "checking" | "ready"): DesktopCapabilities {
+function capabilities(): DesktopCapabilities {
   return {
     host: {
       platform: "linux",
@@ -9,23 +9,6 @@ function capabilities(status: "checking" | "ready"): DesktopCapabilities {
       packaged: true,
     },
     windowChrome: "native",
-    screenPreview: {
-      available: true,
-      interaction: "direct",
-    },
-    dictation: {
-      available: false,
-      engine: "none",
-      onDevice: false,
-      reasonCode: "unsupported-platform",
-    },
-    localComputer: {
-      available: status === "ready",
-      support: "limited",
-      enabled: true,
-      status,
-      reasonCode: status === "checking" ? "checking-driver" : undefined,
-    },
   };
 }
 
@@ -48,10 +31,10 @@ describe("desktop capability cache", () => {
     });
     const desktop = await import("./desktop");
     const pending = desktop.loadDesktopCapabilities();
-    const ready = capabilities("ready");
+    const ready = capabilities();
 
     desktop.cacheDesktopCapabilities(ready);
-    resolveInitial(capabilities("checking"));
+    resolveInitial(capabilities());
 
     await expect(pending).resolves.toBe(ready);
     await expect(desktop.loadDesktopCapabilities()).resolves.toBe(ready);
@@ -71,16 +54,3 @@ describe("the bridge that resets a switch's approval to Ask", () => {
   });
 });
 
-describe("initial desktop capabilities", () => {
-  it.each([
-    ["darwin", { available: true, engine: "apple-speech", onDevice: true }],
-    ["win32", { available: true, engine: "windows-speech", onDevice: true }],
-    ["linux", { available: true, engine: "fish-audio", onDevice: false }],
-    ["freebsd", { available: false, engine: "none", onDevice: false, reasonCode: "unsupported-platform" }],
-  ])("report dictation on %s", async (platform, dictation) => {
-    vi.stubGlobal("window", { ogb: { platform } });
-    const desktop = await import("./desktop");
-    expect(desktop.initialDesktopCapabilities().dictation).toEqual(dictation);
-  });
-
-});

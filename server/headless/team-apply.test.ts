@@ -112,7 +112,7 @@ describe("team apply", () => {
     expect(plan.lines).toEqual([
       'team "Launch Room": create · brief set (1 line)',
       'bot "Room Lead": create (Chief of Launch Room · claude/claude-sonnet-5 · Full access · computer off)',
-      'bot "Priya": create (team Launch Room · Full access · computer browser)',
+      'bot "Priya": create (team Launch Room · Full access · computer cloud)',
       'room "Rehearsal": create (2 members, team Launch Room)',
     ]);
     expect(plan).toMatchObject({ created: 4, changed: 0, deleted: 0, writes: 0 });
@@ -213,7 +213,7 @@ describe("team apply", () => {
       { id: "sales-priya", name: "Priya", section: "Sales", title: "Account manager", soul: "Sell." },
       { id: "room-priya", name: "Priya", section: "Launch Room", title: "Buyer", approvalMode: "ask" }] });
     const applied = await reconcile(client, file(), options());
-    expect(applied.lines).toContain('bot "Priya": update title "Buyer" → "Skeptical buyer"; approval Ask → Full access; computer auto → browser; browser profile its own → guest; tools changed');
+    expect(applied.lines).toContain('bot "Priya": update title "Buyer" → "Skeptical buyer"; approval Ask → Full access; computer auto → cloud; tools changed');
     expect(state.bots.find((bot) => bot.id === "sales-priya")).toEqual({ id: "sales-priya", name: "Priya", section: "Sales", title: "Account manager", soul: "Sell.",
       busy: false, description: "", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
     expect(state.bots.find((bot) => bot.id === "room-priya")).toMatchObject({ title: "Skeptical buyer", approvalMode: "full" });
@@ -300,7 +300,7 @@ describe("botPatch", () => {
       changes: ["model claude/claude-sonnet-5 (high) → claude/claude-haiku-5 (high)"] });
     expect(botPatch({ ...same, model: { instanceId: "codex", model: "gpt-6" } }, echo, "Launch Room").patch.modelSelection).toEqual({ instanceId: "codex", model: "gpt-6" });
     expect(botPatch({ ...same, effort: "low" }, echo, "Launch Room").patch.modelSelection).toEqual({ instanceId: "claude", model: "claude-sonnet-5", effort: "low" });
-    expect(botPatch({ ...same, computer: "auto" }, echo, "Launch Room")).toEqual({ patch: { computer: null }, changes: ["computer browser → auto"] });
+    expect(botPatch({ ...same, computer: "auto" }, echo, "Launch Room")).toEqual({ patch: { computer: null }, changes: ["computer cloud → auto"] });
   });
 });
 

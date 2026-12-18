@@ -364,7 +364,7 @@ describe("independent bot threads", () => {
 
   it("drops the machine's mark the moment the person pins or unpins a thread's place", () => {
     const autoPinned = { ...start(), bots: [{ ...bot, tasks: bot.tasks?.map((task) =>
-      task.threadId === "first" ? { ...task, surface: "browser" as const, surfaceAuto: true as const } : task) }] };
+      task.threadId === "first" ? { ...task, surface: "local" as const, surfaceAuto: true as const } : task) }] };
     const pinned = reducer(autoPinned, { type: "updateTask", botId: bot.id, threadId: "first", patch: { surface: "cloud" } });
     expect(pinned.bots[0]?.tasks?.[0]?.surface).toBe("cloud");
     expect(pinned.bots[0]?.tasks?.[0]?.surfaceAuto).toBeUndefined();
@@ -2278,17 +2278,17 @@ describe("bot settings section", () => {
     expect(next.botSettingsExpandAccordion).toBe(false);
   });
 
-  it.each(["identity", "model"] as const)("opens a bot's %s settings without leaving the team map or reading its conversations", (section) => {
+  it.each(["identity", "model"] as const)("opens a bot's %s settings without leaving the routines view or reading its conversations", (section) => {
     const state = {
       ...initialState,
-      activeView: "team-map" as const,
+      activeView: "routines" as const,
       selectedId: "room",
       bots: [{ ...bot, unread: true }],
       groups: [{ id: "room", unread: true } as Group],
     };
     const next = reducer(state, { type: "toggleSettings", botId: bot.id, section });
     expect(next.selectedId).toBe(bot.id);
-    expect(next.activeView).toBe("team-map");
+    expect(next.activeView).toBe("routines");
     expect(next.settingsOpen).toBe(true);
     expect(next.botSettingsSection).toBe(section);
     expect(next.botSettingsExpandAccordion).toBe(true);
@@ -2300,7 +2300,7 @@ describe("bot settings section", () => {
     const other = { ...bot, id: "other-bot" };
     const state = {
       ...initialState,
-      activeView: "team-map" as const,
+      activeView: "routines" as const,
       selectedId: bot.id,
       bots: [bot, other],
       settingsOpen: true,
@@ -2309,7 +2309,7 @@ describe("bot settings section", () => {
     };
     const next = reducer(state, { type: "toggleSettings", botId: other.id });
     expect(next.selectedId).toBe(other.id);
-    expect(next.activeView).toBe("team-map");
+    expect(next.activeView).toBe("routines");
     expect(next.settingsOpen).toBe(true);
     expect(next.botSettingsSection).toBe("soul");
     expect(next.botSettingsExpandAccordion).toBe(false);
@@ -2326,7 +2326,7 @@ describe("bot settings section", () => {
   it.each(["missing-bot", "hidden-bot", "room"])("ignores unavailable settings target %s", (botId) => {
     const state = {
       ...initialState,
-      activeView: "team-map" as const,
+      activeView: "routines" as const,
       selectedId: bot.id,
       bots: [bot, { ...bot, id: "hidden-bot", hidden: true }],
       groups: [{ id: "room" } as Group],
@@ -2459,17 +2459,15 @@ describe("activity panel", () => {
     expect(next.inspectorOpen).toBe(false);
   });
 
-  it("switching to routines or the team map closes the activity panel", () => {
+  it("switching to routines closes the activity panel", () => {
     const open = { ...initialState, activityOpen: true };
     expect(reducer(open, { type: "showRoutines" }).activityOpen).toBe(false);
-    expect(reducer(open, { type: "showTeamMap" }).activityOpen).toBe(false);
   });
 
-  it("a pinned web panel replaces the main view like the team map, and chat comes back", () => {
+  it("a pinned web panel replaces the main view, and chat comes back", () => {
     const open = { ...initialState, activityOpen: true, computerOpen: true, settingsOpen: true };
     const panel = reducer(open, { type: "showWebPanel", id: "panel-1" });
     expect(panel).toMatchObject({ activeView: "web-panel", webPanelId: "panel-1", activityOpen: false, computerOpen: false, settingsOpen: false });
-    expect(reducer(panel, { type: "showTeamMap" })).toMatchObject({ activeView: "team-map", webPanelId: "panel-1" });
     expect(reducer(panel, { type: "showChat" }).activeView).toBe("chat");
   });
 });
@@ -3158,7 +3156,7 @@ describe("notifications feed", () => {
     expect(reducer(open, action).notificationsOpen).toBe(false);
     expect(reducer({ ...open, notificationsPinned: true }, action).notificationsOpen).toBe(true);
     expect(reducer({ ...open, selectedId: "bot-1" }, action).notificationsOpen).toBe(true);
-    expect(reducer({ ...open, activeView: "team-map" as const }, action).notificationsOpen).toBe(true);
+    expect(reducer({ ...open, activeView: "routines" as const }, action).notificationsOpen).toBe(true);
   });
 
   it("a thread switch in a room that is not on screen leaves the tray as it is", () => {
@@ -3184,7 +3182,7 @@ describe("notifications feed", () => {
   });
 
   it("unpinned, re-selecting the open chat from another view closes it", () => {
-    const open = { ...reducer(initialState, { type: "toggleNotifications", open: true }), selectedId: "bot-1", activeView: "team-map" as const,
+    const open = { ...reducer(initialState, { type: "toggleNotifications", open: true }), selectedId: "bot-1", activeView: "routines" as const,
       bots: [{ id: "bot-1", threadId: "t-1" }] as AppState["bots"], groups: [{ id: "room-1", threadId: "room-t" }] as AppState["groups"] };
     expect(reducer(open, { type: "select", id: "bot-1" }).notificationsOpen).toBe(false);
     expect(reducer({ ...open, selectedId: "room-1" }, { type: "select", id: "room-1" }).notificationsOpen).toBe(false);

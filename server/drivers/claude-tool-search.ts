@@ -12,7 +12,7 @@
 // would beat one set on the process; settings passed with --settings beat both.
 //
 // OpenMausBot's own servers stay `alwaysLoad` (claude.ts), so the CLI connects them before the first request:
-// `ogb` (approvals and questions), `agents` (bots, rooms, jobs) and the browser when the turn plans to browse. With
+// `ogb` (approvals and questions), `agents` (bots, rooms, jobs). With
 // tool search on, `agents` sends only a few tools whole and marks the rest deferred (agents-claude-defer.ts).
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";

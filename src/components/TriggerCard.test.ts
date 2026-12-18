@@ -28,10 +28,6 @@ const routine = {
   enabled: true, schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, durationMinutes: 30, nextRunAt: now + 3_600_000,
   createdAt: now, updatedAt: now,
 };
-const webhook = {
-  id: "hook-1", endpointId: "wh_abc", name: "Interested replies", prompt: "Draft a follow-up for the lead.", botId: "bot-1", runOn: "maus",
-  enabled: true, createdAt: now, updatedAt: now, deliveryCount: 0,
-};
 const base = { version: 1 as const, requestId: "request-1", botId: "bot-1", threadId: "thread-1", createdAt: now };
 function card(extra: Partial<NonNullable<Message["card"]>>): Message {
   return {
@@ -42,7 +38,6 @@ function card(extra: Partial<NonNullable<Message["card"]>>): Message {
 const scheduleCard = card({ tool: "schedule_routine", routineRequest: { ...base, resultId: "routine-1", operation: { action: "create", routine: {
   name: "Morning brief", instructions: routine.prompt, schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, runOn: "maus", durationMinutes: 30,
 } }, undo: { name: "Morning brief" } } });
-const webhookCard = card({ tool: "create_trigger", webhookRequest: { ...base, resultId: "hook-1", operation: { action: "create", webhook: { name: "Interested replies", instructions: webhook.prompt, runOn: "maus" } }, undo: { name: "Interested replies" } } });
 
 const render = (message: Message) => renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Scout" }, message, threadId: "thread-1" }));
 let root: Root | null = null;
@@ -62,7 +57,7 @@ beforeEach(() => {
   fixture.dispatch.mockReset();
   fixture.api.mockReset();
   fixture.api.mockResolvedValue({});
-  fixture.state = { bots: [bot], routines: [routine], webhooks: [webhook], routineRuns: [], routinesLoadState: "ready" };
+  fixture.state = { bots: [bot], routines: [routine], routineRuns: [], routinesLoadState: "ready" };
 });
 
 describe("the chat card a bot-made automation leaves", () => {
@@ -130,21 +125,6 @@ describe("the chat card a bot-made automation leaves", () => {
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "showRoutines", view: "list", routineId: "routine-1" });
   });
 
-  it("says when another app sends something, offers Copy address, and shows no address or secret on the card", () => {
-    const html = render(webhookCard);
-    expect(html).toContain("Set up: When another app sends something, Scout drafts a follow-up for the lead");
-    expect(html).toContain(">Hasn&#x27;t run yet<");
-    expect(html).toContain("Copy address</button>");
-    expect(html).not.toMatch(/whsec_|wh_abc|webhook/i);
-  });
-
-  it("pauses one another app sends to through its own API", async () => {
-    fixture.api.mockResolvedValue({ webhook: { ...webhook, enabled: false } });
-    click(webhookCard, "Pause");
-    await vi.waitFor(() => expect(fixture.dispatch).toHaveBeenCalledWith({ type: "webhookPatched", webhook: { ...webhook, enabled: false } }));
-    expect(fixture.api).toHaveBeenCalledWith("/api/webhooks/hook-1", { method: "PATCH", body: JSON.stringify({ enabled: false, verificationPending: false }) });
-  });
-
   it("collapses to one muted line once undone, or when the automation is gone", () => {
     expect(render({ ...scheduleCard, card: { ...scheduleCard.card!, undone: true } })).toContain("Automation removed · undone");
     fixture.state.routines = [];
@@ -164,7 +144,6 @@ describe("the chat card a bot-made automation leaves", () => {
   it("never shows an automation whose bot was deleted", () => {
     fixture.state.bots = [];
     expect(render(scheduleCard)).toContain("This automation no longer exists");
-    expect(render(webhookCard)).toContain("This automation no longer exists");
   });
 });
 

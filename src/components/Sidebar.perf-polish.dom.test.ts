@@ -149,27 +149,18 @@ describe("sidebar rendering and timer polish", () => {
 
   it("indexes bot drag lists in O(1) without calling linear botListOf per row across 40 bots", async () => {
     const fleet = makeFleet(40);
-    const departments = ["Dept 0", "Dept 1", "Dept 2", "Dept 3", "Dept 4"];
     const main = fleet.filter((bot) => !bot.section);
-    const sectioned = fleet.filter((bot) => Boolean(bot.section));
     let rowDropCount = 0;
 
     function Harness() {
       const drag = useSidebarBotDrag({
         dispatch: vi.fn(),
         announce: vi.fn(),
-        onNamed: vi.fn(),
-        onRenamed: vi.fn(),
-        onError: vi.fn(),
-        onCancelled: vi.fn(),
       });
       const drops = drag.arrange({
         enabled: true,
         main,
-        sectioned,
-        departments,
         bots: fleet,
-        taken: departments,
       });
       rowDropCount = fleet.filter((bot) => Boolean(drops.row(bot.id).botDrag)).length;
       return null;

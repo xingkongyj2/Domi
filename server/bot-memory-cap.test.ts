@@ -31,9 +31,9 @@ describe("the cap's setting", () => {
     expect(botMemoryCap({ OMB_BOT_MEMORY_MAX_MB: "off" }, inputs(8 * GB, 10))).toBeNull();
     expect(botMemoryCap({ OMB_BOT_MEMORY_MAX_MB: "0" }, inputs(8 * GB, 10))).toBeNull();
     expect(botMemoryCap({ OMB_BOT_MEMORY_MAX_MB: "10" }, inputs(8 * GB, 10))).toEqual({ mode: "enforce", bytes: 256 * MB });
-    // 8 GB and 10 turns: a fair share is 819 MB, twice that 1,638 MB, below an engine at its largest with its browser.
+    // 8 GB and 10 turns: a fair share is 819 MB, twice that 1,638 MB, below an engine at its largest.
     expect(botMemoryCap({}, inputs(8 * GB, 10))).toEqual({ mode: "log", bytes: BOT_CAP_FLOOR_BYTES });
-    expect(BOT_CAP_FLOOR_BYTES).toBe(1900 * MB);
+    expect(BOT_CAP_FLOOR_BYTES).toBe(1500 * MB);
     // "auto" is the default: watch only, with the computed value. 32 GB and 8 turns: 8 GB.
     expect(botMemoryCap({ OMB_BOT_MEMORY_MAX_MB: "auto" }, inputs(32 * GB, 8))).toEqual({ mode: "log", bytes: 8 * GB });
     expect(botMemoryCap({}, inputs(2 * GB, 2))?.bytes).toBe(Math.round(1.6 * GB));
@@ -67,26 +67,23 @@ describe("the cap's setting", () => {
   });
 });
 
-/** Bot A: engine 200 (conversation ta) and its tool server 201 (900 MB: under its cap). Bot B: engine 300 (tb) with tool server 301, its browser
- * 500 (session bot-b) with Chrome 501; with `two`, a second engine 310 (tc) and its tool server 311; with `orphan`,
+/** Bot A: engine 200 (conversation ta) and its tool server 201 (900 MB: under its cap). Bot B: engine 300 (tb) with tool server 301; with `two`, a second engine 310 (tc) and its tool server 311; with `orphan`,
  * what an exited engine 320 left in its session (321). Shared: an engine 400 both bots use. Sizes in MB. */
-function processes(sizes: { a?: number; b?: number; b2?: number; orphan?: number; browser?: number; shared?: number } = {}) {
+function processes(sizes: { a?: number; b?: number; b2?: number; orphan?: number; shared?: number } = {}) {
   const row = (pid: number, ppid: number, mb: number, pgid = pid): ProcessRow => ({ pid, ppid, name: "x", cpuMs: 0, rssBytes: mb * MB, start: `s${pid}`, pgid, sid: pgid });
-  const browser = sizes.browser ?? 100;
   return [
     row(100, 1, 200),
     row(200, 100, (sizes.a ?? 900) - 200), row(201, 200, 200, 200),
     row(300, 100, (sizes.b ?? 600) - 100), row(301, 300, 100, 300),
     ...(sizes.b2 ? [row(310, 100, sizes.b2 - 100), row(311, 310, 100, 310)] : []),
     ...(sizes.orphan ? [row(321, 1, sizes.orphan, 320)] : []),
-    row(500, 1, browser * 0.4), row(501, 500, browser * 0.6, 500),
     row(400, 100, sizes.shared ?? 5000),
   ];
 }
 const OWNERS: FootprintOwner[] = [
-  { pid: 200, botIds: ["bot_a"], kind: "engine", threads: ["ta"] }, { pid: 300, botIds: ["bot_b"], kind: "engine", threads: ["tb"] },
-  { pid: 310, botIds: ["bot_b"], kind: "engine", threads: ["tc"] }, { pid: 320, botIds: ["bot_b"], kind: "engine", threads: ["td"], exited: true },
-  { pid: 500, botIds: ["bot_b"], kind: "browser", session: "bot-b" }, { pid: 400, botIds: ["bot_a", "bot_b"], kind: "engine", threads: ["ta", "tb"] },
+  { pid: 200, botIds: ["bot_a"], threads: ["ta"] }, { pid: 300, botIds: ["bot_b"], threads: ["tb"] },
+  { pid: 310, botIds: ["bot_b"], threads: ["tc"] }, { pid: 320, botIds: ["bot_b"], threads: ["td"], exited: true },
+  { pid: 400, botIds: ["bot_a", "bot_b"], threads: ["ta", "tb"] },
 ];
 const ROOMY: CapPressure = { room: 1, short: false, freeBytes: 40 * GB };
 const SHORT: CapPressure = { room: 0.1, short: true, freeBytes: 300 * MB };
@@ -96,7 +93,7 @@ function dog(rows: () => ProcessRow[], options: {
   mode?: CapSetting["mode"]; pressure?: () => CapPressure; busy?: ReadonlySet<string>; owners?: () => FootprintOwner[];
   pss?: (pid: number) => number | null; startOf?: (pid: number) => string | null;
 } = {}) {
-  const signals: string[] = [], closed: string[][] = [], logs: string[] = [];
+  const signals: string[] = [], logs: string[] = [];
   let clock = 1_800_000_000_000, pssReads = 0;
   const pss = options.pss ?? ((pid: number) => rows().find((row) => row.pid === pid)?.rssBytes ?? null);
   const watchdog = new BotMemoryWatchdog({
@@ -105,7 +102,7 @@ function dog(rows: () => ProcessRow[], options: {
     busy: (threadId) => (options.busy ?? new Set(["tb", "ta"])).has(threadId),
     signal: (pid, value) => signals.push(`${value} ${pid}`),  log: (line) => logs.push(line),
   });
-  return { watchdog, signals, closed, logs, pssReads: () => pssReads, advance: (ms: number) => { clock += ms; }, now: () => clock };
+  return { watchdog, signals, logs, pssReads: () => pssReads, advance: (ms: number) => { clock += ms; }, now: () => clock };
 }
 
 describe("watch only, the default", () => {
@@ -115,10 +112,10 @@ describe("watch only, the default", () => {
     const event = { at: 1, botId: "bot_b", usedMB: 1700, measured: "pss", capMB: 1000, engines: 1, room: 0.1, freeMB: 300, pressure: true, action: "logged" };
     const cap = { mb: 1000, mode: "log" as const, rung: "watchdog", stops: 0, flagged: 5, events: Array.from({ length: 5 }, () => event) };
     const base = { hour: timings.window(), day: timings.day(), live: timings.live(), limits: null, process: null };
-    const shown = perfHealth({ ...base, bots: { at: 1, bots: 0, shown: [], shared: { procs: 0, threads: 0, rssMB: 0, cpuS: 0, cpuPct: 0, engines: 0, browsers: 0 }, cap } });
+    const shown = perfHealth({ ...base, bots: { at: 1, bots: 0, shown: [], shared: { procs: 0, threads: 0, rssMB: 0, cpuS: 0, cpuPct: 0, engines: 0 }, cap } });
     expect(shown.bots?.cap?.events).toHaveLength(5);
-    const many = { at: 1, bots: 100, shared: { procs: 1, threads: 1, rssMB: 1, cpuS: 1, cpuPct: 1, engines: 1, browsers: 1 }, cap,
-      shown: Array.from({ length: 200 }, (_, index) => ({ id: `bot_${"x".repeat(56)}${index}`, procs: 999, threads: 9999, rssMB: 99999, peakMB: 99999, cpuS: 99999.9, cpuPct: 100, engines: 9, browsers: 1 })) };
+    const many = { at: 1, bots: 100, shared: { procs: 1, threads: 1, rssMB: 1, cpuS: 1, cpuPct: 1, engines: 1 }, cap,
+      shown: Array.from({ length: 200 }, (_, index) => ({ id: `bot_${"x".repeat(56)}${index}`, procs: 999, threads: 9999, rssMB: 99999, peakMB: 99999, cpuS: 99999.9, cpuPct: 100, engines: 9 })) };
     const trimmed = perfHealth({ ...base, bots: many });
     expect(JSON.stringify(trimmed).length).toBeLessThanOrEqual(PERF_HEALTH_MAX_BYTES);
     expect(trimmed.bots?.shown).toHaveLength(3);
@@ -131,7 +128,6 @@ describe("an opt-in cap (a number of MB set)", () => {
     const h = dog(() => processes({ b: 3000 }), { pressure: () => ROOMY });
     for (let look = 0; look < 10; look++) { await h.watchdog.check(); h.advance(OVER_FOR_MS); }
     expect(h.signals).toEqual([]);
-    expect(h.closed).toEqual([]);
     expect(h.watchdog.events().map((event) => [event.action, event.pressure])).toEqual([["held", false]]);
     // A room factor below 0.3 is pressure even before memory is short.
     const low = dog(() => processes({ b: 1600 }), { pressure: () => ({ room: 0.25, short: false, freeBytes: 4 * GB }) });
@@ -141,7 +137,7 @@ describe("an opt-in cap (a number of MB set)", () => {
   });
 
   it("gives a bot one engine's cap per engine it runs: two conversations are not one engine's budget", async () => {
-    // Engines 300 and 310 at 700 MB each with a 100 MB browser: 1,500 MB against 2,000 MB.
+    // Engines 300 and 310 at 700 MB each: 1,400 MB against 2,000 MB.
     const two = dog(() => processes({ b: 700, b2: 700 }), { mode: "log", pressure: () => ROOMY });
     for (let look = 0; look < 5; look++) { expect(await two.watchdog.check()).toEqual([]); two.advance(OVER_FOR_MS); }
     // One engine of the same 1,500 MB: over.
@@ -152,8 +148,8 @@ describe("an opt-in cap (a number of MB set)", () => {
   });
 
   it("stops in steps: what an exited engine left and the idle engines first, then (measured again) the largest busy engine, never another bot's or a shared one", async () => {
-    // Bot B: busy engine 300 (1,600 MB), idle engine 310 (300 MB), an exited engine's leftover 321 (300 MB), browser 100 MB:
-    // 2,300 MB against 2,000 MB. Bot A (1,200 MB) is over its own cap too but uses less. The shared engine is 5,000 MB.
+    // Bot B: busy engine 300 (1,600 MB), idle engine 310 (300 MB), an exited engine's leftover 321 (300 MB):
+    // 2,200 MB against 2,000 MB. Bot A (1,200 MB) is over its own cap too but uses less. The shared engine is 5,000 MB.
     let sizes = { a: 1200, b: 1600, b2: 300, orphan: 300 };
     const h = dog(() => processes(sizes));
     expect(await h.watchdog.check()).toEqual([]);
@@ -161,18 +157,15 @@ describe("an opt-in cap (a number of MB set)", () => {
     // Memory short and over on a second look: the first step.
     expect((await h.watchdog.check()).map((event) => event.action)).toEqual(["idle"]);
     expect(h.signals).toEqual(["SIGTERM 310", "SIGTERM 311", "SIGTERM 321", "SIGKILL 310", "SIGKILL 311", "SIGKILL 321"]);
-    expect(h.closed).toEqual([["tc", "td"]]);
-    // Those gone, one engine of 1,600 MB and its browser: still over. The next step waits for a new measure.
+    // Those gone, one engine of 1,600 MB: still over. The next step waits for a new measure.
     sizes = { a: 1200, b: 1600, b2: 0, orphan: 0 };
     h.signals.length = 0;
     expect(await h.watchdog.check()).toEqual([]);
     h.advance(5_000);
     expect((await h.watchdog.check()).map((event) => event.action)).toEqual(["engine"]);
     expect(h.signals).toEqual(["SIGTERM 300", "SIGTERM 301", "SIGKILL 300", "SIGKILL 301"]);
-    // Its browser goes with the conversation whose engine stopped, once that turn lets it go: never a step of its own.
-    expect(h.closed).toEqual([["tc", "td"], ["tb"]]);
     expect(h.watchdog.stops()).toBe(2);
-    expect(h.logs.at(-1)).toMatch(/^memory: bot bot_b uses 1700 MB \(proportional\), over the 1000 MB .*: stopping its largest busy engine$/);
+    expect(h.logs.at(-1)).toMatch(/^memory: bot bot_b uses 1600 MB \(proportional\), over the 1000 MB .*: stopping its largest busy engine$/);
   });
 
   it("stops at once only far over with memory short, and with room factor alone waits the window", async () => {
@@ -245,7 +238,7 @@ describe("an opt-in cap (a number of MB set)", () => {
   it("does not look while no engine runs, and its timer's body never rejects", async () => {
     let lists = 0;
     const idle = new BotMemoryWatchdog({ cap: () => ({ mode: "enforce", bytes: MB }), list: () => { lists += 1; return []; }, pressure: () => SHORT,
-      owners: () => [{ pid: 500, botIds: ["bot_b"], kind: "browser" }, { pid: 320, botIds: ["bot_b"], kind: "engine", exited: true }] });
+      owners: () => [{ pid: 320, botIds: ["bot_b"], exited: true }] });
     expect(await idle.check()).toEqual([]);
     expect(lists).toBe(0);
     const logs: string[] = [];
@@ -259,7 +252,7 @@ describe("an opt-in cap (a number of MB set)", () => {
 
 describe("the line a stopped turn ends with", () => {
   it("is shown on the turn whose engine was stopped, not another conversation of the same bot", async () => {
-    // Bot B: busy engine 300 (tb, 3,000 MB) and 310 (tc, 200 MB, busy too), its browser 100 MB: 3,300 MB against 2,000 MB,
+    // Bot B: busy engine 300 (tb, 3,000 MB) and 310 (tc, 200 MB, busy too): 3,200 MB against 2,000 MB,
     // far over with memory short. The largest busy engine is 300.
     const h = dog(() => processes({ b: 3000, b2: 200 }), { busy: new Set(["tb", "tc"]) });
     const listeners = new Set<RuntimeEventListener>();
@@ -279,10 +272,10 @@ describe("the line a stopped turn ends with", () => {
     emit({ threadId: "tb", turnId: "t", type: "turn.completed", ok: false, stopReason: "exit_before_result" });
     emit({ threadId: "tc", turnId: "t", type: "runtime.error", message: "its own failure" });
     emit({ threadId: "ta", turnId: "t", type: "runtime.error", message: "something else" });
-    const line = "Researcher used more memory than this computer allows for one bot (3300 MB of 2000 MB) while memory was running short, so I stopped this task to keep the other bots running. "
+    const line = "Researcher used more memory than this computer allows for one bot (3200 MB of 2000 MB) while memory was running short, so I stopped this task to keep the other bots running. "
       + "Send the message again to start over; if it keeps happening, give this task less to do at once, or give this computer more memory.";
     expect(shown()).toEqual([line, "turn.completed", "its own failure", "something else"]);
-    expect(seen[0]).toMatchObject({ text: { key: "chat.notice.botMemoryCap", params: { bot: "Researcher", used: "3300", cap: "2000" } } });
+    expect(seen[0]).toMatchObject({ text: { key: "chat.notice.botMemoryCap", params: { bot: "Researcher", used: "3200", cap: "2000" } } });
     // A fault a retry cannot fix: no automatic retry or Chief retry starts the bot into the same cap again.
     expect(hostFaultOf(line)).toBe("bot_memory");
     expect(retryCannotFix("bot_memory")).toBe(true);

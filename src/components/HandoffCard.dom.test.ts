@@ -46,10 +46,10 @@ describe("a step the bot handed to the person", () => {
   it("shows the place, a title for its kind, the instruction, the live picture and three answers", async () => {
     await show([row("m1", handoff())]);
     const card = container.querySelector('[data-shell="kicker"]')!;
-    expect(card.textContent).toContain("Browser");
+    expect(card.textContent).toContain("Computer");
     expect(card.textContent).toContain("Human check needed");
     expect(card.textContent).toContain("Solve the check on the page.");
-    expect(container.querySelector("[data-preview-phase]")?.getAttribute("aria-label")).toBe("Take over Scout's Browser");
+    expect(container.querySelector("[data-preview-phase]")?.getAttribute("aria-label")).toBe("Take over Scout's Computer");
     expect([...card.querySelectorAll("button")].map((one) => one.textContent?.trim()).slice(-3)).toEqual(["Skip", "I'm done", "Take over"]);
     expect(button("Take over")!.className).toContain("ui-button-primary");
   });

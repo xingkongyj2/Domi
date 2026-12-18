@@ -6,7 +6,7 @@ import { engineFailureKind } from "./drivers/engine-errors.ts";
 import { classifyError } from "./drivers/retry.ts";
 import { EngineMemory, FIRST_FRAME_MS, readHostMemory, withEngineMemory, type HostMemory } from "./engine-memory.ts";
 import { containerLimited, readCgroupMemory, readPids, readProcessLimits } from "./process-limits.ts";
-import { ENGINE_TASKS, engineTasks, gateHost, linuxTreeUse, margin, ProcessBudget, turnsSetting, turnsUnder, type TreeUse } from "./process-room.ts";
+import { ENGINE_TASKS, engineTasks, gateHost, margin, ProcessBudget, turnsSetting, turnsUnder, type TreeUse } from "./process-room.ts";
 import { outOfProcesses, shortageCode } from "./process-shortage.ts";
 import { describeSpawnFailure, linuxGroupOnlyExited } from "./procs.ts";
 import { classifyRoutineFailure, recoverRun, ROUTINE_BUSY_WAIT_MS } from "./routine-recovery.ts";
@@ -804,30 +804,3 @@ describe("a spawn refused during a turn", () => {
   });
 });
 
-describe("browsers under the pids limit", () => {
-  afterEach(() => { vi.useRealTimers(); });
-
-  function room(current: { value: number }, measured: { value: number | null }, running: Set<string>) {
-    const budget = new ProcessBudget({ read: () => ({ max: 1024, current: current.value }),  log: () => {}, pollMs: 100 });
-    return { budget, room: budget.browserRoom((session) => running.has(session)) };
-  }
-
-  it("opens one only where its processes fit, waits a while for room, then says why it cannot", async () => {
-    vi.useFakeTimers();
-    // 1,024 allowed, 102 kept back: 922 to work in.
-    const current = { value: 700 }, measured = { value: 0 }, running = new Set<string>();
-    const { room: browsers } = room(current, measured, running);
-    expect(await browsers.enter("bot-a")).toBeNull();
-    // bot-a's browser counts at its full size though the count does not show it yet: 700 + 170 + 170 > 922.
-    const second = browsers.enter("bot-b");
-    await vi.advanceTimersByTimeAsync(21_000);
-    expect(await second).toBe(BROWSER_NO_ROOM);
-    // Once it runs and the count shows it, it is counted once.
-    running.add("bot-a");
-    current.value = 700 + BROWSER_TASKS; measured.value = BROWSER_TASKS;
-    expect(await browsers.enter("bot-a")).toBeNull();
-    current.value = 400 + BROWSER_TASKS;
-    expect(await browsers.enter("bot-b")).toBeNull();
-  });
-
-});

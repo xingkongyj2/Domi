@@ -104,7 +104,7 @@ setTimeout(() => { watch?.stop(); process.exit(0); }, 12_000);
   it("logs the records a restart cut off when it starts, none older than a day, and never throws on a broken one", () => {
     const dir = tempDir(), now = 1_800_000_000_000;
     const record = (at: number) => ({ at, blockedSinceMs: 30_000, kind: "outside-js", top: [], stack: [], thread: { state: "D", wchan: null },
-      machine: { availableMB: 5, memoryFull10: 80, cpuSome10: null, stealPct: null }, memory: [{ bucket: "browser", rssMB: 2800, procs: 3 }] });
+      machine: { availableMB: 5, memoryFull10: 80, cpuSome10: null, stealPct: null }, memory: [{ bucket: "commands", rssMB: 2800, procs: 3 }] });
     writeFileSync(join(dir, STALL_FILE), JSON.stringify({ v: 1, records: [record(now - 2 * 86_400_000), { at: now - 900_000 }, "junk", record(now - 600_000)] }));
     writeFileSync(join(dir, ".perf-stalls.99999.tmp"), "{");
     const logged: string[] = [];
@@ -113,7 +113,7 @@ setTimeout(() => { watch?.stop(); process.exit(0); }, 12_000);
     expect(logged).toHaveLength(2);
     expect(logged[0]).toContain("main thread blocked 0s, not profiled, profile to follow (thread state ?)");
     expect(logged[1]).toContain("outside JavaScript (thread state D)");
-    expect(logged[1]).toContain("largest: browser 2800 MB");
+    expect(logged[1]).toContain("largest: commands 2800 MB");
   });
 
   it("reads a missing or broken file as no records, and its thread clears a temporary file left behind", async () => {

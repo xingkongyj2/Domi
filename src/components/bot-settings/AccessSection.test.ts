@@ -63,13 +63,6 @@ function makeDerived(overrides: Partial<ReturnType<typeof useBotSettingsDerived>
     canUseConnectedApps: true,
     connectedAppsConfigured: true,
     connectedAppsEnabled: true,
-    canUseBrowser: false,
-    desktopBrowser: false,
-    browserBlockedOnWindows: false,
-    browserFeature: true,
-    browserAllowed: true,
-
-    browserSelectable: false,
     sectionName: "General",
     currentChief: undefined,
     botRoutines: [],
@@ -330,58 +323,19 @@ describe("Research (treg) card", () => {
   });
 });
 
-describe("a VPS bot's own server", () => {
-  it("is offered on a saved VPS bot beside the default, and never while a new bot or the New bot defaults are drafted", async () => {
-    fixture.config = { vps: { configured: true, sshAlias: "production-vps" } } as Partial<ConfigStatus>;
-    const vpsBot = makeBot({ computer: "cloud", cloudBackend: "vps", vpsAlias: "alpha-vps" });
-    const saved = render(vpsBot);
-    expect(saved).toContain("Server (SSH alias)");
-    expect(saved).toContain("Leave empty to use production-vps from Settings → AI → Other services.");
-    expect(saved).toContain('value="alpha-vps"');
-    expect(render(makeBot({ computer: "cloud", cloudBackend: "box" }))).not.toContain("Server (SSH alias)");
-    const { BotEditorContext } = await import("./BotEditorContext");
-    const { api } = await import("@/state/store");
-    const drafted = renderToStaticMarkup(createElement(StoreProvider, null,
-      createElement(BotEditorContext.Provider, { value: { request: api, draft: true } }, createElement(AccessSection, { bot: vpsBot, derived: makeDerived() }))));
-    expect(drafted).toContain("Self-hosted VPS");
-    expect(drafted).not.toContain("Server (SSH alias)");
-  });
-});
-
-describe("AccessSection Record browser steps", () => {
-  type Node = ReactElement<{ children?: ReactNode; [key: string]: unknown }>;
-  const nodes = (value: ReactNode): Node[] => {
-    if (!isValidElement(value)) return [];
-    const node = value as Node;
-    return [node, ...Children.toArray(node.props.children).flatMap(nodes)];
-  };
-  const browserOn = () => makeDerived({  desktopBrowser: true, canUseBrowser: true });
-
-  it("turns it on with one bot patch", () => {
-    const derived = browserOn();
-    let tree!: ReturnType<typeof AccessSection>;
-    function Capture() { tree = AccessSection({ bot: makeBot(), derived }); return tree; }
-    renderToStaticMarkup(createElement(StoreProvider, null, createElement(Capture)));
-    const row = nodes(tree).find((node) => typeof node.props.onChange === "function" && "browserOn" in node.props)!;
-    (row.props.onChange as (on: boolean) => void)(true);
-    expect(derived.patch).toHaveBeenCalledWith({ });
-  });
-
-});
-
 describe("AccessSection parts", () => {
   it("renders only the cards a page asks for, and every card without parts", () => {
     fixture.servers = [{ name: "notes", enabled: true }];
     const full = render(makeBot());
-    for (const text of ["Where Scout works", "Working folder", "Connected apps", "Let this bot use notes", "Browser", "Webhooks", "Always allowed"]) {
+    for (const text of ["Where Scout works", "Working folder", "Tools", "Bot API", "Always allowed"]) {
       expect(full).toContain(text);
     }
-    const mcp = renderToStaticMarkup(createElement(StoreProvider, null, createElement(AccessSection, { bot: makeBot(), derived: makeDerived(), parts: ["mcp"] })));
-    expect(mcp).toContain("Let this bot use notes");
-    for (const text of ["Where Scout works", "Working folder", "Connected apps", "Webhooks", "Always allowed"]) expect(mcp).not.toContain(text);
+    const tools = renderToStaticMarkup(createElement(StoreProvider, null, createElement(AccessSection, { bot: makeBot(), derived: makeDerived(), parts: ["tools"] })));
+    expect(tools).toContain("Tool selection");
+    for (const text of ["Where Scout works", "Working folder", "Bot API", "Always allowed"]) expect(tools).not.toContain(text);
     const folder = renderToStaticMarkup(createElement(StoreProvider, null, createElement(AccessSection, { bot: makeBot(), derived: makeDerived(), parts: ["folder"] })));
     expect(folder).toContain("Working folder");
-    expect(folder).not.toContain("Let this bot use notes");
+    expect(folder).not.toContain("Tool selection");
   });
 });
 

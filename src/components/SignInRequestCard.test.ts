@@ -28,10 +28,8 @@ vi.mock("@/lib/logins", () => ({
   cardSaveTarget: (...args: unknown[]) => cardSaveTarget(...args),
 }));
 
-import { LoginForm } from "./LoginForm";
 import { isPinnedSignIn, PinnedSignInSlot } from "./PinnedSignInSlot";
 import { SignInBanner, SignInRequestCard, SiteSignInCard } from "./SignInRequestCard";
-import { VaultChoices } from "./VaultChoices";
 
 const card = (signIn: Record<string, unknown> = {}, id = "card-1"): Message => ({
   id,

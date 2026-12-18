@@ -1,5 +1,5 @@
 // Runs a saved Skill Burger without the AI: each step exactly as it was recorded, in the place it ran (an app through the
-// connectors gate, a command in the bot's own box or on its cloud computer, a page in its browser, a file in its folder),
+// connectors gate, a command in the bot's own box or on its cloud computer, a file in its folder),
 // with values piped from earlier steps and args filled from the person's request. The AI does only what needs judgement:
 // an AI step, a decide step that weighs something, a desktop's clicks, and a case nobody has saved steps for yet. The run
 // pauses there and hands the step to the bot, which does it and resumes. A run stops at the first failed step and never
@@ -88,7 +88,6 @@ export type ExecResult = { ok: true; output: unknown } | { ok: false; error: str
 export interface StepExecutors extends Partial<DelegateExecutors> {
   shell(input: { command: string; cwd?: string; env: Record<string, string>; stdin?: string; where: "bot" | "vm"; tool: string; signal: AbortSignal; maxBytes: number }): Promise<ExecResult>;
   app(input: { app: string; tool: string; args: Record<string, unknown>; account?: string; signal: AbortSignal; maxBytes: number }): Promise<ExecResult>;
-  browser(input: { url: string; where?: "browser" | "vm"; signal: AbortSignal }): Promise<ExecResult>;
   file(input: { path: string; content: string; signal: AbortSignal }): Promise<ExecResult>;
   /** The apps this bot is connected to (their slugs), or null when that can't be told. */
   connected?(): Promise<readonly string[] | null>;
@@ -331,10 +330,6 @@ async function execute(step: WorkflowStep, args: Record<string, unknown>, result
     }
     case "app":
       return exec.app({ app: step.app, tool: step.tool, args: resolve(step.args, args, results) as Record<string, unknown>, ...(step.account ? { account: step.account } : {}), signal, maxBytes: OUTPUT_MAX_BYTES });
-    case "browser": {
-      const url = asText(resolve(step.url, args, results));
-      return /^https?:\/\//i.test(url) ? exec.browser({ url, where: step.where === "vm" ? "vm" : "browser", signal }) : { ok: false, error: `not a web address: ${clip(url, 80)}` };
-    }
     case "file":
       return exec.file({ path: step.path, content: asText(resolve(step.content, args, results)), signal });
     default:

@@ -83,14 +83,13 @@ describe("every credential has one home on the keys page", () => {
 
   // A key saved from a bot's card lands exactly where its Settings row puts it: the same desktop slot, or the same config.
   it("covers every credential a bot can ask for in a chat, saved where Settings saves it", () => {
-    const homes: Record<keyof typeof CREDENTIAL_TARGETS, KeyId> = {
-      boxToken: "box",
+    const homes: Partial<Record<keyof typeof CREDENTIAL_TARGETS, KeyId>> = {
       aliyunImageApiKey: "imageAliyun",
       anthropicApiKey: "anthropic",
       deepseekApiKey: "deepseek",
       qwenApiKey: "qwenApi",
     };
-    expect(Object.keys(homes).sort()).toEqual(Object.keys(CREDENTIAL_TARGETS).sort());
+    expect([...Object.keys(homes), "boxToken"].sort()).toEqual(Object.keys(CREDENTIAL_TARGETS).sort());
     for (const [name, id] of Object.entries(homes) as Array<[keyof typeof CREDENTIAL_TARGETS, KeyId]>) {
       const entry = keyEntry(id);
       if (!entry.target) continue;

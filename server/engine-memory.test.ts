@@ -61,7 +61,7 @@ describe("reading the host", () => {
     if (process.platform === "linux") expect([writes, own]).toEqual([["1000", "-800"], "-800"]);
     // A score that can't be read or set: the process starts as before.
     expect(spawnWithOomScore(OOM_SCORE.bot, () => "started", { read: () => { throw new Error("EACCES"); }, write: () => { throw new Error("no"); } })).toBe("started");
-    // A bot's browser, helper engine or tool starts where its engine does: first in line when memory runs out.
+    // A bot's helper engine or tool starts where its engine does: first in line when memory runs out.
     writes.length = 0;
     expect(spawnBotWork(() => own, file)).toBe(process.platform === "linux" ? "1000" : "-800");
   });
@@ -338,7 +338,6 @@ describe("running short", () => {
     expect(h.signals).toEqual(["SIGKILL -1004"]);
     expect(h.memory.stopText("e")).toBe(memoryStopText());
     expect(memoryStopText()).toBe("Ran out of room, so I stopped this task to keep everything else running.");
-    expect(memoryStopText(true)).toBe("Ran out of room, so I closed the browser to keep everything else running.");
     expect([memoryStopped(`${memoryStopText(true)} (opencodeGo exited null)`), memoryStopped(memoryStopText()), memoryStopped("the run ended without a result")]).toEqual([true, true, false]);
     // Within the cooldown, the next tick stops nothing more.
     h.memory.tick();
@@ -368,14 +367,6 @@ describe("running short", () => {
     expect(h.memory.stopText("a")).toBeNull();
   });
 
-  /** A stand-in for the browser host: `unused` browsers no task uses; `close` resolves each stopped thread's close. */
-  function reclaimer(h: ReturnType<typeof host>, options: { unused?: number; running?: boolean; close?: Promise<unknown> } = {}) {
-    const asks: Array<{ thrashing: boolean; busy: readonly string[] }> = [];
-    let unused = options.unused ?? 0;
-    h.memory.useBrowsers({ starts: () => false, running: () => false, stopped: () => options.close, anyRunning: () => options.running ?? false,
-      reclaimUnused: (pressure) => { asks.push(pressure); const asked = unused; unused = 0; return asked; } });
-    return asks;
-  }
 
   it("stops the only busy engine once the machine has thrashed for a cooldown, and its turn says it was the only one", async () => {
     const h = host();
@@ -472,14 +463,7 @@ describe("running short", () => {
   });
 });
 
-describe("bots' browsers", () => {
-  /** Threads whose bot may browse and whose browser is not running yet, and the threads whose browser was told to close. */
-  function browsers(h: ReturnType<typeof host>, starting: Iterable<string>, open: Iterable<string> = []) {
-    const pending = new Set(starting), running = new Set(open), closed: string[] = [];
-    h.memory.useBrowsers({ starts: (threadId) => pending.has(threadId), running: (threadId) => running.has(threadId), stopped: (threadId) => { closed.push(threadId); } });
-    return { pending, closed };
-  }
-
+describe("admission under memory pressure", () => {
   it.each([[2, 1.5, 2], [8, 7.2, 10]])("holds sixteen threads on a %d GB Cloud to what fits: the rest wait and say so, none refused or stopped", async (totalGb, availableGb, fits) => {
     let clock = 1_800_000_000_000;
     const running = new Map<number, number>(), signals: string[] = [];
@@ -873,7 +857,7 @@ describe("the day's memory pressure, for the Admin", () => {
     const engine = new FakeChild(4242);
     memory.within("t", () => memory.track(engine as unknown as ChildProcess));
     memory.turnStarted("t");
-    // The machine stalls on memory, then the kernel stops two processes (a bot's browser, say): counted, nothing else stopped.
+    // The machine stalls on memory, then the kernel stops two processes: counted, nothing else stopped.
     proc.stall = "38.50";
     memory.tick();
     clock += 60_000;

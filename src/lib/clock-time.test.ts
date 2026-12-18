@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { clockOptions, formatTime, namesLocale } from "./clock-time";
+import { clockOptions, formatTime } from "./clock-time";
 import { formatTime as legacyFormatTime } from "./format-time";
 import { setLocale } from "./i18n";
 import { niceTime } from "./schedule-label";

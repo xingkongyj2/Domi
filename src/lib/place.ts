@@ -70,4 +70,4 @@ export function liveScreenSurface(
   return null;
 }
 
-export type ActiveScreenTarget = "browser" | "computer";
+export type ActiveScreenTarget = "computer";

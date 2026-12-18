@@ -428,7 +428,7 @@ describe("bot-first sidebar", () => {
   it("only hides thread/folder creation in the bot context menu", () => {
     fixture.advanced = true;
     const render = () => renderToStaticMarkup(createElement(BotContextMenu, {
-      menu: { botId: bot.id, x: 0, y: 0 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(), onMoveToSection: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn(),
+      menu: { botId: bot.id, x: 0, y: 0 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn(),
     }));
     const enabled = render();
     expect(enabled).toContain("New thread");
@@ -447,7 +447,7 @@ describe("bot-first sidebar", () => {
     let tree: ReactNode;
     function Capture() {
       tree = BotContextMenu({
-        menu: { botId: bot.id, x: 0, y: 0 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(), onMoveToSection: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn(),
+        menu: { botId: bot.id, x: 0, y: 0 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn(),
       });
       return tree;
     }
@@ -514,7 +514,7 @@ describe("bot-first sidebar", () => {
     // Called inside a render so its hooks run and the returned tree carries the items' handlers.
     function Capture() {
       tree = BotContextMenu({
-        menu: { botId: bot.id, x: 0, y: 0 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(), onMoveToSection: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn(),
+        menu: { botId: bot.id, x: 0, y: 0 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn(),
       });
       return tree;
     }

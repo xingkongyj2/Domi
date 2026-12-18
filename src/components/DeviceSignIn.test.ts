@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/state/store";
-import { chatgptPlanLink, codexDeviceLink, deviceFlowUnavailable, DeviceSignInProgress, deviceSignInProvider, type DeviceSignInStatus, unavailableFlow } from "./DeviceSignIn";
+import { codexDeviceLink, deviceFlowUnavailable, DeviceSignInProgress, deviceSignInProvider, type DeviceSignInStatus, unavailableFlow } from "./DeviceSignIn";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -99,12 +99,6 @@ describe("Codex device sign-in UI", () => {
     expect(deviceFlowUnavailable(new ApiError("Temporarily busy", 503))).toBe(false);
     expect(deviceFlowUnavailable(new ApiError("Rate limited", 429))).toBe(false);
   });
-});
-
-describe("ChatGPT plan browser sign-in", () => {
-  const authorizationUrl = "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&state=fixture&code_challenge=fixture";
-  const renderBrowser = (auth: DeviceSignInStatus) => renderToStaticMarkup(createElement(DeviceSignInProgress, { auth, browserPkce: true }));
-
 });
 
 describe("Kimi device sign-in UI", () => {

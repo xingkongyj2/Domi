@@ -31,7 +31,7 @@ describe("a turn's time, split into phases", () => {
     w.advance(500);
     w.emit({ type: "content.delta", streamKind: "assistant_text", delta: "x" });
     w.advance(3_000);
-    w.emit({ type: "item.started", itemType: "tool", itemId: "a", title: "mcp__browser__navigate" });
+    w.emit({ type: "item.started", itemType: "tool", itemId: "a", title: "mcp__computer__screenshot" });
     w.advance(1_000);
     w.emit({ type: "request.opened", requestType: "permission", tool: "Bash", summary: "s" });
     w.advance(10_000);
@@ -51,7 +51,7 @@ describe("a turn's time, split into phases", () => {
       botId: "bot_1", threadId: "thread_1", turnId: "turn_1", engine: "claudeAgent", ok: true, stop: "ok", queueWhy: "dispatch",
       retries: 1, backoffMs: 2_000, retryWhy: ["overloaded"],
       ms: { queue: 2_000, handshake: 1_500, ttft: 2_000, total: 29_500, model: 6_000, tool: 5_000, person: 10_000, resource: 6_000, retry: 2_500 },
-      tools: [{ kind: "browser", n: 1, ms: 15_000, max: 15_000, errors: 0, open: 0 }],
+      tools: [{ kind: "computer", n: 1, ms: 15_000, max: 15_000, errors: 0, open: 0 }],
     });
     const { model = 0, tool = 0, person = 0, resource = 0, retry = 0, total } = turn!.ms;
     expect(model + tool + person + resource + retry).toBe(total);
@@ -107,7 +107,7 @@ describe("a turn's time, split into phases", () => {
   it("marks a usage limit and a move to a backup AI, and reports slow turns, tool calls and limits", () => {
     const w = world({ slowTurnMs: 60_000, slowToolMs: 30_000 });
     w.emit({ type: "turn.started" });
-    w.emit({ type: "item.started", itemType: "tool", itemId: "b", title: "mcp__browser__click" });
+    w.emit({ type: "item.started", itemType: "tool", itemId: "b", title: "mcp__computer__screenshot" });
     w.advance(45_000);
     w.emit({ type: "item.completed", itemType: "tool", itemId: "b", ok: true });
     w.advance(20_000);
@@ -123,9 +123,9 @@ describe("a turn's time, split into phases", () => {
     const w = world();
     w.emit({ type: "turn.started" });
     w.advance(1_000);
-    w.emit({ type: "item.started", itemType: "tool", itemId: "b", title: "mcp__browser__navigate" });
+    w.emit({ type: "item.started", itemType: "tool", itemId: "b", title: "mcp__computer__screenshot" });
     w.advance(37 * 60_000);
-    expect(w.timings.live()).toEqual([{ botId: "bot_1", threadId: "thread_1", engine: "claudeAgent", ageMs: 37 * 60_000 + 1_000, state: "tool", stateMs: 37 * 60_000, tool: "browser" }]);
+    expect(w.timings.live()).toEqual([{ botId: "bot_1", threadId: "thread_1", engine: "claudeAgent", ageMs: 37 * 60_000 + 1_000, state: "tool", stateMs: 37 * 60_000, tool: "computer" }]);
   });
 
   it("gives exact percentiles for the last hour and bucketed ones for the day", () => {

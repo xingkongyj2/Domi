@@ -8,9 +8,7 @@
 // installed programs (HF_HOME and XDG_CACHE_HOME, where Hugging Face keeps its login token; CARGO_HOME; GRADLE_USER_HOME;
 // PNPM_HOME; UV_TOOL_DIR and UV_PYTHON_INSTALL_DIR, which venvs and ~/.local/bin point into), and pnpm's store, which a
 // project's node_modules records (pnpm then refuses to install until node_modules is removed) and whose only variable,
-// npm_config_store_dir, makes every npm command warn. Also left alone: PLAYWRIGHT_BROWSERS_PATH (older Playwright MCP builds
-// keep the browser profile, with its cookies and site sign-ins, in that folder), PUPPETEER_CACHE_DIR (it beats a project's
-// .puppeteerrc, so a project keeping Chrome in its own folder stops finding it) and GOMODCACHE (it beats `go env -w`, and a
+// npm_config_store_dir, makes every npm command warn. Also left alone: GOMODCACHE (it beats `go env -w`, and a
 // project building offline from its module cache would fail), COREPACK_HOME (its lastKnownGood.json records which
 // package manager version is active, not only downloads) and GOCACHE (it also holds Go's fuzzing corpus, which
 // `go clean -cache` keeps).

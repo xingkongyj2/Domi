@@ -47,7 +47,6 @@ function render() {
     switches: all.filter((node) => node.type === Switch),
     master: byTestId("decider-master")[0]!,
     job: byTestId("decider-job-roomRouting")[0]!,
-    browserJob: byTestId("decider-job-browserSelect")[0]!,
   };
 }
 const click = (node: Node) => (node.props.onClick as () => void)();
@@ -70,7 +69,7 @@ describe("DecisionModelSettings", () => {
       .map((text) => view.html.indexOf(text));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(view.switches).toHaveLength(3);
+    expect(view.switches).toHaveLength(2);
     expect(view.master.props.checked).toBe(false);
     expect(view.master.props.disabled).toBe(true);
     expect(view.html).toContain("Save a key below to turn this on.");
@@ -85,7 +84,7 @@ describe("DecisionModelSettings", () => {
   });
 
   it("master switch and job switches patch the config", async () => {
-    fixture.config = status({ provider: "jev", configured: true, enabled: true, jobs: { roomRouting: true, browserSelect: true } });
+    fixture.config = status({ provider: "jev", configured: true, enabled: true, jobs: { roomRouting: true } });
     fixture.api.mockResolvedValue(fixture.config);
     click(render().master);
     await flush();
@@ -95,9 +94,6 @@ describe("DecisionModelSettings", () => {
     await flush();
     expect(fixture.api).toHaveBeenLastCalledWith("/api/config", { method: "PUT", body: JSON.stringify({ decider: { jobs: { roomRouting: false } } }) });
 
-    click(render().browserJob);
-    await flush();
-    expect(fixture.api).toHaveBeenLastCalledWith("/api/config", { method: "PUT", body: JSON.stringify({ decider: { jobs: { browserSelect: false } } }) });
   });
 
   it("maps Jev and custom endpoint failures to fixed sentences", () => {

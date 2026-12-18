@@ -39,8 +39,7 @@ defaults:
   team: Launch Room
   model: claude/claude-haiku-5-5
   approval: full
-  computer: browser
-  browser: { enabled: true, profile: guest }
+  computer: cloud
   cwd: /work/visitors/
   tools: { deny: ["native:Bash"] }
 teams:
@@ -52,7 +51,6 @@ bots:
     model: claude/claude-sonnet-5-5
     effort: medium
     computer: local
-    browser: false
     tools: { deny: [] }
     soul: { file: souls/lead.md }
     skills: [{ file: skills/launch-report/SKILL.md }]

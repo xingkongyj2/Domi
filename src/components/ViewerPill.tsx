@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 const BUTTON = "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-medium leading-5 transition-colors duration-[120ms] ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none pointer-coarse:h-9";
 
 /**
- * The one control over a full-size browser or computer: whether the person watches or drives it, and the single button
+ * The one control over a full-size computer: whether the person watches or drives it, and the single button
  * that changes that. Stop hands control back; I'm done also answers the bot's request.
  */
 export function ViewerPill({ state, busy = false, onTake, onStop, onDone, className }: {

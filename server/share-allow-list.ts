@@ -70,7 +70,7 @@ export function publicTemplate(document: PackageDocument): { document: PackageDo
       else { picture = undefined; left.add(LEFT_OUT.picture); }
     }
     return {
-      ...pick(agent, ["key", "name", "title", "description", "soul", "recordBrowserSteps", "playbooks", "skills"]),
+      ...pick(agent, ["key", "name", "title", "description", "soul", "playbooks", "skills"]),
       appearance: { ...pick(look, ["color", "mascotExpression", "mascotBody"]), ...(picture ? { avatar: pick(picture, ["mime", "data", "crop"]) } : {}) },
       ...(agent.tools?.off.length ? { tools: { off: [...agent.tools.off] } } : {}),
     } as PackageAgent;

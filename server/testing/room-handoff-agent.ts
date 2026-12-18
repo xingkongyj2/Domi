@@ -204,7 +204,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
       await call("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "room-fixture", version: "1" } });
       evidence.push(await call("tools/list"));
       evidence.push(await call("tools/call", { name: "list_room_targets", arguments: {} }));
-      // `server` names another server the turn mounted ("browser", or a person's own MCP server); `capture` { name: regex }
+      // `server` names another server the turn mounted (a person's own MCP server); `capture` { name: regex }
       // keeps the first group of the result for later steps' `{{name}}`; `delayMs` waits that long before the step.
       const captured: Record<string, string> = {};
       for (const step of steps) {

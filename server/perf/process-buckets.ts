@@ -2,7 +2,7 @@
 // is read, matched against fixed lists and dropped; only the bucket leaves this file. Never an argument, a path, an
 // environment value or the name itself.
 
-export type ProcessBucket = "server" | `engine:${string}` | "browser" | "computer" | "mcp" | "build" | "commands" | "other";
+export type ProcessBucket = "server" | `engine:${string}` | "computer" | "mcp" | "build" | "commands" | "other";
 
 export interface ProcessRow {
   pid: number;
@@ -30,7 +30,6 @@ const ENGINE_NAMES: Readonly<Record<string, string>> = {
   copilot: "copilotAgent", kiro: "kiroAgent", "kiro-cli": "kiroAgent", devin: "devinAgent", pi: "piAgent", omp: "ompAgent",
   vibe: "mistralVibeAgent", antigravity: "antigravityAgent", goose: "gooseAgent",
 };
-const BROWSER_PREFIXES = ["chrom", "google chrome", "headless_shell", "chrome-headless", "camoufox", "firefox", "msedge", "microsoft edge"];
 const COMPUTER_NAMES = new Set(["xvfb", "xvnc", "x11vnc", "websockify", "vncserver", "novnc", "ssh", "sshpass", "xdotool", "ffmpeg", "xfce4-session", "xfwm4"]);
 const COMPUTER_PREFIXES = ["tigervnc", "qemu-system", "cua"];
 const BUILD_NAMES = new Set(["npm", "pnpm", "yarn", "pip", "pip3", "cargo", "rustc", "go", "make", "cmake", "ninja", "gcc", "g++", "cc", "cc1",
@@ -41,14 +40,13 @@ const RUNTIME_PREFIXES = ["python3."];
 
 export function nameBucket(name: string): ProcessBucket | null {
   if (Object.hasOwn(ENGINE_NAMES, name)) return `engine:${ENGINE_NAMES[name]!}`;
-  if (BROWSER_PREFIXES.some((prefix) => name.startsWith(prefix))) return "browser";
   if (COMPUTER_NAMES.has(name) || COMPUTER_PREFIXES.some((prefix) => name.startsWith(prefix))) return "computer";
   if (BUILD_NAMES.has(name)) return "build";
   return null;
 }
 
 const runtime = (name: string) => RUNTIMES.has(name) || RUNTIME_PREFIXES.some((prefix) => name.startsWith(prefix));
-const INHERITED: ReadonlySet<ProcessBucket> = new Set(["browser", "computer", "mcp", "build", "commands"]);
+const INHERITED: ReadonlySet<ProcessBucket> = new Set(["computer", "mcp", "build", "commands"]);
 
 const ENGINE_KIND = /^[A-Za-z][A-Za-z0-9-]{0,47}$/;
 

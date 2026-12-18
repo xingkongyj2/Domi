@@ -9,7 +9,7 @@ import { startRun, type RunDeps } from "./runner.ts";
 const run = (workflow: Workflow, args?: Record<string, unknown>) => {
   const unexpected = async () => { throw new Error("unexpected executor"); };
   const deps: RunDeps = {
-    exec: { app: async () => ({ ok: true, output: { findings: "Check navigation" } }), shell: unexpected, file: unexpected, browser: unexpected },
+    exec: { app: async () => ({ ok: true, output: { findings: "Check navigation" } }), shell: unexpected, file: unexpected },
     events: { started() {}, ended() {} }, save() {},
   };
   return startRun({ name: "review", botId: "b", threadId: "t", sha256: "test", workflow, args }, deps);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SignInRequestCardData } from "../../shared/wire";
-import { handoffEnd, handoffResourceThread, handoffSummary, newestWaitingHandoff, PILL_ACTION, viewerPillState } from "./handoff";
+import { handoffEnd, handoffSummary, newestWaitingHandoff, PILL_ACTION, viewerPillState } from "./handoff";
 
 const card = (fields: Partial<SignInRequestCardData> = {}): SignInRequestCardData =>
   ({ url: "", site: "", place: "cloud", instruction: "Solve the check.", need: "captcha", ...fields });
@@ -46,7 +46,7 @@ describe("which open request shows the live picture", () => {
       { id: "a", kind: "signin", signIn: card() },
       { id: "b", kind: "signin", signIn: card() },
       { id: "c", kind: "signin", signIn: card({ done: true }) },
-      { id: "d", kind: "signin", signIn: { url: "https://x.example", site: "x.example", place: "browser" as const } },
+      { id: "d", kind: "signin", signIn: { url: "https://x.example", site: "x.example", place: "local" as const } },
       { id: "e", kind: "text" },
     ];
     expect(newestWaitingHandoff(rows)).toBe("b");

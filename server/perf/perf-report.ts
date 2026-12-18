@@ -149,7 +149,7 @@ export function perfLines(sources: PerfSources, recent: readonly TurnTiming[], r
   if (proc && proc.samples) {
     lines.push(`Processes, last hour (${proc.scope === "all" ? "every process here" : "this app's own"}, sampled every ${proc.intervalS}s): ${proc.buckets.map((bucket) =>
       `${bucket.bucket} ${bucket.cpu60mS}s CPU (5 min ${bucket.cpu5mS}s, peak ${bucket.peakPct}% of a core, ${bucket.procs} running, ${bucket.rssMB} MB)`).join("; ")}`);
-    lines.push(`  Browsers running: ${proc.browsers}${proc.unseen60mS !== null ? `; CPU no sample accounts for: ${proc.unseen60mS}s` : ""}`);
+    if (proc.unseen60mS !== null) lines.push(`  CPU no sample accounts for: ${proc.unseen60mS}s`);
     lines.push(`Event loop: busy ${proc.loop.eluPct ?? "?"}% (max ${proc.loop.eluMaxPct ?? "?"}%), sampler timer late p95 ${duration(proc.loop.driftP95Ms)}, max ${duration(proc.loop.driftMaxMs)} (one reading per sample)`);
   } else lines.push("Processes: not sampled yet");
   if (sources.stalls) lines.push(...stallLines(sources.stalls));

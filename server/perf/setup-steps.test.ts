@@ -30,10 +30,10 @@ describe("the setup clock", () => {
     at += 3; clock.lap("sync");
     at += 250; clock.lap("checkpoint");
     at += 2; clock.lap("sync");
-    at += 0.4; clock.lap("browser");
+    at += 0.4; clock.lap("apps");
     at += 5;
     expect(clock.done()).toEqual({ total: 307, handoff: 7, compact: 40, checkpoint: 250, sync: 10 });
-    at += 90; clock.lap("browser");
+    at += 90; clock.lap("apps");
     expect(clock.done()).toEqual({ total: 307, handoff: 7, compact: 40, checkpoint: 250, sync: 10 });
   });
 
@@ -54,7 +54,7 @@ describe("the setup clock", () => {
   });
 
   it("reads back known steps and numbers only", () => {
-    expect(parseSetupMs({ total: 12.4, mcp: 7, "rm -rf /": 3, browser: "4", checkpoint: -1, compact: Number.NaN, __proto__: { apps: 1 } })).toEqual({ total: 12, mcp: 7 });
+    expect(parseSetupMs({ total: 12.4, mcp: 7, "rm -rf /": 3, bogus: "4", checkpoint: -1, compact: Number.NaN, __proto__: { apps: 1 } })).toEqual({ total: 12, mcp: 7 });
     expect(parseSetupMs({ mcp: 7 })).toBeUndefined();
     expect(parseSetupMs("total")).toBeUndefined();
   });
@@ -95,7 +95,7 @@ describe("a turn's setup, recorded with the turn", () => {
 
   it("a turn that never started takes no setup into the thread's next turn", () => {
     const w = world();
-    w.timings.noteSetup("thread_1", { total: 500, browser: 500 });
+    w.timings.noteSetup("thread_1", { total: 500, apps: 500 });
     w.timings.noteNotStarted("thread_1", null);
     w.emit("turn.started");
     w.emit("turn.completed", "thread_1", "turn_1", { ok: true });
@@ -124,7 +124,7 @@ describe("a turn's setup, recorded with the turn", () => {
     w.timings.flush();
     const saved = JSON.parse(readFileSync(file, "utf8"));
     saved.ring[1].setup["cat /Users/ada/plan.md"] = 5;
-    saved.ring[1].setup.browser = "OMB_SECRET";
+    saved.ring[1].setup["unknown-step"] = "OMB_SECRET";
     delete saved.day[0].setup;
     writeFileSync(file, JSON.stringify(saved));
     const again = createTurnTimings({ file, now: w.now });
@@ -135,7 +135,7 @@ describe("a turn's setup, recorded with the turn", () => {
 
   it("takes anything but a setup's numbers as no setup", () => {
     const w = world();
-    w.timings.noteSetup("thread_1", { browser: "x" } as never);
+    w.timings.noteSetup("thread_1", { apps: "x" } as never);
     w.emit("turn.started");
     w.emit("turn.completed", "thread_1", "turn_1", { ok: true });
     expect(w.timings.recent()[0]!.setup).toBeUndefined();

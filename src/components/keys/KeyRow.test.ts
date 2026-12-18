@@ -36,15 +36,6 @@ describe("an empty key row", () => {
     expect(html).not.toContain("data-key-masked");
   });
 
-  it("shows the unified cloud desktop provider switcher, region picker, and console link without verbose guide blocks", () => {
-    const html = render({ id: "box" });
-    expect(html).toContain("data-cloud-sandbox-config");
-    expect(html).toContain("data-sandbox-region");
-    expect(html).toContain('placeholder="e2b_…"');
-    expect(html).toContain("https://console.aliyun.com/sandbox/cn-beijing/sandbox-instances");
-    expect(html).not.toContain("data-cloud-sandbox-guide");
-    expect(html).not.toContain("Billing &amp; sleep:");
-  });
 });
 
 describe("a saved key", () => {

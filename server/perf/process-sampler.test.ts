@@ -33,10 +33,10 @@ describe("process buckets, from the executable's name and parent only", () => {
     expect(parsePsTime("1:02.50")).toBe(62_500);
     expect(parsePsTime("2-01:00:00")).toBe((49 * 3600) * 1000);
     expect(parsePsTime("nope")).toBeNull();
-    expect(parsePsLine("  812     1  20480   0:03.10 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome Helper (Renderer)"))
-      .toEqual({ pid: 812, ppid: 1, name: "google chrome helper (renderer)", cpuMs: 3_100, rssBytes: 20480 * 1024, start: "ps:812" });
-    expect(parsePsLine("  812     1   640  20480   0:03.10 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome Helper (Renderer)"))
-      .toEqual({ pid: 812, ppid: 1, name: "google chrome helper (renderer)", cpuMs: 3_100, rssBytes: 20480 * 1024, start: "ps:812", pgid: 640 });
+    expect(parsePsLine("  812     1  20480   0:03.10 /Applications/Example.app/Contents/MacOS/Example Helper (Renderer)"))
+      .toEqual({ pid: 812, ppid: 1, name: "example helper (renderer)", cpuMs: 3_100, rssBytes: 20480 * 1024, start: "ps:812" });
+    expect(parsePsLine("  812     1   640  20480   0:03.10 /Applications/Example.app/Contents/MacOS/Example Helper (Renderer)"))
+      .toEqual({ pid: 812, ppid: 1, name: "example helper (renderer)", cpuMs: 3_100, rssBytes: 20480 * 1024, start: "ps:812", pgid: 640 });
     expect(parseCgroupCpuMs("usage_usec 2500000\nuser_usec 1\n", null)).toBe(2_500);
     expect(parseCgroupCpuMs(null, "7000000000\n")).toBe(7_000);
     expect(parseCgroupCpuMs(null, null)).toBeNull();
@@ -84,7 +84,7 @@ describe("the sampler", () => {
     expect(report.buckets[0]!.bucket).toBe("build");
     expect(report.unseen60mS).toBe(60);
     expect(report.loop).toMatchObject({ eluPct: 5, eluMaxPct: 5 });
-    expect(report).toMatchObject({ scope: "all", intervalS: 60, samples: 60, browsers: 0 });
+    expect(report).toMatchObject({ scope: "all", intervalS: 60, samples: 60 });
     expect(JSON.stringify(report)).not.toMatch(/make|claude"|node/);
   });
 
@@ -139,7 +139,7 @@ describe("a late sampler timer", () => {
 
 describe("the sampler's cost", () => {
   it("parses, classifies and diffs 500 processes in well under a few milliseconds", async () => {
-    const stats = Array.from({ length: 500 }, (_, index) => statLine(1000 + index, index % 7 ? "node" : "chrome", index ? 1000 + Math.floor(index / 3) : SERVER, index, index));
+    const stats = Array.from({ length: 500 }, (_, index) => statLine(1000 + index, index % 7 ? "node" : "worker", index ? 1000 + Math.floor(index / 3) : SERVER, index, index));
     let rounds = 0;
     const sampler = createProcessSampler({ intervalMs: 60_000, scope: "all", serverPid: SERVER, list: () => ({ rows: stats.flatMap((text, index) => {
       const parsed = parseProcStat(1000 + index, text);

@@ -962,7 +962,7 @@ describe("every capability of the picker stays reachable", () => {
   it("on a paired desktop, still picks models but leaves provider settings to the host", () => {
     fixture.instances = rich();
     const forBot = followed();
-    window.ogb = { remoteClient: { active: true } } as NonNullable<Window["ogb"]>;
+    window.ogb = { remoteClient: { active: true } } as unknown as NonNullable<Window["ogb"]>;
     try {
       const opened = open(forBot);
       const html = menu(opened.html);

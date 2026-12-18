@@ -33,8 +33,8 @@ describe("storage categories", () => {
 
   it("reads a Windows relative path the same way", () => {
     expect(storageSegments("task-workspaces\\bot1\\thread1\\a.txt")).toEqual(["task-workspaces", "bot1", "thread1", "a.txt"]);
-    expect(storageSegments("./browser//profiles/abc/")).toEqual(["browser", "profiles", "abc"]);
-    expect(category("data", "browser\\profiles\\abc\\Default\\Cache\\f")).toBe("browser_cache");
+    expect(storageSegments("./workspaces//bot1/")).toEqual(["workspaces", "bot1"]);
+    expect(category("data", "workspaces\\bot1\\notes.md")).toBe("bot_files");
   });
 
   it("tells a first-level file from a folder of the same name", () => {
@@ -44,9 +44,9 @@ describe("storage categories", () => {
 
   it("pins every category's class: only caches, downloads and scratch space are rebuildable", () => {
     expect(STORAGE_CATEGORIES).toEqual({
-      conversations: "precious", settings: "precious", engine_state: "precious", browser_profiles: "precious",
+      conversations: "precious", settings: "precious", engine_state: "precious",
       bot_files: "work", attachments: "work", synced: "work", backups: "work", trash: "work", other: "work", logs: "work",
-      browser_cache: "rebuildable", browser_engines: "rebuildable", engine_clis: "rebuildable", packages: "rebuildable", caches: "rebuildable", temp: "rebuildable",
+      engine_clis: "rebuildable", packages: "rebuildable", caches: "rebuildable", temp: "rebuildable",
     });
   });
 });

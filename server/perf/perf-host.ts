@@ -54,7 +54,7 @@ export interface PerfHostDeps {
   processes?: ProcessHealthRecorder;
   /** The engine processes the server tracks, with the threads each runs (engine-memory, where turns wait for room). */
   engines?: () => ReadonlyArray<{ pid: number; threads: readonly string[] }>;
-  /** The engine and browser processes the server started for bots, with the bots each serves (bot-footprint.ts). */
+  /** The engine processes the server started for bots, with the bots each serves (bot-footprint.ts). */
   owners?: () => readonly FootprintOwner[];
   /** After each sample, with its process list: records of exited engines it no longer needs can go. */
   pruneOwners?: (rows: readonly ProcessRow[]) => void;

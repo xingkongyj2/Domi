@@ -489,12 +489,8 @@ describe("encrypted full workspace backups", () => {
       ["Sessions.json", "secret"],
       ["Providers", "secret"],
       ["Caddy", "secret"],
-      ["Browser-Engine-Key", "secret"],
-      ["vm-home/.Browser-Profiles", "secret"],
-      ["vm-homes/bot/.BROWSER-PROFILES", "secret"],
       ["Config.json", '{"xai":{"key":"secret"}}'],
       ["Webhooks.json", '{"webhooks":[{"secretHash":"secret"}]}'],
-      ["browser-engine-key", "secret"],
       ["config.json", '{"xai":{"key":"secret","url":"https://source.example"}}'],
       ["config.json", '{"futureAuth":{"field":"secret"}}'],
       ["webhooks.json", '{"webhooks":[{"secretHash":"secret"}]}'],
@@ -528,10 +524,10 @@ describe("encrypted full workspace backups", () => {
 
   it("fails explicitly on noncanonical source auth paths rather than silently skipping them", async () => {
     const source = directory();
-    mkdirSync(join(source, "vm-home", ".Browser-Profiles"), { recursive: true });
-    writeFileSync(join(source, "vm-home", ".Browser-Profiles", "Cookies"), "source-login");
+    mkdirSync(join(source, "Providers"), { recursive: true });
+    writeFileSync(join(source, "Providers", "auth.json"), "source-login");
     await expect(createWorkspaceBackup(source, { password: PASSWORD })).rejects.toThrow(/protected authentication/);
-    expect(readFileSync(join(source, "vm-home", ".Browser-Profiles", "Cookies"), "utf8")).toBe("source-login");
+    expect(readFileSync(join(source, "Providers", "auth.json"), "utf8")).toBe("source-login");
   });
 
   it("refuses registered custom auth homes inside ordinary workspace files before export or restore", async () => {

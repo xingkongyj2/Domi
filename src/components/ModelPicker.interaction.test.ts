@@ -133,7 +133,7 @@ describe("ModelPicker simplified setup routing", () => {
 
   it("omits host-only setup and account management actions on a paired remote client", () => {
     fixture.instances = [signedOut()];
-    window.ogb = { remoteClient: { active: true } } as NonNullable<Window["ogb"]>;
+    window.ogb = { remoteClient: { active: true } } as unknown as NonNullable<Window["ogb"]>;
     try {
       const pane = simplePane(open(bot("claude", "claude-opus-5-5")))!;
       expect(pane.props.onSetUp).toBeUndefined();

@@ -29,7 +29,7 @@ const onRename = vi.fn();
 const dispatch = (action: Action) => { state = reducer(state, action); draw(); };
 const draw = () => flushSync(() => root.render(createElement(BotEditorStore, {
   value: { state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} },
-  children: createElement(BotContextMenu, { menu, onClose, onArchive: vi.fn(), onDelete: vi.fn(), onMoveToSection: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn(), onRename }),
+  children: createElement(BotContextMenu, { menu, onClose, onArchive: vi.fn(), onDelete: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn(), onRename }),
 })));
 const button = (label = "Mark all conversations as read") => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((node) => node.textContent === label)!;
 const response = (threadId: string) => {
@@ -103,7 +103,7 @@ describe("bot menu bulk reads", () => {
   });
 
   it("does not expose bulk sibling reads to thread-pinned remote clients", () => {
-    window.ogb = { remoteClient: { active: true } } as typeof window.ogb;
+    window.ogb = { remoteClient: { active: true } } as unknown as typeof window.ogb;
     draw(); expect(button()).toBeUndefined();
   });
 
@@ -154,7 +154,7 @@ describe("Advanced mode's bot menu", () => {
   });
 
   it("keeps the pause items off a paired desktop's menu", () => {
-    window.ogb = { remoteClient: { active: true } } as typeof window.ogb;
+    window.ogb = { remoteClient: { active: true } } as unknown as typeof window.ogb;
     paused(true); draw();
     expect(button("Resume every bot")).toBeUndefined();
   });

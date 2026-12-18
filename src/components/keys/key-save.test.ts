@@ -29,7 +29,5 @@ describe("saving an AI provider key", () => {
     await saveKey(keyEntry("deepseek").target!, "fixture-key", false);
     expect(setCredential).not.toHaveBeenCalled();
     expect(fixture.api).toHaveBeenCalledOnce();
-    await saveKey(keyEntry("box").target!, "fixture-key", false);
-    expect(setCredential).toHaveBeenCalledExactlyOnceWith("boxToken", "fixture-key");
   });
 });

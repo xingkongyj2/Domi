@@ -16,13 +16,13 @@ const leaks = (text: string) => SECRETS.filter((secret) => text.toLowerCase().in
 
 const SERVER = 14;
 const row = (pid: number, ppid: number, name: string, threads = 7, state = "S"): ProcessRow => ({ pid, ppid, name, cpuMs: 1, rssBytes: MB, start: `s${pid}`, threads, state });
-/** A container: tini, the launcher, the server; two engines with their tool servers and a command; a browser; orphans. */
+/** A container: tini, the launcher, the server; two engines with their tool servers and a command; another tool; orphans. */
 const rows = (): ProcessRow[] => [
   row(1, 0, "tini", 1), row(7, 1, "node"), row(SERVER, 7, "node", 11),
   row(100, SERVER, "claude", 12), row(101, 100, "node"), row(102, 100, "node"), row(103, 100, "sh", 1), row(104, 103, "git", 1),
   row(200, SERVER, "node", 9), row(201, 200, "uvx", 3),
-  row(300, SERVER, "external-tool", 12), row(301, 300, "chromium", 35), row(302, 301, "chromium", 18),
-  row(400, 1, "sleep", 1, "Z"), row(401, 1, "chromium", 1, "Z"),
+  row(300, SERVER, "external-tool", 12), row(301, 300, "worker", 35), row(302, 301, "worker", 18),
+  row(400, 1, "sleep", 1, "Z"), row(401, 1, "worker", 1, "Z"),
 ];
 const limits = (over: Partial<ProcessLimits> = {}): ProcessLimits => ({ pidsMax: 512, pidsCurrent: 126, nproc: "unlimited", shmBytes: 64 * MB, pid1: "init", reaper: "yes", ...over });
 const quiet = { running: 0, queued: 0, longestWaitMs: 0, most: null, queuedEver: 0, starvedEver: 0 };
@@ -36,7 +36,7 @@ describe("the process-room record", () => {
     // ps gives macOS no thread counts or states: the processes are counted, the rest stays unknown.
     const plain = [{ pid: 5, ppid: 1, name: "node", cpuMs: 1, rssBytes: MB, start: "ps:5" }, { pid: 6, ppid: 5, name: "claude", cpuMs: 1, rssBytes: MB, start: "ps:6" }];
     mac.sample(plain, classifyProcesses(plain, 5, true));
-    expect(mac.report().now).toEqual({ procs: 2, threads: "unknown", zombies: "unknown", fds: "unknown", pidsUsed: "unknown", engines: { claudeAgent: 1 }, browser: 0, mcp: 0, shell: 0, other: 0 });
+    expect(mac.report().now).toEqual({ procs: 2, threads: "unknown", zombies: "unknown", fds: "unknown", pidsUsed: "unknown", engines: { claudeAgent: 1 }, mcp: 0, shell: 0, other: 0 });
     const windows = createProcessHealth({ platform: "win32", turns: () => quiet, counts: () => none });
     expect(windows.report()).toMatchObject({ pid1: "unknown", limits: { pids: "unknown", memMB: "unknown" }, now: "unknown", peak: "unknown", turns: { running: 0, queued: 0, most: "none" } });
     expect(processHealthLines(windows.report()).join("\n")).toContain("Now: unknown (no process list on this system)");
@@ -87,7 +87,7 @@ describe("the process-room record", () => {
     const strings: string[] = [];
     JSON.stringify(report, (_key, value) => { if (typeof value === "string") strings.push(value); if (value && typeof value === "object" && !Array.isArray(value)) strings.push(...Object.keys(value)); return value; });
     const fixed = new Set(["init", "node", "other", "unknown", "yes", "no", "max", "none", "unlimited", "pid1", "reaper", "serverIsPid1", "limits", "pids", "memMB", "nproc", "shmMB", "gate", "now", "peak", "kernelPeak",
-      "procs", "threads", "zombies", "fds", "pidsUsed", "engines", "browser", "mcp", "shell", "turns", "running", "queued", "longestWaitS", "most", "since", "starved", "spawnFailed",
+      "procs", "threads", "zombies", "fds", "pidsUsed", "engines", "mcp", "shell", "turns", "running", "queued", "longestWaitS", "most", "since", "starved", "spawnFailed",
       "EAGAIN", "EMFILE", "ENFILE", "ENOMEM", "ENOENT", "forceKilled", "lateReaped"]);
     expect(strings.filter((word) => !fixed.has(word))).toEqual([]);
   });
@@ -102,6 +102,6 @@ describe("the process-room record", () => {
 
   it("tallies a row outside every bucket as other, and nothing as the server's own", () => {
     const list = rows();
-    expect(tally(list, new Map([[SERVER, "server"]]), 1, 2)).toMatchObject({ procs: 15, other: 14, browser: 0, mcp: 0, shell: 0, engines: {} });
+    expect(tally(list, new Map([[SERVER, "server"]]), 1, 2)).toMatchObject({ procs: 15, other: 14, mcp: 0, shell: 0, engines: {} });
   });
 });

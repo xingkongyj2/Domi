@@ -27,7 +27,6 @@ export interface ProcessTally {
   pidsUsed: Count;
   /** Engine processes by engine kind, a fixed list's words. */
   engines: Record<string, number>;
-  browser: number;
   mcp: number;
   shell: number;
   other: number;
@@ -51,7 +50,7 @@ const KNOWN_ENGINES: ReadonlySet<string> = new Set([...ENGINE_PROCESS_KINDS, ...
 
 /** One sample's rows as counts. A row outside every bucket (not started by this server, or adopted by an init) is "other". */
 export function tally(rows: readonly ProcessRow[], buckets: ReadonlyMap<number, ProcessBucket>, fds: Count, pidsUsed: Count): ProcessTally {
-  const out: ProcessTally = { procs: rows.length, threads: 0, zombies: 0, fds, pidsUsed, engines: {}, browser: 0, mcp: 0, shell: 0, other: 0 };
+  const out: ProcessTally = { procs: rows.length, threads: 0, zombies: 0, fds, pidsUsed, engines: {}, mcp: 0, shell: 0, other: 0 };
   let threads = 0, zombies = 0, detailed = rows.length > 0;
   for (const row of rows) {
     if (row.threads === undefined || row.state === undefined) detailed = false;
@@ -62,8 +61,7 @@ export function tally(rows: readonly ProcessRow[], buckets: ReadonlyMap<number, 
     if (bucket?.startsWith("engine:")) {
       const kind = bucket.slice("engine:".length), name = KNOWN_ENGINES.has(kind) ? kind : "unknown";
       if (Object.hasOwn(out.engines, name) || Object.keys(out.engines).length < ENGINES_SHOWN) out.engines[name] = (out.engines[name] ?? 0) + 1;
-    } else if (bucket === "browser") out.browser += 1;
-    else if (bucket === "mcp") out.mcp += 1;
+    } else if (bucket === "mcp") out.mcp += 1;
     else if (bucket === "commands" || bucket === "build") out.shell += 1;
     else out.other += 1;
   }
@@ -79,7 +77,7 @@ function peakOf(peak: ProcessTally | null, now: ProcessTally): ProcessTally {
   const engines = { ...peak.engines };
   for (const [kind, count] of Object.entries(now.engines)) engines[kind] = Math.max(engines[kind] ?? 0, count);
   return { procs: Math.max(peak.procs, now.procs), threads: higher(peak.threads, now.threads), zombies: higher(peak.zombies, now.zombies), fds: higher(peak.fds, now.fds),
-    pidsUsed: higher(peak.pidsUsed, now.pidsUsed), engines, browser: Math.max(peak.browser, now.browser), mcp: Math.max(peak.mcp, now.mcp),
+    pidsUsed: higher(peak.pidsUsed, now.pidsUsed), engines, mcp: Math.max(peak.mcp, now.mcp),
     shell: Math.max(peak.shell, now.shell), other: Math.max(peak.other, now.other) };
 }
 
@@ -159,7 +157,7 @@ export type ProcessHealthRecorder = ReturnType<typeof createProcessHealth>;
 
 const tallyLine = (count: ProcessTally) =>
   `${count.procs} processes, ${words(count.threads)} threads, ${words(count.zombies)} zombies, ${words(count.fds)} open files, ${words(count.pidsUsed)} against the limit; `
-  + `engines ${Object.entries(count.engines).map(([kind, n]) => `${kind} ${n}`).join(", ") || "none"}, browser ${count.browser}, tool servers ${count.mcp}, commands ${count.shell}, other ${count.other}`;
+  + `engines ${Object.entries(count.engines).map(([kind, n]) => `${kind} ${n}`).join(", ") || "none"}, tool servers ${count.mcp}, commands ${count.shell}, other ${count.other}`;
 
 /** The same for people: a @devs report and the diagnostics text. */
 export function processHealthLines(health: ProcessHealth): string[] {

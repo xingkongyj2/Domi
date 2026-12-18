@@ -192,8 +192,8 @@ describe("surfacePrompt", () => {
       .toBe(surfacePrompt({ computer: "cloud", }, { canSelect: true }));
   });
 
-  const mounts: Array<{ computer: "cloud" | null; browser: boolean }> = [
-    { computer: "cloud", }, { computer: null, }, { computer: "cloud", }, { computer: null, },
+  const mounts: Array<{ computer: "cloud" | null }> = [
+    { computer: "cloud" }, { computer: null },
   ];
   const shapes = mounts.flatMap((mounted) => ([{}, { canSelect: true }, { canSelect: true, pinned: "cloud" }] as Array<{ canSelect?: boolean; pinned?: "cloud" }>)
     .map((opts) => ({ mounted, opts })));
@@ -211,7 +211,7 @@ describe("surfacePrompt", () => {
       expect(text, where).not.toContain("You cannot open apps, click, or inspect a screen");
       expect(text, where).toContain("Their PC (OFFICE-PC) is reached only through shared_computer, never select_computer: when they ask for something on it, check list_shared_computers, then use shared_computer on it (computer_tools, then computer_call, for its apps and screen), whatever this conversation is pinned to.");
       expect(text, where).toContain("If list_shared_computers says this conversation can't use it, or that it doesn't lend what you need, say so in one sentence");
-      if (mounted.computer || mounted.browser) expect(text, where).toContain("and their PC (OFFICE-PC) is not one of these places");
+      if (mounted.computer) expect(text, where).toContain("and their PC (OFFICE-PC) is not one of these places");
     }
     const pinned = surfacePrompt({ computer: "cloud", }, { pinned: "cloud", canSelect: true, cloudHome: true, ownComputer: lent });
     expect(pinned).toContain(" The screen tools mounted this turn work on the cloud computer, through its own browser");
@@ -222,7 +222,7 @@ describe("surfacePrompt", () => {
   });
 
   it("still says the person's computer can't be reached when the turn has no shared-computer tools", () => {
-    for (const { mounted, opts } of shapes.filter(({ mounted }) => mounted.computer || mounted.browser)) {
+    for (const { mounted, opts } of shapes.filter(({ mounted }) => mounted.computer)) {
       const text = surfacePrompt(mounted, { ...opts, cloudHome: true });
       expect(text).toContain("the user's own computer cannot be reached from here");
       expect(text).not.toContain("shared_computer");
@@ -283,15 +283,15 @@ describe("surfacePrompt", () => {
     expect(surfacePrompt({ computer: null, }, { canSelect: false, lentToServer: lent, worksOnAuto: false })).not.toContain("No other computer is set");
     // A place chosen or pinned: the person picked it, so only the existing lines speak.
     expect(surfacePrompt({ computer: "cloud", }, { canSelect: true, lentToServer: lent, worksOnAuto: true })).not.toContain("No other computer is set");
-    expect(surfacePrompt({ computer: null, }, { pinned: "browser", lentToServer: lent, worksOnAuto: true })).not.toContain("No other computer is set");
+    expect(surfacePrompt({ computer: null, }, { pinned: "local", lentToServer: lent, worksOnAuto: true })).not.toContain("No other computer is set");
     // Nothing lent: unchanged.
     expect(surfacePrompt({ computer: null, }, { canSelect: true, lentToServer: [], worksOnAuto: true })).not.toContain("No other computer is set");
   });
 });
 
 describe("surface parsing", () => {
-  it("accepts only the three surfaces off the wire", () => {
-    expect(parseSurface("browser")).toBe("browser");
+  it("accepts only the two surfaces off the wire", () => {
+    expect(parseSurface("browser")).toBeUndefined();
     expect(parseSurface("cloud")).toBe("cloud");
     expect(parseSurface("local")).toBe("local");
     expect(parseSurface("vm")).toBeUndefined();
@@ -309,7 +309,7 @@ describe("surface parsing", () => {
 });
 
 describe("cloudPlaceRefusal", () => {
-  const engine = (patch: { computerMcp?: boolean }) => ({ name: "Llama", ...patch });
+  const engine = (patch: { computerMcp?: boolean }) => ({ name: "Llama", driverKind: "claudeAgent", ...patch });
 
   it("lets every engine with computer tools use the cloud computer, whatever it runs on", () => {
     expect(cloudPlaceRefusal(engine({ computerMcp: true }), "works-on", "Scout")).toBeNull();
@@ -477,7 +477,7 @@ describe("a vm_exec command that names this computer's own paths", () => {
 });
 
 describe("a thread's own computer", () => {
-  const turn = (worksOn: "cloud" | "local" | "browser" | "off" | undefined, task?: { surface?: "cloud" | "local" | "browser"; surfaceSource?: "user" | "auto" }) =>
+  const turn = (worksOn: "cloud" | "local" | "off" | undefined, task?: { surface?: "cloud" | "local"; surfaceSource?: "user" | "auto" }) =>
     resolveSurface({ destination: worksOn, pinnedSurface: chosenPin(task), });
 
   it("runs on the thread's choice over the bot's, and on the bot's once cleared", () => {
@@ -495,8 +495,8 @@ describe("a thread's own computer", () => {
 
   it("does not swap in another place when the thread's choice can't be had", () => {
     const plan = resolveSurface({ destination: "local", pinnedSurface: "cloud", });
-    expect(plan).toMatchObject({ computer: "off",  pinned: "browser" });
-    expect(plan.note).toMatch(/No computer is mounted instead/);
+    expect(plan).toMatchObject({ computer: "cloud", pinned: "cloud" });
+    expect(plan.note).toBe("");
   });
 
 });

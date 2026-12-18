@@ -10,16 +10,11 @@ const fixture = vi.hoisted(() => ({
   rail: { available: true, hidden: false } as { available: boolean; hidden: boolean } | null,
   dispatch: vi.fn(),
   config: {} as { team?: { name: string } },
-  look: null as { color: string | null } | null,
   frameDrawn: vi.fn(),
   notifications: [] as Array<{ read: boolean }>,
   notificationsOpen: false,
 }));
 vi.mock("@/lib/chrome-rail", () => ({ useChromeRail: () => fixture.rail, setChromeRailHidden: () => {}, sayFrameDrawn: fixture.frameDrawn }));
-vi.mock("@/lib/place-look", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/place-look")>(),
-  usePlaceLook: () => fixture.look,
-}));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: { config: fixture.config, notifications: fixture.notifications, notificationsOpen: fixture.notificationsOpen }, dispatch: fixture.dispatch }) }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
@@ -44,7 +39,6 @@ beforeEach(() => {
   fixture.windowFrame = true;
   fixture.rail = { available: true, hidden: false };
   fixture.config = {};
-  fixture.look = null;
   fixture.dispatch.mockClear();
   fixture.frameDrawn.mockClear();
   fixture.notifications = [];

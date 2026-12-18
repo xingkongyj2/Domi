@@ -10,7 +10,7 @@
 // that comes before that answer is quicker with a process of its own than waiting to ask this one twice.
 
 /** The tool servers whose `tools/list` the harness answers. */
-const LISTED_BY_HARNESS = new Set(["browser", "computer", "data", "email", "device"]);
+const LISTED_BY_HARNESS = new Set(["computer", "data", "email", "device"]);
 const ID_PREFIX = "prestart-tools-", READY_ID = "prestart-ready";
 const RECONNECT_WAIT_MS = 3_000;
 

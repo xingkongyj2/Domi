@@ -184,7 +184,6 @@ describe("scopes", () => {
       ["GET", "/api/bots/x/slack-management"], ["GET", "/api/bots/x/library"],
       ["POST", "/api/bots/x/sign-in-cards/m/done"], ["POST", "/api/bots/x/sign-in-cards/m/cancel"], ["POST", "/api/bots/x/sign-in-cards/m/save-login"],
       ["GET", "/api/bots/x/sign-in-cards/m/save-login"],
-      ["GET", "/api/bots/x/browser/live"], ["POST", "/api/bots/x/browser/action"],
       ["GET", "/api/threads/t/messages/m/app"], ["GET", "/api/threads/t/messages/m/app/download"], ["POST", "/api/bots/x/apps/m/rpc"], ["POST", "/api/bots/x/apps/m/context"],
       ["POST", "/api/bots/x/queue/q/steer"], ["POST", "/api/groups/g/queue/q/steer"],
     ] as const) expect(requiredScope(method, path), `${method} ${path}`).toBe("client");
@@ -204,7 +203,7 @@ describe("scopes", () => {
       ["POST", "/api/live/device-revoked"],
       ["POST", "/api/auth/pair"],
       ["GET", "/api/something-new"],
-      ["POST", "/api/bots/x/sign-in-cards/m/provide"], ["POST", "/api/browser-engine/install"],
+      ["POST", "/api/bots/x/sign-in-cards/m/provide"],
       ["GET", "/api/logins"], ["POST", "/api/logins"], ["PATCH", "/api/logins/l1"], ["DELETE", "/api/logins/l1"],
       ["POST", "/api/vault/secrets"], ["PATCH", "/api/vault/secrets/s1"], ["GET", "/api/vault/secrets/s1"], ["DELETE", "/api/vault/secrets"],
       ["POST", "/api/threads/t/messages/m/app"], ["GET", "/api/bots/x/apps/m/rpc"], ["POST", "/api/bots/x/apps/m/delete"],
@@ -245,7 +244,7 @@ describe("scopes", () => {
     expect(clientBotPatchViolation({ cwd: "/" })).toBe("cwd");
     // X research counts against the Cloud plan's X calls: a paired phone may not switch it on.
     expect(clientBotPatchViolation({ xResearch: true })).toBe("xResearch");
-    expect(clientBotPatchViolation({ })).toBe("recordBrowserSteps");
+    expect(clientBotPatchViolation({ modelSelection: {} })).toBe("modelSelection");
     expect(clientBotPatchViolation([])).toBe("body");
     // A Team Cloud member changes no team bot's look, which everyone sees; their own MausBot's they do.
     expect(clientBotPatchViolation({ color: "blue" }, false, true)).toBe("color");
@@ -268,7 +267,7 @@ describe("scopes", () => {
     const profile = { name: "Scout", title: "Trips", soul: "Plans trips.", color: "teal", avatarCrop: "square", voice: "alloy", modelSelection: { instanceId: "claude", model: "m" } };
     expect(adminOnlyBotSetting(profile)).toBeNull();
     for (const field of ["approvalMode", "autoApprove", "alwaysAllow", "chiefOfStaff", "managedSections", "computer", "cwd",
-      "mcpServers", "browserProfile", "toolScope", "composio", "browser", "section", "visibility", "reportsTo", "preset", "defaultBot", "installedPackage"]) {
+      "mcpServers", "toolScope", "composio", "section", "visibility", "reportsTo", "preset", "defaultBot", "installedPackage"]) {
       expect(adminOnlyBotSetting({ ...profile, [field]: true }), field).toBe(field);
       expect(botProfileSettings({ ...profile, [field]: true }), field).toEqual(profile);
     }
@@ -324,7 +323,7 @@ describe("resolveRequestAuth", () => {
     let allowed: Array<"admin" | "client"> = ["admin", "client"];
     sessions = new SessionRegistry({ file: join(dir, "sessions.json"), emailScopes: () => allowed });
     const paired = pairedToken();
-    const email = sessions.issue({ label: "browser", email: "person@example.test", scopes: ["admin", "client"] });
+    const email = sessions.issue({ label: "phone", email: "person@example.test", scopes: ["admin", "client"] });
     const { ticket } = sessions.issueStreamTicket(email.session.id);
     expect(resolve({ host: "localhost", cookie: `${cookieName}=${email.token}` }).auth?.kind).toBe("session");
     allowed = ["client"];
@@ -646,7 +645,7 @@ describe("loopback trust: owner on one person's machine, service on a shared wor
     expect(check("PUT", "/api/config", { trust: "service", headers: { authorization: `Bearer ${admin.token}` } }).auth?.kind).toBe("session");
     expect(check("POST", "/api/bots/bot-1/messages", { trust: "service", headers: { authorization: `Bearer ${member.token}` } }).auth?.kind).toBe("session");
     expect(check("PUT", "/api/config", { trust: "service", headers: { authorization: `Bearer ${member.token}` } }).status).toBe(403);
-    // PATCH too: a member cannot flip owner switches such as "Open sites on this server" (browserEngine.egress).
+    // PATCH too: a member cannot flip owner switches.
     expect(check("PATCH", "/api/config", { trust: "service", headers: { authorization: `Bearer ${member.token}` } }).status).toBe(403);
     expect(check("PATCH", "/api/config", { trust: "service", headers: { authorization: `Bearer ${admin.token}` } }).auth?.kind).toBe("session");
   });

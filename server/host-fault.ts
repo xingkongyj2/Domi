@@ -27,7 +27,7 @@ const PROCESS_START = new RegExp(
 export const threadsRefused = (line: string): boolean => THREAD_START.test(line);
 const OUT_OF_ROOM = new RegExp(
   String.raw`\bENOMEM\b|\bcannot allocate memory\b|^There is no room to start another program \(ENOMEM\)` +
-  String.raw`|^Ran out of room, so I (?:closed the browser|stopped this task)\b|\bran out of memory\b|\bout of memory\b|\bOOM[- ]kill` +
+  String.raw`|^Ran out of room, so I stopped this task\b|\bran out of memory\b|\bout of memory\b|\bOOM[- ]kill` +
   String.raw`|\bexited null\b|\bexited 137\b|\(signal SIGKILL\)|\bkilled by (?:the kernel|signal SIGKILL)\b` +
   String.raw`|\b(?:never sent|sent nothing|did not send) (?:its|a|any) first (?:frame|event|output|message)\b`, "i");
 /** bot-memory-cap.ts's own line (chat.notice.botMemoryCap), after the bot's name. */
