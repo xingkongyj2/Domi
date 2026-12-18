@@ -28,7 +28,7 @@ import { apiKeySetup, hasSavedApiKey, isApiKeyEngine, needsCli, needsSignIn, off
 export { hasSavedApiKey, isApiKeyEngine, needsCli, needsSignIn, offersSignIn, openKeysFor };
 
 export function serverTerminal(cloudHome: boolean): boolean {
-  return Boolean(window.ogb?.openInstallTerminal) && window.ogb?.remoteClient?.active !== true && !cloudHome;
+  return Boolean(window.ogb?.openInstallTerminal) && !cloudHome;
 }
 
 export function CommandRow({
@@ -572,7 +572,7 @@ function inlineKey(instance: InstanceInfo): KeyId | undefined {
 
 function ApiKeyEngineSetup({ instance, className, unframed, configured = false }: { instance: InstanceInfo; className?: string; unframed: boolean; configured?: boolean }) {
   const { dispatch } = useStore();
-  const remote = window.ogb?.remoteClient?.active === true;
+  const remote = false;
   const inline = remote ? undefined : inlineKey(instance);
   const copy = configured
     ? { title: "engineSetup.apiKey.configuredTitle", description: remote ? "engineSetup.apiKey.configuredRemote" : inline ? null : "engineSetup.apiKey.configuredDescription", action: "engineSetup.apiKey.change" } as const

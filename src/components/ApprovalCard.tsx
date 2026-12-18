@@ -7,17 +7,13 @@ import { activeLocale, t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { SkillRequestPreview } from "@/components/SkillRequestPreview";
 import { approvalDetailText, composioActionPhrase, outboundSummary } from "@/lib/approval-summary";
-import { localizeRoutineCardDetail, localizeWebhookCardDetail } from "@/lib/routine-card-detail";
+import { localizeRoutineCardDetail } from "@/lib/routine-card-detail";
 import { niceDate, niceTime, scheduleLabel } from "@/lib/schedule-label";
 import { cronPresetText, cronText } from "@/lib/cron-text";
 import { PROFILE_REQUEST_FIELDS, type ProfileRequestField } from "../../shared/profile-request";
-import { RESERVED_MCP_NAMES } from "../../shared/mcp-name";
 import type { RoutineRequestSchedule } from "../../shared/routine-request";
 import { isSkillSwitchAction, type SkillShareRecord } from "../../shared/skill-request";
 import { cardAutomation } from "@/lib/automations";
-import { yourComputerAsk } from "@/lib/your-computer";
-import { computerAskWords } from "@/lib/computer-ask";
-import { mcpRequestActionLabel } from "@/lib/mcp-request-label";
 import { TriggerCard } from "./TriggerCard";
 import { CardHint } from "./CardHint";
 import {
@@ -87,10 +83,9 @@ const staleRoutineCard = (card: OptionCardData) => Boolean(card.routineRequest &
 
 /** Cards whose server-written title and first option say what approving does. */
 export const titledCard = (card: OptionCardData | undefined) =>
-  Boolean(card?.teamSetupRequest || card?.mcpRequest || card?.lendingLift || isSkillSwitchAction(card?.skillRequest?.action) || card?.skillRequest?.allBots);
+  Boolean(card?.teamSetupRequest || isSkillSwitchAction(card?.skillRequest?.action) || card?.skillRequest?.allBots);
 
 export function titledCardAction(card: OptionCardData): string {
-  if (card.mcpRequest) return mcpRequestActionLabel(card.mcpRequest.action);
   if (card.teamSetupRequest) return t(card.teamSetupRequest.deletion ? "approval.action.deleteBot" : "approval.action.applySetup");
   return card.options[0] ?? t("approval.action.confirm");
 }
@@ -145,9 +140,8 @@ export function toolLabel(tool?: string): string {
   };
   const key = nice[tool];
   if (key) return t(key);
-  // A custom MCP server's tools read like the app's own unless the card names the server asking.
   const phrase = mcp ? composioActionPhrase(mcp.slice(2).join("__")) ?? action : action;
-  return server && !RESERVED_MCP_NAMES.has(server) ? `${server} · ${phrase}` : phrase;
+  return server ? `${server} · ${phrase}` : phrase;
 }
 
 function plainWhen(schedule: RoutineRequestSchedule): string {
@@ -187,11 +181,6 @@ export function appliedChange(card: OptionCardData, name: string): { line: strin
   }
   const wait = card.waitRequest;
   if (wait) return { line: t(WAIT_APPLIED_LINE[wait.settled ?? "waiting"], { name, title: wait.label }), canUndo: !wait.settled, cancels: true };
-  const webhook = card.webhookRequest;
-  if (webhook) {
-    const target = webhook.operation.forBot ? ` · ${t("approval.applied.forBot", { target: `@${webhook.operation.forBot.name}` })}` : "";
-    return { line: t(AUTOMATION_APPLIED_LINE[webhook.operation.action], { name, title: `${webhook.undo?.name ?? ""}${target}` }), canUndo: webhook.operation.action !== "run_now" };
-  }
   const skill = card.skillRequest;
   if (skill) {
     return {
@@ -349,9 +338,7 @@ function AppliedChangeLine({
             ? t("approval.applied.waitFollowUp", { name: originalName ?? name, followUp: card.waitRequest.followUp ?? "" })
             : card.routineRequest
               ? localizeRoutineCardDetail(card.subtitle)
-              : card.webhookRequest
-                ? localizeWebhookCardDetail(card.subtitle)
-                : card.subtitle}
+              : card.subtitle}
         </pre>
       )}
     </div>
@@ -505,21 +492,9 @@ export function ApprovalCard({
         })
     : undefined;
 
-  const turnOn = computerAskWords(card, bot?.name ?? t("approval.someone"));
-  if (turnOn) {
-    const state = card.computerAsk?.state;
-    const waiting = state === "asking" || state === "failed";
-    return (
-      <div data-computer-ask={state} className="w-full">
-        <CompactApprovalRow header={turnOn.line} summary={waiting ? turnOn.reason : undefined} detail="" showDetailInline={false} outcome={turnOn.outcome}
-          allowed={state === "on" || state === "turning-on"} byVoice={byVoice} waiting={waiting} answeredBelow={waiting && !card.dismissed} />
-      </div>
-    );
-  }
   if (!isRoutineRequest && !isSkillRequest && !isProfileRequest && !titled && !card.modelRequest) {
     const waiting = !settled && !expired;
-    const ask = yourComputerAsk(card, bot?.name ?? t("approval.someone"));
-    const header = ask ? ask.line : outbound
+    const header = outbound
       ? waiting ? outbound.headline : outbound.headline.replace(/\s*[?？]$/, "")
       : bot
         ? t("approval.card.namedWantsTo", { name: bot.name, action: toolLabel(displayTool) })
@@ -528,7 +503,7 @@ export function ApprovalCard({
       <CompactApprovalRow
         header={header}
         summary={outbound?.summary || undefined}
-        detail={ask?.detail ?? approvalDetailText(card)}
+        detail={approvalDetailText(card)}
         showDetailInline={!outbound}
         outcome={outcome}
         allowed={settled === "allow" && !expired}

@@ -2,7 +2,7 @@ import type { RuntimeEvent } from "../shared/runtime-events.ts";
 import type { OptionCardData } from "../shared/wire.ts";
 
 type RequestOpened = Extract<RuntimeEvent, { type: "request.opened" }>;
-type RequestCardContext = Pick<OptionCardData, "commandAllowlist" | "allowKey" | "held" | "heldCode"> & {
+type RequestCardContext = Pick<OptionCardData, "allowKey" | "held" | "heldCode"> & {
   permission: boolean;
   guestDriven: boolean;
 };
@@ -23,7 +23,6 @@ export function runtimeRequestCardFields(event: RequestOpened, context: RequestC
     questionRequest: questions
       ? { version: 1, questions, ...(event.origin === "output" ? { origin: "output" as const } : {}) }
       : undefined,
-    commandAllowlist: context.commandAllowlist,
     allowKey: context.allowKey,
     // A guest's turn cannot leave a session grant behind.
     allowSession: permission && event.allowSession && !event.requiresExplicitApproval && !guestDriven ? true : undefined,

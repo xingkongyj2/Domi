@@ -1,8 +1,9 @@
 // What a call on a connection showed about it, as connection-health.ts reads outcomes. Only the class is kept: nothing a
 // server, an app or a tool said leaves these functions.
 import type { ConnectionFailure, ConnectionOutcome } from "./connection-health.ts";
-import type { McpFailureKind } from "./mcp-failure.ts";
-import type { McpProbeResult } from "./mcp-probe.ts";
+
+export type McpFailureKind = "sign-in" | "refused" | "not-found" | "timeout" | "cant-connect";
+export interface McpProbeResult { ok: boolean; auth?: string; reason?: string }
 
 export const MCP_FAILURE_CLASS: Readonly<Record<McpFailureKind, ConnectionFailure>> = {
   "sign-in": "sign-in", refused: "refused", "not-found": "not-found", timeout: "timeout", "cant-connect": "cant-connect",

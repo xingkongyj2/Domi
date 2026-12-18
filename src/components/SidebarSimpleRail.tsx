@@ -8,7 +8,6 @@ import { stateForBot } from "@/lib/mascot";
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { type Bot, type Group } from "@/state/store";
 import { BotAvatar } from "./Avatar";
-import { ChromeRailToggle } from "./ChromeRailToggle";
 import { useMotionBeat } from "./mascot-beat";
 import { openBotContextMenu, useVisibleMessages, type BotRowProps } from "./Sidebar";
 import { sidebarBotStatus } from "./SidebarBotActivity";
@@ -159,8 +158,6 @@ export function SimpleRailFooter({ archived }: {
 
 export function SidebarRailTopBar({
   lights,
-  phone,
-  framed,
   topBar = false,
   searchOpen = false,
   createOpen = false,
@@ -172,8 +169,8 @@ export function SidebarRailTopBar({
   windowNoDragStyle,
 }: {
   lights: boolean;
-  phone: boolean;
-  framed: boolean;
+  phone?: boolean;
+  framed?: boolean;
   topBar?: boolean;
   searchOpen?: boolean;
   createOpen?: boolean;
@@ -197,7 +194,6 @@ export function SidebarRailTopBar({
         )}
         style={topBar ? undefined : windowDragStyle}
       >
-        {!topBar && !phone && !framed && <ChromeRailToggle advanced={false} icons style={windowNoDragStyle} />}
         <div
           data-sidebar-rail-top
           className={cn("flex flex-col items-center", topBar ? "gap-0.5" : "gap-1")}
@@ -260,8 +256,6 @@ export function SidebarRailTopBar({
 
 export function SidebarStudioRail({
   lights,
-  phone,
-  framed,
   topBar = false,
   searchOpen = false,
   createOpen = false,
@@ -283,8 +277,8 @@ export function SidebarStudioRail({
   windowNoDragStyle,
 }: {
   lights: boolean;
-  phone: boolean;
-  framed: boolean;
+  phone?: boolean;
+  framed?: boolean;
   topBar?: boolean;
   searchOpen?: boolean;
   createOpen?: boolean;
@@ -311,8 +305,6 @@ export function SidebarStudioRail({
     <div data-sidebar-rail="" className="flex h-full w-[56px] shrink-0 flex-col items-center">
       <SidebarRailTopBar
         lights={lights}
-        phone={phone}
-        framed={framed}
         topBar={topBar}
         searchOpen={searchOpen}
         createOpen={createOpen}

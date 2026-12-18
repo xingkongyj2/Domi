@@ -4,7 +4,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CalendarSidebar } from "@/components/routines/CalendarSidebar";
 import type { CalendarCall } from "@/lib/calendar-calls";
 import { cn } from "@/lib/cn";
-import { botInDepartment } from "@/lib/department-filter";
 import { activeLocale, t } from "@/lib/i18n";
 import { addDays, calendarRangeLabel, projectCalls, projectedRoutineItems, scheduleAt, startOfDay, startOfWeek } from "@/lib/routine-calendar";
 import { resetMarkers, useEngineLimits, type ResetMarker } from "@/lib/limit-resets";
@@ -22,7 +21,7 @@ const NO_BOTS: Bot[] = [];
 
 /** The schedules (and scheduled calls) on a week or day grid. An automation opens the same panel as the list; a call
  * keeps its own details. */
-export function AutomationsCalendar({ botFilter, department = "all", selectedAutomationId, onOpenAutomation, onOpenRoom }: {
+export function AutomationsCalendar({ botFilter, selectedAutomationId, onOpenAutomation, onOpenRoom }: {
   botFilter: string;
   department?: string;
   selectedAutomationId?: string | null;
@@ -31,7 +30,7 @@ export function AutomationsCalendar({ botFilter, department = "all", selectedAut
 }) {
   const routines = useStoreSelector((state) => state.routines), routineRuns = useStoreSelector((state) => state.routineRuns);
   const bots = useBotsApartFromTurns(), groups = useGroupsApartFromTurns(), dispatch = useStoreDispatch();
-  const routinesOnly = window.ogb?.remoteClient?.active === true;
+  const routinesOnly = false;
   const [days, setDays] = useState<1 | 7>(() => (window.innerWidth < 640 ? 1 : 7));
   const [anchor, setAnchor] = useState(() => startOfDay(Date.now()));
   const [calls, setCalls] = useState<CalendarCall[]>([]);
@@ -57,18 +56,14 @@ export function AutomationsCalendar({ botFilter, department = "all", selectedAut
   const items = useMemo<CalendarEventItem[]>(() => {
     const botIds = new Set(bots.map((bot) => bot.id));
     const owned = routines.filter((routine) => botIds.has(routine.botId));
-    const needsYou = new Set(automationsFrom({ routines: owned, webhooks: [], runs: routineRuns }).filter((automation) => automationStatus(automation).state === "needs-you").map((automation) => automation.id));
+    const needsYou = new Set(automationsFrom({ routines: owned, runs: routineRuns }).filter((automation) => automationStatus(automation).state === "needs-you").map((automation) => automation.id));
     const routineItems = projectedRoutineItems(owned, routineRuns.filter((run) => botIds.has(run.botId)), rangeStart, rangeEnd)
       .map((item) => ({ ...item, kind: "routine" as const, needsYou: Boolean(item.routine && !item.run && needsYou.has(item.routine.id)) }));
     const callItems = projectCalls(calls, rangeStart, rangeEnd).map((item) => ({ ...item, kind: "call" as const }));
-    const botOf = (id: string | undefined) => bots.find((bot) => bot.id === id);
     return [...routineItems, ...callItems]
-      .filter((item) => item.kind === "call"
-        ? item.call.botIds.some((id) => botInDepartment(botOf(id), department))
-        : botInDepartment(botOf(item.routine?.botId ?? item.run?.botId), department))
       .filter((item) => botFilter === "all" || (item.kind === "call" ? item.call.botIds.includes(botFilter) : (item.routine?.botId ?? item.run?.botId) === botFilter))
       .sort((left, right) => left.at - right.at);
-  }, [routines, routineRuns, bots, calls, rangeStart, rangeEnd, botFilter, department]);
+  }, [routines, routineRuns, bots, calls, rangeStart, rangeEnd, botFilter]);
 
   const liveSelected = selected?.kind === "call"
     ? (() => { const call = calls.find((candidate) => candidate.id === selected.call.id); return call ? { ...selected, call } : null; })()

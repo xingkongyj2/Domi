@@ -2,11 +2,10 @@ import { randomUUID } from "node:crypto";
 import { botFolder } from "../bot-folder.ts";
 import type { AppConfig } from "../config.ts";
 import type { RuntimeEvent } from "../contracts.ts";
-import { createComputerJournalRoutes } from "../routes/computer-journal.ts";
 import { createSavedStepsRoutes } from "../routes/saved-steps.ts";
 import type { RouteHandler } from "../routes/table.ts";
+import { PASS } from "../routes/table.ts";
 import type { Message } from "../store.ts";
-import { openComputerCaller } from "./computer-client.ts";
 import { SavedStepsDispatch, type DispatchDeps, type EngineSlots } from "./dispatch.ts";
 import { ComputerJournal, hostScope, type JournalCapability, type RequestJournal } from "./journal.ts";
 import { buildRecipe, otherToolsHarmless, personTextRequest } from "./rules.ts";
@@ -85,7 +84,7 @@ export function createSavedSteps(deps: SavedStepsDeps): SavedSteps {
     publish: deps.publish,
     engines: deps.engines,
     stopped: deps.stopped,
-    openCaller: openComputerCaller,
+    openCaller: async () => { throw new Error("Computer steps are disabled."); },
     taint,
     withholdHandoff: deps.withholdHandoff,
     contextChanged: deps.contextChanged,
@@ -117,8 +116,8 @@ export function createSavedSteps(deps: SavedStepsDeps): SavedSteps {
       else if (capability.kind === "computer") journal.taint({ threadId: capability.threadId, generation: capability.generation });
     },
     journals: (owner) => owner?.personLine === true && personRequest(owner) && enabled(),
-    here: () => platform === "darwin",
-    journalRoutes: (internal) => createComputerJournalRoutes({ ...internal, enabled, record: (scope, entry) => journal.record(scope, entry) }),
+    here: () => false,
+    journalRoutes: () => async () => PASS,
     requestSettled(settled) {
       const taken = journal.take(settled.threadId, settled.generations);
       const unmarked = dispatch.takeUnmarked(settled.threadId);

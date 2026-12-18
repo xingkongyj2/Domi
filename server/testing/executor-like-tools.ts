@@ -1,4 +1,9 @@
-import type { FakeHttpMcpTool } from "./fake-http-mcp-server.ts";
+export interface FakeHttpMcpTool {
+  name: string;
+  description?: string;
+  inputSchema: Record<string, unknown>;
+  annotations?: Record<string, unknown>;
+}
 
 const callRequest = {
   type: "object",

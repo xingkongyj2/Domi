@@ -1,4 +1,14 @@
-const { PLUGIN_REQUIRED_MESSAGE, desktopNames, isHyprlandSession } = require("./cua-hyprland.cjs");
+const PLUGIN_REQUIRED_MESSAGE =
+  "Local control on Hyprland needs the Cua Hyprland plugin. To use This computer on Hyprland, install and enable cua-hyprland-plugin (see https://cua.ai/docs/cua-sdk/guides/omarchy).";
+
+function desktopNames(env = {}) {
+  const raw = `${env.XDG_CURRENT_DESKTOP ?? ""}:${env.DESKTOP_SESSION ?? ""}`;
+  return raw.toLowerCase().split(":").map((part) => part.trim()).filter(Boolean);
+}
+
+function isHyprlandSession(env = {}) {
+  return Boolean(String(env.HYPRLAND_INSTANCE_SIGNATURE ?? "").trim()) && desktopNames(env).includes("hyprland");
+}
 
 const DESKTOP_PLATFORMS = new Set(["darwin", "linux", "win32"]);
 const UNAVAILABLE_LOCAL_STATUSES = new Set(["disabled", "checking", "starting", "error", "stopped", "unavailable"]);

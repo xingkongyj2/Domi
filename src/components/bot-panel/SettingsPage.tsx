@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { AppWindow, Bell, ChevronRight, ExternalLink, FileText, MessageSquareText, ShieldCheck, Slack, Tag } from "lucide-react";
+import { Bell, ChevronRight, ExternalLink, FileText, MessageSquareText, ShieldCheck, Slack, Tag } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { simpleApprovalName } from "@/lib/approval-mode-options";
 import { t } from "@/lib/i18n";
-import { mcpServersForBot, useMcpServers } from "@/lib/mcp-servers";
 import { requestNotificationPermission } from "@/lib/notify";
 import { firstSentence } from "@/lib/soul";
 import { currentTaskBot, type Bot } from "@/state/store";
@@ -23,12 +22,12 @@ import { BackupAis } from "./BackupAis";
 import { HeavyBotRow } from "./HeavyBotRow";
 import { SoulEditorModal } from "./SoulEditorModal";
 import type { SimplePageId } from "./page-registry";
-import { Card, ColRow, NavRow, RowIcon, rowCls, RowText, Segmented, SwitchRow, TrashButton, type SegmentOption } from "./rows";
+import { Card, ColRow, RowIcon, rowCls, RowText, Segmented, SwitchRow, TrashButton, type SegmentOption } from "./rows";
 import { useStoreActions, useStoreDispatch } from "@/state/store-select";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
-export function SettingsPage({ bot, derived, onOpen, editingInstructions = false, onEditInstructions }: {
+export function SettingsPage({ bot, derived, editingInstructions = false, onEditInstructions }: {
   bot: Bot;
   derived: Derived;
   onOpen?: (page: SimplePageId) => void;
@@ -36,7 +35,6 @@ export function SettingsPage({ bot, derived, onOpen, editingInstructions = false
   onEditInstructions?: (open: boolean) => void;
 }) {
   const dispatch = useStoreDispatch(), { flushBotPatches } = useStoreActions();
-  const { servers: allServers } = useMcpServers();
   const approval = useThreadApproval(currentTaskBot(bot));
   const slackUrl = useSlackManagementUrl(bot.id);
   const [jobDraft, setJobDraft] = useState<string | null>(null);
@@ -77,7 +75,6 @@ export function SettingsPage({ bot, derived, onOpen, editingInstructions = false
   const alwaysAllow = bot.alwaysAllow ?? [];
 
   const soulOpen = editingInstructions;
-  const enabledApps = allServers ? mcpServersForBot(allServers, bot.mcpServers, bot.id).map((server) => server.name) : [];
   const closeInstructions = () => {
     refocusSoul.current = true;
     void flushBotPatches(bot.id);
@@ -181,13 +178,6 @@ export function SettingsPage({ bot, derived, onOpen, editingInstructions = false
       </Card>
 
       <Card anchor="uses">
-        <NavRow
-          data-panel-page="apps"
-          icon={AppWindow}
-          title={t("connectors.tab.mcp")}
-          value={enabledApps.length > 0 ? enabledApps.join(", ") : t("botPanel.appsNoneYet")}
-          onClick={() => onOpen?.("apps")}
-        />
         <label data-panel-row="job" className={cn(rowCls, "cursor-text")}>
           <RowIcon icon={Tag} />
           <span className="shrink-0 text-[14px] font-medium text-ink">{t("botSettings.simple.job")}</span>

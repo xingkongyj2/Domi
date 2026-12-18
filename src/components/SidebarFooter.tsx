@@ -5,15 +5,17 @@ import { t } from "@/lib/i18n";
 import type { SidebarDensity } from "@/lib/sidebar-preferences";
 import { useStore } from "@/state/store";
 
-import { useWorkspacePlace, type WorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { SettingsModal } from "./lazy-screens";
 import { SidebarFooterNav } from "./SidebarFooterNav";
-import { phoneSettingsAction, SidebarPhoneButton } from "./SidebarPhoneButton";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
 import { SidebarUpdateButton } from "./SidebarUpdateButton";
 
+export interface WorkspacePlace {
+  error: string | null;
+}
+
 export function useSimplePlace(): WorkspacePlace {
-  return useWorkspacePlace();
+  return { error: null };
 }
 
 export function SidebarPlaceStatus({ place, className }: { place: WorkspacePlace; className?: string }) {
@@ -85,20 +87,16 @@ export function SidebarFooter({ density, simple = false, archived, toolsCollapse
   toolsCollapsed: boolean;
   onToggleTools?: () => void;
 }) {
-  const { dispatch } = useStore();
   if (simple) return <SimpleSidebarFooter archived={archived} />;
   return (
     <div className={cn("pb-3 pt-2", density === "icons" ? "flex flex-col items-center gap-1.5 px-1.5" : "px-3")}>
       <SidebarFooterNav density={density} collapsed={toolsCollapsed} onToggleCollapsed={onToggleTools} />
       {density === "icons" ? (
-        <>
-          <SidebarPhoneButton density={density} onOpen={() => dispatch(phoneSettingsAction())} />
-          <div data-sidebar-footer-dock="" className="flex flex-col items-center gap-1 rounded-2xl bg-card p-1 ring-[0.5px] ring-ink/[0.08]">
-            <SidebarUpdateButton variant="rail" />
-            <SidebarSettingsButton variant="rail" />
-            <SidebarProfileMenu iconOnly rail />
-          </div>
-        </>
+        <div data-sidebar-footer-dock="" className="flex flex-col items-center gap-1 rounded-2xl bg-card p-1 ring-[0.5px] ring-ink/[0.08]">
+          <SidebarUpdateButton variant="rail" />
+          <SidebarSettingsButton variant="rail" />
+          <SidebarProfileMenu iconOnly rail />
+        </div>
       ) : (
         <div
           data-sidebar-footer-dock=""

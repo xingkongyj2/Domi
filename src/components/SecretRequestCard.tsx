@@ -1,20 +1,18 @@
 import { useState, type FormEvent } from "react";
 import { ExternalLink, KeyRound, Loader2, LockKeyhole, RefreshCw, X } from "lucide-react";
 
-import { CUSTOM_SECRET_TARGET, credentialResumeOutcome, credentialSaveRequest, desktopCredentialSlot, isProviderCredentialTarget } from "../../shared/credential-request";
+import { credentialResumeOutcome, credentialSaveRequest, desktopCredentialSlot } from "../../shared/credential-request";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { api, useStore, type Bot, type ConfigStatus, type Message } from "@/state/store";
 import { ASK_FIELD, askPrimary, ASK_QUIET_BUTTON, AskCard, AskSettledLine, returnFocusToComposer } from "./AskCard";
 import { productName } from "@/lib/brand";
-import { VaultChoices } from "./VaultChoices";
 import { desktopStore } from "./keys/key-save";
 
 // Security: the value goes straight to the host's settings, never into the chat.
 
 export function SecretRequestCard({
   botId,
-  botName,
   color,
   threadId,
   message,
@@ -40,18 +38,11 @@ export function SecretRequestCard({
   const [localError, setLocalError] = useState<string | null>(null);
   const endpoint = `/api/bots/${encodeURIComponent(botId)}/secret-cards/${encodeURIComponent(message.id)}`;
   const error = localError ?? secret.error;
-  const custom = secret.target === CUSTOM_SECRET_TARGET;
-  // A page reached through a desktop paired to another computer: a key that computer keeps in its own encrypted store can
-  // only be typed there. Anything its server keeps, a custom secret or a provider key, is typed here like on any page.
-  const onlyOnHost = window.ogb?.remoteClient?.active === true && secret.target !== CUSTOM_SECRET_TARGET && desktopCredentialSlot(secret.target) !== null && !isProviderCredentialTarget(secret.target);
   const outcome = credentialResumeOutcome(secret);
   const provided = outcome === "provided";
   const declined = outcome === "dismissed";
   const superseded = secret.superseded === true;
   const stopped = secret.stopped === true;
-  const authorName = message.from?.name ?? botName;
-  const deliveryDescription = custom && authorName ? t(secret.delivery === "file" ? "secretCard.delivery.fileNamed" : "secretCard.delivery.refNamed", { botName: authorName }) : null;
-  const customDescription = activeLocale() !== "en" && deliveryDescription ? [secret.reason, deliveryDescription].filter(Boolean).join(" ") : suppliedDescription;
   const description = superseded
     ? t("chat.secret.superseded")
     : provided
@@ -62,13 +53,13 @@ export function SecretRequestCard({
       : t("chat.secret.savedWaiting")
     : declined
       ? t("chat.secret.declined", { app: productName() })
-      : custom && secret.reason ? secret.reason : customDescription;
+      : suppliedDescription;
   const footerLabel = stopped
     ? t("chat.secret.stopped")
     : declined
     ? t("chat.secret.declinedFailed")
     : secret.resumed
-      ? custom && secret.delivery === "file" ? t("secretCard.resumed") : t("chat.secret.resumedWithout")
+      ? t("chat.secret.resumedWithout")
       : error
         ? t("chat.secret.resumeFailed")
         : t("chat.secret.waiting");
@@ -98,34 +89,18 @@ export function SecretRequestCard({
     }
   };
 
-  // Kept behind the card on the server, never in Settings; saving it resumes the bot, and no product event names it.
-  const saveCustom = async () => {
-    if (saving || !value.trim()) return;
-    setSaving(true);
-    setLocalError(null);
-    try {
-      await api(`${endpoint}/save`, { method: "POST", body: JSON.stringify({ threadId, value: value.trim() }) });
-      setValue("");
-      returnFocusToComposer();
-    } catch (error) {
-      setLocalError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const save = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (custom) return saveCustom();
     if (saving || (!value.trim() && !savedLocally)) return;
     setSaving(true);
     setLocalError(null);
     try {
-      if (!savedLocally && secret.target !== CUSTOM_SECRET_TARGET) {
+      if (!savedLocally && secret.target !== "customSecret") {
         const next = value.trim();
         const target = secret.target;
         const request = credentialSaveRequest(target, next);
-        const store = desktopStore(desktopCredentialSlot(target));
+        const slot = desktopCredentialSlot(target);
+        const store = slot && slot !== "boxToken" ? desktopStore(slot) : null;
         const status: ConfigStatus = store
           ? await store(next, target === "anthropicApiKey" ? { everyClaudeBot: false } : undefined)
           : await api(request.path, { method: request.method, body: JSON.stringify(request.body) });
@@ -161,7 +136,7 @@ export function SecretRequestCard({
   if (stopped && !provided) {
     return (
       <AskSettledLine icon={<X size={13} />} ariaLabel={label}>
-        <span className="text-ink-secondary" title={customDescription}>{label}</span>
+        <span className="text-ink-secondary" title={suppliedDescription}>{label}</span>
         <span> · {t("chat.secret.stopped")}</span>
       </AskSettledLine>
     );
@@ -174,7 +149,7 @@ export function SecretRequestCard({
         {t("common.tryAgain")}
       </button>
     ) : undefined;
-    const line = (
+    return (
       <AskSettledLine
         ariaLabel={label}
         icon={secret.resumed || stopped
@@ -191,7 +166,6 @@ export function SecretRequestCard({
         <span className={declined ? "text-danger" : undefined}> · {footerLabel}</span>
       </AskSettledLine>
     );
-    return line;
   }
 
   return (
@@ -204,49 +178,42 @@ export function SecretRequestCard({
       dismissLabel={t("notice.notNow")}
       stays
     >
-      {onlyOnHost ? (
-        <div className="text-[13px] leading-relaxed text-ink-secondary">
-          {t("chat.secret.remoteClient")}
+      <form onSubmit={(event) => void save(event)}>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="password"
+            autoComplete="new-password"
+            spellCheck={false}
+            dir="ltr"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder={placeholder}
+            disabled={saving || savedLocally}
+            aria-label={label}
+            className={cn(ASK_FIELD, "min-w-[10rem] flex-1")}
+          />
+          <button type="submit" disabled={saving || (!value.trim() && !savedLocally)} {...askPrimary(color)}>
+            {saving ? <Loader2 size={14} className="animate-spin" /> : <LockKeyhole size={14} />}
+            {t(savedLocally ? "chat.secret.continue" : "chat.secret.save")}
+          </button>
         </div>
-      ) : (<>
-        {custom && <VaultChoices kind="secret" botId={botId} botName={authorName} threadId={threadId} messageId={message.id} />}
-        <form onSubmit={(event) => void save(event)}>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="password"
-              autoComplete="new-password"
-              spellCheck={false}
-              dir="ltr"
-              value={value}
-              onChange={(event) => setValue(event.target.value)}
-              placeholder={placeholder}
-              disabled={saving || savedLocally}
-              aria-label={label}
-              className={cn(ASK_FIELD, "min-w-[10rem] flex-1")}
-            />
-            <button type="submit" disabled={saving || (!value.trim() && !savedLocally)} {...askPrimary(color)}>
-              {saving ? <Loader2 size={14} className="animate-spin" /> : <LockKeyhole size={14} />}
-              {t(savedLocally ? "chat.secret.continue" : "chat.secret.save")}
-            </button>
-          </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-tertiary">
-            <span className="flex items-center gap-1">
-              <LockKeyhole size={11} />{" "}
-              {!custom ? t("chat.secret.storedHint", { app: productName() }) : secret.delivery === "file" ? t("secretCard.file") : t("secretCard.ref")}
-            </span>
-            {secret.helpUrl && (
-              <a
-                href={secret.helpUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-accent-text hover:underline"
-              >
-                {t("chat.secret.whereToGet")} <ExternalLink size={11} />
-              </a>
-            )}
-          </div>
-        </form>
-      </>)}
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-tertiary">
+          <span className="flex items-center gap-1">
+            <LockKeyhole size={11} />{" "}
+            {t("chat.secret.storedHint", { app: productName() })}
+          </span>
+          {secret.helpUrl && (
+            <a
+              href={secret.helpUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-accent-text hover:underline"
+            >
+              {t("chat.secret.whereToGet")} <ExternalLink size={11} />
+            </a>
+          )}
+        </div>
+      </form>
       {error && <p role="alert" className="mt-2 text-[12px] text-danger">{error}</p>}
     </AskCard>
   );

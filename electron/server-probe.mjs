@@ -1,7 +1,6 @@
 // Before connecting, the Connect sheet asks the address who it is: the server's public descriptor names it, and a
 // failure is sorted into one thing the person can fix.
 import { EXAMPLE_ADDRESS, isLoopbackHost, parseServerInput, serverTransport } from "./server-address.mjs";
-import { inPrivateNetworkRange, isJdxbTunnelHost } from "./private-network.mjs";
 
 const DESCRIPTOR = "/.well-known/domi/environment";
 /** A MausBot desktop app's Remote access (companion/src/routes.ts) refuses the descriptor with this until a phone pairs. */
@@ -23,24 +22,9 @@ export const CONNECT_PROBLEM_KEYS = Object.freeze({
   certificate: "native.connect.certificate",
   notMausBot: "native.connect.notMausBot",
   desktopApp: "native.connect.desktopAppDevices",
-  desktopAppPrivateNet: "native.connect.desktopAppPrivateNetDevices",
   loopback: "native.connect.loopback",
   localNetwork: "native.connect.localNetwork",
-  privateNetOff: "native.connect.privateNetOff",
-  privateNetBlocked: "native.connect.privateNetBlocked",
-  privateNetSilent: "native.connect.privateNetSilentDevices",
 });
-
-/**
- * Why an address over 节点小宝 did not answer: 节点小宝 is not connected on this computer, macOS refused (its Local
- * Network permission covers virtual private-network addresses too), or the peer is asleep, offline, or not sharing.
- */
-function privateNetProblem(kind, platform, connected) {
-  if (kind === "desktopApp") return "desktopAppPrivateNet";
-  if (!connected) return "privateNetOff";
-  if (kind === "noRoute" && platform === "darwin") return "privateNetBlocked";
-  return "privateNetSilent";
-}
 
 /** Chromium's net errors (Electron 43 `session.fetch`) and Node's (undici) for the same causes. */
 function failureKind(error) {
@@ -108,7 +92,7 @@ async function describe(origin, fetchImpl, timeoutMs) {
  * certificate, notMausBot, desktopApp (another computer's MausBot desktop app, which can't be a server), loopback (an address on this computer that is this app's own workspace, or nothing at all).
  * `ownEnvironmentId()`: this app's own local workspace, so a "this computer" link copied off a server is caught.
  */
-export async function probeServer({ address, code = "", fetch: fetchImpl, ownEnvironmentId = async () => null, timeoutMs = 6_000, platform = process.platform, privateNet = () => false }) {
+export async function probeServer({ address, code = "", fetch: fetchImpl, ownEnvironmentId = async () => null, timeoutMs = 6_000, platform = process.platform }) {
   const parsed = parseServerInput(address, code);
   if (!parsed.ok) {
     const { ok: _ok, ...problem } = parsed;
@@ -125,13 +109,9 @@ export async function probeServer({ address, code = "", fetch: fetchImpl, ownEnv
       const blockedOnMac = platform === "darwin" && serverTransport(origin) === "private-http" && (kind === "unreachable" || kind === "timeout");
       // Once a candidate turned out to be another computer's desktop app, that's the problem to report.
       if (failure?.problem === "desktopApp") continue;
-      const bare = hostname.replace(/^\[|\]$/g, "");
-      const onPrivate = privateNet();
-      const virtualPrivate = inPrivateNetworkRange(bare) && !bare.startsWith("192.168.");
-      const jdxbHost = (isJdxbTunnelHost(bare) || (virtualPrivate && onPrivate)) && found.kind !== "certificate" && found.kind !== "notMausBot";
-      const problem = loopback ? { problem: "loopback", host } : jdxbHost ? { problem: privateNetProblem(found.kind, platform, onPrivate), host } : blockedOnMac ? { problem: "localNetwork", host }
+      const problem = loopback ? { problem: "loopback", host } : blockedOnMac ? { problem: "localNetwork", host }
         : { problem: kind === "refused" || kind === "timeout" ? "unreachable" : kind, host, ...(kind === "refused" || kind === "timeout" ? { reason: kind } : {}) };
-      if (!(failure && problem.problem === "privateNetSilent")) failure = problem;
+      failure = problem;
       continue;
     }
     if (loopback && found.environmentId === await ownEnvironmentId().catch(() => null)) return { outcome: "problem", problem: "loopback", host };
@@ -146,8 +126,8 @@ export async function probeServer({ address, code = "", fetch: fetchImpl, ownEnv
  * clipboard or Settings, which names the server in main's own dialog (`ask(found)`) first and throws a problem's sentence.
  * `open(found, name)` saves the server and opens its /pair page.
  */
-export function createServerConnect({ fetch: fetchImpl, ownEnvironmentId, ask, open, t, privateNet }) {
-  const probe = (address, code = "") => probeServer({ address, code, fetch: fetchImpl, ownEnvironmentId, privateNet });
+export function createServerConnect({ fetch: fetchImpl, ownEnvironmentId, ask, open, t }) {
+  const probe = (address, code = "") => probeServer({ address, code, fetch: fetchImpl, ownEnvironmentId });
   return {
     probe,
     async connect(address, code = "") {

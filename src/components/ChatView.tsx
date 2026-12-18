@@ -3,14 +3,13 @@ import { useAdvancedMode } from "@/lib/interface-mode";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { ThreadLinkContext } from "@/components/ThreadLinkMenu";
 import { useShowThreads } from "@/lib/thread-preferences";
-import { AlertTriangle, ArrowLeft, ChevronRight, FileText, RefreshCw, Repeat2, Square, Webhook } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChevronRight, FileText, RefreshCw, Repeat2, Square } from "lucide-react";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { ChatBusyContext, CopyButton, MESSAGE_ROW, MessageActions, messageActionClass, ReplyAction } from "@/components/MessageActions";
 import { ReactionChips } from "@/components/Reactions";
 import { replyAndCopy, useBotMessageMenu, userMessageMenu } from "@/components/message-menu";
 import { forkMessageItem, ForkLinks, useForkedMessages } from "@/components/ForkMessage";
 import { VersionSwitch } from "@/components/VersionSwitch";
-import { computerStartLine, useScreensWhile } from "@/lib/computer-start";
 import { rememberComputerPanelOpen } from "@/lib/computer-panel-focus";
 import { useCaptionChrome, useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import {
@@ -29,8 +28,6 @@ import { EngineSetup, InboxCardSlot, SkillBurgerSlot, TemplateChatCard } from ".
 import { CHATGPT_USAGE_URL, ManageUsageLink } from "./ChatGptPlanStatus";
 import { CODEX_USAGE_URL, codexUsageLimitReached } from "../../shared/codex-usage-limit";
 import { ClaudeUpdatePrompt } from "./ClaudeUpdatePrompt";
-import { MacCuaRecoveryActions } from "./MacCuaRecoveryActions";
-import { macCuaPermissionMessage, missingMacCuaPermissions } from "@/lib/mac-cua-permissions";
 import { claudeUpdateTarget, failedTurnCause, failedTurnNotice, signedOutEngine } from "@/lib/failed-turn";
 import { plainErrorLine } from "@/lib/plain-error";
 import { openPlaceAction, placeRowViewFor, usePlaceSeat, worksOnSimpleLabel } from "@/lib/place-view";
@@ -41,7 +38,6 @@ import { ConversationalReply, QuickModelNote, isConversational, useReplySegments
 import { isProviderSafetyBlock, PROVIDER_SAFETY_HELP_URL } from "../../shared/provider-safety";
 import { isCancelledTranscriptRow, PERSON_STOPPED_TURN_NAME } from "../../shared/client-cancel";
 import { stopNoticeDue, useStoppedAt } from "@/lib/stop-turn";
-import { THIS_COMPUTER_NOT_READY } from "../../shared/your-computer";
 import { BotAvatar } from "./Avatar";
 import { SenderAvatarButton } from "./SenderAvatar";
 import { TurnPresence } from "./TurnPresence";
@@ -59,7 +55,7 @@ import { useFeature } from "@/lib/use-feature";
 import { useColorUserBubbles } from "@/lib/user-bubble-preference";
 import { userBubbleStyle } from "@/lib/user-bubble-tone";
 import { DataResultChip } from "./DataResultChip";
-import { ThreadRefText } from "./ThreadRefs"; import { WatchScreenButton } from "./WatchScreenButton";
+import { ThreadRefText } from "./ThreadRefs";
 import { optionsCardRow } from "./OptionsCardRow";
 import { MessageBoundary } from "./MessageBoundary";
 import { RichMessageRow, UserLineNote, richRowKind } from "./RichMessageRow"; import { SavedStepsChip } from "./SavedStepsChip";
@@ -95,7 +91,6 @@ import { ActivityRun } from "./ActivityRun";
 import { TurnNarrationRun } from "./TurnNarrationRun";
 import { BubbleEditor } from "./BubbleEditor";
 import { ReplyBlocks } from "./ReplyBlocks";
-import { webhookMessageView } from "@/lib/webhook-message";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { useComposerDockPad } from "@/lib/composer-dock";
 import { ChatBackdrop, GlassBar, GlassScrollFrame } from "./GlassScrollFrame";
@@ -139,16 +134,7 @@ export function ErrorRow({
   setupInstance?: InstanceInfo;
   claudeUpdateInstance?: InstanceInfo;
 }) {
-  const { capabilities, ready } = useDesktopCapabilities();
-  const failedPermissions = missingMacCuaPermissions(message);
-  const currentPermissions = missingMacCuaPermissions(capabilities.localComputer.message);
-  const macCuaReason = ready && capabilities.host.platform === "darwin" &&
-    capabilities.localComputer.available === false && capabilities.localComputer.reasonCode !== "remote-server" &&
-    message.startsWith(THIS_COMPUTER_NOT_READY) &&
-    failedPermissions.length > 0 && failedPermissions.join(",") === currentPermissions.join(",")
-    ? macCuaPermissionMessage(currentPermissions)
-    : null;
-  const headline = macCuaReason ?? plainHeadline ?? message;
+  const headline = plainHeadline ?? message;
   const usageUrl = action ? null : message.includes("subscription_sharing_usage_limit_exceeded") ? CHATGPT_USAGE_URL : codexUsageLimitReached(message) ? CODEX_USAGE_URL : null;
   return (
     <div className="flex w-full justify-start">
@@ -157,8 +143,7 @@ export function ErrorRow({
           <AlertTriangle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
           <div className="min-w-0 flex-1">
             <span className="block font-medium leading-5 break-words">{headline}</span>
-            {headline !== message && <details className="mt-2 border-t border-danger/15 pt-2 text-[12px] text-ink-secondary"><summary className="cursor-pointer select-none font-medium">{macCuaReason ? t("computer.mac.permission.driverDetail") : t("chat.error.details")}</summary><p className="mt-1 break-words leading-relaxed">{message}</p></details>}
-            {macCuaReason && <MacCuaRecoveryActions reason={message} />}
+            {headline !== message && <details className="mt-2 border-t border-danger/15 pt-2 text-[12px] text-ink-secondary"><summary className="cursor-pointer select-none font-medium">{t("chat.error.details")}</summary><p className="mt-1 break-words leading-relaxed">{message}</p></details>}
             {usageUrl ? (
               <ManageUsageLink href={usageUrl} className="ui-button ui-button-md ui-button-primary mt-3" />
             ) : claudeUpdateInstance ? (
@@ -264,7 +249,7 @@ const Bubble = memo(function Bubble({
   const message = useLiveRow(threadId, row);
   const forkAction = !phone && message.kind === "text" && !message.id.startsWith("optimistic-")
     ? [{ ...forkMessageItem({ kind: "bot", ownerId: botId, threadId, messageId: message.id }, dispatch, false), disabledWhileBusy: true }] : [];
-  const remoteClient = window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   const peer = peerLine(message) ?? peerRequest(message, botId);
   const user = message.role === "user" && !peer;
   const speaker = user ? otherSpeaker(message, speakerViewer ?? null) : null;
@@ -309,21 +294,20 @@ const Bubble = memo(function Bubble({
   const blocks = useMemo(() => simple && !user && !peer && !viewRaw && !split && text ? splitReplyBlocks(text) : null, [simple, user, peer, viewRaw, split, text]);
   const tabled = Boolean(blocks?.some((block) => block.kind === "table"));
   const formatted = !simple && !user && !split && isFormattedReply(text);
-  const webhookView = user ? webhookMessageView(text) : null;
-  const cited = user && !webhookView ? splitTranscriptCitations(text) : null;
-  const attachments = user && !webhookView ? splitTranscriptAttachments(cited?.display ?? text) : null;
-  const visibleText = webhookView?.task ?? attachments?.display ?? text;
+  const cited = user ? splitTranscriptCitations(text) : null;
+  const attachments = user ? splitTranscriptAttachments(cited?.display ?? text) : null;
+  const visibleText = attachments?.display ?? text;
   const hasAttachments = Boolean(cited?.citations.length || (attachments && (attachments.images.length || attachments.files.length)));
-  const attachmentsOnly = !webhookView && !replyTarget && !visibleText.trim() &&
+  const attachmentsOnly = !replyTarget && !visibleText.trim() &&
     (user ? hasAttachments : generatedPaths.length + linkedFiles.length > 0);
   const collapsible =
-    user && !webhookView && !expanded && (visibleText.length > USER_COLLAPSE_CHARS || visibleText.split("\n").length > USER_COLLAPSE_LINES);
+    user && !expanded && (visibleText.length > USER_COLLAPSE_CHARS || visibleText.split("\n").length > USER_COLLAPSE_LINES);
   useEffect(() => {
     setFolded(false);
     if ((focusedSearch && (collapsible || peer)) || (focusedHere && earlierRound !== undefined)) setExpanded(true);
   }, [focusedSearch, focusedHere, collapsible, Boolean(peer), earlierRound, focus?.nonce]);
 
-  if (user && editing && !webhookView && !hasAttachments) {
+  if (user && editing && !hasAttachments) {
     return (
       <div className="flex w-full justify-end">
         <BubbleEditor initial={text} bubbleStyle={bubbleStyle} onCancel={onCancelEdit} onSubmit={(edited) => onSubmitEdit(message.id, edited)} />
@@ -355,7 +339,7 @@ const Bubble = memo(function Bubble({
         ...(simple ? replyAndCopy(() => onReply(message), visibleText) : []),
         ...userMessageMenu({
           messageId: message.id,
-          onEdit: !speaker && message.kind === "text" && !webhookView && !hasAttachments && !message.id.startsWith("optimistic-")
+          onEdit: !speaker && message.kind === "text" && !hasAttachments && !message.id.startsWith("optimistic-")
             ? () => onStartEdit(message.id) : undefined,
           pin: remoteClient ? undefined : { pinned, onToggle: togglePin },
         }),
@@ -393,18 +377,16 @@ const Bubble = memo(function Bubble({
             !tabled && SIMPLE_BUBBLE_MAX,
             SIMPLE_BUBBLE_TEXT,
             emerging && !streamedReply(message.id) && "turn-answer",
-            user && webhookView
-              ? "overflow-hidden rounded-[18px] bg-composer text-ink ring-[0.5px] ring-ink/10 shadow-(--shadow-float)"
-              : attachmentsOnly || split || tabled
-                ? cn("text-ink", !user && attachmentsOnly && "px-1")
-                : user
-                  ? cn("whitespace-pre-wrap [overflow-wrap:anywhere] text-ink", SIMPLE_USER_BUBBLE, ownBubbleStyle && "user-bubble-colored antialiased")
-                  : formatted
-                    ? cn(formattedReplyWidth(text), "px-1 text-ink")
-                    : SIMPLE_BOT_BUBBLE,
+            attachmentsOnly || split || tabled
+              ? cn("text-ink", !user && attachmentsOnly && "px-1")
+              : user
+                ? cn("whitespace-pre-wrap [overflow-wrap:anywhere] text-ink", SIMPLE_USER_BUBBLE, ownBubbleStyle && "user-bubble-colored antialiased")
+                : formatted
+                  ? cn(formattedReplyWidth(text), "px-1 text-ink")
+                  : SIMPLE_BOT_BUBBLE,
             simple && join && !split && !attachmentsOnly && !tabled && joinedCorners(user ? "end" : "start", join),
           )}
-          style={user && !webhookView && !attachmentsOnly ? ownBubbleStyle : undefined}
+          style={user && !attachmentsOnly ? ownBubbleStyle : undefined}
           title={workedFor === undefined ? new Date(message.at).toLocaleString(intlLocale()) : `${workedLabel(workedFor)} · ${new Date(message.at).toLocaleString(intlLocale())}`}
         >
           {replyTarget && (
@@ -419,21 +401,7 @@ const Bubble = memo(function Bubble({
               />
             </div>
           )}
-          {user && webhookView ? (
-            <div className="min-w-[300px] max-w-[520px]">
-              <div className="flex items-center gap-2 border-b border-accent/15 bg-accent/[0.055] px-4 py-2.5 text-[12px] font-medium text-accent">
-                <Webhook size={13} />
-                <span>{t("chat.webhookTask")}</span>
-              </div>
-              <div className="chat-text px-4 py-3 whitespace-pre-wrap">{webhookView.task}</div>
-              {webhookView.payload && (
-                <details className="border-t border-hairline/30 bg-inset/25 px-4 py-2.5 text-[12px] text-ink-secondary">
-                  <summary className="cursor-pointer select-none hover:text-ink">{t("chat.viewPayload")}</summary>
-                  <pre className="mt-2 max-h-48 overflow-auto rounded-lg border border-hairline/25 bg-black/25 p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-ink-secondary">{webhookView.payload}</pre>
-                </details>
-              )}
-            </div>
-          ) : user ? (
+          {user ? (
             <>
               {attachments && attachments.images.length + attachments.files.length > 0 && <AttachmentGallery images={attachments.images} files={attachments.files} message={{ threadId, messageId: message.id }} eager={eagerAttachments} className={!visibleText ? "mb-0" : undefined} />}
               {visibleText && (
@@ -699,7 +667,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
   const showSwitchLoader = useShowAfter(switchPending);
   const state = useStoreSelector((s) => ({ computerStart: s.computerStarts[profile.id], mascotMotion: s.mascotMotion?.botId === profile.id ? s.mascotMotion : null, instances: s.instances, config: s.config, focusMessage: s.focusMessage, forkPanelOpen: s.forkPanel !== null, settingsOpen: s.settingsOpen, computerOpen: s.computerOpen, error: s.error, notice: s.notice }), sameFields), dispatch = useStoreDispatch(), store = useStoreRef();
   const showThreads = useShowThreads();
-  const remoteClient = window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   const { dragProps: headerDragProps, noDragStyle: headerNoDragStyle } = useCaptionChrome();
   const composerDockRef = useRef<HTMLDivElement>(null);
   const composerDock = useComposerDockPad(composerDockRef);
@@ -711,7 +679,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
   const simpleHead = !advanced && !remoteClient, headTabs = useThreadTabsShown() && !inForkPanel; useTabsFrameOnRoot(headTabs && !topBar ? (simpleHead ? "simple" : "advanced") : undefined);
   const mayWrite = true;
 
-  const computerStarting = computerStartLine(state.computerStart, bot.name); useScreensWhile(Boolean(computerStarting));
+  const computerStarting: string | null = null;
   const mascotMotion = state.mascotMotion;
   const [findOpen, setFindOpen] = useState(false);
   const { replyTo, selectReply, clearReply, consumeReply, restoreReply } = useReplyDraft(
@@ -933,7 +901,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
               <RenameTitle
                 value={bot.name}
                 onCommit={(name) => {
-                  if (window.ogb?.remoteClient?.active) {
+                  if (false) {
                     void api(`/api/bots/${bot.id}/profile`, { method: "PATCH", body: JSON.stringify({ name }) })
                       .then(({ bot: updated }) => dispatch({ type: "botPatched", bot: updated }))
                       .catch((cause) => dispatch({ type: "error", message: cause instanceof Error ? cause.message : String(cause) }));
@@ -997,7 +965,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
           )}
           <ThreadContextWarning bot={bot} messages={messages} />
           {phone && <UsageAlert engine={bot.modelSelection?.instanceId} />}
-          {!phoneMenu && <WatchScreenButton botId={bot.id} messages={messages} liveTools={liveTools} place={place} />}
+          {!phoneMenu && null}
           <PinnedMessagesMenu
             pins={pinnedPreview(messages, bot.pinnedMessageId, bot.name)}
             triggerClassName={cn(ELEVATED_FLOAT, ELEVATED_HOVER)}

@@ -5,10 +5,10 @@ import { userError } from "../user-errors.ts";
 // /api/internal/request-credential. A value is never echoed back, logged or added to the card.
 import { CUSTOM_SECRET_TARGET, credentialResumeOutcome, isCredentialTargetId } from "../../shared/credential-request.ts";
 import { phoneSecretEnvelopeSchema, type SecretCards } from "../host/secret-cards.ts";
-import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import type { RequestAuth } from "../request-auth.ts";
-import { VAULT_VALUE_BODY_MAX_BYTES } from "../vault/value-limits.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
+
+const VAULT_VALUE_BODY_MAX_BYTES = 16_384;
 
 /** Whose a conversation is, for who may type a secret into its card. */
 export interface SecretAnswerContext {
@@ -38,7 +38,7 @@ export function secretAnswerRefusal(auth: RequestAuth, context: SecretAnswerCont
 
 export interface SecretCardRouteDeps {
   cards: SecretCards;
-  phoneSecretSubmissions: Pick<PhoneSecretSubmissionRegistry, "has">;
+  phoneSecretSubmissions?: { has(key: string): boolean };
   /** A member reaches a card only in a thread shown to them. */
   threadVisible(auth: RequestAuth, threadId: string): boolean;
   answerContext(auth: RequestAuth, botId: string, threadId: string): SecretAnswerContext;
@@ -117,7 +117,7 @@ export function createSecretCardRoutes(deps: SecretCardRouteDeps): RouteHandler 
       const threadId = String(body.threadId ?? "");
       const message = secretMessage(m[1], threadId, m[2]);
       if (!message?.secret) return json(res, 404, { ...userError("serverError.secret.missing") });
-      if (phoneSecretSubmissions.has(
+      if (phoneSecretSubmissions?.has(
         phoneSecretSubmissionKey(threadId, message.id, message.secret.requestKey),
       )) {
         return json(res, 409, { ...userError("serverError.secret.credentialSavingFromPhone") });

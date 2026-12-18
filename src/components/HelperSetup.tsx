@@ -3,7 +3,6 @@ import { Bot as BotIcon, Download, Smartphone, Sparkles, type LucideIcon } from 
 
 import { INTRO_CHIPS, setupSteps, type IntroChip, type SetupStep } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
-import { phonePairingSettingsAction } from "@/lib/phone-pairing";
 import type { LocaleKey } from "@/locales";
 import { useStore, type Action } from "@/state/store";
 import { engineReady } from "./EngineLibrary";
@@ -21,7 +20,7 @@ export function setupAction(step: SetupStep): Action {
   switch (step) {
     case "ai": return { type: "toggleAppSettings", open: true, section: "engines" };
     case "bots": return { type: "newBot" };
-    case "phone": return phonePairingSettingsAction();
+    case "phone": return { type: "toggleAppSettings", open: true, section: "overview" };
   }
 }
 
@@ -31,8 +30,8 @@ export function HelperSetup() {
   const steps = setupSteps({
     aiReady: state.instances.some(engineReady),
     ownBots: state.bots.filter((bot) => !bot.hidden && !bot.defaultBot).length,
-    remote: typeof window !== "undefined" && window.ogb?.remoteClient?.active === true,
-  });
+    remote: false,
+  }).filter((step) => step !== "phone");
   if (!steps.length) return null;
   return (
     <div role="group" aria-label={t("helperIntro.setup")} data-helper-setup="" className="flex max-w-full flex-col items-start gap-1.5">
@@ -62,7 +61,7 @@ const CHIPS: Record<IntroChip, { label: LocaleKey; icon: LucideIcon }> = {
 export function chipAction(chip: Exclude<IntroChip, "ai">): Action {
   switch (chip) {
     case "import": return { type: "toggleAppSettings", open: true, section: "import" };
-    case "phone": return phonePairingSettingsAction();
+    case "phone": return { type: "toggleAppSettings", open: true, section: "overview" };
   }
 }
 
@@ -78,7 +77,7 @@ export function IntroChips({ chips }: { chips: readonly IntroChip[] }) {
   const { dispatch } = useStore();
   const [tapped, setTapped] = useState<ReadonlySet<IntroChip>>(new Set());
   const [connecting, setConnecting] = useState(false);
-  const shown = chips.filter((chip) => !tapped.has(chip)).slice(0, INTRO_CHIPS);
+  const shown = chips.filter((chip) => chip !== "phone" && !tapped.has(chip)).slice(0, INTRO_CHIPS);
   const tap = (chip: IntroChip) => {
     setTapped((now) => new Set([...now, chip]));
     if (chip === "ai") return setConnecting(true);

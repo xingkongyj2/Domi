@@ -98,7 +98,7 @@ export function InlineModelSelector({
   const botModelName = botModelInstance
     ? `${engineDisplayName(botModelInstance)} · ${modelLabel(botModelInstance, profile.modelSelection.model)}${variantSuffix(botModelInstance, profile.modelSelection.model, profile.modelSelection.variant)}`
     : profile.modelSelection.model;
-  const remote = window.ogb?.remoteClient?.active === true;
+  const remote = false;
 
   const openEngines = () => {
     onDone();

@@ -19,7 +19,6 @@ import { ConversationTurnLimit } from "./ConversationTurnLimit";
 import { useCaptionChrome } from "./DesktopCapabilities";
 import { shortcutLabel } from "./ShortcutHint";
 import { ExportTranscriptMenu } from "./ExportTranscriptMenu";
-import { GroupUsageChip } from "./GroupUsageChip";
 import { PinnedMessagesMenu, pinnedPreview } from "./PinnedMessagesMenu";
 import { PlaceIcon } from "./PlaceIcon";
 import { roomMemberQueueTitle } from "./RoomQueueList";
@@ -257,7 +256,7 @@ export function RoomHeader({
             isGroup
           />}
           {!feed && <ConversationTurnLimit group={group} />}
-          <GroupUsageChip usage={group.usage} />
+          {/* usage chip removed */}
           {!remoteClient && !group.dm && <RoomWorkingFolderChip group={group} onToggle={onToggleFolder} />}
           {!remoteClient && !group.dm && <DefaultResponderSelect group={group} members={members} />}
           {group.dm || remoteClient ? (

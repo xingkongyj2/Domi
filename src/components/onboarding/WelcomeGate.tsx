@@ -9,7 +9,7 @@ export { localDesktopPage, useWelcomeViewer } from "@/lib/welcome-viewer";
 export function WelcomeGate({ viewer, blocked = false }: { viewer: WelcomeViewer | null; blocked?: boolean }) {
   const { state, dispatch } = useStore();
   const [dismissed, setDismissed] = useState(false);
-  const remoteClient = window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   // A welcome finished elsewhere (another window, an older version's record) leaves no draft behind to resume later.
   const finished = Boolean(viewer && state.config) && !welcomeDue(state.config, {
     remoteClient, legacyDone: false, hosted: viewer?.hosted, canSave: viewer?.canSave, cloudHome: viewer?.cloudHome,

@@ -1,11 +1,9 @@
-// A bot's schedules, webhooks and waits live and die with it, however the bot is deleted.
+// A bot's schedules and waits live and die with it, however the bot is deleted.
 import type { RoutineManager } from "./routines.ts";
 import type { WaitManager } from "./waits.ts";
-import type { WebhookManager } from "./webhooks.ts";
 
 interface Automations {
   routines: Pick<RoutineManager, "removeForBot" | "listRoutines" | "listRuns">;
-  webhooks: Pick<WebhookManager, "removeForBot" | "list">;
   waits?: Pick<WaitManager, "removeForBot" | "owners">;
 }
 
@@ -16,7 +14,7 @@ interface Bots {
 }
 
 function removeFor(botId: string, automations: Automations): void {
-  for (const remove of [() => automations.routines.removeForBot(botId), () => automations.webhooks.removeForBot(botId), () => automations.waits?.removeForBot(botId)]) {
+  for (const remove of [() => automations.routines.removeForBot(botId), () => automations.waits?.removeForBot(botId)]) {
     // A save that fails here leaves an orphan that never runs; the next start removes it.
     try { remove(); } catch (error) { console.error(`automations: could not remove deleted bot ${botId}'s automations yet`, error); }
   }
@@ -24,7 +22,7 @@ function removeFor(botId: string, automations: Automations): void {
 
 export function tieAutomationsToBots(store: Bots, automations: Automations): void {
   if (store.bots.length) {
-    const owners = [...automations.routines.listRoutines(), ...automations.routines.listRuns(), ...automations.webhooks.list()];
+    const owners = [...automations.routines.listRoutines(), ...automations.routines.listRuns()];
     for (const botId of new Set([...owners.map((owner) => owner.botId), ...automations.waits?.owners() ?? []])) if (!store.bot(botId)) removeFor(botId, automations);
   }
   store.onChange((change) => {

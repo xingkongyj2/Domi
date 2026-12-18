@@ -6,7 +6,6 @@ import { isIP } from "node:net";
 
 import { BOT_PROFILE_PATCH_FIELDS } from "./bot-profile.ts";
 import type { Scope, SessionRecord, SessionRegistry } from "./sessions.ts";
-import { denyReason as companionDenial, isCompanionNotice } from "../companion/src/routes.ts";
 
 /** `owner`: the machine's owner. `service`: a shared server where every bot's shell is a loopback caller too,
  * so loopback without a session may reach only SERVICE_ALLOW. */
@@ -722,8 +721,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
       if (
         !secureTokenMatch(companionToken, options.companionMutationToken ?? "") ||
         req.headers["x-domi-companion"] !== "1" ||
-        !/^[\w-]{1,128}$/.test(headerValue(req.headers["x-domi-companion-device"]) ?? "") ||
-        (companionDenial({ path, method, authenticated: true }) && !isCompanionNotice(method, path))
+        !/^[\w-]{1,128}$/.test(headerValue(req.headers["x-domi-companion-device"]) ?? "")
       ) return deny(403, "forbidden: invalid companion request");
       return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES, companionDevice: headerValue(req.headers["x-domi-companion-device"]) }, status: 401, error: "" };
     }

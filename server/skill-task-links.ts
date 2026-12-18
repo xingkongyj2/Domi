@@ -1,9 +1,13 @@
 import { join } from "node:path";
 
 import { IMPORTED_SKILLS_DIR, readImportedSkills, syncImportedSkillLinks, type ImportedSkillView } from "./imported-skills.ts";
-import type { HarnessSkillLinks } from "./lending-memory.ts";
 import { ownSkillLinks, syncSkillLinks } from "./skills.ts";
 import { ensureTaskWorkspace } from "./workspace.ts";
+
+export interface HarnessSkillLinks {
+  own: Map<string, string>;
+  imported: Map<string, string>;
+}
 
 /** Every link this file's two syncs may put in a bot's folders. */
 export function harnessSkillLinks(botId: string): HarnessSkillLinks {

@@ -72,7 +72,7 @@ export function CliProgressBar({ job }: { job: EngineInstallJob }) {
 }
 
 function isLocalDesktop(): boolean {
-  return typeof window !== "undefined" && window.ogb?.remoteClient?.active !== true;
+  return true;
 }
 
 function OpenTerminalButton({

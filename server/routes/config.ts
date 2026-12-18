@@ -1,24 +1,18 @@
-import * as boat from "../boat.ts";
-import { boatCreateRecoverySnapshot, retireDeletedBoatCreate } from "../boat-create-idempotency.ts";
-import { boatDeletionSnapshot } from "../boat-delete-journal.ts";
 import { externalBrowserProfileMode } from "../browser/config.ts";
 import { browserEngineStatus, browserSessionId } from "../browser-engine.ts";
 import type { BrowserCleanupCoordinator, BrowserCleanupRequest } from "../browser-lifecycle-cleanup.ts";
 import { finalizeBrowserCleanupMutation, requireBrowserCleanupAcknowledged } from "../browser-lifecycle-cleanup.ts";
 import type { BrowserLive } from "../browser-live.ts";
 import type { BrowserRuntime } from "../browser-runtime.ts";
-import { boatAccountResourceChangeError, vpsAliasLeftBehindNotice, vpsAliasResourceChangeError } from "../cloud-backend.ts";
 import {
   browserProfilePartitionTarget,
   browserProfileReplacementConflict,
   builtInBrowserEnabled,
   changedInstanceIds,
   engineLaunches,
-  isValidSshAlias,
   loadConfig,
   saveConfig,
   syncCredentialEnv,
-  vpsSshAlias,
   type AppConfig,
 } from "../config.ts";
 import type { InstanceConfigMap, ModelSelection } from "../contracts.ts";
@@ -27,15 +21,10 @@ import { parseConfigPatchForPerson } from "../decider/config-errors.ts";
 import { DECIDER_KEY_ERROR, deciderIncludedHere, deciderPatchKey, deciderSavePatch, deciderBorrowedKey, type Decider } from "../decider/index.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
 import { forgetKey } from "../key-rejections.ts";
-import type { ComputerIdleTimer } from "../computer-idle.ts";
 import { isPhoneKeyPatch, PROVIDER_KEY_KINDS } from "../provider-key-check.ts";
 import { normalizeAndValidateApiUrl } from "../api-connection-test.ts";
-import type { SharedComputerControl } from "../shared-computer-control.ts";
-import type { SharedComputers } from "../shared-computers.ts";
 import { parseSkillMd } from "../skills.ts";
-import type { BotRecord, Store } from "../store.ts";
-import * as vps from "../vps-computer.ts";
-import { vpsHostLimitProblem } from "../vps-host-limits.ts";
+import type { Store } from "../store.ts";
 import { refusalBody, userError } from "../user-errors.ts";
 import type { ServerErrorBody } from "../../shared/server-text.ts";
 import { patchMayChangeEngineStatus } from "./config-engine-effect.ts";
@@ -64,17 +53,8 @@ export interface ConfigRouteDeps {
   /** After browserEngine.engine changed: migrates cookies and closes the viewers and browsers the other engine ran. */
   browserEngineSwitched(): void | Promise<void>;
   decider: Pick<Decider, "testKey">;
-  sharedComputers: Pick<SharedComputers, "close">;
-  sharedComputerControl: Pick<SharedComputerControl, "close">;
-  lendingEnabled(): boolean;
   providerConfigs(): InstanceConfigMap;
-  vpsIdleMs(): number;
-  vpsIdles: { values(): Iterable<Pick<ComputerIdleTimer, "setIdleMs">> };
-  vpsServerSwitched?(bot: BotRecord): void;
   providerConfigBusy: BusyFlag;
-  computerProviderConfigTransitions: Pick<Set<RemoteComputerProvider>, "add" | "delete">;
-  managedBoatOwners(): boat.ManagedBoatOwner[];
-  providerOperationConflict(provider: RemoteComputerProvider): string | null;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   policyModelRefusal(instance: { instanceId: string; driverKind: string }): string | undefined;
   browserSessionSpec(binaryPath: string, session: string, profile: string | undefined): { command: string; env: Record<string, string> };
@@ -86,17 +66,11 @@ export interface ConfigRouteDeps {
   drainQueuedSends(): void;
 }
 
-/** The label that lists only this installation's VPS computers, or null when its ID can't be read. */
-function vpsEnvironmentFilter(): string | null {
-  try { return `label=${vps.VPS_ENVIRONMENT_LABEL}=${vps.vpsEnvironmentId()}`; } catch { return null; }
-}
-
 export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
   const {
     store, cfg, registry, browserCleanup, browserLive, browserRuntime, usedBrowserSessions, decider,
-    closeBrowser, browserEngineSwitched, sharedComputers, sharedComputerControl, lendingEnabled, providerConfigs,
-    vpsIdleMs, vpsIdles,
-    providerConfigBusy, computerProviderConfigTransitions, managedBoatOwners, providerOperationConflict,
+    closeBrowser, browserEngineSwitched, providerConfigs,
+    providerConfigBusy,
     checkedModelSelection, policyModelRefusal, browserSessionSpec, configStatus,
     configForAccess, revokeEngineCapabilities, reloadProviders, broadcast, drainQueuedSends,
   } = deps;
@@ -166,11 +140,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         patch.decider = planned.patch;
       }
       if (providerConfigBusy.get()) return json(res, 409, { error: "provider settings are already being updated" });
-      if (patch.vps !== undefined || patch.vpsServers !== undefined) {
-        providerConfigBusy.set(true);
-        const overHost = await vpsHostLimitProblem(cfg, patch).finally(() => providerConfigBusy.set(false));
-        if (overHost) return json(res, 400, overHost);
-      }
       if (patch.browserProfiles !== undefined && body.expectedBrowserProfiles !== undefined) {
         const current = (cfg.browserProfiles ?? []).map(({ id, name, browser }) => ({ id, name, ...(browser ? { browser } : {}) }));
         if (JSON.stringify(body.expectedBrowserProfiles) !== JSON.stringify(current)) {
@@ -230,198 +199,8 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           });
         }
       }
-      if (patch.box?.token !== undefined) patch.box.token = patch.box.token.trim();
-      const currentBoatToken = cfg.box?.token?.trim() ?? "";
-      const nextBoatToken = patch.box?.token === undefined ? currentBoatToken : patch.box.token;
-      const currentBoxCfg: Partial<AppConfig> = { box: { ...cfg.box, token: currentBoatToken } };
-      const nextBoxCfg: Partial<AppConfig> = { box: { ...cfg.box, ...patch.box, token: nextBoatToken } };
-      const changingBoatEndpoint = patch.box !== undefined && (
-        (patch.box.provider !== undefined && patch.box.provider !== cfg.box?.provider)
-        || (patch.box.region !== undefined && patch.box.region !== cfg.box?.region)
-        || (patch.box.domain !== undefined && patch.box.domain !== cfg.box?.domain)
-      );
-      const changingBoatToken = (patch.box?.token !== undefined && nextBoatToken !== currentBoatToken)
-        || (changingBoatEndpoint && Boolean(currentBoatToken || nextBoatToken));
-      const currentVpsAlias = vpsSshAlias(cfg);
-      const nextVpsAlias = patch.vps === undefined
-        ? currentVpsAlias
-        : vpsSshAlias({ ...cfg, vps: patch.vps });
-      const changingVpsAlias = patch.vps !== undefined && nextVpsAlias !== currentVpsAlias;
-      const transitioningProviders: RemoteComputerProvider[] = [
-        ...(changingBoatToken ? ["box" as const] : []),
-        ...(changingVpsAlias ? ["vps" as const] : []),
-      ];
       providerConfigBusy.set(true);
-      // Set once the alias change is saved: every reply after that, a failed one too, must carry it.
-      let savedVpsNotice: string | null = null;
       try {
-        for (const provider of transitioningProviders) {
-          const conflict = providerOperationConflict(provider);
-          if (conflict) return json(res, 409, { error: conflict });
-        }
-        for (const provider of transitioningProviders) computerProviderConfigTransitions.add(provider);
-
-        let vpsLeftOn: string | null = null;
-        if (changingVpsAlias && currentVpsAlias) {
-          const inventory = await vps.listManagedVpsComputers(
-            { vps: { sshAlias: currentVpsAlias } },
-            managedBoatOwners(),
-          );
-          if (inventory.unreachable) {
-            vpsLeftOn = currentVpsAlias;
-          } else if (!inventory.available) {
-            return json(res, 503, {
-              error: `${inventory.problem ?? "VPS computer inventory is unavailable"}. Keep the current SSH config alias and retry`,
-            });
-          } else {
-            const resourceError = vpsAliasResourceChangeError(inventory.instances.length);
-            if (resourceError) return json(res, 409, { error: resourceError });
-          }
-        }
-
-        let boatRecovery = changingBoatToken ? boatCreateRecoverySnapshot() : [];
-        let boatDeletions = changingBoatToken ? boatDeletionSnapshot() : [];
-        if (changingBoatToken && boatDeletions.length > 0 && !nextBoatToken) {
-          return json(res, 409, {
-            error: "请先完成正在清理中的云端桌面删除，再移除云端桌面密钥",
-          });
-        }
-        let replacementProvedByDeletion = false;
-        if (changingBoatToken && boatDeletions.length > 0 && nextBoatToken) {
-          try {
-            await boat.verifyBoatDeletionCredential(nextBoxCfg as AppConfig);
-            replacementProvedByDeletion = true;
-            // Re-snapshot: verification may have retired the deletion fence and its create receipt.
-            boatRecovery = boatCreateRecoverySnapshot();
-            boatDeletions = boatDeletionSnapshot();
-          } catch (error) {
-            return json(res, (error as { status?: number })?.status ?? 503, {
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
-        }
-        let currentBoatInventory: boat.ManagedBoatInventory | null = null;
-        let replacingRejectedBoatToken = false;
-        let currentBoatResources: Array<{ boxId: string; name: string }> | null = null;
-        const journalBoatResources: Array<{ boxId: string; name: string }> = [];
-        const deletingBoatIds = new Set(boatDeletions.map((entry) => entry.boxId));
-        if (changingBoatToken && currentBoatToken) {
-          currentBoatInventory = await boat.listManagedBoats(
-            currentBoxCfg as AppConfig,
-            managedBoatOwners(),
-          );
-          if (!currentBoatInventory.available) {
-            replacingRejectedBoatToken = currentBoatInventory.credentialRejected === true && Boolean(nextBoatToken);
-            if (!replacementProvedByDeletion && !replacingRejectedBoatToken) {
-              return json(res, 503, {
-                error: `${currentBoatInventory.problem ?? "云端桌面列表暂不可用"}，请保留当前云端桌面密钥后重试`,
-              });
-            }
-            // A rejected old key cannot authorize its own rotation.
-            currentBoatInventory = null;
-          }
-          if (currentBoatInventory) {
-            const currentById = new Map(
-              currentBoatInventory.instances.map((instance) => [instance.boxId, { boxId: instance.boxId, name: instance.name }]),
-            );
-            for (const recovery of boatRecovery) {
-              if (!recovery.boxId) continue;
-              // The replacement credential already proved this exact deletion target.
-              if (replacementProvedByDeletion && deletingBoatIds.has(recovery.boxId)) continue;
-              const inspected = await boat.inspectBoatIdentity(currentBoxCfg as AppConfig, recovery.boxId);
-              if (!inspected.available) {
-                return json(res, 503, {
-                  error: `${inspected.problem ?? "无法校验已记录的云端桌面"}，请保留当前云端桌面密钥后重试`,
-                });
-              }
-              if (!inspected.identity) {
-                retireDeletedBoatCreate(recovery.boxId);
-                continue;
-              }
-              const listed = currentById.get(inspected.identity.boxId);
-              if (listed && listed.name !== inspected.identity.name) {
-                return json(res, 503, { error: "云端桌面服务返回了冲突的桌面标识，请保留当前密钥后重试" });
-              }
-              currentById.set(inspected.identity.boxId, inspected.identity);
-              journalBoatResources.push(inspected.identity);
-            }
-            currentBoatResources = [...currentById.values()];
-          }
-        }
-
-      const tokenToVerify = patch.box?.token !== undefined
-        ? patch.box.token
-        : changingBoatEndpoint ? nextBoatToken : undefined;
-      if (tokenToVerify?.trim()) {
-        const check = await boat.verifyToken(tokenToVerify, nextBoxCfg.box);
-        if (!check.ok) return json(res, 400, { error: check.message, ...(check.rejected ? { code: "key_rejected" } : {}) });
-      }
-      if (replacingRejectedBoatToken) {
-        const replacement = await boat.listManagedBoats(
-          nextBoxCfg as AppConfig, managedBoatOwners(), { adoptLegacy: false },
-        );
-        if (!replacement.available) return json(res, 503, { error: replacement.problem ?? "无法校验新的云端桌面密钥，已保留原配置。" });
-      }
-      if (changingBoatToken && (!currentBoatToken || replacementProvedByDeletion || replacingRejectedBoatToken) && boatRecovery.length > 0) {
-        if (!nextBoatToken) {
-          return json(res, 409, { error: "请先恢复拥有已记录云端桌面的账号，再清空密钥" });
-        }
-        for (const recovery of boatRecovery) {
-          if (!recovery.boxId) {
-            return json(res, 409, { error: "请等待云端桌面创建状态同步完成后，再切换账号" });
-          }
-          if (replacementProvedByDeletion && deletingBoatIds.has(recovery.boxId)) continue;
-          const inspected = await boat.inspectBoatIdentity(nextBoxCfg as AppConfig, recovery.boxId);
-          if (!inspected.available) {
-            return json(res, 503, {
-              error: `${inspected.problem ?? "无法校验已记录的云端桌面"}，请使用原云端桌面账号重试`,
-            });
-          }
-          if (!inspected.identity || !(await boat.boatNameMatchesBot(recovery.botId, inspected.identity.name))) {
-            return json(res, 409, { error: "该云端桌面密钥无法访问当前安装已记录的云端桌面" });
-          }
-        }
-      }
-      if (changingBoatToken && currentBoatInventory && currentBoatResources) {
-        let replacementResources: Array<{ boxId: string; name: string }> | null = null;
-        if (nextBoatToken) {
-          const replacementInventory = await boat.listManagedBoats(
-            nextBoxCfg as AppConfig,
-            managedBoatOwners(),
-            { adoptLegacy: false },
-          );
-          if (!replacementInventory.available) {
-            return json(res, 503, {
-              error: `${replacementInventory.problem ?? "云端桌面列表暂不可用"}，请保留当前云端桌面密钥后重试`,
-            });
-          }
-          replacementResources = replacementInventory.instances.map((instance) => ({
-            boxId: instance.boxId,
-            name: instance.name,
-          }));
-          const replacementById = new Map(
-            replacementResources.map((instance) => [instance.boxId, { boxId: instance.boxId, name: instance.name }]),
-          );
-          for (const identity of journalBoatResources) {
-            const inspected = await boat.inspectBoatIdentity(nextBoxCfg as AppConfig, identity.boxId);
-            if (!inspected.available) {
-              return json(res, 503, {
-                error: `${inspected.problem ?? "无法校验已记录的云端桌面"}，请保留当前云端桌面密钥后重试`,
-              });
-            }
-            if (!inspected.identity || inspected.identity.name !== identity.name) {
-              return json(res, 409, { error: "新的云端桌面密钥无法访问现有的云端桌面" });
-            }
-            replacementById.set(inspected.identity.boxId, inspected.identity);
-          }
-          replacementResources = [...replacementById.values()];
-        }
-        const resourceError = boatAccountResourceChangeError(
-          currentBoatResources,
-          replacementResources,
-        );
-        if (resourceError) return json(res, 409, { error: resourceError });
-      }
       const deciderKey = patch.decider ? deciderPatchKey(patch.decider, cfg.decider) : null;
       if (deciderKey) {
         const check = await decider.testKey(deciderKey.check);
@@ -445,11 +224,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       }
       const browsing = switchingBrowserEngine ? store.bots.find((bot) => bot.busy && bot.browser !== false) : undefined;
       if (browsing) return json(res, 409, { error: `stop ${browsing.name}'s turn before switching the browser` });
-      // Observed again after the awaits: catches an operation that already held a claim.
-      for (const provider of transitioningProviders) {
-        const conflict = providerOperationConflict(provider);
-        if (conflict) return json(res, 409, { error: conflict });
-      }
       const browserCleanupRequests: BrowserCleanupRequest[] = [];
       if (profileControlConflict()) return json(res, 409, { error: "Release browser control before deleting its profile." });
       try {
@@ -477,10 +251,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         return spec ? [{ session, spec }] : [];
       });
       let configWriteCommitted = false;
-      // Ready before the save: once it commits, nothing that fails later may lose what the old server may still hold.
-      const vpsNotice = vpsLeftOn
-        ? vpsAliasLeftBehindNotice(nextVpsAlias ? "Saved" : "Removed", vpsLeftOn, vpsEnvironmentFilter(), `label=${vps.VPS_MANAGED_LABEL}=1`)
-        : null;
       const enginesBefore = engineLaunches(providerConfigs());
       // Only the desktop's own save has put the key in the encrypted store; a phone's must land in config.json.
       const externalSecretStorage = !pairedDevice && url.searchParams.get("secretStorage") === "external";
@@ -506,13 +276,11 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           if (persisted.treg?.key !== undefined) persisted.treg.key = "";
           saveConfig(persisted);
           configWriteCommitted = true;
-          savedVpsNotice = vpsNotice;
           syncCredentialEnv(patch);
           Object.assign(cfg, loadConfig());
         } else {
           saveConfig(patch);
           configWriteCommitted = true;
-          savedVpsNotice = vpsNotice;
           // loadConfig prefers env over the file for credentials, so the env must follow the save.
           syncCredentialEnv(patch);
           Object.assign(cfg, loadConfig());
@@ -531,19 +299,7 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       for (const key of resetKeys) if (key) forgetKey(key);
       // A saved key reaches an engine through the environment its status read uses, often with no reload.
       if (patchMayChangeEngineStatus(patch)) registry.forgetSnapshots();
-      if (changingVpsAlias) {
-        for (const bot of store.bots) {
-          if (!isValidSshAlias(bot.vpsAlias)) deps.vpsServerSwitched?.(bot);
-        }
-      }
-      if (patch.vpsIdle?.timeoutMinutes !== undefined) {
-        for (const idle of vpsIdles.values()) idle.setIdleMs(vpsIdleMs());
-      }
       let browserReferenceCleanupError: unknown = null;
-      if (!lendingEnabled()) {
-        sharedComputers.close();
-        sharedComputerControl.close();
-      }
       if (disablingBuiltInBrowser) browserLive.closeAll();
       if (switchingBrowserEngine) await browserEngineSwitched();
       for (const request of browserCleanupRequests) {
@@ -607,14 +363,8 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         finalized.acknowledgements.every(Boolean),
         removedBrowserProfileIds.length === 1 ? "The browser profile" : "The browser profiles",
       );
-      return json(res, 200, { ...(configForAccess(finalized.value, auth) as object), ...(savedVpsNotice ? { notice: savedVpsNotice } : {}) });
-      } catch (error) {
-        if (!savedVpsNotice) throw error;
-        // The alias change is already saved, so this reply is the only place left to say what the old server may still hold.
-        const status = typeof (error as { status?: unknown }).status === "number" ? (error as { status: number }).status : 500;
-        return json(res, status, { error: error instanceof Error ? error.message : String(error), notice: savedVpsNotice });
+      return json(res, 200, configForAccess(finalized.value, auth) as object);
       } finally {
-        for (const provider of transitioningProviders) computerProviderConfigTransitions.delete(provider);
         providerConfigBusy.set(false);
       }
     }

@@ -4,19 +4,9 @@ import { DataResetSettings } from "../../DataResetSettings";
 import { ImportSettings } from "../../ImportSettings";
 import { SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
 import { ThreadCleanupSettings } from "../../ThreadCleanupSettings";
-import { UsageSection } from "../../UsageSection";
-import { VaultSettings } from "../../VaultSettings";
 import { WorkspaceBackupSettings } from "../../WorkspaceBackupSettings";
 import { AdvancedPagePart } from "../AdvancedSection";
 import { useSettingsShell } from "../settings-shell";
-
-export function VaultPage() {
-  return <div data-settings-block="saved" className="flex flex-col gap-6"><VaultSettings /></div>;
-}
-
-export function SpendingPage() {
-  return <div data-settings-block="summary" className="flex flex-col gap-6"><UsageSection /></div>;
-}
 
 export function ImportExportPage() {
   return (

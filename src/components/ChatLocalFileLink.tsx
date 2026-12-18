@@ -59,8 +59,8 @@ export function ChatLocalFileLink({
   const revealMenu = useRevealOriginalMenu();
   const fileOutsideWorkspace = useMessageFileOutsideWorkspace(filePath, message);
   const ogb = typeof window === "undefined" ? undefined : window.ogb;
-  const revealHere = Boolean(ogb?.revealInFolder) && !ogb?.remoteClient?.active;
-  const openFolderHere = Boolean(ogb?.openFolder) && !ogb?.remoteClient?.active;
+  const revealHere = Boolean(ogb?.revealInFolder);
+  const openFolderHere = Boolean(ogb?.openFolder);
   const isFolder = isLikelyFolderPath(shownPath);
   const folderOpensDirectly = isFolder && openFolderHere && canRevealHostPath(shownPath);
   const probedCanOpenOutside = fileOutsideWorkspace === true && messageFileCanOpenOutside(filePath, message);

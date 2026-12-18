@@ -35,7 +35,7 @@ export function usePublishChoices(): (bot: Pick<Bot, "id" | "name">) => PublishC
   const team = useTeamTemplatesOwner();
   const repo = useRepoPublishOffered();
   return (bot) => {
-    const desktop = Boolean(window.ogb?.pickFolder) && window.ogb?.remoteClient?.active !== true;
+    const desktop = Boolean(window.ogb?.pickFolder);
     const choices: Array<Omit<PublishChoice, "onSelect">> = [
       { key: "community", label: t("template.publishToCommunity"), icon: <Globe size={16} /> },
       ...(repo ? [{ key: "repo" as const, label: t("template.publishToRepo"), icon: <Github size={16} /> }] : []),

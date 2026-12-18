@@ -13,7 +13,6 @@ import { Navigations } from "./navigations.ts";
 import { Keyboard } from "./keyboard.ts";
 import { RefTable, type RefCounter } from "./refs.ts";
 import { captureScreenshot, layoutZoom, type Screenshot, type ScreenshotOptions } from "./screencast.ts";
-import { SecretGuard } from "./secrets.ts";
 import { resolveElement } from "./selectors.ts";
 import { takeSnapshot, visibleText, type Snapshot } from "./snapshot.ts";
 import { releaseSession, setUpDocumentSession, setUpWorkerSession, type TargetSetup } from "./targets.ts";
@@ -80,7 +79,6 @@ export class CdpPage implements ActionContext, WaitContext {
   readonly health: PageHealth;
   readonly lifecycle: Lifecycle;
   readonly navigations: Navigations;
-  readonly secrets = new SecretGuard();
   /** Resolves once the tab is configured and running. */
   readonly ready: Promise<void>;
   readonly #host: PageHost;
@@ -332,8 +330,7 @@ export class CdpPage implements ActionContext, WaitContext {
 
   async snapshot({ includeImage = false, maskValue }: { includeImage?: boolean; maskValue?: (value: string) => boolean } = {}): Promise<PageSnapshot> {
     this.#ready();
-    if (includeImage) await this.secrets.refuseWhilePresent(this.frames);
-    const mask = (value: string) => this.secrets.holds(value) || maskValue?.(value) === true;
+    const mask = (value: string) => maskValue?.(value) === true;
     const snapshot = await takeSnapshot(this.frames, this.refs, { maskValue: mask });
     const image = includeImage ? await this.screenshot() : undefined;
     return { url: this.url(), title: this.#title, ...snapshot, ...(image ? { image } : {}) };
@@ -346,7 +343,6 @@ export class CdpPage implements ActionContext, WaitContext {
 
   async screenshot(options: ScreenshotOptions & { target?: Exclude<Target, Point> } = {}): Promise<Screenshot> {
     this.#ready();
-    await this.secrets.refuseWhilePresent(this.frames);
     let clip = options.clip;
     if (options.target) {
       const handle = await resolveElement(this.frames, this.refs, options.target);
@@ -368,7 +364,6 @@ export class CdpPage implements ActionContext, WaitContext {
 
   async evaluate(expression: string, options: EvaluateOptions = {}): Promise<unknown> {
     this.#ready();
-    await this.secrets.refuseWhilePresent(this.frames);
     return evaluate(this.frames, expression, options);
   }
 
@@ -392,10 +387,8 @@ export class CdpPage implements ActionContext, WaitContext {
     return actions.fill(this, target, text);
   }
 
-  /** A saved secret: typed with Input.insertText only, and screenshots and evaluation stay refused while it is on the page. */
   async fillSecret(target: Exclude<Target, Point>, secret: string): Promise<void> {
     this.#ready();
-    this.secrets.arm(this.frames, [secret]);
     await actions.fill(this, target, secret);
   }
 

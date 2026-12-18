@@ -1,27 +1,21 @@
 import { useState } from "react";
 import { browserUnavailableReason } from "@/lib/feature-flags";
-import { FolderOpen, Plus } from "lucide-react";
+import { FolderOpen } from "lucide-react";
 
 import { type Bot } from "@/state/store";
 import { useBotEditor } from "./BotEditorContext";
-import { VpsAliasField } from "./VpsAliasField";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { mcpServersForBot, mcpServersOfBot, mcpSwitch, useMcpServers } from "@/lib/mcp-servers";
-import { instanceSupportsLocalComputer, localComputerDisabledReason, localComputerSelectable } from "@/lib/local-computer";
 import { placeBlocked, placeFacts, placeHasIssue, placeViewFor, usePlaceSeat, type PlaceSeat } from "@/lib/place-view";
 import { shortPath } from "@/lib/short-path";
 import { isOwnThreadFolder } from "../../../shared/thread-folder";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
-import { CloudBackendPicker } from "../CloudBackendPicker";
 import { worksOnChoices, WorksOnGrid, worksOnHintKey, worksOnSelected, type WorksOnMode } from "../WorksOnGrid";
 import { Switch } from "../SettingsPrimitives";
-import { PhoneAppsCard } from "./PhoneAppsCard";
 import { ProposalStatus } from "./ProposalStatus";
 import { ToolGroupsCard } from "./ToolGroupsCard";
 import { ToolSelectionCard } from "./ToolSelectionCard";
 import { BotApiCard } from "./BotApiCard";
-import { ToolBudgetLine } from "./ToolBudgetLine";
 import {
   inputCls,
   settingsBtnCls,
@@ -34,10 +28,6 @@ import {
 import type { useBotSettingsDerived } from "./useBotSettingsDerived";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
-/**
- * Claude keeps sessions per project folder, so the server pins each task's folder on its first turn. PATCHed directly,
- * not via updateBot: the server validates the path, and a rejected folder must not stick in local state.
- */
 export function useWorkingFolder(bot: Pick<Bot, "id" | "cwd">) {
   const { request: api } = useBotEditor();
   const [draft, setDraft] = useState<string | null>(null);
@@ -121,82 +111,6 @@ export function WorkingFolder({ bot }: { bot: Bot }) {
   );
 }
 
-/**
- * Absent list = all enabled; the first flip writes an explicit list so servers added later never silently reach this
- * bot.
- */
-export function McpServersCard({ bot, patch }: { bot: Bot; patch: (patch: { mcpServers: string[] | null }) => void }) {
-  const dispatch = useStoreDispatch();
-  const { servers: all, error, refresh } = useMcpServers();
-  const servers = all ? mcpServersOfBot(all, bot.id) : null;
-  const mounted = new Set((servers ? mcpServersForBot(servers, bot.mcpServers, bot.id) : []).map((server) => server.name));
-  const usesAll = bot.mcpServers == null;
-
-  const toggle = (name: string) => {
-    if (!servers || error) return;
-    patch({ mcpServers: mcpSwitch(servers, bot.mcpServers, name) });
-  };
-  const openMcp = () => {
-    dispatch({ type: "toggleSettings", open: false });
-    dispatch({ type: "toggleMcpServers", open: true });
-  };
-
-  return (
-    <div className={settingsCardCls}>
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <div className={settingsSectionTitleCls}>{t("connectors.tab.mcp")}</div>
-          <div className="mt-0.5 text-[12.5px] text-ink-secondary">
-            {t("botAccess.mcpDescription")}
-          </div>
-          <ProposalStatus bot={bot} kind="owner" />
-        </div>
-      </div>
-      {error && (
-        <div role="alert" className="mt-3 text-[12px] text-danger">
-          {t("botAccess.mcpRefreshError")} <button type="button" onClick={() => void refresh()} className="underline">{t("connectors.action.retry")}</button>
-        </div>
-      )}
-      {servers === null ? !error && (
-        <div className="mt-3 text-[12px] text-ink-secondary">{t("mcp.loading")}</div>
-      ) : servers.length === 0 ? (
-        <div className={cn(settingsInsetCls, "mt-3 px-3 py-2 text-[12px] text-ink-secondary")}>{t("botAccess.mcpEmpty")}</div>
-      ) : (
-        <div className={cn(settingsListCls, "mt-3")}>
-          {servers.map((server) => (
-            <div key={server.name} className="flex items-center justify-between gap-3 px-3 py-2">
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-mono text-[13px] text-ink">{server.name}</div>
-                {!server.enabled && <div className="text-[12px] text-ink-secondary">{t("botAccess.mcpDisabled")}</div>}
-                {server.enabled && server.offFor?.includes(bot.id) && <div className="text-[12px] text-ink-secondary">{t("mcp.offFor", { bots: bot.name })}</div>}
-              </div>
-              <Switch
-                checked={mounted.has(server.name)}
-                disabled={!server.enabled || error}
-                aria-label={t("botAccess.mcpAllow", { name: server.name })}
-                onClick={() => toggle(server.name)}
-                className="disabled:cursor-not-allowed"
-              />
-            </div>
-          ))}
-        </div>
-      )}
-      <ToolBudgetLine botId={bot.id} busy={!!bot.busy} />
-      <div className="mt-3 flex items-center gap-2">
-        <button type="button" onClick={openMcp} className={cn(settingsBtnCls, "py-2")}>
-          <Plus size={14} /> {t("botAccess.mcpAdd")}
-        </button>
-        {!usesAll && servers && servers.length > 0 && (
-          <button type="button" disabled={error} onClick={() => { if (!error) patch({ mcpServers: null }); }} className={settingsQuietBtnCls}>
-            {t("botAccess.mcpUseAll")}
-          </button>
-        )}
-      </div>
-      {bot.busy && <p className="mt-2 text-[12px] text-ink-secondary">{t("botAccess.nextTurn")}</p>}
-    </div>
-  );
-}
-
 function RecordStepsRow({ on, browserOn, myChrome, onChange }: { on: boolean; browserOn: boolean; myChrome: boolean; onChange: (on: boolean) => void }) {
   return (
     <div className="mt-3 flex items-center justify-between gap-4 border-t border-ink/[0.06] pt-3">
@@ -218,66 +132,29 @@ function RecordStepsRow({ on, browserOn, myChrome, onChange }: { on: boolean; br
   );
 }
 
-export function cloudPreferenceShown(bot: Pick<Bot, "computer">): boolean {
-  return !bot.computer || bot.computer === "cloud";
+export function cloudPreferenceShown(_bot: Pick<Bot, "computer">): boolean {
+  return false;
 }
 
-export function CloudPreference({ bot, patch }: { bot: Bot; patch: ReturnType<typeof useBotSettingsDerived>["patch"] }) {
-  const { draft } = useBotEditor();
-  if (!cloudPreferenceShown(bot)) return null;
-  return (
-    <>
-      {!bot.computer && !draft && (
-        <div className={cn(settingsInsetCls, "mt-3 px-3 py-2.5 text-[12px] leading-relaxed text-ink-secondary")}>
-          <span className="font-medium text-ink">{t("botAccess.cloud.autoTitle")}</span>{" "}
-          {t("botAccess.cloud.autoDescription")}
-        </div>
-      )}
-      <CloudBackendPicker
-        value={bot.cloudBackend ?? "box"}
-        onChange={(backend) => patch({ cloudBackend: backend })}
-      />
-      {/* A saved bot only: a new bot starts on the default server, and new-bot defaults never name one. */}
-      {bot.cloudBackend === "vps" && !draft && <VpsAliasField bot={bot} />}
-      {!bot.computer && bot.cloudBackend === "vps" && (
-        <div className={cn(settingsInsetCls, "mt-3 flex items-center justify-between gap-4 px-3 py-2.5")}>
-          <div className="min-w-0">
-            <div className="text-[13px] text-ink">{t("botAccess.cloud.startVps")}</div>
-            <div className="mt-0.5 text-[12px] text-ink-secondary">
-              {t("botAccess.cloud.startVpsDescription")}
-            </div>
-          </div>
-          <Switch
-            checked={Boolean(bot.autoStartVps)}
-            aria-label={t("botAccess.cloud.startVps")}
-            onClick={() => patch({ autoStartVps: !bot.autoStartVps })}
-          />
-        </div>
-      )}
-    </>
-  );
+export function CloudPreference(_props: { bot: Bot; patch: ReturnType<typeof useBotSettingsDerived>["patch"] }) {
+  return null;
 }
 
 function DraftWorksOn({ bot, patch, seat }: { bot: Bot; patch: ReturnType<typeof useBotSettingsDerived>["patch"]; seat: PlaceSeat }) {
   const state = useStoreSelector((s) => ({ config: s.config, instances: s.instances }), sameFields);
   const { capabilities } = useDesktopCapabilities();
-  const providerSupportsLocal = instanceSupportsLocalComputer(state.instances, bot);
-  const localReason = localComputerDisabledReason({ capabilities, providerSupportsLocal });
   const named = { ...bot, name: bot.name || t("sidebar.newBotSimple") };
   const options = worksOnChoices(state.config, capabilities).map(([mode, labelKey, descriptionKey, Icon]) => {
     const view = placeViewFor(placeFacts({
       bot: named, place: mode ?? "auto", seat, config: state.config, instances: state.instances,
-      local: {
-        ready: localComputerSelectable({ capabilities, providerSupportsLocal }),
-        reason: localReason ?? t("computer.unavailableLocal"),
-      },
+      local: { ready: false, reason: t("computer.unavailableLocal") },
     }));
     return {
       mode, labelKey, descriptionKey, Icon, view,
       selected: worksOnSelected(mode, bot.computer, capabilities),
       disabled: placeBlocked(view),
       issue: placeHasIssue(view),
-      note: placeHasIssue(view) ? view.line : mode === "local" ? localReason ?? undefined : undefined,
+      note: placeHasIssue(view) ? view.line : undefined,
     };
   });
   const choose = (mode: WorksOnMode) => patch(mode === "browser" ? { computer: mode, browser: true } : { computer: mode });
@@ -300,7 +177,7 @@ export function AccessSection({
   parts?: readonly AccessPart[];
 }) {
   const { draft } = useBotEditor();
-  const state = useStoreSelector((s) => ({ config: s.config, instances: s.instances, webhooks: s.webhooks }), sameFields), dispatch = useStoreDispatch();
+  const state = useStoreSelector((s) => ({ config: s.config, instances: s.instances }), sameFields), dispatch = useStoreDispatch();
   const {
     patch,
     canUseBrowser,
@@ -317,7 +194,6 @@ export function AccessSection({
     bot, place: bot.computer ?? "auto", seat: placeSeat, config: state.config, instances: state.instances,
   }));
 
-  const webhooks = state.webhooks.filter((webhook) => webhook.botId === bot.id);
   const alwaysAllow = bot.alwaysAllow ?? [];
   const shows = (part: AccessPart) => !parts || parts.includes(part);
 
@@ -338,13 +214,10 @@ export function AccessSection({
             {t("place.action.openComputerPanel")}
           </button>
         </>}
-        <CloudPreference bot={bot} patch={patch} />
       </div>}
 
       {shows("folder") && <WorkingFolder bot={bot} />}
 
-      {shows("phone") && <PhoneAppsCard bot={bot} patch={patch} />}
-      {shows("mcp") && <McpServersCard bot={bot} patch={patch} />}
       {!draft && shows("tools") && <ToolGroupsCard bot={bot} patch={patch} />}
       {shows("tools") && <ToolSelectionCard key={bot.id} bot={bot} engineKind={derived.engine?.driverKind} />}
 
@@ -392,34 +265,6 @@ export function AccessSection({
       </div>}
 
       {!draft && shows("webhooks") && <BotApiCard bot={bot} />}
-
-      {!draft && shows("webhooks") && <div className={settingsCardCls}>
-        <div className={settingsSectionTitleCls}>{t("botAccess.webhooks.title")}</div>
-        <div className="mt-0.5 text-[12.5px] text-ink-secondary">{t("botAccess.webhooks.description")}</div>
-        <ProposalStatus bot={bot} kind="owner" />
-        {webhooks.length === 0 ? (
-          <div className={cn(settingsInsetCls, "mt-3 px-3 py-2 text-[12px] text-ink-secondary")}>{t("botAccess.webhooks.empty")}</div>
-        ) : (
-          <div className={cn(settingsListCls, "mt-3")}>
-            {webhooks.map((webhook) => (
-              <div key={webhook.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{webhook.name}</span>
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                    webhook.enabled ? "bg-success/12 text-success" : "bg-ink/[0.06] text-ink-secondary",
-                  )}
-                >
-                  {webhook.enabled ? t("botAccess.webhooks.active") : t("botAccess.webhooks.paused")}
-                </span>
-                <span className="shrink-0 text-[12px] tabular-nums text-ink-secondary">
-                  {t("botAccess.webhooks.deliveries", { count: webhook.deliveryCount })}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>}
 
       {!draft && shows("always") && <div className={settingsCardCls}>
         <div className={settingsSectionTitleCls}>{t("botAccess.always.title")}</div>

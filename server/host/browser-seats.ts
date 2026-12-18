@@ -1,9 +1,25 @@
 // Each conversation gets its own isolated tabs within the bot's shared browser session (cookies/sign-ins stay shared),
 // so different conversations never wait on each other; overlapping generations of the same conversation still serialize.
-import { settledWithin } from "../auto-vm-claims.ts";
-import type { ComputerHolder } from "../computer-wait.ts";
 import { serverLine } from "../server-lines.ts";
 import type { TurnOwner, TurnResources } from "../turn-resources.ts";
+
+export interface ComputerHolder {
+  botId?: string;
+  name?: string;
+  botName?: string;
+  threadId?: string;
+  task?: string;
+  title?: string;
+}
+
+function settledWithin(work: Promise<unknown> | null, ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); signal?.removeEventListener("abort", done); resolve(); };
+    const timer = setTimeout(done, Math.max(0, ms));
+    signal?.addEventListener("abort", done, { once: true });
+    work?.then(done, done);
+  });
+}
 
 /** Longer than a model usually thinks between two browser calls. A holder quiet for this long, while another turn
  * waits for the same browser seat, gives it up; its next call is refused once, so nothing lands on a changed page. */

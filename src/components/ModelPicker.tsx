@@ -417,7 +417,7 @@ export function ModelPicker({
     close(true);
   } : undefined;
 
-  const remote = window.ogb?.remoteClient?.active === true;
+  const remote = false;
 
   const levels = offeredEffortLevels(active, selection.model);
   const writeEffort = (effort: EffortLevel | undefined) => {

@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { isSettingsCardId, SETTINGS_CARD_IDS, type AppSettingRequest, type SettingsCardId } from "../../shared/app-settings.ts";
 import { appendDecision } from "../decision-log.ts";
 import { UNDO_STALE } from "../direct-apply.ts";
-import type { TurnOwnerRefusal } from "../host/phones.ts";
+export type TurnOwnerRefusal = "shared" | "service" | "memory-changed" | "memory-changed-here";
 import { serverLine } from "../server-lines.ts";
 import type { BotRecord, GroupRecord, Store } from "../store.ts";
 import type { ThemeTool } from "../themes/tool.ts";

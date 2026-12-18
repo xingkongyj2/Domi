@@ -56,7 +56,7 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
     botDrop: drop,
     botDragging: dragging,
   } = props;
-  const remoteClient = typeof window !== "undefined" && window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   const threadTabs = useFeature("threadTabs");
   const [renamingBot, setRenamingBot] = useState(false);
   const [botDraft, setBotDraft] = useState(bot.name);

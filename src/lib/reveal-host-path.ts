@@ -9,8 +9,7 @@ export function canRevealHostPath(filePath: string): boolean {
 
 /** The desktop's Show in folder; absent in a browser and for a remote client. */
 export function revealBridge(): NonNullable<Window["ogb"]>["revealInFolder"] {
-  const ogb = typeof window === "undefined" ? undefined : window.ogb;
-  return ogb?.remoteClient?.active ? undefined : ogb?.revealInFolder;
+  return typeof window === "undefined" ? undefined : window.ogb?.revealInFolder;
 }
 
 export type RevealHostPathResult = "shown" | "missing" | "failed" | "unavailable";

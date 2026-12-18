@@ -1,6 +1,5 @@
 // What a person types or pastes to reach a MausBot server: a pairing link, an address, an address and a code typed
 // apart, or a code on its own. One reader for the desktop's Connect sheet, `domi connect` and the MCP bridge.
-import { inPrivateNetworkRange, isJdxbTunnelHost } from "./private-network.mjs";
 
 export const PAIRING_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const PAIRING_CODE_LENGTH = 12;
@@ -46,7 +45,6 @@ export function isPrivateHost(host) {
 /** How a saved server is reached, for the line under its name. */
 export function serverTransport(origin) {
   const url = new URL(origin);
-  if (url.protocol === "https:" && isJdxbTunnelHost(bareHost(url.hostname))) return "jdxb";
   if (url.protocol === "https:") return "https";
   return isLoopbackHost(url.hostname) ? "loopback" : "private-http";
 }
@@ -178,9 +176,7 @@ export function parseServerInput(addressInput, codeInput = "") {
   const privateHost = isPrivateHost(url.hostname);
   if (url.protocol === "http:" && schemed && !privateHost) return { ok: false, problem: "publicHttp", host: url.host };
   const https = `https://${url.host}`, http = `http://${url.host}`;
-  // A bare private IP typed alone may be a computer sharing itself over 节点小宝, which listens on DEFAULT_PORT.
-  const shared = !schemed && !url.port && inPrivateNetworkRange(bareHost(url.hostname)) ? [`http://${url.host}:${DEFAULT_PORT}`] : [];
-  const candidates = schemed ? [url.origin] : privateHost ? [https, http, ...shared] : [https];
+  const candidates = schemed ? [url.origin] : privateHost ? [https, http] : [https];
   return {
     ok: true,
     candidates,

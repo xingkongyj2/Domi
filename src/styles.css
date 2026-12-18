@@ -1304,11 +1304,9 @@ body {
 }
 /* On a phone Settings is a sheet: it fills the width, rises from the bottom and rounds only its top corners. */
 @media (max-width: 767.98px) {
-  /* The window's rail of places is a view of its own drawn over this page's left edge: the sheet starts beside it, and
-     below the window's top bar where the window draws one. */
   .glass-popup-frame[data-settings-sheet] {
     align-items: flex-end;
-    padding: var(--settings-narrow-top, 12px) 0 0 var(--rail-beside, 0px);
+    padding: var(--settings-narrow-top, 12px) 0 0 0;
   }
   .glass-popup-frame[data-settings-sheet] > .glass-popup {
     width: 100%;
@@ -4713,9 +4711,9 @@ button:disabled.bg-danger {
   :root[data-chat-tabs-frame="simple"] [data-sidebar] { border-image: linear-gradient(to bottom, transparent 60px, var(--color-edge) 60px) 1; }
   :root[data-chat-tabs-frame="advanced"] [data-sidebar] { border-image: linear-gradient(to bottom, transparent 54px, var(--color-edge) 54px) 1; }
   :root[data-skin="midnight"][data-chat-tabs-frame] { --color-frame: #0a0a0a; }
-  :root[data-skin="midnight"][data-chat-tabs-frame] :is([data-sidebar], [data-places-rail], [data-chathead-tabs]) { --color-panel: #0a0a0a; }
+  :root[data-skin="midnight"][data-chat-tabs-frame] :is([data-sidebar], [data-chathead-tabs]) { --color-panel: #0a0a0a; }
   :root[data-chat-tabs-frame="simple"] [data-sidebar-top-row="simple"] { padding-top: 14px; }
-  :root[data-chat-tabs-frame="simple"] [data-sidebar-top-row="simple"] :is([data-rail-toggle], [data-sidebar-top-buttons] button.size-9) { width: 32px; height: 32px; }
+  :root[data-chat-tabs-frame="simple"] [data-sidebar-top-row="simple"] [data-sidebar-top-buttons] button.size-9 { width: 32px; height: 32px; }
   [data-chathead-tabs] [data-chathead-row] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; height: 100%; }
   [data-chathead-tabs] [data-chathead-identity] { grid-column: 2; justify-self: stretch; align-self: stretch; -webkit-app-region: drag !important; }
   [data-chathead-tabs] [data-chathead-identity] > :not([data-thread-tabs], [data-chathead-status]) { display: none; }

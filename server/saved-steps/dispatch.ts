@@ -3,7 +3,7 @@ import { newId, type ProviderAdapter, type ProviderInstance, type RuntimeEvent, 
 import { createChatToolApproval } from "../drivers/chat-tool-approval.ts";
 import { retriedTurnEvent, type RetriedTurn } from "../quick-model-fallback.ts";
 import type { Message } from "../store.ts";
-import type { LocalComputerSpec } from "./computer-client.ts";
+export interface LocalComputerSpec { command: string; args?: string[]; env?: Record<string, string> }
 import { requestKey } from "./key.ts";
 import { declinedReply, fallbackNote, replayedReply, runSteps, type ReplayOutcome, type ReplayTurn } from "./replay.ts";
 import type { ComputerCaller } from "./resolve.ts";

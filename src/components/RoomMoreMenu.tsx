@@ -1,5 +1,5 @@
 import { useState, type JSX } from "react";
-import { ChartPie, Copy, Download, MessagesSquare, MoreHorizontal, Search, SquarePen, Timer } from "lucide-react";
+import { Copy, Download, MessagesSquare, MoreHorizontal, Search, SquarePen, Timer } from "lucide-react";
 
 import { requestChatFind, useChatFindOpen } from "@/lib/chat-find";
 import { cn } from "@/lib/cn";
@@ -14,7 +14,6 @@ import { localizedTaskTitle } from "@/lib/task-title";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { useStore, type Group } from "@/state/store";
 import { PRESET_TURN_LIMITS, useConversationTurnLimit } from "./ConversationTurnLimit";
-import { groupUsageSummary } from "./GroupUsageChip";
 import { ShortcutHint } from "./ShortcutHint";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { orderedThreadList } from "./SidebarThreadRow";
@@ -40,7 +39,6 @@ function useRoomMoreItems(group: Group): { items: SidebarMenuItem[]; on: boolean
   const hasMessages = messages.length > 0;
   const transcript = () => conversationTranscript({ threadId: group.threadId, hasMore: group.hasMore, title: group.name, messages, isGroup: true });
   const threads = showThreads ? [] : orderedThreadList(group.tasks ?? []);
-  const usage = groupUsageSummary(group.usage);
   const feed = useRoomFeed(group);
   const items: SidebarMenuItem[] = [
     {
@@ -117,14 +115,6 @@ function useRoomMoreItems(group: Group): { items: SidebarMenuItem[]; on: boolean
       ],
       onSelect: () => {},
     },
-    ...(usage ? [{
-      key: "usage",
-      label: t("chat.usage.menu"),
-      icon: <ChartPie size={16} />,
-      keepOpen: true,
-      trailing: <span title={usage.title} data-testid="group-usage-chip" className="tabular-nums text-[12px] text-ink-secondary">{usage.short}</span>,
-      onSelect: () => {},
-    } satisfies SidebarMenuItem] : []),
   ];
   return { items: feed ? items.filter((item) => !THREAD_ITEMS.has(item.key)) : items, on: findOpen && !feed };
 }

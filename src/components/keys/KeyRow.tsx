@@ -1,20 +1,13 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check, CircleAlert, ExternalLink, Eye, EyeOff, Loader2, TriangleAlert } from "lucide-react";
-import { api, useStore } from "@/state/store";
+import { useStore } from "@/state/store";
 import { installCommandFor } from "@/state/engine-install";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { DEFAULT_ALIYUN_SANDBOX_REGION, cloudSandboxConsoleUrl, normalizeCloudSandboxProvider } from "../../../shared/cloud-sandbox";
 import { InstanceProviderMark } from "../ProviderIcons";
 import { FIELD_EDGE, SettingsLook, SettingsMark } from "../SettingsPrimitives";
-import {
-  CloudSandboxProviderBar,
-  cloudSandboxKeyPlaceholder,
-  cloudSandboxProviderMismatch,
-  type CloudSandboxDraft,
-} from "./CloudSandboxSetup";
 import { keyForInstance, looksLikeOtherKey, savedState, shownKeyEntry, type KeyEntry, type KeyId, type SavedState } from "./key-catalog";
-import { checkKey, cleanKey, desktopStore, looksLikeKey, saveKey } from "./key-save";
+import { checkKey, cleanKey, looksLikeKey, saveKey } from "./key-save";
 
 export const KEY_FIELD = `h-8 w-full min-w-0 rounded-lg ${FIELD_EDGE} bg-app px-2 text-[13px] leading-5 text-ink placeholder:text-ink-tertiary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus disabled:opacity-40`;
 export const KEY_ROW = "group flex scroll-mt-24 flex-col gap-2 px-4 py-3 transition-[background-color,box-shadow] duration-500 data-[key-highlight]:bg-accent/10 data-[key-highlight]:ring-1 data-[key-highlight]:ring-accent/40 motion-reduce:transition-none";
@@ -177,66 +170,6 @@ export function KeyRow({
     }
   };
 
-  const isCloudSandbox = entry.id === "box";
-  const serverSandbox: CloudSandboxDraft = {
-    provider: normalizeCloudSandboxProvider(state.config?.box?.provider),
-    region: state.config?.box?.region || DEFAULT_ALIYUN_SANDBOX_REGION,
-    domain: state.config?.box?.domain || "",
-    template: state.config?.box?.template || "",
-  };
-  const [sandboxDraft, setSandboxDraft] = useState<CloudSandboxDraft>(serverSandbox);
-  const serverSandboxSig = `${serverSandbox.provider}|${serverSandbox.region}|${serverSandbox.domain}|${serverSandbox.template}`;
-  const [syncedSandboxSig, setSyncedSandboxSig] = useState(serverSandboxSig);
-  if (syncedSandboxSig !== serverSandboxSig) {
-    setSyncedSandboxSig(serverSandboxSig);
-    setSandboxDraft(serverSandbox);
-  }
-  const sandboxMetaChanged = isCloudSandbox && (
-    sandboxDraft.provider !== serverSandbox.provider
-    || sandboxDraft.region !== serverSandbox.region
-    || sandboxDraft.domain.trim() !== serverSandbox.domain.trim()
-    || sandboxDraft.template.trim() !== serverSandbox.template.trim()
-  );
-  const sandboxMismatch = isCloudSandbox && fieldShown ? cloudSandboxProviderMismatch(sandboxDraft.provider, draft) : null;
-
-  const commitSandboxMeta = async (next: CloudSandboxDraft) => {
-    try {
-      const updated = await api("/api/config", {
-        method: "PUT",
-        body: JSON.stringify({
-          box: {
-            provider: next.provider,
-            region: next.region,
-            domain: next.domain.trim(),
-            template: next.template.trim(),
-          },
-        }),
-      });
-      dispatch({ type: "configStatus", config: updated });
-    } catch (cause) {
-      setProblem(errorText(cause));
-    }
-  };
-
-  const handleSandboxDraftChange = (next: CloudSandboxDraft, commitNow: boolean) => {
-    setSandboxDraft(next);
-    setProblem(null);
-    setNotice(null);
-    if (saved.configured && next.provider !== serverSandbox.provider) {
-      setReplacing(true);
-      focusAfter.current = "input";
-      return;
-    }
-    const metaChanged =
-      next.provider !== serverSandbox.provider
-      || next.region !== serverSandbox.region
-      || next.domain !== serverSandbox.domain
-      || next.template !== serverSandbox.template;
-    if (commitNow && (!saved.configured || metaChanged)) {
-      void commitSandboxMeta(next);
-    }
-  };
-
   const save = async (raw: string) => {
     const value = cleanKey(raw);
     if (busyRef.current || !value) return;
@@ -253,25 +186,7 @@ export function KeyRow({
     setVerdict(null);
     setWorks(false);
     try {
-      let status;
-      if (isCloudSandbox && sandboxMetaChanged) {
-        const metaPayload = {
-          provider: sandboxDraft.provider,
-          region: sandboxDraft.region,
-          domain: sandboxDraft.domain.trim(),
-          template: sandboxDraft.template.trim(),
-        };
-        if (!saved.configured) {
-          await api("/api/config", { method: "PUT", body: JSON.stringify({ box: metaPayload }) });
-          status = await saveKey(target, value, true);
-        } else {
-          status = await api("/api/config", { method: "PUT", body: JSON.stringify({ box: { ...metaPayload, token: value } }) });
-          const store = desktopStore(target.slot);
-          if (store) status = await store(value);
-        }
-      } else {
-        status = await saveKey(target, value, !saved.configured);
-      }
+      const status = await saveKey(target, value, !saved.configured);
       dispatch({ type: "configStatus", config: status });
       const now = target.saved(status);
       const current = mine === generation.current;
@@ -356,15 +271,12 @@ export function KeyRow({
     setReplacing(false);
     setDraft("");
     setNotice(null);
-    if (isCloudSandbox) setSandboxDraft(serverSandbox);
     focusAfter.current = "replace";
   };
 
-  const sandboxPlaceholder = isCloudSandbox ? cloudSandboxKeyPlaceholder(sandboxDraft.provider) : undefined;
   const shouldAutoSavePaste = (pasted: string) =>
     looksLikeKey(pasted)
-    && !looksLikeOtherKey(row, pasted)
-    && !(isCloudSandbox && cloudSandboxProviderMismatch(sandboxDraft.provider, pasted));
+    && !looksLikeOtherKey(row, pasted);
 
   const input = (
     <input
@@ -393,14 +305,14 @@ export function KeyRow({
         }
       }}
       disabled={busy === "saving"}
-      placeholder={replacing ? t("keys.row.newKey") : sandboxPlaceholder ?? t("keys.row.pasteKey")}
+      placeholder={replacing ? t("keys.row.newKey") : t("keys.row.pasteKey")}
       aria-label={label}
       autoComplete="off"
       spellCheck={false}
       className={KEY_FIELD}
     />
   );
-  const targetHref = isCloudSandbox ? cloudSandboxConsoleUrl(sandboxDraft.provider, sandboxDraft.region) : target.href;
+  const targetHref = target.href;
   const settingsField = (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -451,7 +363,7 @@ export function KeyRow({
             }
           }}
           disabled={busy === "saving"}
-          placeholder={replacing ? t("keys.row.newKey") : sandboxPlaceholder ?? (target.placeholderKey ? t(target.placeholderKey) : target.placeholder)}
+          placeholder={replacing ? t("keys.row.newKey") : (target.placeholderKey ? t(target.placeholderKey) : target.placeholder)}
           aria-label={label}
           autoComplete="off"
           spellCheck={false}
@@ -500,16 +412,8 @@ export function KeyRow({
     >
       {bare ? status && <KeyStatusChip status={status} /> : <RowHeading entry={row} status={status} titleId={titleId} compact={compact} />}
       <div className={cn("flex flex-col gap-2", !bare && !compact && KEY_CONTENT)}>
-        {isCloudSandbox && (
-          <CloudSandboxProviderBar
-            draft={sandboxDraft}
-            configured={saved.configured}
-            disabled={busy !== null}
-            onChange={handleSandboxDraftChange}
-          />
-        )}
         {fieldShown ? field : masked}
-        {(notice || failure || other || sandboxMismatch || warning || installCommand || note || verdict || (fieldShown && targetHref && !settings) || (!fieldShown && saved.configured && target.test)) && (
+        {(notice || failure || other || warning || installCommand || note || verdict || (fieldShown && targetHref && !settings) || (!fieldShown && saved.configured && target.test)) && (
           <div className="flex flex-col gap-1.5 text-[12px] leading-4">
             {notice && <p role="alert" className="text-danger">{notice}</p>}
             {failure && (
@@ -523,27 +427,6 @@ export function KeyRow({
                 <TriangleAlert size={13} aria-hidden="true" className="mt-px shrink-0" />
                 <span>{t("keys.row.looksLike", { label: t(other.labelKey) })}</span>
               </p>
-            )}
-            {sandboxMismatch && (
-              <div className="flex flex-wrap items-center gap-2 text-warning">
-                <span className="inline-flex items-center gap-1.5">
-                  <TriangleAlert size={13} aria-hidden="true" className="shrink-0" />
-                  <span>
-                    {sandboxMismatch === "ppio"
-                      ? t("keys.sandbox.mismatchToPpio")
-                      : t("keys.sandbox.mismatchToAliyun")}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleSandboxDraftChange({ ...sandboxDraft, provider: sandboxMismatch }, !saved.configured)}
-                  className="cursor-pointer rounded-full bg-inset px-2 py-0.5 text-[11.5px] font-medium text-ink hover:bg-raised-hover"
-                >
-                  {sandboxMismatch === "ppio"
-                    ? t("keys.sandbox.switchToPpio")
-                    : t("keys.sandbox.switchToAliyun")}
-                </button>
-              </div>
             )}
             {warning && (
               <p className="flex gap-1.5 text-warning">

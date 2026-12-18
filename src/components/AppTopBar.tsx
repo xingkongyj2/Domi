@@ -18,7 +18,6 @@ import { currentTaskBot, visibleMessages, type Bot, type Group } from "@/state/s
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { rememberComputerPanelOpen } from "@/lib/computer-panel-focus";
 import { BotAvatar } from "./Avatar";
-import { ChromeRailToggle } from "./ChromeRailToggle";
 import { captionChrome, useDesktopCapabilities, windowFrameable, windowFramed } from "./DesktopCapabilities";
 import { HeaderThreadTabs, useThreadTabsShown } from "./HeaderThreadTabs";
 import { NotificationBell } from "./NotificationsPanel";
@@ -149,11 +148,10 @@ export function AppTopBar({
     : undefined;
   const viewTitle =
     activeView === "routines" ? t("sidebar.nav.automations")
-      : activeView === "team-map" ? t("sidebar.nav.teamMap")
-        : activeView === "published-apps" ? t("sidebar.nav.publishedApps")
-          : activeView === "skill-burgers" ? t("skillBurger.list.title")
-            : activeWebPanel ? activeWebPanel.name
-              : null;
+      : activeView === "published-apps" ? t("sidebar.nav.publishedApps")
+        : activeView === "skill-burgers" ? t("skillBurger.list.title")
+          : activeWebPanel ? activeWebPanel.name
+            : null;
 
   return (
     <header
@@ -182,7 +180,6 @@ export function AppTopBar({
       >
         {!railOnly && (
           <div className={cn("flex items-center", split ? "gap-0.5" : "gap-1.5")} style={noDragStyle}>
-            <ChromeRailToggle bar={TOP_BAR_ICON_BUTTON} />
             <NavHistoryButtons />
             {sidebarModeButton}
           </div>
@@ -201,7 +198,6 @@ export function AppTopBar({
       >
         {railOnly && (
           <div className={cn("flex shrink-0 items-center gap-1", showTopTabs ? "self-center" : "col-start-1 justify-self-start")} style={noDragStyle}>
-            <ChromeRailToggle bar={TOP_BAR_ICON_BUTTON} />
             <NavHistoryButtons />
             {sidebarModeButton}
           </div>

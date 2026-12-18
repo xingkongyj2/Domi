@@ -45,7 +45,7 @@ export function useDomiWelcomeDue(viewer: WelcomeViewer | null): { bot: Bot | un
   const bot = myDefaultBot(state.bots, useViewerEmail());
   // The app tour runs only when Settings starts it; one never taken does not hold this back.
   const touring = state.tourOpen;
-  const remoteClient = window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   const onboardingDue =
     !viewer ||
     welcomeDue(state.config, {

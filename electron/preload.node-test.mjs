@@ -63,16 +63,6 @@ test("copyText forwards only the text over the explicit clipboard:write-text cha
   assert.equal("ipcRenderer" in exposed.api, false);
 });
 
-test("browser control forwards a separate per-device capability, not the cloud grant", async () => {
-  const before = invocations.length;
-  await exposed.api.companion.browserControl("phone-1", true);
-  await exposed.api.companion.browserControl("phone-1", false);
-  assert.deepEqual(invocations.slice(before), [
-    ["companion:browser-control", "phone-1", true],
-    ["companion:browser-control", "phone-1", false],
-  ]);
-});
-
 test("appInstall asks main over its own channels with only the fields it understands, and stays off remote pages", async () => {
   const before = invocations.length;
   const icon = new Uint8Array([1, 2, 3]);
@@ -115,13 +105,13 @@ test("onOpenAppSettings subscribes to the exact app:open-settings channel, forwa
 });
 
 test("a cold-start settings action arriving before React subscriptions is delivered exactly once after mount", async () => {
-  emit("app:open-settings", "devices");
+  emit("app:open-settings", "ai");
   const calls = [];
   const unsubscribe = exposed.api.onOpenAppSettings((section) => calls.push(["app", section]));
   const unsubscribePanel = exposed.api.onOpenAppSettings((section) => calls.push(["panel", section]));
   assert.deepEqual(calls, []);
   await Promise.resolve();
-  assert.deepEqual(calls, [["app", "devices"], ["panel", "devices"]]);
+  assert.deepEqual(calls, [["app", "ai"], ["panel", "ai"]]);
   unsubscribe(); unsubscribePanel();
   const late = exposed.api.onOpenAppSettings((section) => calls.push(["late", section]));
   await Promise.resolve();
@@ -130,14 +120,14 @@ test("a cold-start settings action arriving before React subscriptions is delive
 });
 
 test("a transient subscription cannot consume a cold-start action before the actual mount", async () => {
-  emit("app:open-settings", "phone");
+  emit("app:open-settings", "appearance");
   const calls = [];
   exposed.api.onOpenAppSettings((section) => calls.push(section))();
   await Promise.resolve();
   assert.deepEqual(calls, []);
   const unsubscribe = exposed.api.onOpenAppSettings((section) => calls.push(section));
   await Promise.resolve();
-  assert.deepEqual(calls, ["phone"]);
+  assert.deepEqual(calls, ["appearance"]);
   unsubscribe();
 });
 
@@ -145,13 +135,14 @@ test("native Settings requests accept only fixed local sections", () => {
   const calls = [];
   const unsubscribe = exposed.api.onOpenAppSettings((section) => calls.push(section));
   emit("app:open-settings", "app");
+  emit("app:open-settings", "ai");
   emit("app:open-settings", "phone");
   emit("app:open-settings", "organization");
   emit("app:open-settings", "cloud");
   emit("app:open-settings", "https://other.example");
   emit("app:open-settings", { section: "app", url: "https://other.example" });
   emit("app:open-settings", ["app"]);
-  assert.deepEqual(calls, ["app", "phone", undefined, undefined, undefined, undefined, undefined]);
+  assert.deepEqual(calls, ["app", "ai", undefined, undefined, undefined, undefined, undefined, undefined]);
   unsubscribe();
 });
 

@@ -7,7 +7,6 @@ import { browserProfileDeletionBlockReason, browserProfilesMutation, newBrowserP
 import { isOwnerOrAdmin } from "@/lib/session";
 import { readSharedSessionState } from "@/lib/shared-session";
 import { t } from "@/lib/i18n";
-import { computerDeviceText } from "@/lib/computer-device";
 import { SignedInSites } from "./SignedInSites";
 import { Select } from "./Select";
 
@@ -158,7 +157,7 @@ export function BrowserProfilesManager({ bot, onProfileChanged, disabled = false
   const usesMyChrome = (profile: BrowserProfile | undefined) => profile?.browser === "chrome" && (myChrome || myChromeLendable);
   const chromeNote = <>
     <p className="text-[11px] leading-relaxed text-ink-secondary">{t("settings.profiles.myChromeHint")}</p>
-    {myChromeOn && <p className="text-[11px] leading-relaxed text-ink-secondary">{t("settings.profiles.myChromeLent", { name: myChromeOn.name, device: computerDeviceText(myChromeOn.device) })}</p>}
+    {myChromeOn && <p className="text-[11px] leading-relaxed text-ink-secondary">{t("settings.profiles.myChromeLent", { name: myChromeOn.name, device: myChromeOn.device })}</p>}
     {myChromeOn?.online === false && <p className="text-[11px] leading-relaxed text-ink-secondary">{t("settings.profiles.myChromeLentOffline", { name: myChromeOn.name })}</p>}
   </>;
   if (settingsLook && !currentBot) {

@@ -6,7 +6,6 @@ import { t } from "@/lib/i18n";
 import { withTourReset } from "@/lib/guided-tour";
 import { completionPatch } from "@/lib/onboarding";
 import { BrowserProfilesManager } from "./BrowserProfilesManager";
-import { UsbPhoneTakeoverSettings } from "./UsbPhoneTakeoverSettings";
 import { MoreText, SettingRow, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
 import { LearnedSkillsSettings } from "./ShareLearnedSkillsSettings";
 import { effortLabel } from "./ModelPicker";
@@ -342,7 +341,6 @@ export function ExperimentalFeaturesRow() {
           />
         </SettingRow>
         <LearnedSkillsSettings />
-        <UsbPhoneTakeoverSettings />
       </SettingsRows>
     </SettingsGroup>
   );

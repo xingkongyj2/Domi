@@ -471,7 +471,7 @@ function Get-WindowsSystemProxy {
 }
 
 $script:StepIndex = 0
-$script:TotalSteps = 9
+$script:TotalSteps = 6
 $TotalStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 $ExitCode = 0
 
@@ -601,7 +601,7 @@ try {
         if ($cleanCode -ne 0) { throw "pnpm clean 失败（退出码 $cleanCode）" }
     } elseif ($CleanMode -eq 'output') {
         Write-Info "清理旧的构建输出（保留 dist-native 缓存）..."
-        foreach ($rel in @('dist', 'dist-server', 'dist-companion', 'dist-electron', 'release')) {
+        foreach ($rel in @('dist', 'dist-server', 'dist-electron', 'release')) {
             $targetPath = Join-Path $RootDir $rel
             if (Test-Path -LiteralPath $targetPath) {
                 Remove-Item -LiteralPath $targetPath -Recurse -Force
@@ -616,20 +616,6 @@ try {
         $electronExe = Join-Path $RootDir 'node_modules\electron\dist\electron.exe'
         if (-not (Test-Path -LiteralPath (Join-Path $RootDir 'node_modules')) -or -not (Test-Path -LiteralPath $electronExe)) {
             $needsInstall = $true
-        } else {
-            $probeScript = 'try { const { existsSync, realpathSync } = await import("node:fs"); const { dirname, join } = await import("node:path"); const { fileURLToPath } = await import("node:url"); const entry = fileURLToPath(import.meta.resolve("@trycua/cua-driver")); const depRoot = join(realpathSync(join(dirname(entry), "..")), "..", ".."); process.exit(existsSync(join(depRoot, "@trycua", "cua-driver-win32-x64-msvc")) ? 0 : 1); } catch { process.exit(1); }'
-            $prevEap = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            try {
-                & $NodeExe --input-type=module -e $probeScript *> $null
-                $probeCode = $LASTEXITCODE
-            } finally {
-                $ErrorActionPreference = $prevEap
-            }
-            if ($probeCode -ne 0) {
-                Write-WarnMsg "检测到缺少 Windows 原生依赖（@trycua/cua-driver-win32-x64-msvc），将自动执行 pnpm install 补齐..."
-                $needsInstall = $true
-            }
         }
     }
 
@@ -641,11 +627,8 @@ try {
 
     Invoke-Step -Title '编译前端与类型（pnpm build）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('build'))
     Invoke-Step -Title '构建后端服务包（pnpm build:server）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('build:server'))
-    Invoke-Step -Title '构建 Companion Sidecar（pnpm build:companion）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('build:companion'))
-    Invoke-Step -Title '准备 Android Platform Tools（pnpm build:android-tools）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('build:android-tools'))
     Invoke-Step -Title '准备内置浏览器引擎（pnpm build:browser）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('build:browser'))
     Invoke-Step -Title '准备 DuckDB / resvg 原生模块（pnpm build:duckdb）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('build:duckdb'))
-    Invoke-Step -Title '准备 Windows CUA 驱动与 SDK（pnpm build:cua:win）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('build:cua:win'))
     Invoke-Step -Title 'Electron Builder 打包 NSIS 安装包与 ZIP（win32 x64）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('exec', 'electron-builder', '--win', '--publish', 'never'))
 
     $publishArgs = @('scripts/publish-bitiful.mjs')

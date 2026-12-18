@@ -8,7 +8,6 @@ import { cookieHost, formatCookieExport, inSite, signedInSites, type CookieExpor
 import type { BrowserLive } from "../browser-live.ts";
 import type { BrowserRuntime, BrowserSpawnSpec } from "../browser-runtime.ts";
 import type { StepContext } from "../browser-steps.ts";
-import type { FillLoginDeps } from "../login-fill.ts";
 import { ConnectedBackend, LocalBackend, type Backend } from "./backends.ts";
 import { sandboxDisabled } from "./chrome/host-setup.ts";
 import type { HostKind } from "./chrome/flags.ts";
@@ -16,10 +15,7 @@ import { ChromeLauncher } from "./chrome/launcher.ts";
 import { ProcessRegistry, sweep } from "./chrome/processes.ts";
 import { browserRoot, profileDir, profileKind } from "./chrome/profile.ts";
 import { browserLanguage, browserTimeZone, languageList } from "./chrome/wrapper.ts";
-import { displayScreen, parseDisplay } from "./display.ts";
-import { DESKTOP_SIZE, DisplaySupervisor, findXvnc } from "./desktop/displays.ts";
-import { findBwrap } from "./desktop/policy.ts";
-import { DesktopViews, type DesktopRequest } from "./desktop/views.ts";
+import { displayScreen } from "./display.ts";
 import { botReason, browserInputLog, pageAction, type BotReason, type BrowserInputLog } from "./input-log.ts";
 import type { PaneBackend } from "./pane/backend.ts";
 import type { CookieSink } from "./cookies/importer.ts";
@@ -86,16 +82,12 @@ export class ChromeEngine {
   readonly service: BrowserService;
   readonly live: LiveV1;
   readonly stream: StreamV2;
-  readonly desktop: DesktopViews;
-  readonly displays: DisplaySupervisor;
   readonly #targets = new Map<string, string>();
   readonly #registry: ProcessRegistry;
   readonly #options: ChromeEngineOptions;
   #timer: ReturnType<typeof setInterval> | null = null;
   #inUse = false;
   #cleared = false;
-  /** Why Chrome could not start on a display here: every browser then stays headless until the server restarts. */
-  #displayRefused: string | null = null;
 
   constructor(options: ChromeEngineOptions) {
     this.#options = options;
@@ -106,13 +98,6 @@ export class ChromeEngine {
     this.#registry = new ProcessRegistry(browserRoot(options.dataDir));
     let screen: ReturnType<typeof displayScreen> | null = null;
     const locale = () => browserLanguage(env, options.language?.()) ?? null;
-    this.displays = new DisplaySupervisor({
-      root: join(browserRoot(options.dataDir), "displays"),
-      xvnc: options.host === "desktop" ? null : () => findXvnc(env, platform),
-      bwrap: options.host === "desktop" ? null : () => (options.probeBwrap ?? findBwrap)(env, platform),
-      ...(options.log ? { log: options.log } : {}),
-    });
-    const desktopSize = parseDisplay(env.OMB_BROWSER_SCREEN?.trim() ?? "") ?? DESKTOP_SIZE;
     const backend = new LocalBackend({
       dataDir: options.dataDir,
       host: options.host,
@@ -128,12 +113,6 @@ export class ChromeEngine {
       egressPort: (key) => options.egressPort(key),
       registry: this.#registry,
       sandbox,
-      display: async (key) => (this.desktopView() ? this.displays.acquire(key, { width: desktopSize.width, height: desktopSize.height }) : null),
-      displayFailed: (reason) => {
-        if (this.#displayRefused !== null) return;
-        this.#displayRefused = reason;
-        options.log?.(`browser display: Chrome could not start on a private display, so browsers stay headless and show as pictures: ${reason}`);
-      },
       ...(options.log ? { log: options.log } : {}),
     });
     options.pane?.backend.fallBackTo(backend);
@@ -157,12 +136,10 @@ export class ChromeEngine {
     });
     this.live = new LiveV1({ service: this.service, target: (session) => this.target(session) });
     this.stream = new StreamV2({ service: this.service });
-    this.desktop = new DesktopViews({ desktop: (target) => this.service.desktop(target) });
   }
 
-  /** A browser that starts now shows its window on a private display, which the panel shows as a remote desktop. */
   desktopView(): boolean {
-    return this.#options.cloudDisplay?.() === true && this.#displayRefused === null && this.displays.available;
+    return false;
   }
 
   /** The spec a session gets on the new engine, remembered so its live view finds the profile. */
@@ -227,9 +204,7 @@ export class ChromeEngine {
     this.#timer = null;
     this.live.closeAll();
     this.stream.closeAll({ stopping: true });
-    this.desktop.closeAll();
     await this.service.closeAll();
-    await this.displays.closeAll();
   }
 
   /** A deleted bot's or profile's browser: stopped, and its folder, downloads and screenshots gone. */
@@ -257,13 +232,7 @@ export class ChromeEngine {
     }
     const plan = this.launcher.plan();
     if (plan.kind === "legacy") return { kind: "unavailable", reason: `Chrome is needed for the new browser: ${plan.reason}` };
-    return { kind: "engine", version: "omb-cdp", chrome: this.launcher.describe(), ...(this.desktopView() ? { desktopView: true as const } : {}) };
-  }
-
-  /** fill_login's reads and typing on the new engine. */
-  loginDeps(session: string, threadId?: string | null): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click"> | null {
-    const target = this.target(session);
-    return target ? this.service.loginDeps(target, threadId) : null;
+    return { kind: "engine", version: "omb-cdp", chrome: this.launcher.describe() };
   }
 
   #usePaneCookies(target: BrowserTarget): boolean {
@@ -593,14 +562,6 @@ export class LiveRouter {
     return this.#chrome.live.has(options.viewerId) ? this.#chrome.live.action(options) : this.#old.action(options);
   }
 
-  /** False when the session's browser cannot run on a private display: the panel keeps the picture view. */
-  desktop({ session, spec, ...request }: SessionSpec & Omit<DesktopRequest, "target">): boolean {
-    const target = chromeTarget(session, spec);
-    if (!target || !this.#chrome.desktopView()) return false;
-    this.#chrome.desktop.open({ ...request, target });
-    return true;
-  }
-
   /** False when the session runs on agent-browser, whose only view is v1. */
   stream({ session, spec, ...request }: SessionSpec & Omit<StreamRequest, "target">): boolean {
     const target = chromeTarget(session, spec);
@@ -627,12 +588,12 @@ export class LiveRouter {
   }
 
   async handBack(session: string): Promise<void> { await this.#chrome.live.handBack(session); await this.#old.handBack(session); }
-  closeForSession(session: string): void { this.#chrome.live.closeForSession(session); this.#chrome.stream.closeForSession(session); this.#chrome.desktop.closeForSession(session); this.#old.closeForSession(session); }
-  closeForOwner(owner: string): void { this.#chrome.live.closeForOwner(owner); this.#chrome.stream.closeForOwner(owner); this.#chrome.desktop.closeForOwner(owner); this.#old.closeForOwner(owner); }
-  closeForBot(botId: string): void { this.#chrome.live.closeForBot(botId); this.#chrome.stream.closeForBot(botId); this.#chrome.desktop.closeForBot(botId); this.#old.closeForBot(botId); }
+  closeForSession(session: string): void { this.#chrome.live.closeForSession(session); this.#chrome.stream.closeForSession(session); this.#old.closeForSession(session); }
+  closeForOwner(owner: string): void { this.#chrome.live.closeForOwner(owner); this.#chrome.stream.closeForOwner(owner); this.#old.closeForOwner(owner); }
+  closeForBot(botId: string): void { this.#chrome.live.closeForBot(botId); this.#chrome.stream.closeForBot(botId); this.#old.closeForBot(botId); }
   closeForThread(threadId: string): void { this.#chrome.live.closeForThread(threadId); this.#chrome.stream.closeForThread(threadId); this.#old.closeForThread(threadId); }
   /** `stopping`: the server is stopping, and the panels' streams reconnect to the one that starts next. */
-  closeAll({ stopping = false }: { stopping?: boolean } = {}): void { this.#chrome.live.closeAll(); this.#chrome.stream.closeAll({ stopping }); this.#chrome.desktop.closeAll(); this.#old.closeAll(); }
-  /** Who may see what changed: every v2 or desktop view that no longer shows its browser to a person allowed to see it closes now. */
-  recheck(): void { this.#chrome.stream.recheck(); this.#chrome.desktop.recheck(); }
+  closeAll({ stopping = false }: { stopping?: boolean } = {}): void { this.#chrome.live.closeAll(); this.#chrome.stream.closeAll({ stopping }); this.#old.closeAll(); }
+  /** Who may see what changed: every v2 view that no longer shows its browser to a person allowed to see it closes now. */
+  recheck(): void { this.#chrome.stream.recheck(); }
 }

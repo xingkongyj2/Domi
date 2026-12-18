@@ -1,4 +1,29 @@
-const { desktopViewerUrl, sameDesktopViewerOrigin } = require("./desktop-viewer.cjs");
+function desktopViewerUrl(rawUrl) {
+  if (Object.prototype.toString.call(rawUrl) !== "[object String]") {
+    throw new Error("The desktop URL is invalid");
+  }
+  let url;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    throw new Error("The desktop URL is invalid");
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error("The desktop URL must use http or https");
+  }
+  if (url.username || url.password) {
+    throw new Error("The desktop URL must not contain credentials");
+  }
+  return url;
+}
+
+function sameDesktopViewerOrigin(rawUrl, expectedOrigin) {
+  try {
+    return desktopViewerUrl(rawUrl).origin === expectedOrigin;
+  } catch {
+    return false;
+  }
+}
 
 const MAX_WORKSPACE_VIEWS = 2;
 const CONTEXT_ID = /^[A-Za-z0-9:_-]{1,120}$/;

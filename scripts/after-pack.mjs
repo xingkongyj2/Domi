@@ -1,11 +1,9 @@
 import { chmod, lstat, readdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { LICENSE_FILES } from "./cua-linux-release.mjs";
 import { fileURLToPath } from "node:url";
 import { verifyBrowserBundle } from "./prepare-browser.mjs";
 import { pinnedDuckdbVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
 import { verifyBundledNpm } from "./prepare-npm.mjs";
-import { LIPO_ARCH, isMachO, writeThinMachO } from "./mac-thin.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -18,14 +16,6 @@ async function requireRealDirectory(directory, mode = 0o755) {
     throw new Error(`Package resource must be a real directory: ${directory}`);
   }
   if (mode !== undefined) await chmod(directory, mode);
-}
-
-async function requireRegularFile(file, mode) {
-  const details = await lstat(file);
-  if (!details.isFile() || details.isSymbolicLink()) {
-    throw new Error(`Package resource must be a regular file: ${file}`);
-  }
-  if (mode !== undefined) await chmod(file, mode);
 }
 
 // Electron ships ~55 Chromium locales (~47 MB on macOS). Domi only ships en + zh,
@@ -97,24 +87,6 @@ async function validateBundledNpm(resources, platform, required) {
   verifyBundledNpm(npm);
 }
 
-// Google ships macOS Platform Tools universal, so keep only this app's slice
-// before electron-builder signs the nested code.
-async function thinMacPlatformTools(resources, arch) {
-  const dir = path.join(resources, "android-platform-tools", "darwin");
-  let entries;
-  try {
-    entries = await readdir(dir, { recursive: true, withFileTypes: true });
-  } catch (error) {
-    if (error?.code === "ENOENT") return;
-    throw error;
-  }
-  if (!arch) throw new Error("Unsupported macOS package architecture for Android Platform Tools");
-  for (const entry of entries) {
-    const file = path.join(entry.parentPath, entry.name);
-    if (entry.isFile() && await isMachO(file)) await writeThinMachO(file, file, LIPO_ARCH[arch]);
-  }
-}
-
 // electron-builder normalizes copied resource directories to 0775. That is
 // unsafe for a root-owned executable path after DEB/AppImage installation, so
 // repair and revalidate the exact tree after resources are copied and before
@@ -140,20 +112,10 @@ export default async function afterPack(context) {
   }
   await validateDuckdb(resources, context.electronPlatformName, arch, Boolean(context.packager));
   await validateBundledNpm(resources, context.electronPlatformName, Boolean(context.packager));
-  if (context.electronPlatformName === "darwin") await thinMacPlatformTools(resources, arch);
 
   if (context.electronPlatformName !== "linux") return;
 
-  const cuaRoot = path.join(resources, "cua-linux-x64");
-  const licenses = path.join(cuaRoot, "licenses");
-  for (const directory of [context.appOutDir, resources, cuaRoot, licenses]) {
+  for (const directory of [context.appOutDir, resources]) {
     await requireRealDirectory(directory);
-  }
-  for (const executable of ["cua-driver", "cua-cursor-theme"]) {
-    await requireRegularFile(path.join(cuaRoot, executable), 0o755);
-  }
-  await requireRegularFile(path.join(cuaRoot, "release.json"), 0o644);
-  for (const license of LICENSE_FILES) {
-    await requireRegularFile(path.join(licenses, license), 0o644);
   }
 }

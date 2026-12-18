@@ -8,23 +8,32 @@ import { writeFileAtomic } from "./atomic.ts";
 export type TeamRole = "owner" | "admin" | "member";
 export interface TeamMember { email: string; role: TeamRole }
 const teamSessionExpiresAt = (checkedAt: number, proposed: number) => Math.min(proposed, checkedAt + 60 * 60_000);
-import {
-  formatPairingCode,
-  normalizePairingCode,
-  PAIRING_CODE_ALPHABET,
-  PAIRING_CODE_LENGTH,
-  PAIRING_CREDENTIAL_PREFIX,
-  PAIRING_INPUT_PROBLEM_CODE,
-  PAIRING_INPUT_PROBLEM_KEY,
-  readPairingInput,
-  type PairingErrorCode,
-} from "../shared/pairing-code.ts";
 import { userError, type UserError } from "./user-errors.ts";
+
+export const PAIRING_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+export const PAIRING_CODE_LENGTH = 12;
+export const PAIRING_CREDENTIAL_PREFIX = "omb_pair_";
+export type PairingErrorCode = "pairing_code_wrong" | "pairing_too_many" | "pairing_code_too_many" | "pairing_code_malformed" | "pairing_code_expired" | "sign_in_too_many" | "cloud_personal";
+
+export function normalizePairingCode(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/0/g, "O").replace(/[1IL]/g, "I");
+}
+
+export function formatPairingCode(raw: string): string {
+  const norm = normalizePairingCode(raw);
+  return norm.match(/.{1,4}/g)?.join("-") ?? norm;
+}
+
+function readPairingInput(raw: string): { kind: "credential"; credential: string } | { kind: "code"; code: string } | { kind: "wrong"; problem: "notACode" } {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith(PAIRING_CREDENTIAL_PREFIX)) return { kind: "credential", credential: trimmed };
+  const norm = normalizePairingCode(trimmed);
+  if (norm.length === PAIRING_CODE_LENGTH) return { kind: "code", code: norm };
+  return { kind: "wrong", problem: "notACode" };
+}
 
 export type Scope = "admin" | "client";
 export const SCOPES: readonly Scope[] = ["admin", "client"];
-
-export { formatPairingCode, normalizePairingCode, PAIRING_CODE_ALPHABET, PAIRING_CODE_LENGTH, PAIRING_CREDENTIAL_PREFIX };
 export const PAIRING_CODE_TTL_MS = 10 * 60_000;
 export const PAIRING_CODE_MAX_TTL_MS = 24 * 3_600_000;
 /** Not clamped: an invalid value falls back to the default, so a typo never becomes a policy. */
@@ -461,7 +470,6 @@ export class SessionRegistry {
     this.prune();
     const now = this.now();
     const read = readPairingInput(input.code);
-    if (read.kind === "wrong" && read.problem !== "notACode") return { ok: false, status: 400, code: PAIRING_INPUT_PROBLEM_CODE[read.problem], ...userError(PAIRING_INPUT_PROBLEM_KEY[read.problem]) };
     // A credential is hashed as presented: normalizePairingCode folds 0 to O and 1 to I, which would merge distinct secrets.
     const presented = sha256(read.kind === "credential" ? read.credential : read.kind === "code" ? read.code : normalizePairingCode(input.code));
     const browser = input.browser === true;

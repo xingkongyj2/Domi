@@ -1,4 +1,4 @@
-import { AppWindow, ChevronsUpDown, Globe, Rocket, UsersRound, Zap } from "lucide-react";
+import { AppWindow, ChevronsUpDown, Globe, Rocket, Zap } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 
 import { automationsFrom, hasUnseenProblemRun } from "@/lib/automations";
@@ -62,13 +62,11 @@ function NavRow({
 
 export function useAutomationsNeedYou(): boolean {
   const { state } = useStore();
-  const routinesOnly = typeof window !== "undefined" && window.ogb?.remoteClient?.active === true;
   return useMemo(() => hasUnseenProblemRun(automationsFrom({
     routines: state.routines,
-    webhooks: routinesOnly ? [] : state.webhooks,
     runs: state.routineRuns,
     bots: state.bots,
-  })), [state.routines, state.webhooks, state.routineRuns, state.bots, routinesOnly]);
+  })), [state.routines, state.routineRuns, state.bots]);
 }
 
 export function SidebarFooterNav({
@@ -107,17 +105,6 @@ export function SidebarFooterNav({
   const rows = (
     <>
       {automationsRow}
-      {(advanced || iconsOnly) && (
-        <NavRow
-          id="team-map"
-          label={t("sidebar.nav.teamMap")}
-          tourId="team-tools"
-          iconsOnly={iconsOnly || toolbar}
-          active={state.activeView === "team-map"}
-          icon={(active) => <UsersRound size={iconSize} className={tone(active)} />}
-          onClick={() => dispatch({ type: "showTeamMap" })}
-        />
-      )}
       <NavRow
         id="published-apps"
         label={t("sidebar.nav.publishedApps")}
@@ -160,7 +147,6 @@ export function SidebarFooterNav({
           </span>
           <span aria-hidden="true" className="flex shrink-0 items-center gap-1.5 text-ink-tertiary/75">
             <Zap size={12} />
-            <UsersRound size={12} />
             <Rocket size={12} />
           </span>
           {automationsNeedYou && (

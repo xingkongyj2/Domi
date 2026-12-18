@@ -50,7 +50,6 @@ export type BotUpdatePatch = Partial<
   >
 > & {
   computer?: Bot["computer"] | null;
-  phoneApps?: Bot["phoneApps"] | null;
   /** null demotes a default bot to a regular one; the server clears the mark. Body only: bot state drops the field. */
   defaultBot?: Bot["defaultBot"] | null;
   /** The server's proof the local-auto warning was shown: wire-only, never folded into bot state. */
@@ -65,11 +64,10 @@ export type BotUpdatePatch = Partial<
 
 export type BotStatePatch = Omit<
   BotUpdatePatch,
-  "computer" | "phoneApps" | "defaultBot" | "acknowledgeLocalAuto" | "applyToAllThreads" | "keepThreadModels" | "threadId" | "mainThreadChoice"
+  "computer" | "defaultBot" | "acknowledgeLocalAuto" | "applyToAllThreads" | "keepThreadModels" | "threadId" | "mainThreadChoice"
 > & {
   mainThreadId?: string;
   computer?: Bot["computer"];
-  phoneApps?: Bot["phoneApps"];
   defaultBot?: Bot["defaultBot"];
 };
 
@@ -126,7 +124,6 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
     threadId: _threadId,
     mainThreadChoice,
     computer,
-    phoneApps,
     defaultBot,
     ...fields
   } = patch;
@@ -135,8 +132,6 @@ const stateOverlay = (patch: BotUpdatePatch): BotStatePatch => {
   else if (computer !== undefined) normalized.computer = computer;
   if (defaultBot === null) normalized.defaultBot = undefined;
   else if (defaultBot !== undefined) normalized.defaultBot = defaultBot;
-  if (phoneApps === null) normalized.phoneApps = undefined;
-  else if (phoneApps !== undefined) normalized.phoneApps = phoneApps;
   // A pending choice shows as the bot's main thread, so a broadcast during the save does not revert it.
   if (typeof mainThreadChoice === "string") normalized.mainThreadId = mainThreadChoice;
   return normalized;

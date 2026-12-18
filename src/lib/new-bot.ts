@@ -1,13 +1,11 @@
 import type { BotAvatarCrop } from "../../shared/bot-avatar";
 import type { BotBodyId } from "../../shared/bot-body";
-import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar";
 import type { NewBotDefaults } from "../../shared/new-bot-defaults";
 import type { MausColor } from "../../shared/wire";
 import { api, type Action, type Bot, type ModelSelection } from "@/state/store";
 import { BotCreationDraft } from "./bot-creation-draft";
-import { imageAttachmentFromFile } from "./composer-attachments";
 import { createConfiguredBot } from "./create-configured-bot";
-import { activeLocale, t } from "./i18n";
+import { t } from "./i18n";
 
 export interface BotDefaultsAnswer { defaults: NewBotDefaults; modelSelection: ModelSelection; suggestedName: string }
 
@@ -76,32 +74,7 @@ export async function createNewBotFromProfile(
   const usesPhoto = crop !== "mascot" && Boolean(input.avatarFile);
 
   let made: { bot: Bot; warnings: string[]; startsOnAsk: boolean; paused?: true };
-  if (typeof window !== "undefined" && window.ogb?.remoteClient?.active) {
-    let avatarUrl: string | undefined;
-    if (usesPhoto && input.avatarFile) {
-      const uploaded = await imageAttachmentFromFile(input.avatarFile);
-      const stored = uploaded && botAvatarUrlFromStoredPath(uploaded.path);
-      if (!stored) throw new Error(t("newBot.avatar.storeFailed"));
-      avatarUrl = stored;
-    }
-    const { bot } = await request<{ bot: Bot }>("/api/bots", {
-      method: "POST",
-      body: JSON.stringify({
-        name,
-        ...(title ? { title } : {}),
-        ...(action.section === undefined ? {} : { section: action.section }),
-        ...(soul || title ? { initialGreeting: "auto", language: activeLocale() } : {}),
-        settings: {
-          ...(soul ? { soul } : {}),
-          ...(input.color ? { color: input.color } : {}),
-          ...(input.mascotBody ? { mascotBody: input.mascotBody } : {}),
-          avatarCrop: usesPhoto ? crop : "mascot",
-          ...(avatarUrl ? { avatarUrl, avatarZoom: input.avatarZoom, avatarFocusX: input.avatarFocusX, avatarFocusY: input.avatarFocusY } : {}),
-        },
-      }),
-    });
-    made = { bot, warnings: [], startsOnAsk: false };
-  } else {
+  {
     const answer = defaults ?? await request<BotDefaultsAnswer>("/api/bot-defaults");
     const template = startingTemplate(answer, false);
     template.profile.name = name;
@@ -149,10 +122,6 @@ export async function createNewBotFromProfile(
 }
 
 async function createNewBot(section: string | undefined, bots: readonly Bot[], request: typeof api, name?: string) {
-  if (typeof window !== "undefined" && window.ogb?.remoteClient?.active) {
-    const { bot } = await request<{ bot: Bot }>("/api/bots", { method: "POST", body: JSON.stringify({ ...(section === undefined ? {} : { section }), ...(name ? { name } : {}) }) });
-    return { bot, warnings: [] as string[], startsOnAsk: false };
-  }
   const template = startingTemplate(await request<BotDefaultsAnswer>("/api/bot-defaults"), true);
   template.profile.name = name ?? freeName(template.profile.name!, bots);
   if (section !== undefined) template.profile.section = section;

@@ -24,7 +24,6 @@ export function openSetupFor(instance?: Pick<InstanceInfo, "instanceId" | "drive
 export interface KeyFocusRequest { id?: KeyId; row?: KeyId; nonce: number }
 
 const OPEN_KEYS = { type: "toggleAppSettings", open: true, section: "connections" } as const satisfies Action;
-const OPEN_VAULT = { type: "toggleAppSettings", open: true, section: "vault" } as const satisfies Action;
 
 let latest: KeyFocusRequest | null = null;
 let nonce = 0;
@@ -38,10 +37,8 @@ function publish(next: KeyFocusRequest | null) {
 /** The action that opens Settings on the keys page, at the row for `id` (or, with `purpose`, the row of that name that
  * uses the key): its section opens, the row scrolls into view, its field takes focus and the row lights up briefly.
  * With no key it opens the page at its first section. */
-export function openKeySettings(id?: KeyId, purpose?: KeyId): typeof OPEN_KEYS | typeof OPEN_VAULT {
+export function openKeySettings(id?: KeyId, purpose?: KeyId): typeof OPEN_KEYS {
   requestKeyFocus(id, purpose);
-  const target = purpose ?? id;
-  if (target === "box" || target === "vps") return OPEN_VAULT;
   return OPEN_KEYS;
 }
 

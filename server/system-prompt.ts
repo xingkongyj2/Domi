@@ -1,14 +1,17 @@
 // One builder for every turn's system prompt, so what a bot receives and the "what the model sees" preview are the same bytes.
 import { soulSystemPrompt } from "./bot-folder.ts";
-import { lentComputersLine, theirComputer } from "./lent-computers.ts";
 import { agentsToolBridged } from "./drivers/agents-bridge.ts";
 import { teammateAvailabilityPrompt, type RosterMember } from "./peer-roster.ts";
 import type { ConnectorToolGrant } from "../shared/wire.ts";
-import { loginLabel, type LoginPlace } from "../shared/logins.ts";
-import { vaultNameKey } from "../shared/vault.ts";
 import { isConversational, type ReplyStyle } from "../shared/reply-style.ts";
 import { languageName } from "./language.ts";
 import { replyHabitsPrompt } from "./reply-habits.ts";
+
+type LoginPlace = { host?: string; label?: string };
+const loginLabel = (login: LoginPlace): string => login.label || login.host || "";
+const vaultNameKey = (name: string): string => name.trim().toLowerCase();
+const theirComputer = (_lent?: ReadonlyArray<unknown>) => ({ theirs: "their computer", device: "computer" });
+const lentComputersLine = (_lent?: ReadonlyArray<unknown>): string => "";
 
 export type PromptPart = { id: string; label: string; text: string };
 export type PromptSection = PromptPart & { bytes: number };

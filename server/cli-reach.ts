@@ -1,7 +1,9 @@
 // How other devices reach a server `domi serve` started, and the lines that say so. A route is chosen by a flag
 // (or the saved setup); the link always uses the first one in ROUTE_ORDER.
 import { allowedServerOrigin, isLoopbackHost } from "../electron/server-address.mjs";
-import { reachableAddresses, type ReachableAddresses } from "./lan-address.ts";
+
+export interface ReachableAddresses { lan: string[] }
+const reachableAddresses = (): ReachableAddresses => ({ lan: [] });
 
 export type Route = "public-url" | "domain" | "tunnel" | "jdxb" | "lan";
 

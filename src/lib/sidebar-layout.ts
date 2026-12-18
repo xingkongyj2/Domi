@@ -120,16 +120,14 @@ export function partitionSidebarBots<T extends SidebarBot>(
   const visible = bots.filter((bot) => !bot.hidden && listed(bot) && bot.id !== options?.welcoming);
   // The pin flag is the server's, the same on every client. Only the main Chief keeps its own top slot when pins are
   // not universal (a device's layout choice); a pinned Chief of a group is listed with the other pinned bots.
-  const pinnedBots = visible.filter((bot) => Boolean(bot.pinned) && (universalPins || !bot.chiefOfStaff || Boolean(bot.section)));
+  const pinnedBots = visible.filter((bot) => Boolean(bot.pinned) && (universalPins || !bot.chiefOfStaff));
   const pinnedIds = new Set(pinnedBots.map((bot) => bot.id));
-  const unsectionedChief = visible.find((bot) => bot.chiefOfStaff && !bot.section && !pinnedIds.has(bot.id)) ?? null;
-  const sectionChiefs = visible.filter((bot) => bot.chiefOfStaff && Boolean(bot.section) && !pinnedIds.has(bot.id));
-  const sectionedBots = visible.filter(
-    (bot) => !bot.chiefOfStaff && Boolean(bot.section) && !pinnedIds.has(bot.id),
-  );
-  // A search can list two unsectioned Chiefs (the viewer's hidden MausBot and a shared Chief); the second is a bot row.
+  const unsectionedChief = visible.find((bot) => bot.chiefOfStaff && !pinnedIds.has(bot.id)) ?? null;
+  const sectionChiefs: T[] = [];
+  const sectionedBots: T[] = [];
+  // Flatten any legacy `section` field so all bots appear in the main Bots list instead of vanishing.
   const unsectionedBots = visible.filter(
-    (bot) => (!bot.chiefOfStaff || (options?.searching === true && bot !== unsectionedChief)) && !bot.section && !pinnedIds.has(bot.id),
+    (bot) => (!bot.chiefOfStaff || (bot !== unsectionedChief)) && !pinnedIds.has(bot.id),
   );
   return { unsectionedChief, pinnedBots, sectionChiefs, sectionedBots, unsectionedBots };
 }
@@ -232,8 +230,8 @@ export function withUnreadSection(ids: SidebarSectionId[], shown: boolean): Side
 export function partitionSidebarGroups<T extends SidebarGroup>(groups: T[]) {
   const botChats = groups.filter((group) => Boolean(group.dm));
   const rooms = groups.filter((group) => !group.dm);
-  const sectionedRooms = rooms.filter((group) => Boolean(group.section));
-  const unsectionedRooms = rooms.filter((group) => !group.section);
+  const sectionedRooms: T[] = [];
+  const unsectionedRooms = rooms;
   return { botChats, sectionedRooms, unsectionedRooms };
 }
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export { isUseMyComputerUrl } from "../../shared/use-my-computer";
+export const isUseMyComputerUrl = (_url: string): boolean => false;
 /** A published page's link in a message opens like its card's Open. */
 export { usePageOpener, withPageOpen } from "@/lib/page-open";
 

@@ -1,8 +1,7 @@
 import { type FileHandle, lstat, open, readdir, readlink, realpath, stat } from "node:fs/promises";
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { guestWorkspaceToHost } from "./bot-attachment.ts";
-import { VM_WORKSPACE_GUEST } from "./container-computer.ts";
-import { inSecretFolder, SECRET_FILE_REFUSAL } from "./secret-folder.ts";
+const VM_WORKSPACE_GUEST = "/workspace";
 
 export const PAGE_FILE_TYPES: Readonly<Record<string, string>> = {
   html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
@@ -92,7 +91,6 @@ async function locate(requested: string, roots: readonly string[], exactRoots = 
       continue;
     }
     const root = allowed.find((each) => containedBy(each, target));
-    if (root && inSecretFolder(target)) throw new PageBundleError(SECRET_FILE_REFUSAL, 403);
     if (root) return { target, root };
     outside = true;
   }
@@ -119,7 +117,7 @@ const openedPath = (handle: FileHandle) => readlink(`/proc/self/fd/${handle.fd}`
 export async function readContained(real: string, root: string): Promise<Buffer | null> {
   const handle = await open(real, "r");
   try {
-    const inside = (path: string | null): path is string => path !== null && containedBy(root, path) && !inSecretFolder(path);
+    const inside = (path: string | null): path is string => path !== null && containedBy(root, path);
     const kernel = await openedPath(handle);
     if (kernel !== null) return inside(kernel) ? await handle.readFile() : null;
     const [opened, now] = await Promise.all([handle.stat({ bigint: true }), realpath(real).catch(() => null)]);
@@ -147,11 +145,10 @@ export async function readPageBundle(requested: string, roots: readonly string[]
   const walk = async (folder: string, depth: number): Promise<void> => {
     for (const name of (await readdir(folder)).sort()) {
       const full = join(folder, name);
-      if (inSecretFolder(full)) continue;
       const own = await lstat(full), path = relative(target, full).split(sep).join("/");
       if (name.startsWith(".")) { skipped.push({ path: own.isDirectory() ? `${path}/` : path, why: "hidden" }); continue; }
       const real = await realpath(full).catch(() => null);
-      if (!real || !containedBy(root, real) || inSecretFolder(real)) { skipped.push({ path, why: "link" }); continue; }
+      if (!real || !containedBy(root, real)) { skipped.push({ path, why: "link" }); continue; }
       const entry = own.isSymbolicLink() ? await stat(real) : own;
       if (entry.isDirectory()) {
         const why = SKIPPED_FOLDERS.has(name) ? "packages" : depth >= 9 ? "deep" : !pageName(name) ? "name" : null;
@@ -241,10 +238,10 @@ export async function pageSignature(source: string, options: { videos?: boolean 
     for (const name of (await readdir(folder).catch(() => [] as string[])).sort()) {
       if (parts.length >= limit) return;
       const full = join(folder, name);
-      if (name.startsWith(".") || !pageName(name) || inSecretFolder(full)) continue;
+      if (name.startsWith(".") || !pageName(name)) continue;
       const own = await lstat(full).catch(() => null);
       const real = own?.isSymbolicLink() ? await realpath(full).catch(() => null) : full;
-      if (!own || !real || !containedBy(source, real) || inSecretFolder(real)) continue;
+      if (!own || !real || !containedBy(source, real)) continue;
       const entry = own.isSymbolicLink() ? await stat(real).catch(() => null) : own;
       if (entry?.isDirectory()) {
         if (!SKIPPED_FOLDERS.has(name) && depth < 9) await walk(full, depth + 1);

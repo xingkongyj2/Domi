@@ -1,16 +1,12 @@
 import { useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { ArrowUpRight, ChevronRight, Laptop, Search, X } from "lucide-react";
-import { placeInitials } from "@/lib/places";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
 import { setAdvancedMode, useAdvancedMode } from "@/lib/interface-mode";
 import { SIMPLE_ONLY } from "@/lib/simple-only";
 import { useStoreSelector } from "@/state/store-select";
-import { PlaceMark } from "../PlacesRail";
 import { Switch, SettingsTag } from "../SettingsPrimitives";
-import { devicesDot, devicesPlaceKey, useDevicesSignal, type NavDot } from "./devices-signal";
-import { usePhonePlaceState } from "./phone-status";
 import type { SettingsPlace } from "./settings-context";
 import { OWNERS, pageById, type SearchHit, type SettingsContext, type SettingsOwner, type SettingsPage, type SettingsPageId } from "./settings-index";
 import { keySection, type KeyEntry } from "../keys/key-catalog";
@@ -22,15 +18,12 @@ export const NAV_ITEM = "relative flex h-8 w-full shrink-0 cursor-pointer items-
 /** A place's badge as its rail circle draws it; with no colour of its own (This computer) it is a
  * quiet filled tile with an edge, so it never vanishes on the sheet. */
 export function PlaceBadge({ place, size }: { place: Pick<SettingsPlace, "kind" | "name" | "color"> & { named?: boolean }; size: number }) {
-  if (place.color) {
-    return <PlaceMark place={{ kind: place.kind, name: place.name, color: place.color, ...(place.named ? { named: true as const } : {}) }} size={size} />;
-  }
   const glyph = size <= 14 ? 10 : size <= 20 ? 12 : 14;
   return (
     <span aria-hidden="true" data-place-badge={place.kind}
       className="grid shrink-0 place-items-center bg-ink/[0.06] font-semibold leading-none text-ink-secondary shadow-[inset_0_0_0_0.5px_var(--settings-edge)]"
       style={{ width: size, height: size, borderRadius: Math.round(size * 0.3), fontSize: Math.max(7, Math.round(size * 0.4)) }}>
-      {place.kind === "computer" && !place.named ? <Laptop size={glyph} /> : placeInitials(place.name)}
+      <Laptop size={glyph} />
     </span>
   );
 }
@@ -84,24 +77,7 @@ function IdentityRow({ page, current, badge, name, onOpen, narrow }: {
   );
 }
 
-type Dot = { tone: NavDot; label: string };
-
-function useDevicesDot(place: SettingsPlace, enabled: boolean): Dot | null {
-  const phone = usePhonePlaceState(enabled);
-  const seen = useDevicesSignal(devicesPlaceKey(place));
-  if (seen) {
-    const tone = devicesDot(seen);
-    return tone && { tone, label: t(tone === "warning" ? "settings.nav.devicesNeedYou" : "settings.nav.phoneConnectedAllClear") };
-  }
-  if (phone.kind === "paired" && phone.connected) return { tone: "success", label: t("settings.nav.phoneConnected") };
-  return phone.kind === "attention" ? { tone: "warning", label: t("settings.nav.phoneNeedsYou") } : null;
-}
-
-function PageDot({ dot }: { dot: Dot }) {
-  return <span role="img" aria-label={dot.label} title={dot.label} data-settings-dot={dot.tone} className={cn("size-1.5 shrink-0 rounded-full", dot.tone === "success" ? "bg-success" : "bg-warning")} />;
-}
-
-function PageItem({ page, label, current, dot, onOpen }: { page: SettingsPage; label: string; current: boolean; dot?: Dot | null; onOpen: () => void }) {
+function PageItem({ page, label, current, onOpen }: { page: SettingsPage; label: string; current: boolean; onOpen: () => void }) {
   const Icon = page.icon;
   const warm = () => { void preloadSettingsPage(page.id).catch(() => {}); };
   return (
@@ -112,7 +88,6 @@ function PageItem({ page, label, current, dot, onOpen }: { page: SettingsPage; l
         <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap [grid-area:1/1]">{label}</span>
         <span aria-hidden="true" className="invisible h-0 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium [grid-area:1/1]">{label}</span>
       </span>
-      {dot && <PageDot dot={dot} />}
     </button>
   );
 }
@@ -177,13 +152,11 @@ function moveFocus(event: ReactKeyboardEvent<HTMLElement>) {
 }
 
 export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, onKey, onQuery, onOpen, onHit, onClose, narrow, onAdvanced = setAdvancedMode }: NavProps) {
-  const devicesMark = useDevicesDot(place, !ctx.client);
   const listRef = useRef<HTMLDivElement>(null);
   const lines: Record<SettingsOwner, { badge: ReactNode; name: string; page: SettingsPageId }> = {
     place: { badge: <PlaceBadge place={place} size={24} />, name: place.name, page: "overview" },
     app: { badge: <AppIcon size={24} />, name: ctx.desktop ? t("settings.page.app") : t("settings.page.browser"), page: "app" },
   };
-  const dot = (page: SettingsPageId) => (page === "devices" ? devicesMark : null);
   const searching = query.trim() !== "";
   return (
     <nav aria-label={t("settings.title")} className={cn("flex min-h-0 flex-col", narrow ? "flex-1" : "glass-rail w-[220px] shrink-0 shadow-[inset_-0.5px_0_0_var(--settings-edge)]")}>
@@ -204,11 +177,10 @@ export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, 
                     className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-[14px] leading-5 text-ink hover:bg-menu-hover">
                     <span className="flex w-6 shrink-0 justify-center">{page.icon && <page.icon size={16} aria-hidden="true" className="text-ink-secondary" />}</span>
                     <span className="min-w-0 flex-1 truncate">{t(page.labelKey)}</span>
-                    {dot(page.id) && <PageDot dot={dot(page.id)!} />}
                     <ChevronRight size={14} aria-hidden="true" className="text-ink-tertiary rtl:-scale-x-100" />
                   </button>
                 ) : (
-                  <PageItem key={page.id} page={page} label={t(page.labelKey)} current={current === page.id} dot={dot(page.id)} onOpen={() => onOpen(page.id)} />
+                  <PageItem key={page.id} page={page} label={t(page.labelKey)} current={current === page.id} onOpen={() => onOpen(page.id)} />
                 ))}
               </div>
             </div>
@@ -307,13 +279,13 @@ function HitRow({ ctx, place, hit, query, onHit }: { ctx: SettingsContext; place
 }
 
 const PAGE_OWNER: Record<SettingsPageId, SettingsOwner> = {
-  overview: "place", devices: "place", ai: "place", mcp: "place", bots: "place", desktops: "place", vault: "place", usage: "place", transfer: "place",
+  overview: "place", ai: "place", assistants: "place", skillMarket: "place", bots: "place", desktops: "place", transfer: "place",
   data: "place", app: "app", general: "app", appearance: "app", features: "place",
 };
 
 const PAGE_KEY: Partial<Record<SettingsPageId, Parameters<typeof t>[0]>> = {
-  devices: "settings.page.devices", ai: "settings.group.ai", mcp: "mcp.title", bots: "settings.page.bots", desktops: "settings.page.desktops",
-  vault: "settings.section.vault", usage: "settings.page.spending", transfer: "settings.page.importExport", data: "settings.page.data",
+  ai: "settings.group.ai", assistants: "settings.page.assistants", skillMarket: "settings.page.skillMarket", bots: "settings.page.bots", desktops: "settings.page.desktops",
+  transfer: "settings.page.importExport", data: "settings.page.data",
   general: "settings.section.general", appearance: "settings.section.appearance", features: "settings.page.features",
 };
 

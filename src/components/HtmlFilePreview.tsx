@@ -56,7 +56,7 @@ export function htmlPreviewDocument(source: string): string {
  * Cloud app, where a page would have to run on the app's own origin, nor while the window shows another computer. */
 export function htmlBrowserBridge(): ((source: string, name: string) => Promise<unknown>) | undefined {
   const ogb = typeof window === "undefined" ? undefined : window.ogb;
-  return ogb?.remoteClient?.active ? undefined : ogb?.openHtmlInBrowser;
+  return ogb?.openHtmlInBrowser;
 }
 
 /** The preview for a readable file in a message, opened by clicking its name: beside the chat when the window has room

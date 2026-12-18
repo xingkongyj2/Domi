@@ -89,7 +89,7 @@ if [ "$(uname -s)" != "Darwin" ]; then
 fi
 
 step_index=0
-total_steps=9
+total_steps=6
 START_TS="$(date +%s)"
 
 log_info() {
@@ -260,7 +260,7 @@ if [ "$CLEAN_MODE" = "all" ]; then
   "${PNPM_CMD[@]}" clean
 elif [ "$CLEAN_MODE" = "output" ]; then
   log_info "清理旧的构建输出（保留 dist-native 缓存）..."
-  rm -rf "$ROOT_DIR/dist" "$ROOT_DIR/dist-server" "$ROOT_DIR/dist-companion" "$ROOT_DIR/dist-electron" "$ROOT_DIR/release"
+  rm -rf "$ROOT_DIR/dist" "$ROOT_DIR/dist-server" "$ROOT_DIR/dist-electron" "$ROOT_DIR/release"
 fi
 
 needs_install=0
@@ -279,20 +279,14 @@ fi
 
 run_step "编译前端与类型（pnpm build）" "${PNPM_CMD[@]}" build
 run_step "构建后端服务包（pnpm build:server）" "${PNPM_CMD[@]}" build:server
-run_step "构建 Companion Sidecar（pnpm build:companion）" "${PNPM_CMD[@]}" build:companion
-run_step "准备 Android Platform Tools（pnpm build:android-tools）" "${PNPM_CMD[@]}" build:android-tools
 
 if [ "$ARCH" = "all" ]; then
   run_step "准备内置浏览器引擎（arm64 + x64）" "${PNPM_CMD[@]}" build:browser
   run_step "准备 DuckDB / resvg 原生模块（arm64 + x64）" "${PNPM_CMD[@]}" build:duckdb
-  run_step "准备 macOS CUA 驱动与 SDK（arm64 + x64）" "${PNPM_CMD[@]}" build:cua
   run_step "Electron Builder 打包 DMG / ZIP（arm64 + x64）" "${PNPM_CMD[@]}" exec electron-builder --mac --publish never
 else
-  export DOMI_CUA_ARCHES="$ARCH"
-  export DOMI_CUA_ARCHES_PARTIAL=1
   run_step "准备内置浏览器引擎（darwin-${ARCH}）" "$NODE_BIN" scripts/prepare-browser.mjs --target "darwin-${ARCH}"
   run_step "准备 DuckDB / resvg 原生模块（${ARCH}）" "${PNPM_CMD[@]}" build:duckdb
-  run_step "准备 macOS CUA 驱动与 SDK（${ARCH}）" "${PNPM_CMD[@]}" build:cua
   run_step "Electron Builder 打包 DMG / ZIP（${ARCH}）" "${PNPM_CMD[@]}" exec electron-builder --mac "--${ARCH}" --publish never
 fi
 

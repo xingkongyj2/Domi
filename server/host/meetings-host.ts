@@ -1,10 +1,8 @@
 // Meeting notes on this server: the meetings, their tools' routes, the Leave button and the computer they keep awake.
 import { MEETING_ROUTINE } from "../../shared/meetings.ts";
 import type { WidgetAction } from "../../shared/widget.ts";
-import * as boat from "../boat.ts";
 import { saveBotAttachment } from "../bot-attachment.ts";
 import { createAgentCard } from "../chat-widgets.ts";
-import { startInBackground } from "../cloud-computer-background.ts";
 import type { AppConfig } from "../config.ts";
 import { createBotEngine, type MeetingComputer } from "../meetings/engine.ts";
 import { END_LINE, LEAVE_ACTION, liveCard } from "../meetings/cards.ts";
@@ -19,7 +17,6 @@ import { conversationLanguage, serverLine } from "../server-lines.ts";
 import type { BotRecord, Store } from "../store.ts";
 import type { TurnOwner } from "../turn-resources.ts";
 
-const START_BUDGET_MS = 150_000;
 const BUSY_WAIT_MS = 15 * 60_000;
 
 export interface MeetingsHostDeps {
@@ -47,14 +44,12 @@ export function createMeetingsHost(deps: MeetingsHostDeps, routeDeps: () => Meet
     return bot ? { id: bot.id, name: bot.name, color: bot.color } : null;
   };
 
-  const computer = (boxId: string): MeetingComputer => ({
-    async run(command, timeoutMs) {
-      const result = await boat.runCommand(cfg, boxId, boat.isolatedRemoteCommand(command), { timeoutMs });
-      return { ok: result.ok, stdout: result.stdout, stderr: result.stderr };
+  const computer = (_boxId: string): MeetingComputer => ({
+    async run() {
+      return { ok: false, stdout: "", stderr: "Cloud computer is not available in this build." };
     },
-    async start(command) {
-      const started = await startInBackground(cfg, boxId, command, AbortSignal.timeout(60_000));
-      return started.isError ? { ok: false, error: started.content.map((part) => ("text" in part ? part.text : "")).join(" ") } : { ok: true };
+    async start() {
+      return { ok: false, error: "Cloud computer is not available in this build." };
     },
   });
 
@@ -75,13 +70,7 @@ export function createMeetingsHost(deps: MeetingsHostDeps, routeDeps: () => Meet
     async computerFor(record) {
       const bot = store.bot(record.botId);
       if (!bot) return { error: "The bot is gone." };
-      if (!boat.boatConfigured(cfg)) return { error: "Meeting notes need a cloud computer, and none is set up here." };
-      const machine = record.owner === bot.id
-        ? await deps.power().start(bot, { threadId: `meeting:${record.id}`, generation: record.id }, { budgetMs: START_BUDGET_MS })
-        : await boat.readyBoat(cfg, record.owner, START_BUDGET_MS);
-      if (!machine || typeof machine.id !== "string") return { error: "The cloud computer didn't start in time." };
-      deps.power().used(record.owner);
-      return { boxId: machine.id };
+      return { error: "Meeting notes require a cloud computer, which is not available in this build." };
     },
     computer,
     touch: (owner) => deps.power().used(owner),
@@ -119,8 +108,7 @@ export function createMeetingsHost(deps: MeetingsHostDeps, routeDeps: () => Meet
     computerOwner(botId) {
       const bot = store.bot(botId);
       if (!bot) return { error: "The bot is gone." };
-      if (!boat.boatConfigured(cfg)) return { error: MEETINGS_NEED_CLOUD_COMPUTER };
-      return deps.computerOwner(bot);
+      return { error: MEETINGS_NEED_CLOUD_COMPUTER };
     },
     createRoutine(botId, threadId) {
       const manager = deps.routines();

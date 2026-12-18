@@ -9,8 +9,9 @@
 // keeps it, and a try still waiting at `wakeRetryUntil` (the server or the computer it runs on was asleep) is given up.
 // Only the plain "did not wake" reason is tried again: a computer that woke and did not answer was already waited for
 // and restarted, and the provider refusing the wake (a plan or start limit) answers the same way later.
-import { RUN_COMPUTER_LINES } from "../shared/cloud-computer-recovery.ts";
 import { runsOnce } from "../shared/limit-reset.ts";
+
+const NO_WAKE_LINE = "The cloud computer could not be woken.";
 import { intervalAllowsOccurrence, isSameLocalDay } from "./routine-intervals.ts";
 import { codedLine } from "./routine-lines.ts";
 import { whenParams } from "./routine-recovery.ts";
@@ -64,7 +65,7 @@ export function wakeGiveUp(run: Run, routine: Pick<Routine, "nextRunAt"> | undef
  * schedule started. true: queued again, with its `retryAt` and line. A string: the line to fail it with, its codes
  * already on the run. */
 export function wakeRetry(run: Run, reason: string, routine: Scheduled | undefined, now: number): true | string {
-  if (reason !== RUN_COMPUTER_LINES.noWake || run.target !== "bot" || !routine || run.startedAt != null || run.retried !== undefined) return reason;
+  if (reason !== NO_WAKE_LINE || run.target !== "bot" || !routine || run.startedAt != null || run.retried !== undefined) return reason;
   const tries = run.wakeRetries ?? 0;
   const at = tries < WAKE_RETRY_AFTER_MS.length ? Math.max(run.scheduledFor + WAKE_RETRY_AFTER_MS[tries]!, now + WAKE_RETRY_GAP_MS) : null;
   const next = routine.nextRunAt, last = next === null && lastOccurrence(routine, run);

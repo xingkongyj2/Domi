@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
 import { skillsLibraryEnabled } from "@/lib/feature-flags";
@@ -9,15 +8,12 @@ import { BrowserControlModeRow, BrowserProxyRow, BrowserWorkerModelRow, BuiltInB
 import { CacheKeepWarmSettings } from "../../CacheKeepWarmSettings";
 import { DecisionModelSettings } from "../../DecisionModelSettings";
 import { ImageGenerationSettings } from "../../ImageGenerationSettings";
-import { LocalComputerSection } from "../../LocalComputerSection";
-import { McpCallTimeoutSettings } from "../../McpCallTimeoutSettings";
-import { McpServersPanel } from "../../McpServersPanel";
 import { DefaultBotSettings } from "../../NewBotDialog";
+import { PlanUsage } from "../../PlanUsage";
 import { ProfileFields } from "../../ProfileSettings";
 import { RoomTurnTimeoutSettings } from "../../RoomTurnTimeoutSettings";
 import { SavedStepsRow } from "../../SavedStepsRow";
-import { Card, SettingsDisclosureRow, SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
-import { DesktopKinds } from "../DesktopKinds";
+import { Card, SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
 import { SkillsSection } from "../../SkillsSection";
 import { ThreadConcurrencySettings } from "../../ThreadConcurrencySettings";
 import { KeysPage } from "../../keys/KeysPage";
@@ -30,6 +26,7 @@ export function AiPage() {
     <div data-settings-block="providers" className="scroll-mt-4">
       <AiProvidersPanel />
     </div>
+    <PlanUsage />
     <SettingsGroup label={t("keys.section.helpers")} block="ai-keys">
       <KeysPage bare flat only={["helpers"]} />
     </SettingsGroup>
@@ -37,10 +34,6 @@ export function AiPage() {
     <AdvancedSection anchor="routing"><DecisionModelSettings /></AdvancedSection>
     <AdvancedSection anchor="images"><ImageGenerationSettings /></AdvancedSection>
   </>;
-}
-
-export function McpPage() {
-  return <div data-settings-block="mcp" className="flex flex-col gap-6"><McpServersPanel /></div>;
 }
 
 export function BotsPage() {
@@ -54,10 +47,9 @@ export function BotsPage() {
     <AdvancedPagePart anchor="new-bots"><SettingsGroup label={t("settings.bots.newBots")} block="new-bots">
       <SettingsRows><NewBotEffortRow /><DefaultBotSettings simple /></SettingsRows>
     </SettingsGroup></AdvancedPagePart>
-    <AdvancedSection anchor="limits" also={["parallel", "group-turns", "tool-time", "keep-warm"]}><SettingsGroup label={t("settings.simple.more.limits")} block="limits">
+    <AdvancedSection anchor="limits" also={["parallel", "group-turns", "keep-warm"]}><SettingsGroup label={t("settings.simple.more.limits")} block="limits">
       <SettingsRows selectWidth={160}>
         <div data-settings-block="group-turns" className="contents"><RoomTurnTimeoutSettings /></div>
-        <div data-settings-block="tool-time" className="contents"><McpCallTimeoutSettings /></div>
         <ThreadConcurrencySettings />
         <div data-settings-block="keep-warm" className="contents"><CacheKeepWarmSettings /></div>
       </SettingsRows>
@@ -68,21 +60,12 @@ export function BotsPage() {
 }
 
 export function DesktopsPage() {
-  const { ctx, anchor } = useSettingsShell();
-  const [details, setDetails] = useState(anchor === "desktop-details");
-  useEffect(() => { if (anchor === "desktop-details") setDetails(true); }, [anchor]);
+  const { ctx } = useSettingsShell();
   return <>
     <AdvancedPagePart anchor="browser"><SettingsGroup label={t("settings.desktops.browserSection")} block="browser">
       <SettingsRows><BuiltInBrowserRow /><BrowserControlModeRow /><div data-settings-block="new-browser" className="contents"><NewBrowserSettings /></div><BrowserWorkerModelRow /><ServerSitesRow /><BrowserProxyRow /></SettingsRows>
     </SettingsGroup></AdvancedPagePart>
-    <AdvancedPagePart anchor="desktops"><DesktopKinds /></AdvancedPagePart>
     <AdvancedPagePart anchor="browser"><BrowserProfilesRow /></AdvancedPagePart>
-    {ctx.advanced && (
-      <SettingsDisclosureRow id="desktop-details" block="desktop-details" title={t("settings.desktops.detailsTitle")} subtitle={t("settings.desktops.detailsLine")}
-        open={details} onToggle={() => setDetails((open) => !open)}>
-        <div className="flex flex-col gap-6 px-4 py-4"><LocalComputerSection /></div>
-      </SettingsDisclosureRow>
-    )}
     {ctx.savedSteps && <AdvancedSection anchor="automation"><SettingsGroup label={t("settings.desktops.automation")} block="automation"><SettingsRows><SavedStepsRow /></SettingsRows></SettingsGroup></AdvancedSection>}
   </>;
 }

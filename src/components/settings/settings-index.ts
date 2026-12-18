@@ -1,5 +1,5 @@
 import {
-  Archive, ArrowLeftRight, Blocks, Bot, Coins, LockKeyhole, Monitor, Network, Palette, SlidersHorizontal, Sparkles, ToggleRight,
+  Archive, ArrowLeftRight, Blocks, Bot, LayoutGrid, Monitor, Palette, SlidersHorizontal, Sparkles, ToggleRight,
   type LucideIcon,
 } from "lucide-react";
 import type { LocaleKey } from "@/locales";
@@ -48,22 +48,16 @@ export const ADVANCED_PAGES: readonly SettingsPageId[] = ["bots", "desktops", "d
 
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "overview", owner: "place", labelKey: "settings.page.overview", synonyms: ["overview", "place", "status", "version", "domain", "address", "sidebar"], when: () => true },
-  { id: "devices", owner: "place", labelKey: "settings.page.devices", icon: Network, when: notClient,
-    synonyms: ["devices", "device", "my devices", "all devices", "device map", "map", "computers", "laptops", "servers", "mac mini", "vps", "private network", "jdxb", "节点小宝", "iepose", "add a device", "add device",
-      "phone", "phones", "phone & devices", "pair", "pairing", "qr", "code", "iphone", "android", "mobile", "tablet", "wifi", "wi-fi", "anywhere", "relay", "remote", "companion",
-      "connect your phone", "get the phone app", "pair a device", "this server", "remote access"] },
   { id: "ai", owner: "place", labelKey: "settings.group.ai", icon: Sparkles, when: adminPage,
-    synonyms: ["ai", "大模型", "llm", "subscription", "api", "models", "model providers", "providers", "api keys", "keys", "key", "claude", "anthropic", "kimi", "codex", "qwen", "gemini", "google gemini", "deepseek"] },
-  { id: "mcp", owner: "place", labelKey: "mcp.title", icon: Blocks, when: adminPage,
-    synonyms: ["mcp", "mcp servers", "tools", "servers", "oauth", "model context protocol"] },
+    synonyms: ["ai", "大模型", "llm", "subscription", "api", "models", "model providers", "providers", "api keys", "keys", "key", "claude", "anthropic", "kimi", "codex", "qwen", "gemini", "google gemini", "deepseek", "usage", "plan"] },
+  { id: "assistants", owner: "place", labelKey: "settings.page.assistants", icon: LayoutGrid, when: notClient,
+    synonyms: ["assistant", "assistants", "market", "store", "助手", "助手市场", "内置助手", "影视", "网盘", "菜单", "打卡", "ppt", "文档"] },
+  { id: "skillMarket", owner: "place", labelKey: "settings.page.skillMarket", icon: Blocks, when: notClient,
+    synonyms: ["skill", "skills", "skill market", "import skill", "技能", "技能市场", "导入技能", "github", "skills.sh"] },
   { id: "bots", owner: "place", labelKey: "settings.page.bots", icon: Bot, when: advancedOnly(notClient),
     synonyms: ["all bots", "bots", "about you", "about me", "profile", "new bots", "defaults", "effort", "limits", "rules"] },
   { id: "desktops", owner: "place", labelKey: "settings.page.desktops", icon: Monitor, when: advancedOnly(adminPage),
-    synonyms: ["bot desktops", "computer", "desktop", "desktops", "browser", "built-in browser", "external browser", "外部浏览器", "控制模式", "chrome", "edge", "cdp", "proxy", "socks5", "private desktop", "sandbox", "docker", "podman", "container", "vps", "own server"] },
-  { id: "vault", owner: "place", labelKey: "settings.section.vault", icon: LockKeyhole, when: notClient,
-    synonyms: ["vault", "password", "passwords", "login", "logins", "secrets", "2fa"] },
-  { id: "usage", owner: "place", labelKey: "settings.page.spending", icon: Coins, when: adminPage,
-    synonyms: ["spending", "usage", "cost", "costs", "tokens", "money", "runs", "export csv"] },
+    synonyms: ["bot desktops", "computer", "desktop", "desktops", "browser", "built-in browser", "external browser", "外部浏览器", "控制模式", "chrome", "edge", "cdp", "proxy", "socks5"] },
   { id: "transfer", owner: "place", labelKey: "settings.page.importExport", icon: ArrowLeftRight, when: adminPage,
     synonyms: ["import", "export", "backup", "backups", "restore", "bring"] },
   { id: "data", owner: "place", labelKey: "settings.page.data", icon: Archive, when: advancedOnly(adminPage),
@@ -71,7 +65,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "features", owner: "place", labelKey: "settings.page.features", icon: ToggleRight, when: adminPage,
     synonyms: ["features", "turn off", "turn on", "hide", "skill burger", "skill burgers", "tabs", "thread tabs", "awake", "keep awake", "sleep", "唤醒", "保持唤醒"] },
   { id: "app", owner: "app", labelKey: "settings.page.app", when: () => true,
-    synonyms: ["this app", "version", "help", "about", "servers", "your computers", "environments", "diagnostics", "logs", "tour"] },
+    synonyms: ["this app", "version", "help", "about", "logs", "tour"] },
   { id: "general", owner: "app", labelKey: "settings.section.general", icon: SlidersHorizontal, when: advancedOnly(() => true),
     synonyms: ["general", "language", "typing", "send", "enter", "notifications", "sounds", "startup", "login"] },
   { id: "appearance", owner: "app", navGroup: "place", labelKey: "settings.section.appearance", icon: Palette, when: () => true,
@@ -93,17 +87,17 @@ export interface SettingsTarget {
 
 /** Every older page name, as notices, links and the native menu still send them, and where it now lives. */
 export const LEGACY_SETTINGS: Record<Exclude<AppSettingsSection, SettingsPageId>, (ctx: SettingsContext) => SettingsTarget> = {
-  desktopWorkspaces: () => ({ page: "app", anchor: "your-computers" }),
+  desktopWorkspaces: () => ({ page: "app" }),
   experimental: () => ({ page: "bots", anchor: "early" }),
   connections: () => ({ page: "ai", anchor: "api-providers" }),
   decisionModel: () => ({ page: "ai", anchor: "routing" }),
   imageGeneration: () => ({ page: "ai", anchor: "images" }),
   engines: () => ({ page: "ai", anchor: "providers" }),
-  phone: () => ({ page: "devices", anchor: "phones" }),
-  companion: () => ({ page: "devices", anchor: "phones" }),
-  remote: (ctx) => (ctx.client ? { page: "app", anchor: "your-computers" } : { page: "devices", anchor: "phones" }),
+  phone: () => ({ page: "overview" }),
+  companion: () => ({ page: "overview" }),
+  remote: () => ({ page: "overview" }),
   computer: () => ({ page: "desktops" }),
-  logins: () => ({ page: "vault" }),
+  logins: () => ({ page: "overview" }),
   activity: () => ({ page: "data" }),
   backups: () => ({ page: "transfer", anchor: "take-out" }),
   skills: (ctx) => (ctx.skills ? { page: "bots", anchor: "skills" } : { page: "bots" }),
@@ -160,22 +154,12 @@ const desk = (ctx: SettingsContext) => ctx.desktop && !ctx.client;
 const hereOnly = (ctx: SettingsContext) => ctx.here;
 
 export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
-  { id: "add-device", page: "devices", anchor: "add", labelKey: "devicesPage.add", topFor: ["add a device", "add device", "new device"], synonyms: ["add a computer", "add a server", "add a phone", "connect a device"] },
-  { id: "private-network", page: "devices", anchor: "network", labelKey: "devicesPage.network.title", when: hereOnly, synonyms: ["jdxb", "节点小宝", "iepose", "private network", "vpn", "异地组网", "内网穿透"] },
-  { id: "pair", page: "devices", anchor: "phones", labelKey: "devicesPage.addGroup.phone", sectionKey: "devicesPage.group.phonesTablets", topFor: ["phone", "pair", "pairing", "qr", "iphone", "android", "this server", "pair a device", "connect your phone"],
-    synonyms: ["code", "mobile", "tablet", "companion", "get the phone app"] },
-  { id: "paired", page: "devices", anchor: "phones", labelKey: "devicesPage.group.phonesTablets", synonyms: ["paired", "phones", "remove", "revoke", "pair again"] },
-  { id: "wifi", page: "devices", anchor: "lan", labelKey: "devicesPage.lan.title", when: hereOnly, synonyms: ["wifi", "wi-fi", "lan", "local network", "same wi-fi", "同一 wi-fi", "内网", "局域网"] },
   { id: "keep-awake", page: "features", anchor: "features", labelKey: "automations.wake", when: (ctx) => ctx.desktop && ctx.here, topFor: ["sleep", "overnight", "scheduled"], synonyms: ["awake", "keep awake", "唤醒", "保持唤醒"] },
   { id: "always-on", page: "features", anchor: "features", labelKey: "alwaysOn.title", when: (ctx) => ctx.desktop && ctx.here,
     topFor: ["always on", "always-on", "home server", "spare computer", "mac mini"], synonyms: ["mini", "server at home", "run all day", "24/7", "open at login", "awake", "自启动"] },
-  { id: "other-computers", page: "devices", anchor: "network", labelKey: "devices.computers.title", sectionKey: "devicesPage.network.title", when: hereOnly, topFor: ["jdxb", "节点小宝", "other computers", "another computer", "other computer", "my other computer"],
-    synonyms: ["computer", "computers", "laptop", "desktop", "mac", "pc", "share", "jdxb", "节点小宝", "connect to another computer", "connect to a server"] },
   { id: "domain", page: "overview", anchor: "address", labelKey: "settings.overview.address", advanced: true, when: (ctx) => !ctx.here && !ctx.client, synonyms: ["domain", "dns", "https", "custom domain"] },
-  { id: "sidebar-color", page: "overview", anchor: "sidebar", labelKey: "placeLook.sidebarColor", sectionKey: "settings.overview.sidebar", synonyms: ["color", "colour", "tint"] },
   { id: "tianshu-backdrop", page: "overview", anchor: "sidebar", labelKey: "placeLook.tianshuBackdrop", sectionKey: "settings.overview.sidebar", synonyms: ["tianshu background", "background animation", "backdrop", "wallpaper", "天枢背景", "背景动画"] },
   { id: "other-assistant-backdrop", page: "overview", anchor: "sidebar", labelKey: "placeLook.otherAssistantBackdrop", sectionKey: "settings.overview.sidebar", synonyms: ["assistant background", "other assistants background", "background animation", "backdrop", "wallpaper", "助手背景", "背景动画"] },
-  { id: "sidebar-picture", page: "overview", anchor: "sidebar", labelKey: "placeLook.sidebarPicture", sectionKey: "settings.overview.sidebar", topFor: ["wallpaper", "background", "sidebar image"], synonyms: ["picture", "banner", "image"] },
   { id: "show-helper", page: "overview", anchor: "sidebar", labelKey: "settings.search.showHelper", sectionKey: "settings.overview.sidebar", synonyms: ["helper", "starter", "default bot"] },
   { id: "providers", page: "ai", anchor: "providers", labelKey: "settings.ai.providers", topFor: ["subscription", "model providers"], synonyms: ["models", "engines", "claude", "anthropic", "kimi", "codex", "qwen", "gemini", "google gemini", "sign in", "hidden providers", "unhide"] },
   { id: "api-providers", page: "ai", anchor: "api-providers", labelKey: "settings.ai.api", topFor: ["api", "deepseek", "qwen api", "api keys", "api key"], synonyms: ["deepseek", "qwen", "custom api", "openai-compatible", "base url", "thinking", "keys", "key"] },
@@ -183,7 +167,6 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "backup-model", page: "ai", anchor: "backup-model", labelKey: "settings.recovery.title", sectionKey: "settings.ai.backupModel", advanced: true, synonyms: ["backup model", "fallback", "recovery"] },
   { id: "routing", page: "ai", anchor: "routing", labelKey: "settings.ai.routing", advanced: true, synonyms: ["decision and extraction", "decision", "extraction", "routing", "who answers", "jev", "typesafe", "custom"] },
   { id: "images", page: "ai", anchor: "images", labelKey: "settings.ai.images", advanced: true, synonyms: ["image generation", "images", "generate", "picture"] },
-  { id: "mcp-servers", page: "mcp", labelKey: "mcp.title", topFor: ["mcp", "mcp servers"], synonyms: ["tools", "servers", "oauth"] },
   { id: "about-you", page: "bots", anchor: "about-you", labelKey: "settings.bots.aboutYou", topFor: ["name", "my name", "photo", "avatar", "picture", "profile", "profile picture", "about me"], synonyms: ["rules", "rules for every bot"] },
   { id: "new-bots", page: "bots", anchor: "new-bots", labelKey: "settings.bots.newBots", synonyms: ["defaults", "effort", "reasoning", "preset", "share as preset"] },
   { id: "limits", page: "bots", anchor: "limits", labelKey: "settings.simple.more.limits", advanced: true, synonyms: ["group turns", "timeout", "tool time limit", "parallel threads", "concurrency", "keep warm"] },
@@ -193,12 +176,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "early", page: "bots", anchor: "early", labelKey: "settings.bots.early", advanced: true, synonyms: ["experimental", "early", "preview", "write their own skills"] },
   { id: "all-bots", page: "bots", labelKey: "settings.page.bots", topFor: ["all bots"] },
   { id: "browser", page: "desktops", anchor: "browser", labelKey: "settings.experimental.browser", synonyms: ["browser", "profiles", "browser profiles", "open sites", "new browser", "external browser", "control mode", "外部浏览器", "内置浏览器", "控制模式", "chrome", "cdp"] },
-  { id: "desktop-kinds", page: "desktops", anchor: "desktops", labelKey: "settings.desktops.title", topFor: ["cloud desktop", "sandbox", "vps", "own server"], synonyms: ["desktop"] },
   { id: "saved-steps", page: "desktops", anchor: "automation", labelKey: "settings.savedSteps.title", advanced: true, when: (ctx) => ctx.savedSteps === true, synonyms: ["repeat", "saved steps", "without ai"] },
-  { id: "vault", page: "vault", labelKey: "settings.section.vault", topFor: ["password", "passwords", "login", "logins"], synonyms: ["secrets", "2fa", "totp"] },
-  { id: "vault-computers", page: "vault", anchor: "vault-computers", labelKey: "keys.section.computers", synonyms: ["e2b", "sandbox", "agent sandbox", "aliyun", "ppio", "派欧", "阿里云", "智能体沙箱", "极速版", "云端桌面", "cloud desktop", "vps", "ssh", "own server"] },
-  { id: "spending", page: "usage", labelKey: "settings.page.spending", topFor: ["spending", "cost", "costs", "tokens", "money"], synonyms: ["usage"] },
-  { id: "ai-apps", page: "transfer", anchor: "bring-in", labelKey: "settings.import.appsTitle", sectionKey: "settings.data.bringIn", synonyms: ["import", "bring", "skills", "mcp", "claude code", "codex", "cursor", "gemini", "hermes", "openclaw"] },
+  { id: "ai-apps", page: "transfer", anchor: "bring-in", labelKey: "settings.import.appsTitle", sectionKey: "settings.data.bringIn", synonyms: ["import", "bring", "skills", "claude code", "codex", "cursor", "gemini", "hermes", "openclaw"] },
   { id: "backup-import", page: "transfer", anchor: "bring-in", labelKey: "backup.import", sectionKey: "settings.data.bringIn", topFor: ["restore"], synonyms: ["import", "bring", "backup", "backups", "bring back"] },
   { id: "bring-in", page: "transfer", anchor: "bring-in", labelKey: "settings.data.bringIn", synonyms: ["import", "move from", "bring"] },
   { id: "backup-export", page: "transfer", anchor: "take-out", labelKey: "backup.export", sectionKey: "settings.data.takeOut", topFor: ["backup", "backups", "export"], synonyms: ["full backup", "download"] },
@@ -212,8 +191,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
     synonyms: ["clear", "clear data", "reset", "erase", "wipe", "start over", "清空", "清空数据", "数据清空", "清除数据", "重置", "抹掉"],
   },
   { id: "storage", page: "data", anchor: "storage", labelKey: "settings.data.storage", synonyms: ["attachments", "clear attachments", "event log", "cleanup", "retention"] },
-  { id: "your-computers", page: "app", anchor: "your-computers", labelKey: "settings.app.computers", when: desk, synonyms: ["servers", "connect to another computer", "connect to a server", "environments", "switch"] },
-  { id: "help", page: "app", anchor: "help", labelKey: "sidebar.menu.helpShort", synonyms: ["help center", "diagnostics", "logs", "tour", "welcome tour"] },
+  { id: "help", page: "app", anchor: "help", labelKey: "sidebar.menu.helpShort", synonyms: ["help center", "logs", "tour", "welcome tour"] },
   { id: "language", page: "general", anchor: "typing", labelKey: "settings.language.title", simple: { page: "app", anchor: "typing" }, synonyms: ["language", "translate"] },
   { id: "send-key", page: "general", anchor: "typing", labelKey: "settings.sendKey.title", synonyms: ["enter", "return", "shift+enter", "new line", "keyboard"] },
   { id: "notifications", page: "general", anchor: "notifications", labelKey: "notifications.title", simple: { page: "app", anchor: "typing" }, topFor: ["notifications", "notify", "alerts", "sounds"], synonyms: ["mute", "silent", "chime", "feed"] },
@@ -222,7 +200,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "theme", page: "appearance", anchor: "look", labelKey: "settings.theme.title", synonyms: ["skin", "looks", "themes"] },
   { id: "bubbles", page: "appearance", anchor: "look", labelKey: "settings.userBubbles.simpleTitle", synonyms: ["message color", "my messages", "bubbles"] },
   { id: "tool-calls", page: "appearance", anchor: "chat", labelKey: "settings.appearance.chat", synonyms: ["tool calls", "this run", "chat width", "font", "typeface"] },
-  { id: "layout", page: "appearance", anchor: "appearance", labelKey: "settings.appearance.layout", advanced: true, synonyms: ["show your computers", "rail", "window frame", "title bar", "threads", "tools layout", "pinned", "circles", "universal pins", "pinned panels"] },
+  { id: "layout", page: "appearance", anchor: "appearance", labelKey: "settings.appearance.layout", advanced: true, synonyms: ["window frame", "title bar", "threads", "tools layout", "pinned", "circles", "universal pins", "pinned panels"] },
   { id: "skill-burger-switch", page: "features", anchor: "features", labelKey: "settings.features.skillBurger", topFor: ["skill burger", "skill burgers"], synonyms: ["burger", "saved runs", "workflows"] },
   { id: "thread-tabs", page: "features", anchor: "features", labelKey: "settings.features.threadTabs", synonyms: ["tabs", "threads"] },
   { id: "suggested-replies", page: "features", anchor: "features", labelKey: "settings.features.suggestedReplies", synonyms: ["suggestions", "autocomplete", "next reply", "tab"] },
@@ -240,11 +218,7 @@ export interface SearchHit {
 }
 
 /** Words that name a page before any of its rows, and the section they open it at. */
-const PAGE_TOP: Partial<Record<SettingsPageId, { words: readonly string[]; anchor?: string }>> = {
-  devices: { words: ["phone", "phones", "pair", "pairing", "qr", "phone pairing", "mobile"], anchor: "phones" },
-};
-
-const LOCAL_ONLY_WORDS = ["wifi", "wi-fi", "lan", "local network", "jdxb", "节点小宝"];
+const PAGE_TOP: Partial<Record<SettingsPageId, { words: readonly string[]; anchor?: string }>> = {};
 
 const norm = (text: string) => text.toLocaleLowerCase().replace(/\s+/g, " ").trim();
 
@@ -271,9 +245,6 @@ export function searchSettings(rawQuery: string, ctx: SettingsContext, label: (e
   const every = { ...ctx, advanced: true };
   const simpleHides = (page: SettingsPageId) => !pageById(page).when(ctx);
   for (const page of visiblePages(every)) {
-    // A place with no Same Wi-Fi of its own doesn't offer its Devices page for "wifi": This computer's row does.
-    if (page.id === "devices" && !ctx.here && LOCAL_ONLY_WORDS.includes(query)) continue;
-    // A page named by the word itself ("phone", "pair") comes before its own rows, open at the section the word means.
     const top = PAGE_TOP[page.id];
     const named = top?.words.includes(query) === true;
     const value = named ? 101 : score(query, pageLabel(page), page.synonyms, []) - 1;

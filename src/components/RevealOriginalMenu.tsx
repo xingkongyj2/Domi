@@ -15,7 +15,7 @@ type Reveal = NonNullable<NonNullable<Window["ogb"]>["revealInFolder"]>;
 
 function revealBridge(): Reveal | undefined {
   const ogb = typeof window === "undefined" ? undefined : window.ogb;
-  return ogb?.remoteClient?.active ? undefined : ogb?.revealInFolder;
+  return ogb?.revealInFolder;
 }
 
 type OpenFolder = NonNullable<NonNullable<Window["ogb"]>["openFolder"]>;
@@ -32,7 +32,7 @@ export async function openLinkedFolder(folderPath: string, open: OpenFolder | un
 
 function openFolderBridge(): OpenFolder | undefined {
   const ogb = typeof window === "undefined" ? undefined : window.ogb;
-  return ogb?.remoteClient?.active ? undefined : ogb?.openFolder;
+  return ogb?.openFolder;
 }
 
 export function canRevealOriginal(source: string | undefined, reveal: Reveal | undefined = revealBridge()): source is string {

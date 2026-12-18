@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AlertTriangle, Download, Hand, Loader2, LockKeyhole, Moon, RefreshCw, X } from "lucide-react";
 import { BrowserWindowIcon } from "./PlaceIcons";
 import { browserUnavailableReason } from "@/lib/feature-flags";
@@ -29,8 +29,6 @@ import { passkeyWallAt } from "../../shared/passkey-wall";
 import { followBounds } from "@/lib/follow-bounds";
 import { useNativeViewObscured } from "@/lib/native-view-obscured";
 import { CookieImportDialog, cookieImportAvailable, siteOfAddress } from "./browser/cookie-import";
-
-const BrowserDesktop = lazy(() => import("./browser/BrowserDesktop").then((module) => ({ default: module.BrowserDesktop })));
 
 const button = "rounded-full p-1.5 text-ink-tertiary transition-colors hover:bg-ink/[0.06] hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed";
 const TAKE_TRIES = 3;
@@ -877,20 +875,6 @@ export function LiveBrowser({
             aria-hidden="true"
             className="pointer-events-none absolute left-0 top-0 h-full w-full"
           />
-        ) : null}
-        {shown && desktopView && connected && !starting && !asleep && !gone && !heldElsewhere ? (
-          <div className={showingBlankEmpty ? "pointer-events-none absolute inset-0 opacity-0" : "contents"}>
-            <Suspense fallback={null}>
-              <BrowserDesktop
-                key={`${attempt}:${bot.browserProfile ?? ""}:${scopedThread ?? ""}`}
-                botId={bot.id}
-                scope={scopedThread ? { threadId: scopedThread } : {}}
-                controlling={you}
-                label={t("browser.panel.pageLabel", { name: bot.name })}
-                onUnavailable={() => setNoDesktop(true)}
-              />
-            </Suspense>
-          </div>
         ) : null}
         {showingBlankEmpty ? (
           <div

@@ -51,30 +51,6 @@ test("on a Mac, a local address that never answers names the Local Network permi
   assert.equal((await probeServer({ address: "maus.example.com", fetch: fakeFetch({ "https://maus.example.com": blocked() }).fetch, platform: "darwin" })).problem, "unreachable");
 });
 
-test("a 节点小宝 private network address that doesn't answer says what to check", async () => {
-  const blocked = () => new Error("net::ERR_ADDRESS_UNREACHABLE");
-  const silent = () => Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
-  const link = "http://10.20.30.2:8799/pair#code=ABCD-EFGH-JKLM";
-  const at = (error) => fakeFetch({ "http://10.20.30.2:8799": error }).fetch;
-  const probe = (fetch, privateNet = true, platform = "darwin") => probeServer({ address: link, fetch, platform, privateNet: () => privateNet });
-  const host = "10.20.30.2:8799";
-  assert.deepEqual(await probe(at(blocked())), { outcome: "problem", problem: "privateNetBlocked", host });
-  assert.equal((await probe(at(blocked()), true, "linux")).problem, "privateNetSilent");
-  assert.equal((await probe(at(silent()))).problem, "privateNetSilent");
-  assert.equal((await probe(fakeFetch({}).fetch)).problem, "privateNetSilent");
-  assert.equal((await probeServer({ address: "https://my-mac.iepose.cn", fetch: fakeFetch({ "https://my-mac.iepose.cn": blocked() }).fetch, platform: "darwin", privateNet: () => false })).problem, "privateNetOff");
-  const phonePort = () => new Response(JSON.stringify({ error: "pair this device from Remote access settings" }), { status: 401, headers: { "content-type": "application/json" } });
-  assert.equal((await probeServer({ address: "http://10.20.30.2:8810", fetch: fakeFetch({ "http://10.20.30.2:8810": phonePort }).fetch, privateNet: () => true })).problem, "desktopAppPrivateNet");
-  const bare = await probeServer({ address: "http://100.101.102.103:8799", fetch: fakeFetch({ "http://100.101.102.103:8799": blocked() }).fetch, platform: "darwin", privateNet: () => false });
-  assert.deepEqual(bare, { outcome: "problem", problem: "localNetwork", host: "100.101.102.103:8799" });
-  const shared = fakeFetch({ "http://10.20.30.2:8799": () => descriptor("env-mini", "Mac mini") });
-  const found = await probeServer({ address: "10.20.30.2", code: "abcd-efgh-jklm", fetch: shared.fetch, privateNet: () => true });
-  assert.deepEqual([found.outcome, found.origin, found.transport], ["found", "http://10.20.30.2:8799", "private-http"]);
-  const tunnel = fakeFetch({ "https://my-mac.iepose.cn": () => descriptor("env-mini", "Mac mini") });
-  const foundTunnel = await probeServer({ address: "https://my-mac.iepose.cn", code: "abcd-efgh-jklm", fetch: tunnel.fetch });
-  assert.deepEqual([foundTunnel.outcome, foundTunnel.origin, foundTunnel.transport], ["found", "https://my-mac.iepose.cn", "jdxb"]);
-});
-
 test("a link to this computer is caught: nothing there, or this app's own workspace", async () => {
   assert.deepEqual(await probeServer({ address: "http://127.0.0.1:8799/pair#code=ABCD-EFGH-JKLM", fetch: fakeFetch({}).fetch }), { outcome: "problem", problem: "loopback", host: "127.0.0.1:8799" });
   const own = fakeFetch({ "http://127.0.0.1:18799": () => descriptor("mine") });

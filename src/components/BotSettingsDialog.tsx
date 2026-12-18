@@ -22,7 +22,6 @@ import { AccessSection } from "./bot-settings/AccessSection";
 import { ModelSection } from "./bot-settings/ModelSection";
 import { PermissionsSection } from "./bot-settings/PermissionsSection";
 import { HistorySection } from "./bot-settings/HistorySection";
-import { UsageSection } from "./bot-settings/UsageSection";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { BotPanel } from "./bot-panel/PanelShell";
@@ -153,7 +152,7 @@ export function BotSettingsDialog({ bot, overlay = false }: {
           />
         );
       case "usage":
-        return <UsageSection bot={bot} />;
+        return null;
       default:
         return null;
     }

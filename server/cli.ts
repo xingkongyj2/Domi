@@ -20,7 +20,6 @@ import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 
-import { phonePairingLink } from "../shared/pairing-link.ts";
 import { serverVersion } from "./environment.ts";
 import { resolveLoopbackTrust } from "./request-auth.ts";
 import { CRASH_EXIT_CODE, crashed, restartLine, restartPolicy } from "./restart.ts";
@@ -28,17 +27,36 @@ import { ensureCaddy, normalizeDomainOption, startCaddy, type RunningCaddy } fro
 import { runServiceCommand } from "./service-cli.ts";
 import { runSentinelCli } from "./sentinel/cli.ts";
 import { runConfigCli } from "./config-cli.ts";
-import { explainJdxbFailure, jdxbServeEnv, jdxbStatus, type JdxbStatus } from "./jdxb.ts";
 import { defaultSetupIo, SetupCancelled, type SetupIo } from "./cli-prompts.ts";
 import { routeCli, usage } from "./cli-usage.ts"; import { savedSessionHeaders } from "./headless/saved-servers.ts";
-import { normalizePhoneOrigin, phonePairingInstructions, runPhoneSetup } from "./cli-phone-setup.ts";
-import { browserSignInLines, desktopOwnedRefusal, formatSessions, pairingBlock } from "./cli-pairing.ts";
 import { cliCommand, cliPrefix } from "./cli-invocation.ts"; import { defaultDataDir, type DataHomes } from "./data-dir.ts";
 import { checkReach, envPublicUrl, lanProblem, localLinkBase, noRouteLines, publicUrlProblem, reachLines, waitForReach, type Route } from "./cli-reach.ts";
-import { lanUrl } from "./lan-address.ts";
 import { isLoopbackHost } from "../electron/server-address.mjs";
 import { describeMs, parseDuration, serveReadyTimeoutMs } from "./headless/args.ts";
 import type { AppConfig } from "./config.ts";
+
+function normalizePhoneOrigin(raw: string): string | null {
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.origin : null;
+  } catch {
+    return null;
+  }
+}
+function desktopOwnedRefusal(status: number, body: { error?: unknown } | null): string | null {
+  return status === 403 && typeof body?.error === "string" && /desktop app/i.test(body.error) ? body.error : null;
+}
+function formatSessions(sessions: Array<{ id?: string; label?: string; scopes?: string[] }>): string {
+  if (!sessions.length) return "No signed-in sessions.";
+  return sessions.map((s) => `${s.id ?? ""}  ${s.label ?? ""}  [${(s.scopes ?? []).join(",")}]`).join("\n");
+}
+function browserSignInLines(url: string, code: string, _expiresAt?: number): string {
+  return `Open: ${url}\nCode: ${code}`;
+}
+function pairingBlock(input: { code: string; link?: string | null; localLink?: string }): string {
+  return `${input.link ? `Link: ${input.link}` : `Local: ${input.localLink ?? ""}`}\nCode: ${input.code}`;
+}
+const lanUrl = (port: number, _env?: NodeJS.ProcessEnv): string | null => `http://127.0.0.1:${port}`;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -317,7 +335,8 @@ async function showPhonePairing(options: CliOptions, origin: string | undefined,
     log(`Check the HTTPS connection, then run ${cliCommand("pair")} again with the same --data-dir and --port.`);
     return false;
   }
-  for (const line of phonePairingInstructions(options.phone ?? "ios", { origin: origin!, ready })) log(line);
+  if (!origin) return false;
+  log(`Server origin: ${origin}${ready ? " (ready)" : ""}`);
   log(await mintPairing(options.port, { client: true, label: options.label ?? (options.phone === "android" ? "Android" : "iPhone / iPad"), publicUrl: origin, phone: options.phone }));
   log("Waiting for you to connect on the phone. Keep this terminal and the code private.");
   return true;
@@ -331,10 +350,9 @@ async function mintPairing(port: number, options: { label?: string; client?: boo
   if (refusal || status !== 200) throw new Error(refusal ?? `server refused to mint a pairing code: ${typeof body?.error === "string" ? body.error : status}`);
   const reachable = options.publicUrl && !isLoopbackHost(new URL(options.publicUrl).hostname) ? options.publicUrl : null;
   const link = reachable ? `${reachable}/pair#code=${body.code}` : typeof body.url === "string" && !isLoopbackHost(new URL(body.url).hostname) ? body.url : null;
-  const invite = (reachable && typeof body.credential === "string" ? phonePairingLink({ address: reachable, token: body.credential, name: typeof body.serverName === "string" ? body.serverName : undefined }) : null) ?? (typeof body.inviteUrl === "string" ? body.inviteUrl : null);
   const local = localLinkBase(options.publicUrl ?? null, port);
   if (options.guided) return browserSignInLines(`${local.base}/pair#code=${body.code}`, body.code, body.expiresAt);
-  return pairingBlock({ code: body.code, expiresAt: body.expiresAt, chatOnly, link, localLink: `${local.base}/pair#code=${body.code}`, localPlace: local.place, inviteUrl: invite, phone: options.phone, prefix: cliPrefix() });
+  return pairingBlock({ code: body.code, link, localLink: `${local.base}/pair#code=${body.code}` });
 }
 
 /** Never asks anything: the running server's own address (its routes) goes in the link. */
@@ -483,14 +501,9 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     return 1;
   }
   let publicUrl = options.publicUrl ?? (options.local ? undefined : envPublicUrl(process.env, log));
-  let jdxb: JdxbStatus | null = null;
   if (options.jdxb) {
-    const probe = await jdxbStatus(options.jdxbAddress);
-    if ("failure" in probe) {
-      console.error(`--jdxb: ${explainJdxbFailure(probe.failure, probe.candidates)}`);
-      return 1;
-    }
-    jdxb = probe.status;
+    console.error("--jdxb is not available in this build.");
+    return 1;
   }
   let caddyBinary: string | null = null;
   if (options.domain) {
@@ -538,13 +551,6 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
       logPath = join(logsDir, `server-${Date.now()}-${process.pid}.log`);
       logFd = openSync(logPath, "wx", 0o600);
       log("\nStarting your workspace…");
-    }
-    if (jdxb) {
-      const served = jdxbServeEnv(jdxb, options.port);
-      Object.assign(env, served.env);
-      jdxbOrigin = served.origin;
-      publicUrl = served.origin;
-      log(served.line);
     }
     if (startupCancelled) throw new SetupCancelled();
     if (publicUrl) env.OMB_PUBLIC_URL = publicUrl;
@@ -681,7 +687,7 @@ export async function runOnboardingCommand(
   options: CliOptions,
   io: CliIo = defaultIo(),
   startServer: (options: CliOptions) => Promise<number> = serveUntilStopped,
-  flow: { prompts?: SetupIo; phoneSetup?: typeof runPhoneSetup; running?: typeof isWorkspaceRunning; open?: typeof openDashboard } = {},
+  flow: { prompts?: SetupIo; phoneSetup?: unknown; running?: typeof isWorkspaceRunning; open?: typeof openDashboard } = {},
 ): Promise<number> {
   const interactive = process.stdin.isTTY === true && process.stdout.isTTY === true;
   if (options.command === "setup" && !interactive) {
@@ -700,7 +706,7 @@ export async function runOnboardingCommand(
     return 0;
   }
   const { runSetup, isSetupComplete, readCliStartup, saveCliStartup } = await import("./cli-setup.ts");
-  const prompts = flow.prompts ?? defaultSetupIo();
+  void (flow.prompts ?? defaultSetupIo);
   try {
     if (options.command === "setup" || !(await isSetupComplete(options.dataDir))) {
       if (!interactive) {
@@ -714,20 +720,9 @@ export async function runOnboardingCommand(
     }
     const saved = readCliStartup(options.dataDir);
     // Only setup revisits the access choice; normal starts reuse consent and never turn a local session public.
-    let launch = options.command === "setup" ? options : applyStartupPreferences(options, saved);
-    if (interactive && options.pair && !options.local && (options.command === "setup" || !saved)) {
-      io.log("\nOne optional step: connect your phone. You can skip this and start chatting here.");
-      const result = await (flow.phoneSetup ?? runPhoneSetup)(launch, prompts, {
-        accountReady: () => false,
-        login: (value, ui) => runLogin(value, {
-          log: ui.log, error: ui.log,
-          ask: (question) => /code/i.test(question) ? ui.secret(question) : ui.ask(question),
-        }),
-      });
-      launch = { ...result.options, phone: result.phone };
-      saveCliStartup(options.dataDir, startupPreferences(launch));
-    }
+    const launch = options.command === "setup" ? options : applyStartupPreferences(options, saved);
     if (options.command === "setup") {
+      saveCliStartup(options.dataDir, startupPreferences(launch));
       io.log(`\nAll set. Start with: ${cliPrefix()}`);
       if (options.dataDir !== join(homedir(), ".domi") || options.port !== 8799) {
         io.log(`Use the same --data-dir (${options.dataDir}) and --port (${options.port}) options when starting.`);

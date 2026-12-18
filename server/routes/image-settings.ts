@@ -5,7 +5,6 @@ import { IMAGE_MODEL_CHOICES, IMAGE_PROVIDERS, type ImageProvider, type ImagePro
 import { avatarGenerationRequestSchema, generateAvatarImage } from "../avatar-image.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
 import { createOpenRouterModelCatalog } from "../decider/openrouter-models.ts";
-import { higgsfieldReady } from "../higgsfield-mcp.ts";
 import { customImageUrl, imageProviderKey, imageSlots, type ImageCredentials } from "../image-generation.ts";
 import { checkProviderKey, type ProviderKeyKind } from "../provider-key-check.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -39,7 +38,7 @@ async function openrouterHasModel(model: string, fetchImpl: typeof fetch): Promi
 }
 
 export async function testImageProvider(cfg: ImageCredentials, provider: ImageProvider, fetchImpl: typeof fetch = fetch): Promise<ImageProviderTest> {
-  if (provider === "higgsfield") return higgsfieldReady() ? { ok: true, check: "authentication" } : { ok: false, reason: "not_connected" };
+  if (provider === "higgsfield") return { ok: false, reason: "not_connected" };
   const target = keyCheckTarget(cfg, provider);
   if (!target) return { ok: false, reason: "no_url" };
   const key = imageProviderKey(cfg, provider);

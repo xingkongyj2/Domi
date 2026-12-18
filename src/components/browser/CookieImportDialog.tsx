@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 
-import { loginSite } from "../../../shared/logins";
 import { t } from "@/lib/i18n";
 import { Select } from "../Select";
 import type { LocaleKey } from "@/locales";
+
+function loginSite(host: string): string {
+  const clean = host.trim().toLowerCase().replace(/^www\./, "");
+  return clean;
+}
 
 export { cookieImportAvailable, siteOfAddress } from "./cookie-import";
 

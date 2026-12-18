@@ -72,7 +72,7 @@ export function BotContextMenu({
   const mayMove = useMayMoveBots();
   const clearThreads = useDeleteAllThreads(simpleMenu);
   const publishChoices = usePublishChoices();
-  const remoteClient = window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   const bot = shown ? state.bots.find((b) => b.id === shown.botId) : undefined;
   const menuRef = useRef<HTMLDivElement>(null);
   const latestMenu = useRef(menu);

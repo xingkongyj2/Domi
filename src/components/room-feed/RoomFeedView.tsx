@@ -72,7 +72,7 @@ export function RoomFeedView({ group, topBar = false }: { group: Group; topBar?:
   const notice = useStoreSelector((state) => state.notice);
   const openThread = useStoreSelector((state) => (state.forkPanel?.kind === "group" && state.forkPanel.ownerId === group.id ? state.forkPanel.threadId : null));
   const advanced = useAdvancedMode();
-  const remoteClient = window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   const simpleHeader = simpleRoomHeader({ advanced, remoteClient, group });
   const members = useMemo(() => group.memberIds.map((id) => bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => Boolean(bot)), [group.memberIds, bots]);
   const [membersOpen, setMembersOpen] = useState(false);

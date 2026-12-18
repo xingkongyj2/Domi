@@ -15,7 +15,7 @@ import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 
 import { cliPrefix } from "./cli-invocation.ts";
-import type { EnvironmentDescriptor, ServerInstall } from "../packages/phone-protocol/src/environment.ts";
+import type { EnvironmentDescriptor, ServerInstall } from "../shared/environment.ts";
 import { SERVER_ROOT } from "./proxy-paths.ts";
 
 export type { EnvironmentDescriptor, ServerInstall };

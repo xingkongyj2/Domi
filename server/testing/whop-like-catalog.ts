@@ -1,6 +1,6 @@
 // A synthetic catalog shaped like Whop's official MCP server (425 tools, 1.2 MB of JSON): `<area>_<action>`
 // names, a company_id on nearly every tool, readOnlyHint on reads, a few distractors. All made up.
-import type { FakeHttpMcpTool } from "./fake-http-mcp-server.ts";
+import type { FakeHttpMcpTool } from "./executor-like-tools.ts";
 
 const AREAS = [
   "payments", "memberships", "invoices", "products", "plans", "experiences", "companies", "users",

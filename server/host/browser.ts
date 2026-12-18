@@ -10,7 +10,7 @@ type Audience = "team";
 const audienceBrowserSuffix = (_audience: Audience): string => "";
 import { browserEngineAttachCdpUrl, browserProfilePartitionId, browserProfilePartitionTarget, builtInBrowserEnabled, DATA_DIR } from "../config.ts";
 import { BrowserRuntime, TransportError, attachesToChrome, browserRuntimeEnv, formatBrowserTiming } from "../browser-runtime.ts";
-import { RelayTimeout, relay, relayCommand, relayInput } from "../browser-relay.ts";
+import { RelayTimeout, relay, relayCommand } from "../browser-relay.ts";
 import { browserSteps } from "../browser-steps.ts";
 import { BrowserLive } from "../browser-live.ts";
 import { BrowserThreadTabs } from "../browser-thread-tabs.ts";
@@ -69,7 +69,6 @@ import { BROWSER_TASKS, processBudget } from "../process-room.ts";
 import { idleAfter } from "../drivers/session-idle.ts";
 import { augmentedPath } from "../env-path.ts";
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
-import type { FillLoginDeps } from "../login-fill.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "../proxy-paths.ts";
 import type { Store } from "../store.ts";
 import type { TurnResources } from "../turn-resources.ts";
@@ -545,14 +544,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const profileId = browserProfileIdOf(profile);
     return { session, spec: browserSessionSpec(engine.binaryPath, session, profileId, usesMyChrome(profileId) ? undefined : await browserEgress.open(session)) };
   }
-  /** fill_login's reads and typing, on whichever engine runs the session. */
-  function loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click"> {
-    if (chromeTarget(session, spec)) {
-      const deps = chromeEngine.loginDeps(session);
-      if (deps) return deps;
-    }
-    return { engine: (args) => inRunningBrowser(spec.command, env, args), ...relayInput(spec, session) };
-  }
   function browserSystemPrompt(_profile: string | undefined): string {
     return isExternalBrowserMode() ? EXTERNAL_BROWSER_SYSTEM_PROMPT : UNIFIED_BROWSER_SYSTEM_PROMPT;
   }
@@ -907,7 +898,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   return {
     browserRuntime, browserLive, browserRoom, usedBrowserSessions, browserSweep, temporaryBrowserSessions, browserIdleMs: idleMs,
     currentBrowserSession, forgetTemporaryBrowser, myChromeAvailable, lentChromeSummary, usesMyChrome, checkExternalBrowser, launchExternalBrowser, importExternalBrowserProfile, browserSessionSpec, browserIntegration,
-    browserReady, currentBrowserSpec, loginInput, browserSystemPrompt, signedInSitesRefusal, closeBrowser, closeThreadBrowserTabs, browserEngineSwitched, disconnectDevPane,
+    browserReady, currentBrowserSpec, browserSystemPrompt, signedInSitesRefusal, closeBrowser, closeThreadBrowserTabs, browserEngineSwitched, disconnectDevPane,
     eraseDeletedBrowser, engineSummary, engineBrowsers, browserAudience, browserSessionsOf, signedInSitesTarget, listBrowserSites, signOutBrowserSites, exportBrowserCookies, uploadPaths,
     eraseAudienceBrowsers, browserOwners, closeCapBrowsers,
     cloudBrowserBusy: (_owner: string) => false,

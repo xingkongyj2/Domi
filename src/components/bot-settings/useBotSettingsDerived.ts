@@ -45,7 +45,6 @@ export type BotPatch = Partial<
   >
 > & {
   computer?: Bot["computer"] | null;
-  phoneApps?: Bot["phoneApps"] | null;
   acknowledgeLocalAuto?: boolean;
   acknowledgePeerScope?: boolean;
 };

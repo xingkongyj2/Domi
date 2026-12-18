@@ -145,7 +145,7 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const chips = answered || shown < ALL || !facts ? [] : introChips({
     aiReady: ai === "own",
     ownBots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length,
-    remote: typeof window !== "undefined" && window.ogb?.remoteClient?.active === true,
+    remote: false,
     phonePaired: look.phonePaired,
     importFound: look.importFound,
   });

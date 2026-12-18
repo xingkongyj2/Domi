@@ -1,7 +1,6 @@
 import { useMemo, useState, type JSX } from "react";
-import { Bug, ChartPie, Copy, Cpu, Download, ListChecks, MessagesSquare, MoreHorizontal, RotateCcw, Search, Share, SquarePen, Star, UserRound } from "lucide-react";
+import { ChartPie, Copy, Cpu, Download, ListChecks, MessagesSquare, MoreHorizontal, RotateCcw, Search, Share, SquarePen, Star, UserRound } from "lucide-react";
 import { currentTaskBot, openBotThread, visibleMessages, type Bot } from "@/state/store";
-import { useAdvancedMode } from "@/lib/interface-mode";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { requestChatFind, useChatFindOpen } from "@/lib/chat-find";
 import { usageSummary } from "@/lib/chat-usage-summary";
@@ -30,11 +29,10 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
   const bot = useMemo(() => currentTaskBot(profile), [profile]);
   const messages = useMemo(() => visibleMessages(bot) ?? [], [bot]);
   const state = useStoreSelector((s) => ({ activityOpen: s.activityOpen, computerOpen: s.computerOpen, inspectorOpen: s.inspectorOpen, instances: s.instances }), sameFields), dispatch = useStoreDispatch();
-  const advanced = useAdvancedMode();
   const showThreads = useShowThreads();
   const findOpen = useChatFindOpen(bot.threadId);
   const [copyStatus, setCopyStatus] = useState<"copied" | "failed" | null>(null);
-  const remoteClient = window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   const usage = usageSummary(bot, state.instances);
   const hasMessages = messages.length > 0;
   const contextAction = useContextAction();
@@ -155,25 +153,18 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
       icon: <ChartPie size={16} />,
       separatorBefore: true,
       trailing: <span title={usage.detail} data-testid="usage-chip" className="tabular-nums text-[12px] text-ink-secondary">{usage.short}</span>,
-      onSelect: () => advanced ? openBotSettings(dispatch, "usage") : dispatch({ type: "toggleAppSettings", open: true, section: "usage" }),
+      onSelect: () => dispatch({ type: "toggleAppSettings", open: true, section: "ai" }),
     } satisfies SidebarMenuItem] : []),
-    ...(remoteClient ? [] : [{
+    {
       key: "activity",
       label: t("activity.panel.title"),
       icon: <ListChecks size={16} />,
       active: state.activityOpen,
       separatorBefore: !usage,
       onSelect: () => dispatch({ type: "toggleActivity" }),
-    } satisfies SidebarMenuItem, {
-      key: "inspector",
-      label: t("chat.inspector"),
-      icon: <Bug size={16} />,
-      active: state.inspectorOpen,
-      separatorBefore: advanced,
-      onSelect: () => dispatch({ type: "toggleInspector" }),
-    } satisfies SidebarMenuItem]),
+    } satisfies SidebarMenuItem,
   ];
-  return { items, on: findOpen || state.inspectorOpen || state.activityOpen };
+  return { items, on: findOpen || state.activityOpen };
 }
 
 function RoundChatMoreMenu({ bot, phoneHeader }: { bot: Bot; phoneHeader: boolean }) {

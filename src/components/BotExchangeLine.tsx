@@ -8,10 +8,17 @@ import { exchangeEnded, type BotExchangeEntry } from "@/lib/bot-exchanges";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { BotExchangesContext } from "@/lib/use-bot-exchanges";
-import { formatDuration } from "@/lib/usage-trace";
 import { ApiError } from "@/state/api";
 import type { Bot } from "@/state/store";
 import { useStoreSelector } from "@/state/store-select";
+
+function formatDuration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1_000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rem = seconds % 60;
+  return rem ? `${minutes}m ${rem}s` : `${minutes}m`;
+}
 
 const took = (entry: BotExchangeEntry, now = Date.now()) =>
   formatDuration(Math.max(1, Math.round(((entry.finishedAt ?? now) - entry.createdAt) / 1_000)) * 1_000);

@@ -12,10 +12,8 @@ import {
 } from "../attachments.ts";
 import { saveXmindUpload, XMIND_MIME } from "../xmind.ts";
 import { deliveredCopy } from "../bot-attachment.ts";
-import type { ComputerControl } from "../computer-control.ts";
 import { speakerOf, type PersonName } from "../replies.ts";
 import type { Coordinator } from "../coordinator.ts";
-import type { GroupUsageReader } from "../group-thread-usage.ts";
 import { readMessage, searchMessagesAsync } from "../message-db.ts";
 import { cappedMediaRange, MessageMediaLinks, STREAMABLE_MEDIA_MIMES } from "../message-media-links.ts";
 import {
@@ -46,7 +44,7 @@ export interface ThreadRouteDeps {
   /** What people's lines are called in this conversation (replies.ts PersonName). */
   userName(threadId: string): PersonName;
   sessions: ResolveOptions["sessions"];
-  groupUsageReader: Pick<GroupUsageReader, "refresh">;
+  groupUsageReader?: { refresh(): void };
   hostedWorkspace: boolean;
   sessionCookie: string;
   loopback: { trust: ResolveOptions["loopbackTrust"]; localBrowsers: boolean };
@@ -63,7 +61,7 @@ export interface ThreadRouteDeps {
   publicBotQueuedMessages(): ReturnType<typeof queuedSteerSnapshot>;
   publicGroupState(record: GroupRecord): WireGroup;
   wireBot(bot: BotRecord): WireBot;
-  botComputerControlSnapshot(botId: string): ReturnType<ComputerControl["snapshot"]>;
+  botComputerControlSnapshot(botId: string): { held: boolean; helpReason: string | null; help?: { threadId: string; messageId: string; site?: string; reason?: string; kind?: string } };
   messageFileRootsForThread(senderId: string, threadId: string): string[];
   viewerFor(auth: RequestAuth): Viewer;
   /** A room's unread mark as this person has read it (a Team Cloud); the room as it is anywhere else. */
@@ -109,7 +107,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     const companionMutationToken = deps.companionMutationToken();
     const cliOwnerToken = deps.cliOwnerToken();
     if (method === "GET" && path === "/api/bots") {
-      try { groupUsageReader.refresh(); } catch { }
+      try { groupUsageReader?.refresh(); } catch { }
       const limit = pageSize(url.searchParams.get("messages"));
       if (limit === null) return json(res, 400, { error: "messages must be a non-negative whole number" });
       const tail = pageSize(url.searchParams.get("tail"));

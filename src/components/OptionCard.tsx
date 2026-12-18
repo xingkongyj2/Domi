@@ -3,7 +3,6 @@ import { X } from "lucide-react";
 import { useStore, visibleMessages, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { mcpRequestActionLabel } from "@/lib/mcp-request-label";
 import { isPersistentQuestionCard, parseChoices } from "../../shared/ask-question";
 import { ASK_QUIET_BUTTON, AskCard, AskChoices, AskReply, AskSettledLine, returnFocusToComposer, settledAnswer } from "./AskCard";
 import { ExpandableText } from "./ExpandableText";
@@ -53,12 +52,7 @@ export function OptionCard({
   if (!card || shouldHideOnboardingCard(message, transcript) || (card.requestId && card.dismissed && card.answered)) return null;
 
   const options = parseChoices(card.options, MAX_CHOICES) ?? [];
-  const optionLabel = (option: string): string => {
-    if (!card.mcpRequest) return option;
-    if (option === "Cancel") return t("mcp.cancel");
-    return option === options[0] ? mcpRequestActionLabel(card.mcpRequest.action) : option;
-  };
-  const labels = options.map(optionLabel);
+  const labels = options;
   const index = transcript.findIndex((entry) => entry.id === message.id);
   const quiet = !card.answered && index >= 0 && transcript.slice(index + 1).some((later) => later.role === "user" && later.kind === "text");
 
@@ -85,7 +79,7 @@ export function OptionCard({
           </button>
         )}
       >
-        {closed ? t("question.status.closed") : picked ? settledAnswer(optionLabel(picked), labels) : <span>{card.title} · {t("question.status.answered")}</span>}
+        {closed ? t("question.status.closed") : picked ? settledAnswer(picked, labels) : <span>{card.title} · {t("question.status.answered")}</span>}
       </AskSettledLine>
     );
   }
@@ -102,7 +96,7 @@ export function OptionCard({
         <AskChoices
           choices={labels.map((label) => ({ label }))}
           label={card.title}
-          picked={card.answeredText ?? card.answered ? [optionLabel(card.answeredText ?? card.answered!)] : []}
+          picked={card.answeredText ?? card.answered ? [card.answeredText ?? card.answered!] : []}
           disabled={Boolean(card.answered)}
           quiet={quiet}
           onPick={(label) => answer(options[labels.indexOf(label)] ?? label)}

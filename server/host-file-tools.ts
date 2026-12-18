@@ -4,7 +4,10 @@ import { randomUUID } from "node:crypto";
 import { constants, promises as fs } from "node:fs";
 import path from "node:path";
 
-import type { ToolCall } from "./mcp-bridge.ts";
+export interface ToolCall {
+  name: string;
+  arguments: Record<string, unknown>;
+}
 
 /** Size caps only so one call cannot stall a turn. */
 export const HOST_FILE_READ_LIMIT = 10 * 1024 * 1024;

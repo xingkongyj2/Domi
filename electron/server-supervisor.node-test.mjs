@@ -167,8 +167,8 @@ test("a first start's retry ends once a server got ready some other way", async 
   assert.equal(f.supervisor.startLater(async () => true), false, "nothing to start");
 });
 
-test("main wires the always-on home: lending's own test, the first start's retry and the error page's line", () => {
-  assert.match(MAIN_SOURCE, /installAlwaysOnHome\(\{[^}]*lending: \(\) => computerSharing\?\.lendingSomewhere\(\) === true/);
+test("main wires the always-on home: the first start's retry and the error page's line", () => {
+  assert.match(MAIN_SOURCE, /installAlwaysOnHome\(\{/);
   assert.match(MAIN_SOURCE, /keepTrying: \(\) => alwaysOnHome\.on\(\)/);
   assert.match(MAIN_SOURCE, /if \(!serverReady && !desktopShutdownStarted\) serverSupervisor\.startLater\(startServerPackaged\);/);
   assert.match(MAIN_SOURCE, /buildErrorPage\(\{ allPortsOccupied: serverStartConflictOnly, logDir: LOG_DIR, keepTrying: alwaysOnHome\.on\(\) \}/);
@@ -378,7 +378,6 @@ test("forgetting a local environment asks nothing of the user, and a failed purg
 test("forgetting a local environment with files kept or purged removes it and answers {ok:true}", async () => {
   const keep = runForget({ environments: [LOCAL_FIXTURE], activeId: "local" });
   assert.deepEqual(plain(await keep.context.forgetEnvironment("l1")), { ok: true });
-  assert.deepEqual(keep.calls.shares, ["l1"]);
   assert.deepEqual(keep.calls.rm, []);
   assert.deepEqual(plain(keep.calls.persisted[0].environments), []);
   assert.equal(keep.calls.dialogs.length, 0);

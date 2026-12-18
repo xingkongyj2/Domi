@@ -4,7 +4,6 @@ import { z } from "zod";
 import { ALIYUN_IMAGE_DEFAULT_BASE_URL, IMAGE_DEFAULT_MODELS, IMAGE_PROVIDERS, looksLikeApiKey, supportsImageComplexity, normalizeImageGenerationUrl, type ImageGenerationConfig, type ImageProvider } from "../shared/image-generation.ts";
 import { IMAGE_MAX_BYTES } from "./attachments.ts";
 import { decodeGeneratedImage, sniffRaster } from "./generated-image.ts";
-import { generateHiggsfieldImage, higgsfieldReady } from "./higgsfield-mcp.ts";
 
 export const IMAGE_GENERATION_TIMEOUT_MS = 120_000;
 const MAX_UPSTREAM_RESPONSE_BYTES = 15 * 1024 * 1024;
@@ -212,7 +211,7 @@ export function primaryImageSlot(cfg: ImageCredentials): ImageSlot {
 
 export function imageSlotConfigured(cfg: ImageCredentials, slot: ImageSlot): boolean {
   if (slot.provider === "custom") return Boolean(customImageUrl(cfg) && slot.model);
-  if (slot.provider === "higgsfield") return higgsfieldReady() && Boolean(slot.model);
+  if (slot.provider === "higgsfield") return false;
   return Boolean(PROVIDERS[slot.provider].key(cfg)?.trim() && slot.model);
 }
 
@@ -327,8 +326,7 @@ export async function generateImageWith(
   const provider = PROVIDERS[slot.provider];
   if (!imageSlotConfigured(cfg, slot)) fail(provider.missing, 409, true);
   if (slot.provider === "higgsfield") {
-    if (request.edit || request.gif) fail("Higgsfield makes new images only: no edits or animated GIFs", 409, true);
-    return generateHiggsfieldImage({ model: slot.model, prompt: request.prompt, ...(request.aspect && { aspect: request.aspect }) }, { ...(cancel && { signal: cancel }) });
+    fail("Higgsfield image generation is not available.", 409, true);
   }
 
   const apiKey = provider.key(cfg)?.trim();

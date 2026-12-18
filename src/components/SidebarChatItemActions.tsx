@@ -26,7 +26,7 @@ export function SidebarChatItemActions({
   className?: string;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const remoteClient = typeof window !== "undefined" && window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   const actions = threadRowActions(botId, dispatch);
   const working = isWorking(task);
   const title = localizedTaskTitle(task.title || t("task.newShort"));

@@ -12,9 +12,7 @@ import { join } from "node:path";
 import { scrubHeldSecrets } from "../../shared/redact.ts";
 import { BrowserLanes } from "../browser-lane.ts";
 import { BROWSER_CALL_DEFAULTS, type BrowserTiming } from "../browser-runtime.ts";
-import { SecretHolds, type SecretHold } from "../browser-secret-hold.ts";
 import { scrubBrowserResult } from "../browser-tool-shape.ts";
-import type { FillLoginDeps } from "../login-fill.ts";
 import type { Backend, OpenedBrowser } from "./backends.ts";
 import type { CdpBrowser } from "./cdp/browser.ts";
 import type { Download } from "./cdp/downloads.ts";
@@ -23,9 +21,7 @@ import type { CdpPage } from "./cdp/page.ts";
 import { browserRoot, profileDir, profileHash, profileKind, removeProfile, workspaceId } from "./chrome/profile.ts";
 import { BROWSER_CONTROL_REFUSAL, ProfileControl, type TakeResult } from "./control.ts";
 import { executeTool, personUrl, readsDuringHold, toolFailure, type ToolContext } from "./dispatch.ts";
-import type { DesktopTarget } from "./desktop/views.ts";
 import { PERSON_HOLDS_TAB } from "./pane/endpoint.ts";
-import { fillDisplay, resizeDisplay } from "./desktop/window.ts";
 import { installedExtensions } from "./extensions.ts";
 import { HealthShown, pageHealthLine } from "./health.ts";
 import type { HoldLimits } from "./hold.ts";
@@ -198,11 +194,6 @@ export class BrowserService {
   readonly #options: Required<Pick<BrowserServiceOptions, "callBudgetMs" | "laneWaitMs" | "takeoverMs" | "capacityWaitMs">> & BrowserServiceOptions;
   readonly #profiles = new Map<string, ProfileState>();
   readonly #lanes = new BrowserLanes();
-  readonly #holds = new SecretHolds((session, clear) => {
-    const profile = this.#bySession(session);
-    if (!profile) return Promise.resolve(false);
-    return this.#lanes.run(profile.key, () => profile.control.agent(null, clear), this.#options.laneWaitMs).then((ran) => ran !== null);
-  });
   readonly #scrub: (text: string) => string;
   readonly #lastPages: BrowserLastPages;
 
@@ -323,13 +314,6 @@ export class BrowserService {
       const frontTab = run.browser.activePage ? profile.tabs.byPage(run.browser.activePage) : undefined;
       profile.touch(frontTab?.threadId);
     }));
-    // A display the person resized goes back to its usual size when they hand the browser back, as the page does.
-    const display = opened.display;
-    if (display) run.offs.push(profile.control.onChange(() => {
-      if (profile.control.owner !== null || !run.resized || run.closing) return;
-      run.resized = false;
-      void resizeDisplay(display.socket, display.size).then(() => fillDisplay(browser, display.size)).catch(() => undefined);
-    }));
     try {
       this.#stillWanted(profile, epoch);
       // A Chrome that dies before any tab runs says so at once, not when the wait ends.
@@ -350,10 +334,6 @@ export class BrowserService {
           }
         }
       }
-      // Chrome gives a new window's keyboard to its address bar, and the bot's DevTools Protocol work never moves it: on a
-      // display a person's keys went there, and Google Chrome opened its suggestions over the page. The page takes it.
-      const front = browser.activePage ?? browser.pages()[0];
-      if (display && front) await front.session.send("Page.bringToFront").catch(() => undefined);
       this.#stillWanted(profile, epoch);
     } catch (error) {
       run.closing = true;
@@ -561,7 +541,6 @@ export class BrowserService {
   /** Closes a profile's browser; a temporary one is erased with it. */
   async close(session: string): Promise<void> {
     const profile = this.#bySession(session);
-    this.#holds.drop(session);
     if (profile) await this.#stop(profile, null);
   }
 
@@ -570,7 +549,6 @@ export class BrowserService {
     const profile = this.#profiles.get(key);
     if (profile) {
       await this.#stop(profile, null, { erase: true });
-      this.#holds.drop(profile.session);
     } else {
       this.#eraseFiles(key);
     }
@@ -721,7 +699,7 @@ export class BrowserService {
       pointer: (tab) => profile.hub.pointer(tab),
       paused: (tab, work) => profile.hub.paused(tab, work),
       health: (tab) => this.#health(profile, tab),
-      secretOnPage: (tab) => this.#holds.refuses(profile.session, async () => tab.page.url(), tab.page.targetId),
+      secretOnPage: () => Promise.resolve(false),
       saveScreenshot: (data, pageUrl) => this.#saveScreenshot(profile, data, pageUrl),
       downloads: () => run.browser.downloads?.list() ?? [],
       personHolds: () => run.opened.personControl?.holding() ?? false,
@@ -895,48 +873,20 @@ export class BrowserService {
     if (tab.page.dialogs.pending) throw new Error("a dialog is open on the page");
     return profile.control.agent(tab, async () => {
       if (tab.page.dialogs.pending) throw new Error("a dialog is open on the page");
-      if (await tab.page.secrets.present(tab.page.frames)) throw new Error("a filled secret is on the page");
       const shot = await profile.hub.paused(tab, () => tab.page.screenshot({ format: "jpeg", quality: 80 }));
       return { png: shot.data.toString("base64"), format: "jpeg" as const };
     });
   }
 
-  /** Runs in the browser's lane, so no capture or read happens while a secret is typed; a hold it leaves is the typing tab's. */
-  async withSecretInput<T extends { ok: boolean; text: string; held?: SecretHold }>(target: BrowserTarget, fn: () => Promise<T>, threadId?: string | null): Promise<T> {
+  /** Runs in the browser's lane, so no capture or read happens while sensitive input is typed. */
+  async withSecretInput<T extends { ok: boolean; text: string }>(target: BrowserTarget, fn: () => Promise<T>, _threadId?: string | null): Promise<T> {
     const profile = this.profile(target);
     const outcome = await this.#lanes.run(profile.key, async () => {
       await this.running(profile);
-      return profile.control.agent(null, async () => {
-        const tab = profile.active(threadId);
-        const filled = await fn();
-        if (filled.held) this.#holds.hold(profile.session, { ...filled.held, ...(tab ? { tab: tab.page.targetId } : {}) });
-        return filled;
-      });
+      return profile.control.agent(null, () => fn());
     }, this.#options.laneWaitMs);
     if (outcome === null) throw new Error(LANE_BUSY);
     return outcome;
-  }
-
-  /** fill_login's reads and typing, on the tab in front. */
-  loginDeps(target: BrowserTarget, threadId?: string | null): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click"> {
-    const profile = this.profile(target);
-    const tab = () => {
-      const active = profile.run ? profile.active(threadId) : null;
-      if (!active) throw new Error("The browser has no page open.");
-      return active;
-    };
-    return {
-      engine: async (args) => {
-        const active = profile.run ? profile.active(threadId) : null;
-        if (!active) return null;
-        if (args[0] === "get" && args[1] === "url") return { url: active.page.url() };
-        if (args[0] === "eval" && typeof args[1] === "string") return { result: await active.page.evaluate(args[1]) };
-        return null;
-      },
-      insertText: (text) => tab().page.keyboard.insertText(text),
-      press: async (key) => { await tab().page.press(key); },
-      click: async (selector) => { await tab().page.click({ selector }); },
-    };
   }
 
   // People.
@@ -964,20 +914,6 @@ export class BrowserService {
   async attachViewer(target: BrowserTarget, options: ViewerOptions, push: (output: ViewerOutput) => void): Promise<Viewer> {
     const profile = this.profile(target);
     return profile.hub.attach(options, push);
-  }
-
-  /** The display a person sees this browser's window on: "pictures" when it runs headless, "stopped" while it does not
-   * run. A desktop view never starts a browser: the person's v2 view does, and an idle one stays closed. */
-  async desktop(target: BrowserTarget): Promise<DesktopTarget | "pictures" | "stopped"> {
-    const profile = this.#profiles.get(target.key);
-    const run = profile?.run && !profile.run.closing ? profile.run : await profile?.starting?.catch(() => null);
-    if (!profile || !run || run.closing) return "stopped";
-    const display = run.opened.display;
-    if (!display) return "pictures";
-    return { socket: display.socket, control: profile.control, used: () => profile.hub.personUsed(), resized: (width, height) => {
-      run.resized = width !== display.size.width || height !== display.size.height;
-      void fillDisplay(run.browser, { width, height });
-    } };
   }
 
   heldBy(session: string): string | null {
@@ -1070,7 +1006,7 @@ export class BrowserService {
       running: async () => { await this.running(profile); },
       used: (threadId?: string | null) => { profile.touch(threadId); },
       pageLimit: () => (profile.run && !profile.run.closing ? profile.run.opened.pageLimit ?? null : null),
-      desktop: () => Boolean(profile.run?.opened.display),
+      desktop: () => false,
       take: async (owner: string): Promise<TakeResult> => {
         await this.running(profile);
         const taken = await profile.control.take(owner);

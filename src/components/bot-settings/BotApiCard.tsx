@@ -8,7 +8,7 @@ import { relativeTime } from "@/lib/memory";
 import { api, type Bot } from "@/state/store";
 import { BOT_API_KEY_PLACEHOLDER, BOT_API_UPGRADE, botApiCurl } from "../../../shared/bot-api";
 import { Switch } from "../SettingsPrimitives";
-import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
+import { useStoreDispatch } from "@/state/store-select";
 import { useMinuteTick } from "@/lib/minute-tick";
 import { settingsBtnCls, settingsCardCls } from "./field";
 
@@ -78,7 +78,7 @@ export function BotApiCard(props: { bot: Bot; webhooksLink?: boolean; panel?: bo
 }
 
 function BotApiSection({ bot, webhooksLink = false, panel = false, className }: { bot: Bot; webhooksLink?: boolean; panel?: boolean; className?: string }) {
-  const state = useStoreSelector((s) => ({ webhooks: s.webhooks }), sameFields), dispatch = useStoreDispatch();
+  const dispatch = useStoreDispatch();
   useMinuteTick();
   const [view, setView] = useState<BotApiView | null>(null);
   const [freshKey, setFreshKey] = useState<string | null>(null);
@@ -120,7 +120,7 @@ function BotApiSection({ bot, webhooksLink = false, panel = false, className }: 
     window.setTimeout(() => setCopied(null), 1500);
   };
   const refreshCalls = () => { api<BotApiView>(path).then(setView).catch(() => undefined); };
-  const webhookCount = state.webhooks.filter((webhook) => webhook.botId === bot.id).length;
+  const webhookCount = 0;
   const canManage = view?.canManage ?? false;
 
   const actionBtnCls = panel ? panelButtonCls : buttonCls;

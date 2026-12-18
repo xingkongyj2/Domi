@@ -78,7 +78,7 @@ export function SettingsWindow() {
   useEffect(() => window.ogb?.onOpenAppSettings?.(() => setQuery("")), []);
   useEffect(markOpened, []);
   useEffect(() => {
-    const common: SettingsPageId[] = ["devices", "ai", "appearance"];
+    const common: SettingsPageId[] = ["ai", "appearance"];
     let cancelled = false;
     const warmNext = (index: number) => {
       if (cancelled || index >= common.length) return;

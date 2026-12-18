@@ -1,4 +1,3 @@
-import { PAIRING_INPUT_PROBLEM_TEXT } from "../shared/pairing-code.ts";
 import { redactParams } from "../shared/redact.ts";
 import { formatServerText, type ServerErrorBody, type ServerTextParams } from "../shared/server-text.ts";
 
@@ -6,7 +5,6 @@ import { formatServerText, type ServerErrorBody, type ServerTextParams } from ".
 export const USER_ERROR = {
   "serverError.pair.codeWrong": "pairing code is wrong or has expired; create a new one on the server",
   "serverError.pair.tooMany": "Too many wrong codes. Try again at {time}.",
-  ...PAIRING_INPUT_PROBLEM_TEXT,
   "serverError.pair.linkExpired": "this sign-in link has expired or was already used",
   "serverError.email.invalid": "enter a valid email address",
   "serverError.email.codeFormat": "enter the 8-digit code from the email",

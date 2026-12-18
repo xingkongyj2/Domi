@@ -36,8 +36,7 @@ test("a bare address tries https first, then http only when the host is private"
   assert.deepEqual(parseServerInput("maus.example.com").candidates, ["https://maus.example.com"]);
   assert.deepEqual(parseServerInput(" https://maus.example.com/ ").candidates, ["https://maus.example.com"]);
   assert.deepEqual(parseServerInput("hetzner-1:8799").candidates, ["https://hetzner-1:8799", "http://hetzner-1:8799"]);
-  // A bare private IP typed alone also tries DEFAULT_PORT for a computer sharing itself over 节点小宝.
-  assert.deepEqual(parseServerInput("10.20.30.2").candidates, ["https://10.20.30.2", "http://10.20.30.2", "http://10.20.30.2:8799"]);
+  assert.deepEqual(parseServerInput("10.20.30.2").candidates, ["https://10.20.30.2", "http://10.20.30.2"]);
   assert.deepEqual(parseServerInput("10.20.30.2:18799").candidates, ["https://10.20.30.2:18799", "http://10.20.30.2:18799"]);
 });
 
@@ -86,7 +85,6 @@ test("anything that is not a server address is refused", () => {
 
 test("each transport is named for the line under a saved server", () => {
   assert.equal(serverTransport("https://maus.example.com"), "https");
-  assert.equal(serverTransport("https://box.iepose.cn"), "jdxb");
   assert.equal(serverTransport("http://10.20.30.2:8799"), "private-http");
   assert.equal(serverTransport("http://100.101.102.103:8799"), "private-http");
   assert.equal(serverTransport("http://192.168.1.20:8799"), "private-http");

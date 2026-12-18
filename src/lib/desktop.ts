@@ -6,24 +6,6 @@ const browserCapabilities: DesktopCapabilities = {
     packaged: false,
   },
   windowChrome: "native",
-  screenPreview: {
-    available: false,
-    interaction: "none",
-    reasonCode: "desktop-app-required",
-  },
-  dictation: {
-    available: false,
-    engine: "none",
-    onDevice: false,
-    reasonCode: "desktop-app-required",
-  },
-  localComputer: {
-    available: false,
-    support: "unsupported",
-    enabled: false,
-    status: "unavailable",
-    reasonCode: "desktop-app-required",
-  },
 };
 
 let cached: DesktopCapabilities | null = null;
@@ -34,17 +16,6 @@ export function initialDesktopCapabilities(): DesktopCapabilities {
   if (!platform) return browserCapabilities;
   const isMac = platform === "darwin";
   const isWindows = platform === "win32";
-  const fishListening = platform === "linux";
-  const dictation: DesktopCapabilities["dictation"] = {
-    available: isMac || isWindows || fishListening,
-    engine: isMac ? "apple-speech" : isWindows ? "windows-speech" : fishListening ? "fish-audio" : "none",
-    onDevice: isMac || isWindows,
-  };
-  if (!dictation.available) dictation.reasonCode = "unsupported-platform";
-  const screenPreview: DesktopCapabilities["screenPreview"] =
-    isMac || isWindows
-      ? { available: true, interaction: "direct" }
-      : browserCapabilities.screenPreview;
   return {
     ...browserCapabilities,
     host: {
@@ -54,8 +25,6 @@ export function initialDesktopCapabilities(): DesktopCapabilities {
     },
     windowChrome: isMac ? "mac-inset" : isWindows ? "win-caption" : "native",
     windowFrame: false,
-    screenPreview,
-    dictation,
   };
 }
 
@@ -85,8 +54,6 @@ export function cacheDesktopCapabilities(capabilities: DesktopCapabilities): Des
   return capabilities;
 }
 
-/** The desktop bridge that saves a switch with its approval reset to Ask. A paired desktop has none: its own app runs no
- * server behind that bridge, so the host takes the switch over HTTP. */
 export function askResetBridge() {
-  return typeof window === "undefined" || window.ogb?.remoteClient?.active ? undefined : window.ogb?.approvals;
+  return typeof window === "undefined" ? undefined : window.ogb?.approvals;
 }

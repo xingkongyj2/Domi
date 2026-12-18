@@ -139,8 +139,7 @@ export function NewBotCreateModal({
   }, []);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.ogb?.remoteClient?.active) return;
-    let cancelled = false;
+        let cancelled = false;
     void request.request<BotDefaultsAnswer>("/api/bot-defaults")
       .then((answer) => {
         if (!cancelled) defaultsRef.current = answer;

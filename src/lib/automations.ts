@@ -5,13 +5,12 @@ import { clockOptions } from "@/lib/clock-time";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { ROUTINE_HANDOFF_WAIT, isCountedSkip, isRoutineProblemRun, type Routine, type RoutineRun, type RoutineSchedule } from "@/lib/routines";
-import type { WebhookAttempt, WebhookTrigger } from "@/lib/webhooks";
 import { limitResetWhen } from "@/lib/limit-resets";
 import { routineLineText } from "@/lib/activity-text";
 import { partlyDone } from "@/lib/routine-display";
 import type { OptionCardData } from "@/state/store";
 
-export type AutomationKind = "schedule" | "webhook";
+export type AutomationKind = "schedule";
 
 export interface Automation {
   kind: AutomationKind;
@@ -34,21 +33,15 @@ export interface Automation {
 const runTime = (run: RoutineRun) => run.startedAt ?? run.scheduledFor ?? run.createdAt;
 const newestFirst = (left: RoutineRun, right: RoutineRun) => runTime(right) - runTime(left);
 
-export function automationsFrom(sources: { routines: readonly Routine[]; webhooks: readonly WebhookTrigger[]; runs: readonly RoutineRun[]; bots?: readonly { id: string }[] }): Automation[] {
+export function automationsFrom(sources: { routines: readonly Routine[]; runs: readonly RoutineRun[]; bots?: readonly { id: string }[] }): Automation[] {
   const runsOf = (id: string) => sources.runs.filter((run) => run.routineId === id).sort(newestFirst);
   const botIds = sources.bots && new Set(sources.bots.map((bot) => bot.id));
-  return [
-    ...sources.routines.map((routine): Automation => ({
-      kind: "schedule", id: routine.id, name: routine.name, botId: routine.botId, instructions: routine.prompt, enabled: routine.enabled,
-      schedule: routine.schedule, nextRunAt: routine.enabled ? routine.nextRunAt : null, runs: runsOf(routine.id),
-      ...(routine.checkedAt !== undefined ? { checkedAt: routine.checkedAt } : {}), ...(routine.checkTrouble ? { checkTrouble: routine.checkTrouble, ...(routine.checkTroubleCode ? { checkTroubleCode: routine.checkTroubleCode } : {}) } : {}),
-      ...(routine.access === "read-and-draft" ? { readsAndDrafts: true } : {}), ...(routine.noStartStreak ? { noStartStreak: routine.noStartStreak } : {}),
-    })),
-    ...sources.webhooks.map((webhook): Automation => ({
-      kind: "webhook", id: webhook.id, name: webhook.name, botId: webhook.botId, instructions: webhook.prompt, enabled: webhook.enabled,
-      eventTypes: webhook.eventTypes, nextRunAt: null, runs: runsOf(webhook.id),
-    })),
-  ].filter((automation) => !botIds || botIds.has(automation.botId));
+  return sources.routines.map((routine): Automation => ({
+    kind: "schedule", id: routine.id, name: routine.name, botId: routine.botId, instructions: routine.prompt, enabled: routine.enabled,
+    schedule: routine.schedule, nextRunAt: routine.enabled ? routine.nextRunAt : null, runs: runsOf(routine.id),
+    ...(routine.checkedAt !== undefined ? { checkedAt: routine.checkedAt } : {}), ...(routine.checkTrouble ? { checkTrouble: routine.checkTrouble, ...(routine.checkTroubleCode ? { checkTroubleCode: routine.checkTroubleCode } : {}) } : {}),
+    ...(routine.access === "read-and-draft" ? { readsAndDrafts: true } : {}), ...(routine.noStartStreak ? { noStartStreak: routine.noStartStreak } : {}),
+  })).filter((automation) => !botIds || botIds.has(automation.botId));
 }
 
 export function hasUnseenProblemRun(automations: readonly Automation[]): boolean {
@@ -58,7 +51,6 @@ export function hasUnseenProblemRun(automations: readonly Automation[]): boolean
 export function automationFor(ref: { kind: AutomationKind; id: string }, sources: Parameters<typeof automationsFrom>[0]): Automation | null {
   return automationsFrom({
     routines: ref.kind === "schedule" ? sources.routines.filter((routine) => routine.id === ref.id) : [],
-    webhooks: ref.kind === "webhook" ? sources.webhooks.filter((webhook) => webhook.id === ref.id) : [],
     runs: sources.runs,
     bots: sources.bots,
   })[0] ?? null;
@@ -68,8 +60,6 @@ export function cardAutomation(card: OptionCardData): { kind: AutomationKind; id
   if (!card.autoApplied || card.answered !== "allow" || card.held) return null;
   const routine = card.routineRequest;
   if (routine?.operation.action === "create" && routine.resultId) return { kind: "schedule", id: routine.resultId };
-  const webhook = card.webhookRequest;
-  if (webhook?.operation.action === "create" && webhook.resultId) return { kind: "webhook", id: webhook.resultId };
   return null;
 }
 
@@ -332,54 +322,9 @@ export const AUTOMATION_FIX_LABEL: Record<AutomationFix, LocaleKey> = {
   reconnect: "automations.fix.reconnect",
 };
 
-export const CALLS_SHOWN = 30;
-export const CALL_PREVIEW_CHARS = 240;
-
-export interface WebhookCall {
-  id: string;
-  at: number;
-  /** ✓ when it was taken in, ✗ when it was turned away or skipped. */
-  ok: boolean;
-  reason: string;
-  /** The payload's first characters; empty when nothing trustworthy was received (a wrong secret, say). */
-  preview: string;
-}
-
-/** One incoming call in plain words: why it was taken in, turned away or skipped. */
-function callReason(attempt: WebhookAttempt): { ok: boolean; reason: string } {
-  if (attempt.outcome === "accepted") return { ok: true, reason: t("automations.calls.received") };
-  if (attempt.outcome === "captured") return { ok: true, reason: t("automations.calls.test") };
-  if (attempt.outcome === "duplicate") return { ok: false, reason: t("automations.calls.duplicate") };
-  if (attempt.outcome === "ignored") return { ok: false, reason: attempt.eventName ? t("automations.calls.skipped", { kind: attempt.eventName }) : t("automations.calls.noKind") };
-  const repeats = Number(/\((\d+) requests\)/.exec(attempt.reason ?? "")?.[1] ?? 1);
-  if (attempt.statusCode === 401) return { ok: false, reason: repeats > 1 ? t("automations.calls.wrongSecretTimes", { count: repeats }) : t("automations.calls.wrongSecret") };
-  if (attempt.statusCode === 409) return { ok: false, reason: t("automations.calls.paused") };
-  if (attempt.statusCode === 410) return { ok: false, reason: t("automations.calls.botGone") };
-  if (attempt.statusCode === 429) return { ok: false, reason: /rate limit/i.test(attempt.reason ?? "") ? t("automations.calls.tooFast") : t("automations.calls.tooMany") };
-  if (attempt.statusCode === 413) return { ok: false, reason: t("automations.calls.tooLarge") };
-  if (attempt.statusCode === 400) return { ok: false, reason: t("automations.calls.unreadable") };
-  return { ok: false, reason: t("automations.calls.refused") };
-}
-
-/** The last calls another app made to this automation, newest first, including the ones turned away. */
-export function webhookCalls(webhookId: string, attempts: readonly WebhookAttempt[]): WebhookCall[] {
-  return attempts.filter((attempt) => attempt.webhookId === webhookId)
-    .sort((left, right) => right.receivedAt - left.receivedAt)
-    .slice(0, CALLS_SHOWN)
-    .map((attempt) => ({ id: attempt.id, at: attempt.receivedAt, ...callReason(attempt), preview: (attempt.preview ?? "").slice(0, CALL_PREVIEW_CHARS) }));
-}
-
-/** The newest payload it accepted, so instructions can name its real fields. A turned-away call never counts. */
-export function lastReceived(webhook: Pick<WebhookTrigger, "id" | "verificationSample">, attempts: readonly WebhookAttempt[]): { at: number; preview: string } | null {
-  const latest = attempts.filter((attempt) => attempt.webhookId === webhook.id && attempt.outcome !== "rejected" && attempt.preview)
-    .reduce<WebhookAttempt | null>((newest, attempt) => (!newest || attempt.receivedAt > newest.receivedAt ? attempt : newest), null);
-  if (latest) return { at: latest.receivedAt, preview: latest.preview! };
-  return webhook.verificationSample?.preview ? { at: webhook.verificationSample.receivedAt, preview: webhook.verificationSample.preview } : null;
-}
-
 /** Under an automation's name: when it runs and which bot runs it, or its whole sentence when it waits on an app. */
 export function automationSubtitle(automation: Automation, botName: string): string {
-  return automation.kind === "schedule" && automation.schedule
+  return automation.schedule
     ? `${plainWhen(automation.schedule)} · ${botName}`
     : automationSentence(automation, botName);
 }

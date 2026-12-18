@@ -1,16 +1,13 @@
 // Security: secrets are write-only; GET /api/config returns configured flags and, for admins, the last four characters.
 import { api, type ConfigStatus } from "@/state/store";
 import { t } from "@/lib/i18n";
-import { PROVIDER_CREDENTIAL_TARGETS } from "../../../shared/credential-request";
 import { keyEntry, type DesktopSlot, type DesktopSlotOptions, type KeyId, type KeyTarget, type TestableProvider } from "./key-catalog";
-
-const HOST_SERVER_KEEPS: ReadonlySet<string> = new Set([...PROVIDER_CREDENTIAL_TARGETS, "openaiCompatApiKey"]);
 
 /** Saves into the desktop's encrypted store, or undefined when this page must use the server's config instead: an AI
  * provider key typed through a desktop paired to another computer belongs to that computer's server, not this store. */
 export function desktopStore(slot: DesktopSlot | null | undefined) {
   const ogb = window.ogb;
-  if (!slot || !ogb?.setCredential || (ogb.remoteClient?.active === true && HOST_SERVER_KEEPS.has(slot))) return undefined;
+  if (!slot || !ogb?.setCredential) return undefined;
   return (value: string, options?: DesktopSlotOptions) => options ? ogb.setCredential!(slot, value, options) : ogb.setCredential!(slot, value);
 }
 

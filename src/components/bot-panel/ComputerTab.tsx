@@ -8,11 +8,9 @@ import { placeHasIssue, worksOnSimpleLabel } from "@/lib/place-view";
 import { api, type Bot } from "@/state/store";
 import { BotAvatar } from "../Avatar";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
-import { LocalComputerAutoWarning } from "../LocalComputerAutoWarning";
 import { usePlaceViews } from "../PlaceChip";
 import { screenFramePreview } from "../ScreenFrame";
-import { CloudPreference } from "../bot-settings/AccessSection";
-import type { BotPatch, useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
+import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import type { SimplePageId } from "./page-registry";
 import { Card, NavRow, RadioRow } from "./rows";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -31,7 +29,7 @@ const OFF_LABEL = () => t("place.off");
 
 export function useOpenComputer(bot: Pick<Bot, "id">) {
   const dispatch = useStoreDispatch();
-  return (view: ComputerPanelView = "computer") => {
+  return (view: ComputerPanelView = "browser") => {
     writeComputerPanelView(bot.id, view);
     dispatch({ type: "toggleSettings", open: false });
     dispatch({ type: "toggleComputer", open: true });
@@ -80,16 +78,10 @@ function usePlaceChoices(bot: Bot) {
 }
 
 export function WherePage({ bot, derived }: { bot: Bot; derived: Derived }) {
-  const dispatch = useStoreDispatch();
   const { options, current, usingNow } = usePlaceChoices(bot);
-  const [localAutoWarning, setLocalAutoWarning] = useState<{ botId: string; patch: BotPatch } | null>(null);
-  const { patch, approvalMode } = derived;
+  const { patch } = derived;
   const choosePlace = (value: PlaceChoice) => {
     if (value === current || value === "off") return;
-    if (value === "local" && approvalMode === "auto") {
-      setLocalAutoWarning({ botId: bot.id, patch: { computer: "local", acknowledgeLocalAuto: true } });
-      return;
-    }
     patch(value === "browser" ? { computer: "browser", browser: true } : { computer: value === "auto" ? null : value });
   };
 
@@ -110,18 +102,7 @@ export function WherePage({ bot, derived }: { bot: Bot; derived: Derived }) {
           ))}
         </div>
       </Card>
-      <CloudPreference bot={bot} patch={patch} />
       {usingNow && <p data-panel-using-now className="mx-1 text-[13px] text-ink-secondary">{t("computer.simple.usingNow", { place: usingNow })}</p>}
-      <LocalComputerAutoWarning
-        open={localAutoWarning !== null}
-        onCancel={() => setLocalAutoWarning(null)}
-        onConfirm={() => {
-          const target = localAutoWarning;
-          setLocalAutoWarning(null);
-          if (!target) return;
-          dispatch({ type: "updateBot", botId: target.botId, patch: target.patch });
-        }}
-      />
     </>
   );
 }

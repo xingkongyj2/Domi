@@ -6,7 +6,6 @@ import { cn } from "@/lib/cn";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { t } from "@/lib/i18n";
 import { useActiveLocale } from "@/lib/use-active-locale";
-import { ChromeRailToggle } from "./ChromeRailToggle";
 import { ELEVATED_CONTROL, ELEVATED_HOVER, ELEVATED_TINT } from "./elevated";
 import { SidebarModeIcon, type SidebarMode } from "./SidePanelIcon";
 
@@ -251,7 +250,6 @@ export function SidebarSimpleSearchBar({
 
 export function SidebarSimpleTopBar({
   lights,
-  framed,
   query,
   onQuery,
   inputRef,
@@ -274,12 +272,7 @@ export function SidebarSimpleTopBar({
     <div data-sidebar-top-row="simple" className="flex flex-col" style={windowDragStyle}>
       {lights && (
         <div className="flex h-10 items-center justify-between px-3">
-          <div aria-hidden="true" data-traffic-light-space className="w-[72px] shrink-0 md:w-[calc(72px_-_var(--rail-beside,0px))]" />
-          {!framed && (
-            <div className="flex items-center gap-1" style={windowNoDragStyle}>
-              <ChromeRailToggle advanced={false} icons={false} style={windowNoDragStyle} />
-            </div>
-          )}
+          <div aria-hidden="true" data-traffic-light-space className="w-[72px] shrink-0" />
         </div>
       )}
       <div className={cn("px-3", lights ? "pt-0.5" : "pt-3")} style={windowNoDragStyle}>
@@ -290,7 +283,6 @@ export function SidebarSimpleTopBar({
         className="relative flex items-center gap-1 px-3 pb-2 pt-0.5"
         style={windowNoDragStyle}
       >
-        {!lights && !framed && <ChromeRailToggle advanced={false} icons={false} style={windowNoDragStyle} />}
         <SidebarSimpleSearchBar query={query} onQuery={onQuery} inputRef={inputRef} />
         {plusControl}
         <SidebarModeToggle split={false} onToggle={onToggleMode} />

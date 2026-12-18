@@ -15,7 +15,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import type { GithubSignInLast, GithubSignInSource, GithubSignInStatus } from "../../shared/github-sign-in.ts";
-import type { VaultStore } from "../vault-store.ts";
 import { GH_SIGN_IN_FLOOR, loginArgs, ownGhEnv, personalGhEnv, type GhChild, type GhTools } from "./gh-cli.ts";
 import { hostsFileLogin, hostsFileToken, loginFailure, parseDeviceCode, parseScopes, parseStatusJson, parseStatusText, plain, tokenFrom, versionAtLeast, type GhAccount } from "./gh-output.ts";
 import { personalGhLogin } from "./personal-hosts.ts";
@@ -67,7 +66,10 @@ export interface GithubSignInDeps {
   /** A Team Cloud: every audience is a member's person key, and none is the server's. */
   team: boolean;
   tools: GhTools;
-  vault: Pick<VaultStore, "githubToken" | "setGithubToken">;
+  vault: {
+    githubToken(audience: string): { token: string; login: string | null } | null;
+    setGithubToken(audience: string, value: { token: string; login: string | null } | null): void;
+  };
   fetchImpl?: typeof fetch;
   now?: () => number;
   /** Tests only: the platform whose credential-store rules apply. */

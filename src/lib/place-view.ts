@@ -3,9 +3,7 @@ import { engineSignedOut } from "@/lib/failed-turn";
 import { browserAvailable, builtInBrowserEnabled, type FeatureFlagConfig } from "@/lib/feature-flags";
 import { writeComputerPanelView } from "@/lib/computer-panel-view";
 import { useAdvancedMode } from "@/lib/interface-mode";
-import { pageOnRemoteServer } from "@/lib/local-computer";
 import { openBotSettings } from "@/components/bot-panel/panel-link";
-import { openKeySettings } from "@/components/keys/key-focus";
 import type { Action, Bot, ConfigStatus, InstanceInfo } from "@/state/store";
 import type { LocaleKey } from "@/locales";
 import {
@@ -31,7 +29,6 @@ export interface PlaceSeat {
 }
 
 export function serverKind(_config: ConfigStatus | null | undefined, capabilities: DesktopCapabilities): ServerKind {
-  if (pageOnRemoteServer(capabilities)) return "remote";
   const { platform } = capabilities.host;
   return platform === "darwin" ? "mac" : platform === "win32" ? "pc" : "linux";
 }
@@ -113,12 +110,12 @@ export function openPlaceAction(
     case "change-routine": openBotSettings(dispatch, "routines", { botId: target.botId }); return true;
     case "sign-in": appSettings("engines"); return true;
     case "manage-computers": appSettings("computer"); return true;
-    case "add-boat-key": dispatch(openKeySettings("box")); return true;
+    case "add-boat-key": appSettings("computer"); return true;
     case "open-vm-settings":
       window.sessionStorage?.setItem("domi.settings.section", "computer");
       appSettings("computer");
       return true;
-    case "open-team-map": dispatch({ type: "showTeamMap" }); return true;
+    case "open-team-map": return false;
     case "clear-pin":
       if (!target.threadId) return false;
       dispatch({ type: "updateTask", botId: target.botId, threadId: target.threadId, patch: { surface: null } });

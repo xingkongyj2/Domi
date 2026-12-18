@@ -28,7 +28,7 @@ export function FixButton({ automation, status, actions, onEdit, className }: {
   const onClick = () => {
     if (fix === "answer") actions.openRun(automation, waiting);
     else if (fix === "sign-in") actions.openRun(automation, automation.runs.find((run) => run.status !== "queued"));
-    else if (fix === "usage") dispatch({ type: "toggleAppSettings", open: true, section: "usage" });
+    else if (fix === "usage") dispatch({ type: "toggleAppSettings", open: true, section: "ai" });
     else if (fix === "edit" || fix === "reconnect") onEdit();
     else void actions.runNow(automation);
   };

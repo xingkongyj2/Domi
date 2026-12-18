@@ -9,14 +9,11 @@ import {
   setTianshuBackdrop,
 } from "./assistant-backdrop";
 import { applyChatWidth, readChatWidth } from "./chat-width";
-import { companionBridge, pageIsThisComputer } from "./companion-bridge";
-import type { CompanionRoute } from "./companion-types";
 import { applyFont, readFont } from "./fonts";
 import { readFollowUpDefault, setFollowUpDefault } from "./follow-up";
 import { readAdvancedMode, setAdvancedMode } from "./interface-mode";
 import { finishedNotificationsEnabled, notificationFeedEnabled, notificationSoundsEnabled, setFinishedNotifications, setNotificationFeed, setNotificationSounds } from "./notification-preferences";
 import { requestNotificationPermission } from "./notify";
-import { choosePlaceColor } from "./place-look";
 import { readSendKey, setSendKey } from "./send-key";
 import { loadPinnedCircles, loadSidebarToolsLayout, loadUniversalPins, setPinnedCircles, setSidebarToolsLayout, setUniversalPins } from "./sidebar-preferences";
 import { applySkinChoice, readSkinChoice } from "./skins";
@@ -29,16 +26,7 @@ import { serverFetch } from "./relay-server";
 
 type Pref<I extends WindowPrefId> = { read(): unknown; write(value: WindowPrefValue<I>): unknown };
 const ogb = () => (typeof window === "undefined" ? undefined : window.ogb);
-const companion = () => (pageIsThisComputer() ? companionBridge() : null);
-const route = (name: CompanionRoute): { read(): unknown; write(on: boolean): unknown } => ({
-  read: async () => (await companion()?.state())?.routes?.[name]?.on,
-  write: (on) => {
-    const bridge = companion();
-    if (!bridge) return;
-    if (name === "jdxb") return bridge.setJdxb ? bridge.setJdxb(on) : on ? bridge.refreshJdxb() : bridge.state();
-    return bridge.setRoute ? bridge.setRoute(name, on) : on ? bridge.start([name]) : bridge.state();
-  },
-});
+const noopPref = { read: () => undefined, write: () => undefined };
 
 // Called, never referenced at load: many tests mock these modules with only the exports they use.
 const PREFS: { [I in WindowPrefId]: Pref<I> } = {
@@ -66,19 +54,9 @@ const PREFS: { [I in WindowPrefId]: Pref<I> } = {
       setWebPanels(next);
     },
   },
-  "appearance.showComputers": {
-    read: async () => { const state = await ogb()?.rail?.state?.(); return state?.available ? !state.hidden : undefined; },
-    write: (on) => ogb()?.rail?.setHidden?.(!on),
-  },
+  "appearance.showComputers": noopPref,
   "appearance.windowFrame": { read: async () => (await ogb()?.windowFrame?.state())?.on, write: (on) => ogb()?.windowFrame?.set(on) },
-  "appearance.sidebarColor": {
-    read: async () => {
-      const workspaces = ogb()?.remoteClient?.active ? undefined : ogb()?.workspaces;
-      const look = await workspaces?.look?.();
-      return look?.change ? look.swatch ?? "none" : undefined;
-    },
-    write: (swatch) => choosePlaceColor(swatch === "none" ? null : swatch),
-  },
+  "appearance.sidebarColor": noopPref,
   "appearance.tianshuBackdrop": {
     read: () => readTianshuBackdrop(),
     write: (style) => setTianshuBackdrop(style),
@@ -95,9 +73,9 @@ const PREFS: { [I in WindowPrefId]: Pref<I> } = {
   },
   "general.notificationFeed": { read: () => notificationFeedEnabled(), write: (on) => setNotificationFeed(on) },
   "general.openAtLogin": { read: async () => { const state = await ogb()?.openAtLogin?.state(); return state?.available ? state.on : undefined; }, write: (on) => ogb()?.openAtLogin?.set(on) },
-  "remote.wifi": route("wifi"),
-  "remote.relay": route("relay"),
-  "remote.jdxb": route("jdxb"),
+  "remote.wifi": noopPref,
+  "remote.relay": noopPref,
+  "remote.jdxb": noopPref,
   "remote.keepAwake": { read: async () => (await ogb()?.routines?.wakeState())?.keepAwake, write: (on) => ogb()?.routines?.keepAwake(on) },
 };
 

@@ -43,7 +43,7 @@ export interface RealService {
   close(): Promise<void>;
 }
 
-export async function startService({ screen, egressPort, display, displayFailed, registry: registered = false, ...options }: Partial<BrowserServiceOptions> & { screen?: ScreenSpec; egressPort?: (key: string) => Promise<number | null>; display?: LocalBackendOptions["display"]; displayFailed?: LocalBackendOptions["displayFailed"]; registry?: boolean } = {}): Promise<RealService> {
+export async function startService({ screen, egressPort, registry: registered = false, ...options }: Partial<BrowserServiceOptions> & { screen?: ScreenSpec; egressPort?: (key: string) => Promise<number | null>; registry?: boolean } = {}): Promise<RealService> {
   if (!CHROME) throw new Error("No Chrome to test with.");
   const executablePath = CHROME;
   const sandbox = !sandboxDisabled(process.env);

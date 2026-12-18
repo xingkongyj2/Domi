@@ -53,6 +53,7 @@ export function phoneKeyCredential(patch) {
  * the same save so it persists, and clears, exactly like one set here. The phone saver resolves `{ status, body }`. */
 export function serveCredentialSaves({ ipcMain, localOnly, setPhoneSaver, save }) {
   ipcMain.handle("credential:set", localOnly("credential:set", (_event, name, value, options) => save(name, value, options)));
+  if (typeof setPhoneSaver !== "function") return;
   setPhoneSaver(async (patch) => {
     const credential = phoneKeyCredential(patch);
     if (!credential) return { status: 403, body: { error: "From a phone, only API keys can be changed. Change other settings on your computer." } };

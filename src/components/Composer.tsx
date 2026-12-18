@@ -67,8 +67,6 @@ import { PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "
 import { ApprovalChip, ComposerPlusMenu, GoalToggle } from "./ComposerPlusMenu";
 import { ComposerTianshuBar } from "./ComposerTianshuBar";
 import { PlaceMark } from "./PlaceChip";
-import type { Place } from "@/lib/place";
-import { PhonePlus } from "./PhonePlus";
 import { useThreadApproval } from "./thread-approval";
 import { useTallPill } from "./composer-wrap";
 import { ComposerReplyStrip } from "./ReplyQuote";
@@ -134,7 +132,6 @@ export function Composer({
   const locked = Boolean(bot?.awaitingThreadSnapshot);
   const state = useStoreSelector((s) => ({ instances: s.instances, config: s.config, newChat: s.newChat, queued: s.pendingQueued[group?.threadId ?? bot?.threadId ?? ""] }), sameFields), dispatch = useStoreDispatch(), store = useStoreRef(), bots = useStoreSelector((s) => s.bots, sameDrawnBots);
   const { threads, currentBotId } = useThreadRefs();
-  const advanced = useAdvancedMode();
   const tianshuCard = Boolean(tianshuHome && !group);
   // On a phone the composer is a dock: a round + (attach and every other tool), then one pill with the field, the mic and the voice button.
   const singleRow = useMediaQuery(PHONE_LAYOUT) && !tianshuCard;
@@ -142,7 +139,6 @@ export function Composer({
   const simpleDock = !singleRow && !tianshuCard;
   const sendKey = useSendKey(); const followUpDefault = useFollowUpDefault();
   const sendLabel = sendKeyLabel(sendKey);
-  const remoteClient = window.ogb?.remoteClient?.active === true;
   const threadId = group?.threadId ?? bot?.threadId ?? "";
   const currentGroupTask = group?.tasks?.find((task) => task.threadId === threadId);
   const groupBusyBotId = currentGroupTask?.busyBotId ?? (currentGroupTask?.working ? group?.busyBotId : (group?.threadId === threadId ? group?.busyBotId : null));
@@ -160,7 +156,7 @@ export function Composer({
   const approvals = pendingApprovals(group ? group.messages : bot ? visibleMessages(bot) : []);
   const approval = approvals[0];
   // A Turn on card can wait while the person walks to their computer: they can still write meanwhile.
-  const blocking = Boolean(approval && !approval.message.card?.computerAsk);
+  const blocking = Boolean(approval);
   const asker = useStoreSelector((s) => s.bots.find((one) => one.id === approval?.message.inbox?.from.botId)), approvalBot = group
     ? members?.find((member) => member.id === approval?.message.from?.botId) ??
       members?.find((member) => member.id === groupBusyBotId)
@@ -497,8 +493,6 @@ export function Composer({
   const fileInput = useRef<HTMLInputElement>(null);
   const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
   const modeBot = group ? undefined : bot;
-  const pinPlace = (surface: Place | null) => modeBot && dispatch({ type: "updateTask", botId: modeBot.id, threadId: modeBot.threadId, patch: { surface } });
-  const place = modeBot && !remoteClient && advanced ? { bot: modeBot, task: composerTask, disabled: Boolean(modeBot.busy), onPin: pinPlace } : undefined;
   const { choice: approvalChoice, dialogs: approvalDialogs } = useThreadApproval(modeBot);
   const uploadImage = useCallback((file: File) => uploadDraftImage(draftId, file), [draftId]);
   const pickFiles = async (picked: FileList | readonly File[] | null) => {
@@ -767,17 +761,6 @@ export function Composer({
             className={cn("pointer-events-none absolute -inset-x-4 top-0 bg-app", singleRow ? "-bottom-3" : "-bottom-4")}
           />
         <div ref={shellRef} data-tour="composer" data-look="composer" data-tianshu-composer={tianshuCard ? "" : undefined} data-multiline={multiline ? "" : undefined} className={cn("@container/composer relative z-[1]", tianshuCard ? "composer-shell tianshu-home-composer rounded-[18px]" : singleRow ? "flex items-end gap-2" : simpleDock ? (homeHero && group ? "composer-shell group-home-composer rounded-[16px] px-3 py-2.5" : cn(SIMPLE_COMPOSER, homeHero ? cn("home-composer-shell px-3 py-2.5", multiline ? "rounded-[22px]" : "rounded-[28px]") : (multiline ? "rounded-[18px]" : "rounded-[22px]"))) : cn("rounded-[18px] px-3 pb-2.5 pt-2.5 hover:ring-ink/[0.22] focus-within:ring-ink/[0.22] [transition:box-shadow_150ms]", ELEVATED_COMPOSER))}>
-        {singleRow && !locked && (
-          <div className="flex shrink-0 items-center">
-            <PhonePlus
-              onAttach={() => fileInput.current?.click()}
-              goal={goal}
-              teach={canLearn ? teachTask : undefined}
-              approval={approvalChoice && modeBot && { name: modeBot.name, choice: approvalChoice }}
-              place={place}
-            />
-          </div>
-        )}
         <div className={singleRow ? cn("min-w-0 flex-1 rounded-[26px] px-3 py-1.5", ELEVATED_FLOAT) : "contents"}>
         {replyTo && <ComposerReplyStrip message={replyTo} fallbackName={bot?.name} onClear={onClearReply} />}
         <div data-composer-row className={cn(tianshuCard ? "flex flex-col" : "flex items-end", !tianshuCard && (homeHero ? "gap-2.5" : simpleDock ? "gap-2" : "gap-1"))}>

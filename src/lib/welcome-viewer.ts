@@ -8,7 +8,7 @@ import { api } from "@/state/store";
  * more the owner than a browser.
  */
 export function localDesktopPage(): boolean {
-  return window.ogb?.remoteClient !== undefined;
+  return Boolean(window.ogb);
 }
 
 export function useWelcomeViewer(): WelcomeViewer | null {

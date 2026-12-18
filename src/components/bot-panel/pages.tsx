@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { FolderOpen, Plus, Server, Users } from "lucide-react";
+import { FolderOpen, Plus, Users } from "lucide-react";
 
 import { skillsLibraryEnabled } from "@/lib/feature-flags";
 import { useFeature } from "@/lib/use-feature";
 import { t } from "@/lib/i18n";
-import { mcpServersForBot, mcpServersOfBot, mcpSwitch, useMcpServers } from "@/lib/mcp-servers";
 import { fetchMemoryOverview, markMemoryReviewed, MEMORY_INDEX, saveMemoryDoc, saveThreadNotes, type LendingReview } from "@/lib/memory";
 import { openExternalLink } from "@/lib/app-links";
 import type { Routine } from "@/lib/routines";
@@ -27,7 +26,7 @@ import { SettingsPage } from "./SettingsPage";
 import { MemoryText } from "./MemoryText";
 import { LendingReviewNotice } from "../bot-settings/MemorySection";
 import type { SimplePageId } from "./page-registry";
-import { BotSwitch, buttonCls, Card, ItemRow, LinkRow, NoteRow, RadioRow, RowIcon, rowCls, RowText, SwitchRow, TextRow, TrashButton } from "./rows";
+import { buttonCls, Card, ItemRow, LinkRow, NoteRow, RadioRow, rowCls, SwitchRow, TextRow, TrashButton } from "./rows";
 import { useMemoryDoc } from "./use-memory-doc";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
@@ -46,60 +45,8 @@ function errorText(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function AppsPage({ bot, derived }: PageContext) {
-  const dispatch = useStoreDispatch();
-  const { servers: allServers, error: mcpError } = useMcpServers();
-  const { patch } = derived;
-  const servers = allServers ? mcpServersOfBot(allServers, bot.id) : [];
-  const mounted = new Set(mcpServersForBot(servers, bot.mcpServers, bot.id).map((server) => server.name));
-
-  const toggleServer = (name: string) => {
-    if (bot.busy || mcpError) return;
-    patch({ mcpServers: mcpSwitch(servers, bot.mcpServers, name) });
-  };
-  const openMcp = () => {
-    dispatch({ type: "toggleSettings", open: false });
-    dispatch({ type: "toggleMcpServers", open: true });
-  };
-
-  return (
-    <>
-      <Card label={t("connectors.tab.mcp")}>
-        {mcpError ? (
-          <NoteRow>{t("botAccess.mcpRefreshError")}</NoteRow>
-        ) : allServers === null ? (
-          <NoteRow>{t("mcp.loading")}</NoteRow>
-        ) : servers.length === 0 ? (
-          <NoteRow>{t("botAccess.mcpEmpty")}</NoteRow>
-        ) : servers.map((server) => (
-          <div key={server.name} data-simple-mcp={server.name} className={rowCls}>
-            <RowIcon icon={Server} />
-            <RowText
-              title={<span className="block truncate">{server.name}</span>}
-              hint={!server.enabled ? t("botAccess.mcpDisabled") : server.offFor?.includes(bot.id) ? t("mcp.offFor", { bots: bot.name }) : undefined}
-            />
-            <BotSwitch
-              color={bot.color}
-              checked={mounted.has(server.name)}
-              aria-label={t("botSettings.simple.appToggle", { name: bot.name, app: server.name })}
-              disabled={!server.enabled || Boolean(bot.busy) || mcpError}
-              onClick={() => toggleServer(server.name)}
-              className="disabled:cursor-not-allowed"
-            />
-          </div>
-        ))}
-      </Card>
-      <Card>
-        <LinkRow
-          data-panel-link="add-app"
-          icon={Plus}
-          onClick={openMcp}
-        >
-          {t("botAccess.mcpAdd")}
-        </LinkRow>
-      </Card>
-    </>
-  );
+export function AppsPage(_ctx: PageContext) {
+  return null;
 }
 
 export function RoutinesPage({ bot, derived }: PageContext) {

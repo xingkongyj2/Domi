@@ -38,7 +38,7 @@ type Failure = { status: number; error: string };
 
 export interface BrowserViewerRouteDeps {
   upgrades: Upgrades;
-  viewers: Pick<LiveRouter, "open" | "action" | "stream" | "desktop" | "fileChooserOffered" | "answerFileChooser" | "download"> & Partial<Pick<LiveRouter, "hold" | "handBack">>;
+  viewers: Pick<LiveRouter, "open" | "action" | "stream" | "fileChooserOffered" | "answerFileChooser" | "download"> & Partial<Pick<LiveRouter, "hold" | "handBack">>;
   heldBy?: (session: string) => string | null;
   /** Who is watching, as a hold of the browser knows them: every view and device of one person shares their hold. */
   person(auth: RequestAuth): string;
@@ -190,14 +190,7 @@ export function createBrowserViewerRoutes(deps: BrowserViewerRouteDeps): RouteHa
       if (!isCurrent()) return json(res, 409, { error: "This browser session changed. Reopen the browser panel." });
       pending.release();
       if (stream[2] === "desktop") {
-        const opened = deps.viewers.desktop({
-          session: browser.session, spec: browser.spec, botId: browser.botId, owner, person,
-          canOperate: url.searchParams.get("interactive") !== "false",
-          req, socket: pending.socket, head: pending.head, isCurrent,
-        });
-        if (!opened) return json(res, 409, { error: "This browser has no desktop view." });
-        res.detachSocket(pending.socket);
-        return;
+        return json(res, 409, { error: "This browser has no desktop view." });
       }
       const opened = deps.viewers.stream({
         session: browser.session, spec: browser.spec, botId: browser.botId, owner, person,

@@ -3,7 +3,6 @@ import type { Bot } from "@/state/store";
 import type { PlaceView } from "../../shared/place-view";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { pageOnRemoteServer } from "@/lib/local-computer";
 import { placeOffered, type Place } from "@/lib/place";
 import type { LocaleKey } from "@/locales";
 import {
@@ -25,17 +24,16 @@ const WORKS_ON_CHOICES = [
   ["off", "vm.dest.off", "computer.dest.offDesc", ScreenOffIcon],
 ] as const satisfies ReadonlyArray<readonly [WorksOnMode, LocaleKey, LocaleKey, PlaceIconComponent]>;
 
-export function worksOnChoices(config: Parameters<typeof placeOffered>[1], capabilities: DesktopCapabilities) {
-  return WORKS_ON_CHOICES.filter(([mode]) => mode === null || mode === "off" || (placeOffered(mode, config) && !(mode === "local" && pageOnRemoteServer(capabilities))));
+export function worksOnChoices(config: Parameters<typeof placeOffered>[1], _capabilities?: DesktopCapabilities) {
+  return WORKS_ON_CHOICES.filter(([mode]) => mode === null || mode === "off" || (mode === "browser" && placeOffered(mode, config)));
 }
 
-/** A page on a remote server can't offer the desktop's own computer, so its line says how a shared one is used instead. */
-export function worksOnHintKey(_config: Parameters<typeof placeOffered>[1], capabilities: DesktopCapabilities): LocaleKey {
-  return pageOnRemoteServer(capabilities) ? "computer.worksOnHintServer" : "computer.worksOnHint";
+export function worksOnHintKey(_config: Parameters<typeof placeOffered>[1], _capabilities?: DesktopCapabilities): LocaleKey {
+  return "computer.worksOnHint";
 }
 
-export function worksOnSelected(mode: WorksOnMode, computer: Bot["computer"], capabilities: DesktopCapabilities): boolean {
-  return mode === null ? !computer || (computer === "local" && pageOnRemoteServer(capabilities)) : computer === mode;
+export function worksOnSelected(mode: WorksOnMode, computer: Bot["computer"], _capabilities?: DesktopCapabilities): boolean {
+  return mode === null ? !computer : computer === mode;
 }
 
 export interface WorksOnOption {

@@ -90,7 +90,7 @@ export async function executeWorkspaceReset(options: {
     if (typeof window !== "undefined") window.location.replace("/");
   });
 
-  if (ogb?.remoteClient?.active !== true && typeof ogb?.resetAllData === "function") {
+  if (typeof ogb?.resetAllData === "function") {
     await ogb.resetAllData();
     await clearStorage();
     return;

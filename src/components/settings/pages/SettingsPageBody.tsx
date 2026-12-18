@@ -8,13 +8,11 @@ type PageComponent = ComponentType<Record<string, never>>;
 type PageLoader = () => Promise<PageComponent>;
 
 const LOADERS: Partial<Record<SettingsPageId, PageLoader>> = {
-  devices: async () => (await import("./DevicesPage")).DevicesPage,
   ai: async () => (await import("./PlacePages")).AiPage,
-  mcp: async () => (await import("./PlacePages")).McpPage,
+  assistants: async () => (await import("./AssistantMarketPage")).AssistantMarketPage,
+  skillMarket: async () => (await import("./SkillMarketPage")).SkillMarketPage,
   bots: async () => (await import("./PlacePages")).BotsPage,
   desktops: async () => (await import("./PlacePages")).DesktopsPage,
-  vault: async () => (await import("./DataPages")).VaultPage,
-  usage: async () => (await import("./DataPages")).SpendingPage,
   transfer: async () => (await import("./DataPages")).ImportExportPage,
   data: async () => (await import("./DataPages")).DataPage,
   app: async () => (await import("./AppPages")).AppPage,

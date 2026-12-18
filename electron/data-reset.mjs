@@ -5,10 +5,8 @@ import nodePath from "node:path";
 const EXACT_USER_DATA_FILES = [
   "desktop-prefs.json",
   "environments.json",
-  "computer-sharing.json",
   "open-at-login.json",
   "always-on-home.json",
-  "companion-settings.json",
   "routine-wake.json",
   "window-state.json",
   "app-windows.json",

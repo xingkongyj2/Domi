@@ -5,7 +5,6 @@ import { z } from "zod";
 import { canManage, type RosterMember } from "./peer-roster.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { Routine, RoutineRun } from "./routines.ts";
-import type { WebhookTrigger } from "./webhooks.ts";
 
 export const NO_SUCH_TRIGGER = "No trigger with that id belongs to this bot. Call trigger_info without trigger_id to see its ids.";
 
@@ -83,25 +82,7 @@ export function agentRoutine(routine: Routine, latestRun?: RoutineRun) {
   };
 }
 
-export function agentWebhook(webhook: WebhookTrigger, latestRun?: RoutineRun) {
-  return {
-    id: webhook.id,
-    kind: "webhook" as const,
-    name: redactSecretsInText(webhook.name),
-    ...instructionsOf(webhook.prompt),
-    when: "When another app sends something to its address. For the address to paste into that app's setup, call trigger_info with this trigger_id and include_address; the person also has Copy address on the Automations page.",
-    enabled: webhook.enabled,
-    runOn: webhook.runOn,
-    eventTypes: webhook.eventTypes ?? [],
-    ...(webhook.payloadFilter ? { payloadFilter: webhook.payloadFilter } : {}),
-    sameConversation: webhook.sameConversation === true,
-    calls: webhook.deliveryCount,
-    lastCalledAt: timestamp(webhook.lastReceivedAt),
-    latestRun: latestRun ? agentRun(latestRun) : null,
-  };
-}
-
-type AgentTrigger = ReturnType<typeof agentRoutine> | ReturnType<typeof agentWebhook>;
+type AgentTrigger = ReturnType<typeof agentRoutine>;
 export interface TriggerListing {
   now: string;
   timeZone: string;
@@ -112,12 +93,11 @@ export interface TriggerListing {
   missing?: boolean;
 }
 
-/** One bot's triggers of every kind, or one trigger with its recent fires. Runs are listed newest first. */
+/** One bot's triggers, or one trigger with its recent fires. Runs are listed newest first. */
 export function listTriggers(input: {
   botId: string;
   triggerId?: string;
   routines: readonly Routine[];
-  webhooks: readonly WebhookTrigger[];
   runs: readonly RoutineRun[];
   timeZone: string;
   now: number;
@@ -127,64 +107,42 @@ export function listTriggers(input: {
     if (run.botId === input.botId && !latest.has(run.routineId)) latest.set(run.routineId, run);
   }
   const routines = input.routines.filter((routine) => routine.botId === input.botId);
-  const webhooks = input.webhooks.filter((webhook) => webhook.botId === input.botId);
   const header = { now: new Date(input.now).toISOString(), timeZone: input.timeZone };
   if (input.triggerId) {
     const routine = routines.find((candidate) => candidate.id === input.triggerId);
-    const webhook = webhooks.find((candidate) => candidate.id === input.triggerId);
-    if (!routine && !webhook) return { ...header, error: NO_SUCH_TRIGGER, missing: true };
+    if (!routine) return { ...header, error: NO_SUCH_TRIGGER, missing: true };
     const fires = input.runs.filter((run) => run.routineId === input.triggerId).slice(0, FIRES_SHOWN).map(agentRun);
-    const shown = routine ? agentRoutine(routine, latest.get(routine.id)) : agentWebhook(webhook!, latest.get(webhook!.id));
-    const prompt = (routine ?? webhook)!.prompt;
-    return { ...header, trigger: { ...shown, ...instructionsOf(prompt, true), recentFires: fires } };
+    const shown = agentRoutine(routine, latest.get(routine.id));
+    return { ...header, trigger: { ...shown, ...instructionsOf(routine.prompt, true), recentFires: fires } };
   }
   return {
     ...header,
-    triggers: [
-      ...routines.map((routine) => agentRoutine(routine, latest.get(routine.id))),
-      ...webhooks.map((webhook) => agentWebhook(webhook, latest.get(webhook.id))),
-    ].slice(0, 100),
+    triggers: routines.map((routine) => agentRoutine(routine, latest.get(routine.id))).slice(0, 100),
   };
 }
 
 const source = { fromBotId: z.string().min(1).max(128), fromThreadId: z.string().min(1).max(128), forBotId: z.unknown().optional() };
 const triggerRequestSchema = z.union([
   z.object({ ...source, action: z.literal("create"), kind: z.literal("schedule"), routine: z.unknown() }).strict(),
-  z.object({ ...source, action: z.literal("create"), kind: z.literal("webhook"), webhook: z.unknown() }).strict(),
   z.object({ ...source, action: z.literal("update"), triggerId: z.string().min(1).max(200), changes: z.record(z.string(), z.unknown()) }).strict(),
   z.object({ ...source, action: z.enum(["pause", "resume", "run_now", "delete"]), triggerId: z.string().min(1).max(200) }).strict(),
 ]);
 
-const WEBHOOK_FIELDS = new Set(["name", "instructions", "runOn", "eventTypes", "payloadFilter", "sameConversation"]);
-
 export type ParsedTriggerRequest =
   | { ok: false; error: string }
-  | { ok: true; kind: "schedule"; forBotId: unknown; proposal: { action: string; routine?: unknown; routineId?: string; changes?: unknown } }
-  | { ok: true; kind: "webhook"; forBotId: unknown; operation: { action: string; webhook?: unknown; webhookId?: string; changes?: unknown } };
+  | { ok: true; kind: "schedule"; forBotId: unknown; proposal: { action: string; routine?: unknown; routineId?: string; changes?: unknown } };
 
-/** A create names its kind; a change finds it from the trigger id (routine and webhook ids never collide). */
-export function parseTriggerRequest(body: unknown, kindOf: (id: string) => "schedule" | "webhook"): ParsedTriggerRequest {
+export function parseTriggerRequest(body: unknown): ParsedTriggerRequest {
   const parsed = triggerRequestSchema.safeParse(body);
   if (!parsed.success) return { ok: false, error: "invalid trigger request" };
   const request = parsed.data;
   if (request.action === "create") {
-    return request.kind === "schedule"
-      ? { ok: true, kind: "schedule", forBotId: request.forBotId, proposal: { action: "create", routine: request.routine } }
-      : { ok: true, kind: "webhook", forBotId: request.forBotId, operation: { action: "create", webhook: request.webhook } };
+    return { ok: true, kind: "schedule", forBotId: request.forBotId, proposal: { action: "create", routine: request.routine } };
   }
-  const kind = kindOf(request.triggerId);
   const asked = request.action === "update" ? request.changes : undefined;
-  // A null payload filter clears a webhook's; on another kind it changes nothing.
-  const { payloadFilter, ...rest } = asked ?? {};
-  const changes = asked && kind !== "webhook" && payloadFilter === null ? rest : asked;
-  if (kind === "schedule") {
-    if (changes && "eventTypes" in changes) return { ok: false, error: "webhook_event_types applies only to webhook triggers" };
-    if (changes && "payloadFilter" in changes) return { ok: false, error: "webhook_payload_filter applies only to webhook triggers" };
-    return { ok: true, kind: "schedule", forBotId: request.forBotId, proposal: { action: request.action, routineId: request.triggerId, ...(changes ? { changes } : {}) } };
-  }
-  const misplaced = changes && Object.keys(changes).find((key) => !WEBHOOK_FIELDS.has(key));
-  if (misplaced) return { ok: false, error: `A webhook trigger has no ${misplaced}; it fires when its link is called. Change name, instructions, run_on, webhook_event_types, webhook_payload_filter or same_conversation.` };
-  return { ok: true, kind: "webhook", forBotId: request.forBotId, operation: { action: request.action, webhookId: request.triggerId, ...(changes ? { changes } : {}) } };
+  if (asked && "eventTypes" in asked) return { ok: false, error: "webhook_event_types is not supported" };
+  if (asked && "payloadFilter" in asked) return { ok: false, error: "webhook_payload_filter is not supported" };
+  return { ok: true, kind: "schedule", forBotId: request.forBotId, proposal: { action: request.action, routineId: request.triggerId, ...(asked ? { changes: asked } : {}) } };
 }
 
 /** An automation is part of a bot's setup: another bot named by for_bot_id needs the sender's authority, not just reach. */

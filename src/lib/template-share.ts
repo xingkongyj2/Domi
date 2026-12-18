@@ -104,7 +104,7 @@ export function creditShown(name: string | undefined): string | null {
 /** Puts the template's folder on this device: a folder the person picks on the desktop app, a .zip download elsewhere.
  * The folder's path when it was written, null when cancelled or downloaded. */
 export async function saveTemplateFolder(card: Pick<TemplateCard, "id" | "name">): Promise<string | null> {
-  const pick = window.ogb?.remoteClient?.active ? undefined : window.ogb?.pickFolder;
+  const pick = window.ogb?.pickFolder;
   if (pick) {
     const chosen = await pick();
     if (!chosen) return null;

@@ -1,14 +1,18 @@
-import { useState } from "react";
 import { ClipboardList } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { memoInLocale } from "@/lib/locale-memo";
 import type { LocaleKey } from "@/locales";
-import { formatDuration } from "@/lib/usage-trace";
 import type { Message } from "@/state/store";
-import { traceRootId } from "../../shared/usage-trace";
 import { CHAT_REPLY_BOX } from "./chat-card";
-import { TraceDialog } from "./lazy-screens";
+
+function formatDuration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1_000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rem = seconds % 60;
+  return rem ? `${minutes}m ${rem}s` : `${minutes}m`;
+}
 
 const WORK_KEY: Record<"noFiles" | "oneFile" | "files", Record<"oneTool" | "tools", LocaleKey>> = {
   noFiles: { oneTool: "chat.digestChipNoFilesOne", tools: "chat.digestChipNoFiles" },
@@ -18,7 +22,6 @@ const WORK_KEY: Record<"noFiles" | "oneFile" | "files", Record<"oneTool" | "tool
 const one = (count: number | string) => String(count) === "1";
 
 export const DigestChip = memoInLocale(function DigestChip({ message }: { message: Message }) {
-  const [tracing, setTracing] = useState(false);
   const digest = message.digest;
   if (!digest) return null;
   const files = digest.files ? digest.files.changed.length + digest.files.added.length + digest.files.deleted.length + (digest.files.truncated ?? 0) : null;
@@ -37,11 +40,7 @@ export const DigestChip = memoInLocale(function DigestChip({ message }: { messag
       >
         <ClipboardList size={12} />
         <span className="truncate">{label}</span>
-        <button type="button" onClick={() => setTracing(true)} className="shrink-0 text-accent hover:underline" data-testid="view-trace">
-          {t("trace.view")}
-        </button>
       </span>
-      {tracing && <TraceDialog id={traceRootId(digest.threadId, digest.turnId)} at={digest.at} onClose={() => setTracing(false)} />}
     </div>
   );
 });

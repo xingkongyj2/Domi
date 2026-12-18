@@ -23,7 +23,6 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { BulkSelectFilters, ThreadListFooter, deleteThreadsInBulk, retitleThreadsInBulk, useBulkSelect } from "./BulkSelectBar";
 import { SidebarThreadLabels, ThreadFoldChevron, useFillOnLabel } from "./SidebarThreadLabels";
 import { WorkspaceAvatar } from "./WorkspaceAvatar";
-import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 import { nextRename } from "@/lib/rename";
 import { useDesktopCapabilities, windowFramed } from "./DesktopCapabilities";
 import { MIN_QUERY, SearchResults } from "./SearchResults";
@@ -51,7 +50,6 @@ import {
   partitionSidebarBots,
   partitionSidebarGroups,
   pinnedCircleThreadListVisible,
-  sectionsInUse,
   sidebarBotRows,
   sidebarSectionLabel,
   userSectionId,
@@ -63,17 +61,14 @@ import { stepKey, type BotDropPlace } from "@/lib/sidebar-bot-drop";
 import { BotDropLine, botRowDropClass, useSidebarBotDrag, type BotRowDrag } from "./SidebarBotDrag";
 import { useSidebarRoomDrag } from "./SidebarRoomDrag";
 import { useSidebarSections } from "./SidebarSections";
-import { departmentNames, moveBotsToSection, useDepartmentOrder } from "./bot-sections";
+import { useDepartmentOrder } from "./bot-sections";
 import { sidebarSectionAttention } from "@/lib/sidebar-attention";
 import { botListItemPointerIntent } from "@/lib/sidebar-selection";
 import { SidebarFooter } from "./SidebarFooter";
-import { SidebarPhoneBar } from "./SidebarPhoneBar";
-import { PhoneHero } from "./SidebarPhoneHero";
 import { SidebarProfileMenu } from "./SidebarProfileMenu";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useFeature } from "@/lib/use-feature";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
-import { ChromeRailToggle } from "./ChromeRailToggle";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { DepartmentMarkIcon } from "./PlaceIcons";
 import { SidebarInboxRow } from "./SidebarInboxRow"; import { SidebarActiveThreads } from "./SidebarActiveThreads"; import { setAttentionPinned, useAttentionPinned } from "./inbox/attention-pinned"; import { closeInbox, useInboxPanel, useInboxSupport } from "@/state/inbox";
@@ -107,7 +102,6 @@ import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThread
 import { archiveBotWithNotice, onArchiveNotice, type ArchiveNotice } from "./bot-archive";
 import { ArchivedBotsPanel, botConfirmProps, type BotConfirmKind } from "./ArchivedBotsPanel";
 import { NewRoomPanel } from "./SidebarNewRoomPanel";
-import { SectionPicker } from "./SidebarSectionPicker";
 
 export { PinnedBotCircle, PinnedCircleThreadPanel, PinnedCircleThreadSection } from "./PinnedCircleThreads";
 export { ArchivedBotRow, ArchivedBotsPanel, archivedDeleteAllCopy, botConfirmCopy, type BotConfirmKind } from "./ArchivedBotsPanel";
@@ -251,7 +245,7 @@ function RoomContextMenu({
   const motion = useHeldMenuMotion(menu);
   const shown = motion.value;
   const dispatch = useStoreDispatch(), store = useStoreRef();
-  const remoteClient = window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   const group = useStoreSelector((s) => shown ? s.groups.find((g) => g.id === shown.groupId) : undefined);
   const [renaming, setRenaming] = useState(false);
   const [describing, setDescribing] = useState(false);
@@ -506,7 +500,7 @@ export function BotThreadList({ bot, selected, drafting, query, pendingQueued, r
   const [folderDrop, setFolderDrop] = useState<{ id: string; place: "before" | "after" } | null>(null);
   const draggingFolder = useRef<string | null>(null);
   const [showAll, setShowAll] = useSidebarShowAllThreads(bot.id);
-  const [permissionRefresh, setPermissionRefresh] = useState<{ threadId: string; kind: "local-auto" } | null>(null);
+  const [, setPermissionRefresh] = useState<{ threadId: string; kind: "local-auto" } | null>(null);
   const currentProjectId = tasks.find((task) => task.threadId === bot.threadId)?.projectId;
   useEffect(() => {
     if (selected && currentProjectId) setCollapsed((previous) => {
@@ -665,15 +659,6 @@ export function BotThreadList({ bot, selected, drafting, query, pendingQueued, r
       <ThreadListFooter bulk={bulk} rows={shownRows} selected={selection} total={ownTasks.length} canShowAll={!query && !showAll && ownTasks.length > visibleTasks.length} canSelect={tasks.length > 1}
         onShowAll={() => setShowAll(true)} onShowFewer={showAll && !query && !bulk.active && visibleSidebarThreads(orderedByCreation(ownTasks), bot.threadId, query, projects, false, routineRuns, bot.mainThreadId).length < ownTasks.length ? () => setShowAll(false) : undefined} freshConversation onDelete={(threadIds) => deleteThreadsInBulk({ botId: bot.id }, threadIds, dispatch)}
         onRetitle={(threadIds) => retitleThreadsInBulk(bot.id, threadIds)} />
-      <LocalComputerAutoWarning
-        open={permissionRefresh?.kind === "local-auto"}
-        onCancel={() => setPermissionRefresh(null)}
-        onConfirm={() => {
-          const threadId = permissionRefresh?.threadId;
-          setPermissionRefresh(null);
-          if (threadId) dispatch({ type: "refreshTaskPermissions", botId: bot.id, threadId, acknowledgeLocalAuto: true });
-        }}
-      />
       {projectToEdit && <BotProjectDialog bot={bot} project={projectToEdit} onClose={() => setEditingProject(null)} />}
       </>}
     </div>
@@ -738,7 +723,7 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
   const phone = useMediaQuery(PHONE_LAYOUT, false);
   const hideSidebarThreads = threadTabs && !phone;
   const showSidebarThreads = showThreads && !hideSidebarThreads;
-  const remoteClient = typeof window !== "undefined" && window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   const [renaming, setRenaming] = useState(false);
   const [creatingProject, setCreatingProject] = useState(false);
   const [threadsOpen, setThreadsOpen] = useSearchDisclosure(`bot:${bot.id}`, showSidebarThreads ? query : "", searchMatchesThreads(query, bot.tasks, bot.projects));
@@ -934,7 +919,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   const state = useStoreSelector(sidebarState, sameSidebarState), dispatch = useStoreDispatch();
   const showThreads = useShowThreads();
   const threadTabs = useFeature("threadTabs");
-  const remoteClient = window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
   const { capabilities } = useDesktopCapabilities();
   const phone = useMediaQuery(PHONE_LAYOUT, false);
   const importReturnRef = useRef<HTMLButtonElement>(null);
@@ -943,7 +928,6 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   const cancelConfirm = useCallback(() => setConfirm(null), []);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [renameRequest, setRenameRequest] = useState<{ botId: string; nonce: number } | null>(null);
-  const [sectionPicker, setSectionPicker] = useState<MenuState | null>(null);
   const [newTeam, setNewTeam] = useState(false);
   const [teamMenu, setTeamMenu] = useState<{ name: string; x: number; y: number } | null>(null);
   const teamMotion = useHeldMenuMotion(teamMenu);
@@ -963,7 +947,6 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   const [renameTeam, setRenameTeam] = useState<string | null>(null);
   const [shareTeam, setShareTeam] = useState<string | null>(null);
   const [roomMenu, setRoomMenu] = useState<{ groupId: string; x: number; y: number } | null>(null);
-  const [roomSectionPicker, setRoomSectionPicker] = useState<{ groupId: string; x: number; y: number } | null>(null);
   const [deletingRoomId, setDeletingRoomId] = useState<string | null>(null);
   const deletingRoom = deletingRoomId ? state.groups.find((g) => g.id === deletingRoomId) : undefined;
   const [plusOpen, setPlusOpen] = useState(false);
@@ -1108,17 +1091,15 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   const saved = (simpleDesk || rail) ? withPrimaryTile(parts, myDefaultBot(state.bots, viewerEmail)?.id) : { ...parts, primary: null };
   const floats = () => false;
   const { primary, unsectionedChief } = saved;
-  const { pinnedBots, filed, unreadBots, unreadCount, sectionChiefs, sectionedBots, unsectionedBots, inPlace } = sidebarBotRows(saved, floats, false);
-  const { botChats, sectionedRooms, unsectionedRooms } = partitionSidebarGroups(visibleGroups);
+  const { pinnedBots, unreadBots, unreadCount, sectionChiefs, sectionedBots, unsectionedBots, inPlace } = sidebarBotRows(saved, floats, false);
+  const { botChats, unsectionedRooms } = partitionSidebarGroups(visibleGroups);
 
-  const sectionNames = sectionsInUse([...(state.sections ?? []).filter((name) => !q || name.toLowerCase().includes(q.toLowerCase())), ...botDrag.pending], [...filed, ...sectionedRooms]);
-  const drops = botDrag.arrange({ enabled: (sections.interactive || density === "icons") && !phone, withinList: density === "icons", main: inPlace.unsectionedBots, sectioned: inPlace.sectionedBots, departments: sectionNames, bots: state.bots, taken: departmentNames(state), floats });
+  const drops = botDrag.arrange({ enabled: (sections.interactive || density === "icons") && !phone, withinList: density === "icons", main: inPlace.unsectionedBots, sectioned: [], departments: [], bots: state.bots, taken: [], floats });
   const naturalSectionIds = [
     ...(!simpleDesk && pinnedBots.length > 0 && !universalPins && !rail ? [PINNED_SECTION_ID] : []),
     ...(unsectionedBots.length > 0 || drops.slot ? [BOTS_SECTION_ID] : []),
     ...(unsectionedRooms.length > 0 ? [CHANNELS_SECTION_ID] : []),
     ...(botChats.length > 0 ? [BOT_CHATS_SECTION_ID] : []),
-    ...sectionNames.map(userSectionId),
   ];
   const layout = sections.arrange(naturalSectionIds);
   const sectionIds = withUnreadSection(layout.sectionIds, unreadBots.length > 0);
@@ -1133,7 +1114,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
     const seen = new Set<string>();
     return ordered.filter((candidate) => (seen.has(candidate.id) ? false : (seen.add(candidate.id), true)));
   }, [rail, managerBots, unsectionedChief, unsectionedBots, sectionChiefs, sectionedBots]);
-  const railGroups = useMemo(() => (rail ? [...unsectionedRooms, ...sectionedRooms, ...botChats] : []), [rail, unsectionedRooms, sectionedRooms, botChats]);
+  const railGroups = useMemo(() => (rail ? [...unsectionedRooms, ...botChats] : []), [rail, unsectionedRooms, botChats]);
   const { interactive: layoutInteractive, collapsed: sectionCollapsed, toggle: toggleSection } = sections;
   const archivedBots = state.bots.filter((bot) => bot.hidden);
   const archivedEntry = remoteClient ? undefined : { count: archivedBots.length, open: () => setArchivedBotsOpen(true) };
@@ -1287,8 +1268,8 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
             {phone ? (
               <div className="shrink-0" style={windowNoDragStyle}><SidebarProfileMenu iconOnly circle /></div>
             ) : lights ? (
-              <div aria-hidden="true" data-traffic-light-space className={density === "icons" ? "h-7 w-full" : "w-[72px] shrink-0 md:w-[calc(72px_-_var(--rail-beside,0px))]"} />
-            ) : null}{!phone && !framed && <ChromeRailToggle advanced={advanced} icons={density === "icons"} style={windowNoDragStyle} />}
+              <div aria-hidden="true" data-traffic-light-space className={density === "icons" ? "h-7 w-full" : "w-[72px] shrink-0"} />
+            ) : null}
             {density !== "icons" && <div data-sidebar-top-slot className="flex min-w-0 flex-1 items-center" style={windowNoDragStyle}><SidebarBrandHeader compact /></div>}
             <div
               data-sidebar-top-buttons
@@ -1375,9 +1356,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
               ))}
             </div>
           )}
-          {unsectionedChief && (phone ? (
-            <PhoneHero bot={unsectionedChief} selected={botRow(unsectionedChief).selected} onOpen={() => openBotRow(dispatch, unsectionedChief, showThreads, state.groups)} onMenu={setMenu} />
-          ) : density === "icons" ? (
+          {unsectionedChief && (density === "icons" ? (
             <div className="mb-1.5">
               <BotListItem {...botRow(unsectionedChief)} />
             </div>
@@ -1395,9 +1374,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
                 ? unsectionedRooms
                 : id === BOT_CHATS_SECTION_ID
                   ? botChats
-                  : sectionName
-                    ? sectionedRooms.filter((group) => group.section === sectionName)
-                    : []);
+                  : []);
             const sectionBotItems =
               id === PINNED_SECTION_ID
                 ? pinnedBots
@@ -1516,7 +1493,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
       </p>
 
       <GlassBar edge="bottom">
-      {phone ? <SidebarPhoneBar query={query} onQuery={setQuery} /> : <SidebarFooter density={density} simple={simpleDesk} archived={archivedEntry} toolsCollapsed={sectionCollapsed(TOOLS_SECTION_ID)} onToggleTools={layoutInteractive ? () => toggleSection(TOOLS_SECTION_ID) : undefined} />}
+      <SidebarFooter density={density} simple={simpleDesk} archived={archivedEntry} toolsCollapsed={sectionCollapsed(TOOLS_SECTION_ID)} onToggleTools={layoutInteractive ? () => toggleSection(TOOLS_SECTION_ID) : undefined} />
       </GlassBar>
       </GlassScrollFrame>
       )}
@@ -1526,10 +1503,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
           onClose={() => setMenu(null)}
           onArchive={requestArchive}
           onDelete={(bot) => setConfirm({ kind: "delete", bot })}
-          onMoveToSection={(botId) => {
-            if (!menu) return;
-            setSectionPicker({ botId, x: menu.x, y: menu.y });
-          }}
+          onMoveToSection={() => {}}
           onNewFolder={setNewFolderBotId}
           onNewTaskFolder={setNewTaskFolderBotId}
           onRename={(botId) => setRenameRequest((current) => ({ botId, nonce: (current?.nonce ?? 0) + 1 }))}
@@ -1576,19 +1550,10 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
         }} />
       {moveToTeam && <TeamDialog section={moveToTeam} onClose={() => setMoveToTeam(null)} />}
       {shareTeam !== null && <ShareTemplateDialog target={{ department: shareTeam }} onClose={() => setShareTeam(null)} />}
-      <SectionPicker
-          current={sectionPicker ? state.bots.find((b) => b.id === sectionPicker.botId)?.section : undefined}
-          anchor={sectionPicker}
-          onClose={() => setSectionPicker(null)}
-          onAssign={(section) => { if (sectionPicker) moveBotsToSection(dispatch, [sectionPicker.botId], section); }}
-        />
       <RoomContextMenu
           menu={roomMenu}
           onClose={() => setRoomMenu(null)}
-          onMoveToSection={(groupId) => {
-            if (!roomMenu) return;
-            setRoomSectionPicker({ groupId, x: roomMenu.x, y: roomMenu.y });
-          }}
+          onMoveToSection={() => {}}
           onDelete={(groupId) => {
             sidebarRef.current?.focus();
             setDeletingRoomId(groupId);
@@ -1607,15 +1572,6 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
           if (groupId) dispatch({ type: "deleteGroup", groupId });
         }}
       />
-      <SectionPicker
-          current={roomSectionPicker ? state.groups.find((g) => g.id === roomSectionPicker.groupId)?.section : undefined}
-          anchor={roomSectionPicker}
-          onClose={() => setRoomSectionPicker(null)}
-          onAssign={(section) => {
-            if (!roomSectionPicker) return;
-            dispatch({ type: "patchGroup", groupId: roomSectionPicker.groupId, patch: { section } });
-          }}
-        />
       {newRoom && <NewRoomPanel onClose={() => setNewRoom(false)} />}
       <SidebarCreateHub open={createHubOpen} onClose={() => setCreateHubOpen(false)} plusBot={plusBot} plusRoom={plusRoom} plusRoomBusy={plusRoomBusy} remoteClient={remoteClient} onNewChat={advanced ? () => setNewChatOpen(true) : undefined} archived={advanced ? archivedEntry : undefined} onNewBotTask={(botId) => dispatch({ type: "newTask", botId })} onNewRoomTask={(groupId) => dispatch({ type: "newGroupTask", groupId })} onNewBot={() => dispatch({ type: "newBot" })} onNewRoom={() => setNewRoom(true)} onNewTeam={() => setNewTeam(true)} onImport={() => setImportUrl("")} />
       {/* Portaled: below md the sidebar's translate makes it the containing block for fixed children. */}

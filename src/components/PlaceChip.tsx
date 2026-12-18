@@ -4,7 +4,6 @@ import { cn } from "@/lib/cn";
 import { useMenuMotion } from "./MenuMotion";
 import { MENU_HEADING, MENU_SHEET } from "./menu-recipe";
 import { t } from "@/lib/i18n";
-import { instanceSupportsLocalComputer, localComputerDisabledReason, localComputerSelectable, pageOnRemoteServer } from "@/lib/local-computer";
 import { effectivePlace, personPin, PLACES, placeLabelKey, placeOffered, type Place } from "@/lib/place";
 import { placeBlocked, placeFacts, placeHasIssue, placeViewFor, usePlaceSeat } from "@/lib/place-view";
 import { type Bot, type Task } from "@/state/store";
@@ -20,15 +19,14 @@ export function usePlaceViews(bot: Bot): Record<Place, { view: PlaceView; reacha
   const state = useStoreSelector((s) => ({ config: s.config, instances: s.instances }), sameFields);
   const { capabilities } = useDesktopCapabilities();
   const seat = usePlaceSeat(state.config, capabilities);
-  const providerSupportsLocal = instanceSupportsLocalComputer(state.instances, bot);
   const local = {
-    ready: localComputerSelectable({ capabilities, providerSupportsLocal }),
-    reason: localComputerDisabledReason({ capabilities, providerSupportsLocal }) ?? t("computer.unavailableLocal"),
+    ready: false,
+    reason: t("computer.unavailableLocal"),
   };
   const entry = (place: Place) => {
     const view = placeViewFor(placeFacts({ bot, place, seat, config: state.config, instances: state.instances, local }));
-    const policy = placeOffered(place, state.config);
-    const listed = placeOffered(place, state.config) && !(place === "local" && pageOnRemoteServer(capabilities));
+    const policy = place === "browser" && placeOffered(place, state.config);
+    const listed = policy;
     return { view, policy, listed, reachable: policy && !placeBlocked(view) };
   };
   return { cloud: entry("cloud"), local: entry("local"), browser: entry("browser") };

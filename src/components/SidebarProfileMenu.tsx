@@ -1,28 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Archive,
-  ArrowLeftRight,
   Hamburger,
   Info,
   Keyboard,
   LifeBuoy,
   LogOut,
   Rocket,
-  ServerCog,
   Settings as SettingsIcon,
-  Smartphone,
   UserRound,
-  UsersRound,
   Zap,
 } from "lucide-react";
 
-import { usePhonePlaceState, type PhonePlaceState } from "./settings/phone-status";
 import { useSettingsPlace } from "./settings/settings-place";
 import { InitialsAvatar } from "./Avatar";
 import { SignOutConfirm } from "./settings/SignOutConfirm";
 import { AboutDialog } from "./AboutDialog";
-import type { WorkspacePlace } from "./DesktopWorkspaceSwitcher";
-import { railShown, usePlaces } from "@/lib/places";
+import type { WorkspacePlace } from "./SidebarFooter";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { useAutomationsNeedYou } from "./SidebarFooterNav";
 import { SettingsModal } from "./lazy-screens";
@@ -52,40 +46,16 @@ export function profileLabel(profile?: { name?: string; email?: string }): strin
   return profile?.name?.trim() || profile?.email?.trim() || t("sidebar.profile.you");
 }
 
-export function phoneDevicesSubtitle(state: PhonePlaceState, place: string): string {
-  switch (state.kind) {
-    case "paired": return t("sidebar.menu.phoneDevices.paired", { count: state.count, place });
-    case "attention": return t("sidebar.menu.phoneDevices.attention", { place });
-    case "chat-only": return t("remote.serverPairing.scope.client");
-    default: return t("sidebar.menu.phoneDevices.notSetUp", { place });
-  }
-}
-
-export function phoneDevicesItem(state: PhonePlaceState, _place: string, onSelect: () => void): SidebarMenuItem {
-  const dot = state.kind === "paired" && state.connected ? "bg-success" : state.kind === "attention" ? "bg-warning" : null;
-  return {
-    key: "phone-devices",
-    label: t("settings.page.devices"),
-    icon: <Smartphone size={16} />,
-    trailing: dot ? <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", dot)} /> : undefined,
-    onSelect,
-  };
-}
-
-export function toolMenuItems({ activeView, automationsNeedYou, onAutomations, onTeamMap, onMcpServers, onPublishedApps, onSkillBurgers, archived }: {
+export function toolMenuItems({ activeView, automationsNeedYou, onAutomations, onPublishedApps, onSkillBurgers, archived }: {
   activeView: string;
   automationsNeedYou: boolean;
   onAutomations: () => void;
-  onTeamMap: () => void;
-  onMcpServers?: () => void;
   onPublishedApps?: () => void;
   onSkillBurgers?: () => void;
   archived?: ArchivedBots;
 }): SidebarMenuItem[] {
   return [
     { key: "automations", label: t("sidebar.nav.automations"), icon: <Zap size={16} />, active: activeView === "routines", attention: automationsNeedYou, onSelect: onAutomations },
-    { key: "team-map", label: t("sidebar.nav.teamMap"), icon: <UsersRound size={16} />, active: activeView === "team-map", onSelect: onTeamMap },
-    ...(onMcpServers ? [{ key: "mcp-servers", label: t("mcp.title"), icon: <ServerCog size={16} />, onSelect: onMcpServers }] : []),
     ...(onPublishedApps ? [{ key: "published-apps", label: t("sidebar.nav.publishedApps"), icon: <Rocket size={16} />, active: activeView === "published-apps", onSelect: onPublishedApps }] : []),
     ...(onSkillBurgers ? [{ key: "skill-burgers", label: t("skillBurger.list.title"), icon: <Hamburger size={16} />, active: activeView === "skill-burgers", onSelect: onSkillBurgers }] : []),
     ...(archived?.count ? [{ key: "archived", label: t("sidebar.archived.title"), icon: <Archive size={16} />, value: String(archived.count), onSelect: archived.open }] : []),
@@ -210,7 +180,6 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   }, [menuOpen]);
   const advancedMode = useAdvancedMode(), skillBurger = useFeature("skillBurger");
   const automationsNeedYou = useAutomationsNeedYou();
-  const phoneState = usePhonePlaceState(menuOpen);
   const place = useSettingsPlace();
   const [aboutOpen, setAboutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -227,27 +196,21 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
 
   const profile = profileForSession(state.config?.profile, session);
   const name = profileLabel(profile);
-  const remote = window.ogb?.remoteClient?.active === true;
-  const besideRail = railShown(usePlaces());
   const desktop = Boolean(window.ogb);
   const openSettings = (section: AppSettingsSection) => dispatch({ type: "toggleAppSettings", open: true, section });
 
   const items = profileMenuItems({
-    phone: remote ? null : phoneDevicesItem(phoneState, place.name, () => openSettings("phone")),
+    phone: null,
     header: {
       name,
       avatar: <InitialsAvatar initials={profileInitials(profile)} avatarUrl={profile?.avatarUrl} size={32} fontSize={13} className="bg-ink/[0.08]" />,
       onOpen: () => openSettings("general"),
     },
-    switchPlace: !besideRail && desktop && !remote && window.ogb?.workspaces && account?.place.switchable
-      ? { key: "switch-place", label: t("sidebar.menu.switchPlace"), icon: <ArrowLeftRight size={16} />, chevron: true, onSelect: account.place.openMenu } : null,
     ...(account || (circle && !advancedMode) ? { simple: {
       tools: toolMenuItems({
         activeView: state.activeView,
         automationsNeedYou: account?.automationsNeedYou ?? automationsNeedYou,
         onAutomations: () => dispatch({ type: "showRoutines", view: "list" }),
-        onTeamMap: () => dispatch({ type: "showTeamMap" }),
-        onMcpServers: () => dispatch({ type: "toggleMcpServers", open: true }),
         onPublishedApps: () => dispatch({ type: "showPublishedApps" }),
         onSkillBurgers: skillBurger ? () => dispatch({ type: "showSkillBurgers" }) : undefined,
         archived: account?.archived,
@@ -277,7 +240,6 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
         triggerClassName={iconOnly ? cn("shrink-0", circle ? "rounded-full" : "rounded-xl") : "w-full rounded-xl"}
         triggerTitle={iconOnly ? label : undefined}
         triggerLabel={label}
-        triggerTour={account?.place.switchable ? "server-switcher" : undefined}
         renderTrigger={({ open }) => simple && !iconOnly ? (
           <span
             ref={triggerRef}

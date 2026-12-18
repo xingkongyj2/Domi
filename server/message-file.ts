@@ -11,7 +11,6 @@ import { windowsPathDestinations } from "../shared/markdown-windows-paths.ts";
 import { linkPlainPaths } from "../shared/markdown-plain-paths.ts";
 import { PREVIEW_MAX_BYTES } from "../shared/upload-limits.ts";
 import { outsideFileRefused } from "./outside-file-guard.ts";
-import { inSecretFolder, SECRET_FILE_REFUSAL } from "./secret-folder.ts";
 import { userErrorThrown } from "./user-errors.ts";
 
 export const MESSAGE_FILE_MAX_BYTES = PREVIEW_MAX_BYTES;
@@ -387,7 +386,6 @@ async function openCanonicalMessageFile(
   maxBytes: number,
   isAllowedAfter: (canonicalAfter: string) => boolean,
 ): Promise<OpenedMessageFile> {
-  if (inSecretFolder(canonicalBefore)) throw statusError(403, SECRET_FILE_REFUSAL, "secret_file");
 
   let handle: FileHandle | undefined;
   try {
@@ -401,7 +399,6 @@ async function openCanonicalMessageFile(
 
     const canonicalAfter = await realpath(candidate);
     if (!isAllowedAfter(canonicalAfter)) throw outsideWorkspace();
-    if (inSecretFolder(canonicalAfter)) throw statusError(403, SECRET_FILE_REFUSAL, "secret_file");
     const after = await stat(canonicalAfter);
     if (opened.dev !== after.dev || opened.ino !== after.ino) {
       throw statusError(409, "the linked file changed while it was being opened");
@@ -495,7 +492,7 @@ export async function canOpenOutsideWorkspaceMessageFile(href: string, refusedRo
   } catch {
     return false;
   }
-  if (inSecretFolder(canonical) || outsideFileRefused(candidate) || outsideFileRefused(canonical)) return false;
+  if (outsideFileRefused(candidate) || outsideFileRefused(canonical)) return false;
   const canonicalRefused = await resolveCanonicalRoots(refusedRoots, false);
   return !canonicalRefused.some((dir) => containedBy(dir, canonical));
 }
@@ -628,7 +625,6 @@ async function readMessageFolder(
       sawOutsideRoot = true;
       continue;
     }
-    if (inSecretFolder(folder)) throw statusError(403, SECRET_FILE_REFUSAL, "secret_file");
     if (!(await stat(folder)).isDirectory()) throw statusError(400, "the link does not point to a folder");
 
     const names = (await readdir(folder)).sort((a, b) => a.localeCompare(b));
@@ -640,7 +636,7 @@ async function readMessageFolder(
         const own = await lstat(child);
         if (!own.isFile() && !own.isSymbolicLink()) continue;
         const target = await realpath(child);
-        if (!containedBy(root, target) || inSecretFolder(target)) continue;
+        if (!containedBy(root, target)) continue;
         const info = await stat(target);
         if (!info.isFile()) continue;
         if (entries.length >= MESSAGE_FOLDER_MAX_ENTRIES) {

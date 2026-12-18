@@ -1,16 +1,15 @@
 export type ComputerPanelView = "computer" | "android" | "browser" | "routines" | "files" | "data";
 
-type PanelTabsContext = { advanced: boolean; androidConnected: boolean };
+type PanelTabsContext = { advanced: boolean; androidConnected?: boolean };
 
-export function computerPanelTabs({ advanced, androidConnected }: PanelTabsContext): ComputerPanelView[] {
-  const android = androidConnected ? (["android"] as const) : [];
+export function computerPanelTabs({ advanced }: PanelTabsContext): ComputerPanelView[] {
   return advanced
-    ? ["computer", "routines", ...android, "browser", "data"]
-    : ["computer", ...android, "browser", "data", "files"];
+    ? ["browser", "routines", "data", "files"]
+    : ["browser", "data", "files"];
 }
 
 export function resolveComputerPanelView(view: ComputerPanelView, context: PanelTabsContext): ComputerPanelView {
-  return computerPanelTabs(context).includes(view) ? view : "computer";
+  return computerPanelTabs(context).includes(view) ? view : "browser";
 }
 
 const STORAGE_PREFIX = "omb-computer-panel-view";
@@ -25,10 +24,10 @@ export function readComputerPanelView(
 ): ComputerPanelView {
   try {
     const value = storage.getItem(storageKey(botId));
-    if (value === "android" || value === "browser" || value === "routines" || value === "files" || value === "data") return value;
+    if (value === "browser" || value === "routines" || value === "files" || value === "data") return value;
   } catch {
   }
-  return "computer";
+  return "browser";
 }
 
 export function writeComputerPanelView(

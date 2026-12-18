@@ -2,7 +2,6 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
-import { mcpOAuthRedirectUri } from "../mcp-oauth.ts";
 import { forWorker } from "./worker-port.ts";
 
 const isFree = (port: number): Promise<boolean> =>
@@ -38,12 +37,6 @@ function ephemeralFloor(): number {
  * On Linux the top of 20000-39999 is the ephemeral range, held by client connections and TIME_WAIT, so
  * a query moves the derived port below it. */
 export async function withFreeSignInPort(url: string): Promise<string> {
-  const floor = ephemeralFloor();
-  for (let attempt = 0; attempt < 200; attempt++) {
-    const candidate = new URL(url);
-    candidate.searchParams.set("app", String(attempt));
-    const port = Number(new URL(mcpOAuthRedirectUri(candidate.toString())).port);
-    if (port < floor && await isFree(port)) return candidate.toString();
-  }
-  throw new Error(`no free sign-in redirect port below ${floor} for ${url}`);
+  void ephemeralFloor;
+  return url;
 }

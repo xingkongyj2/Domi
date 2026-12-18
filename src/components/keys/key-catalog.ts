@@ -1,15 +1,14 @@
-import { Image, Monitor, Server, Zap, type LucideIcon } from "lucide-react";
+import { Image, Zap, type LucideIcon } from "lucide-react";
 import type { AppSettingsSection, ConfigStatus } from "@/state/store";
 import type { SavedKey } from "@/state/config-status";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import type { ProviderIconPreset } from "../../../shared/provider-icon";
 
-export type KeySectionId = "ai" | "computers" | "helpers";
+export type KeySectionId = "ai" | "helpers";
 
 export const KEY_SECTIONS: ReadonlyArray<{ id: KeySectionId; titleKey: LocaleKey; purposeKey: LocaleKey }> = [
   { id: "ai", titleKey: "keys.section.ai", purposeKey: "keys.section.ai.purpose" },
-  { id: "computers", titleKey: "keys.section.computers", purposeKey: "keys.section.computers.purpose" },
   { id: "helpers", titleKey: "keys.section.helpers", purposeKey: "keys.section.helpers.purpose" },
 ];
 
@@ -39,7 +38,6 @@ export interface KeyTarget {
 
 export type KeyId =
   | "anthropic" | "deepseek" | "qwenApi" | "openaiCompat"
-  | "box" | "vps"
   | "jev" | "imageAliyun";
 
 export type KeyMark = { driverKind: string; preset?: ProviderIconPreset } | { icon: LucideIcon };
@@ -85,14 +83,6 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     words: ["custom", "openai-compatible", "openai compatible", "自定义", "base url", "api"], mark: provider("openai-compat", "custom"), kind: "key",
     target: { patch: (value) => ({ openaiCompat: { key: value } }), slot: "openaiCompatApiKey", saved: (config) => flag(config.openaiCompat),
       placeholder: "…", placeholderKey: "keys.openaiCompat.placeholder", test: "openaiCompat", testAt: (config) => config.openaiCompat?.url } },
-  { id: "box", section: "computers", labelKey: "keys.boat.label", purposeKey: "keys.purpose.box", name: "云端桌面（阿里云 / PPIO / E2B）", env: ["BOX_TOKEN", "E2B_API_KEY", "PPIO_API_KEY"],
-    words: ["e2b", "agent sandbox", "sandbox", "aliyun", "alibaba", "ppio", "派欧", "阿里云", "智能体沙箱", "极速版", "云端桌面", "云电脑", "cloud desktop", "cloud computer", "box"], mark: { icon: Monitor }, kind: "panel",
-    target: { patch: (value) => ({ box: { token: value } }), slot: "boxToken", verifiedOnSave: true,
-      saved: (config) => flag(config.box),
-      placeholder: "e2b_…", href: "https://console.aliyun.com/sandbox", shape: /^(?:e2b_|sk_)/ } },
-  { id: "vps", section: "computers", labelKey: "keys.vps.ownServer", purposeKey: "keys.purpose.vps", name: "VPS", env: [],
-    words: ["vps", "ssh", "server", "self-hosted", "computer", "docker"], mark: { icon: Server }, kind: "panel",
-    status: (config) => ({ configured: config.vps?.configured === true }) },
   { id: "jev", section: "helpers", labelKey: "keys.label.jevDecider", purposeKey: "keys.purpose.jev", name: "Jev API", env: ["OMB_JEV_API_KEY", "OMB_CUSTOM_DECIDER_KEY"],
     words: ["jev", "typesafe", "decisions", "extraction", "helper", "rooms", "custom", "endpoint", "gateway", "system one", "判断", "小助手", "自定义"], mark: { icon: Zap }, kind: "panel",
     status: (config) => ({ configured: config.decider?.configured === true || config.helpers?.own.jev === true || config.helpers?.own.custom === true }) },

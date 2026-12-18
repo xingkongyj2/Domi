@@ -1,10 +1,13 @@
 import type { Surface } from "../shared/wire.ts";
-import { canWorkOnCloud, type CloudEngine } from "../shared/cloud-computer.ts";
 import { canUseMcpServer } from "../shared/tool-scope.ts";
 import { placeRowText, type PlaceRow, type PlaceSource } from "../shared/place-view.ts";
-import { PLAIN_WORDS } from "./local-computer-guidance.ts";
-import { theirComputer, type LentPlatform } from "./lent-computers.ts";
 export type { Surface, PlaceSource };
+
+export type CloudEngine = { driverKind: string; supportsTools?: boolean };
+const canWorkOnCloud = (_engine: CloudEngine): boolean => false;
+export type LentPlatform = "darwin" | "linux" | "win32";
+const PLAIN_WORDS = "";
+const theirComputer = (_lent?: ReadonlyArray<{ name: string; platform: LentPlatform | null }>) => ({ theirs: "their computer", device: "computer" });
 
 /** The bot's "Works on" setting; undefined = Auto. */
 export type Destination = Surface | "off" | undefined;

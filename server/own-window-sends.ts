@@ -5,9 +5,16 @@
 // again, which only takes the owner's lent computers away.
 import { createHash } from "node:crypto";
 
-import { createPhoneSends } from "./phones/sends.ts";
-
-const sends = createPhoneSends();
+const MAX_REMEMBERED_SENDS = 2_000;
+const sends = new Set<string>();
+function noteSend(key: string): void {
+  sends.delete(key);
+  sends.add(key);
+  if (sends.size > MAX_REMEMBERED_SENDS) {
+    const oldest = sends.values().next().value;
+    if (oldest !== undefined) sends.delete(oldest);
+  }
+}
 const proof = (threadId: string, sendId: string, text: string): string =>
   createHash("sha256").update(JSON.stringify(["own-window", threadId, sendId, text])).digest("base64");
 
@@ -27,7 +34,7 @@ export function ownWindowSendStarting(threadId: string, sendId: string, text: st
     const left = inFlight.get(key)! - 1;
     if (left) inFlight.set(key, left);
     else inFlight.delete(key);
-    if (accepted) sends.note(key);
+    if (accepted) noteSend(key);
   };
 }
 

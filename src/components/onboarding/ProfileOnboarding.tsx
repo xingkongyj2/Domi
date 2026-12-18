@@ -449,7 +449,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
 export function ProfileOnboardingGate({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state } = useStore();
   const [gateState, setGateState] = useState<"pending" | "required" | "done">("pending");
-  const remoteClient = window.ogb?.remoteClient?.active === true;
+  const remoteClient = false;
 
   const waitingForWelcome = Boolean(viewer && state.config && state.welcomeOpen);
 
