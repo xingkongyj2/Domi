@@ -11,7 +11,7 @@
 // when that engine goes unused, since its next turn launches with them.
 //
 // Not started ahead: a bot's very first conversation (no launch to go by), a launch that mounts anything beyond
-// Domi's own tool servers (a person's MCP servers, connected apps, a browser or a computer would be started
+// Domi's own tool servers (a person's MCP servers, connected apps or a computer would be started
 // early), a guest's or tool-scoped turn, and any host where engines wait for memory or memory is short.
 import { randomBytes } from "node:crypto";
 

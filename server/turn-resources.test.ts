@@ -12,7 +12,7 @@ describe("thread resource ownership", () => {
     expect(leases.claim("computer:host", b)).toBe(false);
     expect(leases.blocker("computer:host", b)).toEqual(a);
     expect(leases.blocker("computer:host", a)).toBeUndefined();
-    expect(leases.claim("browser:other", b)).toBe(true);
+    expect(leases.claim("screen:other", b)).toBe(true);
     expect(leases.free("computer:host")).toBe(false);
     leases.release(a);
     expect(leases.free("computer:host")).toBe(true);
@@ -24,32 +24,32 @@ describe("thread resource ownership", () => {
 
   it("names the turn holding a resource, and nobody once it is released", () => {
     const leases = new TurnResources();
-    expect(leases.holder("browser:one")).toBeUndefined();
-    leases.claim("browser:one", a);
-    expect(leases.holder("browser:one")).toEqual(a);
+    expect(leases.holder("screen:one")).toBeUndefined();
+    leases.claim("screen:one", a);
+    expect(leases.holder("screen:one")).toEqual(a);
     leases.release(a);
-    expect(leases.holder("browser:one")).toBeUndefined();
+    expect(leases.holder("screen:one")).toBeUndefined();
   });
 
   it("does not release a replacement generation", () => {
     const leases = new TurnResources();
     const next = { ...a, generation: "next" };
-    expect(leases.claim("browser:one", a)).toBe(true);
-    expect(leases.claim("browser:one", next)).toBe(false);
+    expect(leases.claim("screen:one", a)).toBe(true);
+    expect(leases.claim("screen:one", next)).toBe(false);
     leases.release(a);
-    expect(leases.claim("browser:one", next)).toBe(true);
+    expect(leases.claim("screen:one", next)).toBe(true);
     leases.release(a);
-    expect(leases.owns("browser:one", next)).toBe(true);
+    expect(leases.owns("screen:one", next)).toBe(true);
   });
 
   it("releases one resource early without dropping the owner's others", () => {
     const leases = new TurnResources();
     expect(leases.claim("computer:vm:shared", a)).toBe(true);
-    expect(leases.claim("browser:one", a)).toBe(true);
+    expect(leases.claim("screen:one", a)).toBe(true);
     leases.releaseOne("computer:vm:shared", a);
     expect(leases.owns("computer:vm:shared", a)).toBe(false);
     expect(leases.claim("computer:vm:shared", b)).toBe(true);
-    expect(leases.owns("browser:one", a)).toBe(true);
+    expect(leases.owns("screen:one", a)).toBe(true);
     leases.releaseOne("computer:vm:shared", { ...b, generation: "stale" });
     expect(leases.owns("computer:vm:shared", b)).toBe(true);
   });
@@ -58,15 +58,15 @@ describe("thread resource ownership", () => {
     const leases = new TurnResources();
     const seen: Array<[string, TurnOwner]> = [];
     const stop = leases.onClaim((resource, owner) => { seen.push([resource, owner]); });
-    expect(leases.claim("browser:one", a)).toBe(true);
-    expect(leases.claim("browser:one", a)).toBe(true);
-    expect(leases.claim("browser:one", b)).toBe(false);
+    expect(leases.claim("screen:one", a)).toBe(true);
+    expect(leases.claim("screen:one", a)).toBe(true);
+    expect(leases.claim("screen:one", b)).toBe(false);
     leases.release(a);
-    expect(leases.claim("browser:one", b)).toBe(true);
+    expect(leases.claim("screen:one", b)).toBe(true);
     stop();
     leases.release(b);
-    expect(leases.claim("browser:one", a)).toBe(true);
-    expect(seen).toEqual([["browser:one", a], ["browser:one", b]]);
+    expect(leases.claim("screen:one", a)).toBe(true);
+    expect(seen).toEqual([["screen:one", a], ["screen:one", b]]);
   });
 });
 
@@ -172,15 +172,15 @@ describe("what a waiting computer turn can be told", () => {
 
   it("tracks scoped resource prefixes across concurrent conversations", () => {
     const leases = new TurnResources();
-    expect(leases.hasPrefix("browser:bot-1:thread:")).toBe(false);
-    expect(leases.holdersWithPrefix("browser:bot-1:thread:")).toEqual([]);
-    leases.claim("browser:bot-1:thread:a", a);
-    leases.claim("browser:bot-1:thread:b", b);
-    expect(leases.hasPrefix("browser:bot-1:thread:")).toBe(true);
-    expect(leases.holdersWithPrefix("browser:bot-1:thread:")).toEqual([a, b]);
+    expect(leases.hasPrefix("screen:bot-1:thread:")).toBe(false);
+    expect(leases.holdersWithPrefix("screen:bot-1:thread:")).toEqual([]);
+    leases.claim("screen:bot-1:thread:a", a);
+    leases.claim("screen:bot-1:thread:b", b);
+    expect(leases.hasPrefix("screen:bot-1:thread:")).toBe(true);
+    expect(leases.holdersWithPrefix("screen:bot-1:thread:")).toEqual([a, b]);
     leases.release(a);
-    expect(leases.holdersWithPrefix("browser:bot-1:thread:")).toEqual([b]);
+    expect(leases.holdersWithPrefix("screen:bot-1:thread:")).toEqual([b]);
     leases.release(b);
-    expect(leases.hasPrefix("browser:bot-1:thread:")).toBe(false);
+    expect(leases.hasPrefix("screen:bot-1:thread:")).toBe(false);
   });
 });

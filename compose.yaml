@@ -1,8 +1,7 @@
 name: ${COMPOSE_PROJECT_NAME:-domi}
 services:
   omb:
-    # Collects exited browser processes; Chrome's shared memory as on the
-    # desktop containers (docs/browser-packaging.md, "Process hygiene").
+    # Reap orphaned child processes and provide shared memory for desktop containers.
     init: true
     shm_size: 512m
     build:

@@ -9,7 +9,7 @@ describe("tool groups a bot has off", () => {
     expect(part.text).toContain("Meetings, Pages and apps.");
     expect(part.text).toContain("Settings (Access, Tools)");
     expect(toolsOffPart({ toolsOff: [] }).text).toBe("");
-    expect(toolsOffPart({ toolsOff: ["browser"] }).text).toBe("");
+    expect(toolsOffPart({ toolsOff: ["other"] }).text).toBe("");
     expect(toolsOffPart(undefined).text).toBe("");
   });
 

@@ -277,7 +277,7 @@ describe("launch bundle", () => {
     ].map((name) => `components/${name}.tsx`);
     expect(deferred.filter((file) => reached.has(file))).toEqual([]);
     expect(reached.has("lib/template-details.ts"), "the team library brings the YAML parser in").toBe(false);
-    expect(reached.has("../shared/browser-mates.ts")).toBe(true);
+    expect(reached.has("../shared/browser-mates.ts"), "removed browser module").toBe(false);
     expect(reached.has("../shared/logins.ts"), "saved logins bring the public-suffix list in").toBe(false);
   });
 

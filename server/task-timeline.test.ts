@@ -5,14 +5,14 @@ describe("execution timeline", () => {
   it("derives only persisted, observable events and preserves failures", () => {
     const events = timelineEvents([
       { id: "start", role: "user", kind: "text", text: "Research this", at: 1 },
-      { id: "tool", role: "bot", kind: "activity", tool: { name: "browser.search", ok: true }, at: 2 },
+      { id: "tool", role: "bot", kind: "activity", tool: { name: "data.search", ok: true }, at: 2 },
       { id: "screen", role: "bot", kind: "screen", png: "x", at: 3 },
       { id: "failure", role: "bot", kind: "activity", tool: { name: "error: blocked", ok: false }, at: 4 },
       { id: "response", role: "bot", kind: "text", text: "I could not complete it.", at: 5 },
     ]);
     expect(events).toMatchObject([
       { kind: "task", state: "observed" },
-      { label: "browser.search", kind: "tool", state: "complete" },
+      { label: "data.search", kind: "tool", state: "complete" },
       { kind: "screen", state: "observed" },
       { label: "blocked", kind: "tool", state: "failed" },
       { kind: "result", state: "complete" },
@@ -20,11 +20,11 @@ describe("execution timeline", () => {
   });
 
   it("shows a pending activity as running until its completion patch arrives", () => {
-    const start = { id: "tool", role: "bot" as const, kind: "activity" as const, tool: { name: "browser.search" }, at: 2 };
-    expect(timelineEvents([start], { busy: true, turnStartedAt: 1 })).toMatchObject([{ label: "browser.search", state: "running" }]);
-    expect(timelineEvents([start])).toMatchObject([{ label: "browser.search", state: "unverified" }]);
-    expect(timelineEvents([{ ...start, tool: { name: "browser.search", ok: true } }])).toMatchObject([
-      { label: "browser.search", state: "complete" },
+    const start = { id: "tool", role: "bot" as const, kind: "activity" as const, tool: { name: "data.search" }, at: 2 };
+    expect(timelineEvents([start], { busy: true, turnStartedAt: 1 })).toMatchObject([{ label: "data.search", state: "running" }]);
+    expect(timelineEvents([start])).toMatchObject([{ label: "data.search", state: "unverified" }]);
+    expect(timelineEvents([{ ...start, tool: { name: "data.search", ok: true } }])).toMatchObject([
+      { label: "data.search", state: "complete" },
     ]);
   });
 

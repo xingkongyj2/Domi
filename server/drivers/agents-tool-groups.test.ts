@@ -56,12 +56,12 @@ describe("tool groups on the agents server", () => {
 
   it("is the same list for a variable naming no group, an unknown one or none", () => {
     const full = JSON.stringify(listed(FULLEST));
-    for (const value of ["", "browser", ",,"]) expect(JSON.stringify(listed({ ...FULLEST, OMB_TOOLS_OFF: value })), value).toBe(full);
+    for (const value of ["", "unknown", ",,"]) expect(JSON.stringify(listed({ ...FULLEST, OMB_TOOLS_OFF: value })), value).toBe(full);
   });
 
   it("stands Data for its own server", () => {
     expect(serverTurnedOff(["data"], "data")).toBe(true);
-    expect(serverTurnedOff(["browser"], "data")).toBe(false);
+    expect(serverTurnedOff(["unknown"], "data")).toBe(false);
     expect(serverTurnedOff(undefined, "data")).toBe(false);
   });
 

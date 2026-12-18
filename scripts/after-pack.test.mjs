@@ -50,10 +50,6 @@ describe.skipIf(process.platform === "win32")("Linux afterPack permissions", () 
   });
 });
 
-describe("desktop browser package gate", () => {
-
-});
-
 describe("bundled npm package gate", () => {
   function stageNpm(resources, { withNodeModules = true, withCli = true } = {}) {
     const npm = path.join(resources, "npm");

@@ -17,7 +17,6 @@ const NOT_A_PERSONS_KEY: Record<string, string> = {
   OMB_CLOUD_X_TOKEN: "MausBot Cloud's included X research",
   OMB_CLOUD_HOSTING_TOKEN: "MausBot Cloud's included app hosting",
   OMB_CLOUD_CONNECTED_APPS_GRANT: "MausBot Cloud's connected apps",
-  OMB_BROWSER_CONNECTION: "the app's own browser, not a credential",
   OMB_USER_DATA: "the app's own data folder, not a credential",
   OMB_BOAT_API: "the Boat address, not a credential",
   E2B_API_URL: "E2B sandbox URL, not a secret",
@@ -100,7 +99,7 @@ describe("every credential has one home on the keys page", () => {
 
   it("names each section plainly and says what each row is for in one line", () => {
     expect(KEY_SECTIONS.map((section) => t(section.titleKey))).toEqual([
-      "AI providers", "Computers and browser", "Helpers and pictures",
+      "AI providers", "Helpers and pictures",
     ]);
     for (const entry of KEY_CATALOG) {
       const purpose = t(entry.purposeKey);
@@ -116,9 +115,9 @@ describe("searching the keys", () => {
   const found = (query: string) => KEY_CATALOG.filter((entry) => keyMatches(entry, query)).map((entry) => entry.id);
 
   it("matches a provider's name, what the key is for, and its section's title", () => {
-    expect(found("Computers and browser")).toEqual(["box", "vps"]);
+    expect(found("Helpers and pictures")).toEqual(["jev", "imageAliyun"]);
     expect(found("deepseek")).toEqual(["deepseek"]);
-    expect(found("aliyun")).toEqual(["qwenApi", "box", "imageAliyun"]);
+    expect(found("aliyun")).toEqual(["qwenApi", "imageAliyun"]);
     expect(found("no such key anywhere")).toEqual([]);
   });
 });

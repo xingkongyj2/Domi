@@ -204,16 +204,16 @@ describe("surfacePrompt", () => {
       expect(text, where).not.toContain("cannot be reached from here");
       expect(text, where).not.toContain("Everything you do on screen happens");
       expect(text, where).not.toContain("You cannot open apps, click, or inspect a screen");
-      expect(text, where).toContain("Their PC (OFFICE-PC) is reached only through shared_computer, never select_computer: when they ask for something on it, check list_shared_computers, then use shared_computer on it (computer_tools, then computer_call, for its apps and screen), whatever this conversation is pinned to.");
+      expect(text, where).toContain("Their computer is reached only through shared_computer, never select_computer: when they ask for something on it, check list_shared_computers, then use shared_computer on it (computer_tools, then computer_call, for its apps and screen), whatever this conversation is pinned to.");
       expect(text, where).toContain("If list_shared_computers says this conversation can't use it, or that it doesn't lend what you need, say so in one sentence");
-      if (mounted.computer) expect(text, where).toContain("and their PC (OFFICE-PC) is not one of these places");
+      if (mounted.computer) expect(text, where).toContain("and their computer is not one of these places");
     }
     const pinned = surfacePrompt({ computer: "cloud", }, { pinned: "cloud", canSelect: true, cloudHome: true, ownComputer: lent });
-    expect(pinned).toContain(" The screen tools mounted this turn work on the cloud computer, through its own browser");
+    expect(pinned).toContain(" The screen tools mounted this turn work on the cloud computer.");
     expect(pinned).toContain("say so in one sentence and don't do it on the cloud computer instead unless they ask.");
-    expect(surfacePrompt({ computer: null, }, { cloudHome: true, ownComputer: lent })).toContain("no desktop computer is mounted this turn");
+    expect(surfacePrompt({ computer: null, }, { cloudHome: true, ownComputer: lent })).toContain("No computer tools are mounted this turn");
     // Never lent yet: still their own computer, reached the same way once it is.
-    expect(surfacePrompt({ computer: "cloud", }, { cloudHome: true, ownComputer: [] })).toContain("Their own computer is reached only through shared_computer");
+    expect(surfacePrompt({ computer: "cloud", }, { cloudHome: true, ownComputer: [] })).toContain("Their computer is reached only through shared_computer");
   });
 
   it("still says the person's computer can't be reached when the turn has no shared-computer tools", () => {
@@ -231,16 +231,16 @@ describe("surfacePrompt", () => {
       expect(surfacePrompt(mounted, { ...opts, ownComputer: [{ name: "OFFICE-PC", platform: "win32" }] })).toBe(surfacePrompt(mounted, opts));
     }
     expect(surfacePrompt({ computer: "cloud", }, { canSelect: true }))
-      .toContain("this computer is the user's host, the cloud computer is remote");
+      .toContain("this computer is the user's host, and the cloud computer is remote");
   });
 
   it("tells a self-hosted server's bots a computer lent to it is reached through shared_computer", () => {
     const lent = [{ name: "Studio", platform: "darwin" as const }];
     const cloud = surfacePrompt({ computer: "cloud", }, { canSelect: true, lentToServer: lent });
-    expect(cloud).toContain("Their Mac (Studio) is reached only through shared_computer, never select_computer: when they ask for something on it, check list_shared_computers, then use shared_computer on it");
+    expect(cloud).toContain("Their computer is reached only through shared_computer, never select_computer: when they ask for something on it, check list_shared_computers, then use shared_computer on it");
     expect(cloud).toContain("say so in one sentence and don't do it on the cloud computer instead unless they ask.");
     for (const { mounted, opts } of shapes) {
-      expect(surfacePrompt(mounted, { ...opts, lentToServer: lent })).toContain("Their Mac (Studio) is reached only through shared_computer");
+      expect(surfacePrompt(mounted, { ...opts, lentToServer: lent })).toContain("Their computer is reached only through shared_computer");
       // Nothing lent, or a Cloud home (which says it from ownComputer): no change.
       expect(surfacePrompt(mounted, { ...opts, lentToServer: [] })).toBe(surfacePrompt(mounted, opts));
       expect(surfacePrompt(mounted, { ...opts, cloudHome: true, lentToServer: lent })).toBe(surfacePrompt(mounted, { ...opts, cloudHome: true }));
@@ -249,7 +249,7 @@ describe("surfacePrompt", () => {
     const none = surfacePrompt({ computer: null, }, { lentToServer: lent });
     expect(none).not.toContain("You cannot open apps, click, or inspect a screen through Domi.");
     expect(none).toContain("No place's tools can open apps, click, or inspect a screen this turn.");
-    expect(surfacePrompt({ computer: "local", }, { lentToServer: lent })).toContain("Their Mac (Studio) is reached only through shared_computer");
+    expect(surfacePrompt({ computer: "local", }, { lentToServer: lent })).toContain("Their computer is reached only through shared_computer");
   });
 
   // With This computer pickable too, the own-files line said the person's files are on this computer and never on a
@@ -261,7 +261,7 @@ describe("surfacePrompt", () => {
     expect(both).not.toContain("never one of the shared computers");
     expect(both).not.toContain("or \"my PC\") is on this computer");
     expect(both).toContain("A file or folder at a path of this computer (a path such as /home/…) is on this computer, which the cloud computer cannot reach.");
-    expect(both).toContain("A file or folder on their Mac (Studio) is on that computer: reach it only through shared_computer, as above. When they don't say which computer a file is on, ask in one line.");
+    expect(both).toContain("A file or folder on their computer is on that computer: reach it only through shared_computer, as above. When they don't say which computer a file is on, ask in one line.");
     // Nothing lent: the own-files line is unchanged.
     expect(surfacePrompt({ computer: "cloud", }, { canSelect: true, lentToServer: [], thisComputer }))
       .toBe(surfacePrompt({ computer: "cloud", }, { canSelect: true, thisComputer }));
@@ -271,7 +271,7 @@ describe("surfacePrompt", () => {
     const lent = [{ name: "OFFICE-PC", platform: "win32" as const }];
     const vps = { bot: "Ada", platform: "linux" as const, desktopApp: false };
     const none = surfacePrompt({ computer: null, }, { canSelect: true, lentToServer: lent, thisComputer: vps, worksOnAuto: true });
-    expect(none).toContain("No other computer is set for this conversation: for desktop apps, use their PC (OFFICE-PC) through shared_computer, and don't select a cloud computer or another place for it unless they ask.");
+    expect(none).toContain("No other computer is set for this conversation: for desktop apps, use their computer through shared_computer, and don't select a cloud computer or another place for it unless they ask.");
     expect(none).not.toContain("switch it to This computer");
     expect(surfacePrompt({ computer: null, }, { canSelect: true, lentToServer: lent, thisComputer: { ...vps, desktopApp: true }, worksOnAuto: true })).toContain("switch it to This computer");
     // Works on Off (which refuses the lent screen) or a place the person chose that isn't running: not told to use the PC.
@@ -306,9 +306,12 @@ describe("surface parsing", () => {
 describe("cloudPlaceRefusal", () => {
   const engine = (patch: { computerMcp?: boolean }) => ({ name: "Llama", driverKind: "claudeAgent", ...patch });
 
-  it("lets every engine with computer tools use the cloud computer, whatever it runs on", () => {
-    expect(cloudPlaceRefusal(engine({ computerMcp: true }), "works-on", "Scout")).toBeNull();
-    expect(cloudPlaceRefusal(engine({ computerMcp: true }), "routine", "Scout")).toBeNull();
+  it("refuses an engine that cannot use the cloud computer", () => {
+    for (const source of ["works-on", "routine"] as const) {
+      expect(cloudPlaceRefusal(engine({ computerMcp: true }), source, "Scout")).toMatchObject({
+        name: "PlaceUnavailableError", place: "cloud", row: { state: "cc-cannot", params: { bot: "Scout", model: "Llama" }, source },
+      });
+    }
   });
 
   it("refuses an engine without computer tools as one state, its fix the same whatever the source", () => {

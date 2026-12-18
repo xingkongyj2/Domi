@@ -152,7 +152,7 @@ export const CHAT_NOTICE = {
   "chat.notice.waitBotGone": "Stopped waiting for {label}: {botName} no longer exists.",
   "chat.notice.waitExpiredOne": "Stopped waiting for {label} after {hours} hour.",
   "chat.notice.waitExpiredMany": "Stopped waiting for {label} after {hours} hours.",
-  "chat.notice.computerDesktopOnly": "Only the Domi app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.",
+  "chat.notice.computerDesktopOnly": "Only the Domi app on this computer can let a bot use it. Open the app here or use a cloud desktop.",
   "chat.notice.computerPermissionsThenRestart": "Domi can't use this computer yet — make sure Domi has the permissions it asks for, then restart it",
   "chat.notice.computerNotReadyDetail": "Domi can't use this computer yet — {reason}",
   "chat.notice.computerToolsDidNotStart": "The tools for this computer did not start this time ({why}). Send your message again in a moment.",

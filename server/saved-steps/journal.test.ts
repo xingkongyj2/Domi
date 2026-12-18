@@ -185,12 +185,12 @@ describe("computer journal", () => {
     expect(hostScope({ ...scope, kind: "computer", boxId: null })).toBeNull();
     expect(hostScope({ ...scope, kind: "computer", localVmTarget: {} })).toBeNull();
     expect(hostScope({ ...scope, kind: "computer", teamComputerId: "tc" })).toBeNull();
-    expect(hostScope({ ...scope, kind: "browser" })).toBeNull();
+    expect(hostScope({ ...scope, kind: "data" })).toBeNull();
   });
 
   it("counts gate checks only for host computer turns, and taints a turn that gates another computer", () => {
     const saved = createSavedSteps({ enabled: () => true, bot: () => ({}), publish: () => {}, engines: { get: () => undefined, set: () => {} }, stopped: () => false, generation: () => "g1", patchMessage: () => {}, withholdHandoff: () => () => {}, contextChanged: () => {} });
-    saved.gateChecked({ ...scope, kind: "browser" });
+    saved.gateChecked({ ...scope, kind: "data" });
     expect(saved.journal.take("t1", new Set(["g1"]))).toBeNull();
     saved.gateChecked({ ...scope, kind: "computer", boxId: null });
     expect(saved.journal.take("t1", new Set(["g1"]))).toEqual({ calls: [], complete: true, tainted: true });

@@ -24,7 +24,7 @@ describe("which config patches can change an engine's status", () => {
     const quiet = new Set(["language", "computerName", "everyBotRules", "onboarding", "profile", "features"]);
     const others = Object.keys(CONFIG_PATCH_FIELDS).filter((field) => !quiet.has(field));
     expect(others).toEqual(expect.arrayContaining(["deepseek", "qwenApi", "openaiCompat", "box", "vps", "decider", "imageGen",
-      "defaultModelSelection", "automaticRecovery", "browserEngine", "browserProfiles", "threads", "context", "mcp"]));
+      "defaultModelSelection", "automaticRecovery", "threads", "context", "mcp"]));
     for (const field of others) {
       expect(patchMayChangeEngineStatus({ [field]: {} }), field).toBe(true);
       expect(patchMayChangeEngineStatus({ onboarding: { reelSeen: true }, [field]: "" }), `${field} beside a quiet field`).toBe(true);
@@ -41,7 +41,7 @@ describe("which config patches can change an engine's status", () => {
   });
 
   it("is every engine-facing feature flag", () => {
-    for (const flag of ["browser", "acpPlanLines", "agentsToolBridge", "skillsLibrary", "sharedComputers"]) {
+    for (const flag of ["acpPlanLines", "agentsToolBridge", "skillsLibrary", "sharedComputers"]) {
       expect(patchMayChangeEngineStatus({ features: { [flag]: true } }), flag).toBe(true);
     }
   });

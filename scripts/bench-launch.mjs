@@ -18,7 +18,7 @@
 // --quiet-ms: how long the page must stay free of long tasks after the chat is drawn before the app is quit; 4000 or
 //   more lets the app write its own launch record (launch-timings.json in the data folder) first.
 // Not measured: a signed app's signature and keychain checks (a mock keychain stands in), the real engines' probes
-// (the fixture's sealed PATH hides them), the computer-control and browser helpers (not staged), any network call
+// (the fixture's sealed PATH hides them), the computer-control helpers (not staged), any network call
 // (all refused and counted in `egress`).
 import { spawn, execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

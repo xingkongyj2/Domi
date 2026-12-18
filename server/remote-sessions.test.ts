@@ -139,7 +139,6 @@ beforeAll(async () => {
       OMB_PUBLIC_URL: `${PUBLIC_URL}/`,
       OMB_APP_VERSION: "9.9.9-test",
       OMB_ENVIRONMENT_LABEL: "cab mini",
-      OMB_BROWSER_CONNECTION: join(home, "browser-test-connection.json"),
       // Slow heartbeat: the revocation test must prove the revoke itself ends the stream.
       OMB_SSE_HEARTBEAT_MS: "4000",
     },

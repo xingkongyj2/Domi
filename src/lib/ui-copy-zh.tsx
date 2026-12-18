@@ -22,7 +22,7 @@ const KIND_ZH: Readonly<Record<string, string>> = {
 
 const mapKind = (raw: string): string => KIND_ZH[raw.toLowerCase()] ?? raw;
 
-const SPECIFIC_BUTTONS = "我已完成|接管控制|接管操作|使用我浏览器中的登录状态|保存并继续|保存登录信息|添加备注";
+const SPECIFIC_BUTTONS = "我已完成|接管控制|接管操作|保存并继续|保存登录信息|添加备注";
 const SHORT_BUTTONS = "跳过|取消|重试|继续|打开|关闭|完成|接管";
 const CLICK_PREFIX = /(点击(?:下方|右下角|左下角|卡片中)?的?|点按|轻点|按下|按一下|(?<![a-zA-Z0-9\u4e00-\u9fff])点(?![击赞评头])|(?<![a-zA-Z0-9\u4e00-\u9fff])按(?![照钮时下]))(\s*)/;
 
@@ -38,7 +38,6 @@ function rewriteZhProse(segment: string, doneLabel: string): string {
   // Already-bracketed English UI mentions inside Chinese text.
   out = out
     .replace(/「\s*Screen\s*(panel|面板|界面)?\s*」/gi, (_m, kind?: string) => (kind ? `「屏幕」${mapKind(kind)}` : "「屏幕」"))
-    .replace(/「\s*Browser\s*(tabs?|panels?|标签页?|页签|面板)?\s*」/gi, (_m, kind?: string) => (kind ? `「浏览器」${mapKind(kind)}` : "「浏览器」"))
     .replace(/「\s*Computer\s*(tabs?|panels?|标签页?|页签|面板)?\s*」/gi, (_m, kind?: string) => (kind ? `「电脑」${mapKind(kind)}` : "「电脑」"))
     .replace(/「\s*Take\s+over\s*」/gi, "「接管」")
     .replace(/「\s*Take\s+control\s*」/gi, "「接管控制」")
@@ -46,10 +45,9 @@ function rewriteZhProse(segment: string, doneLabel: string): string {
     .replace(/「\s*Add\s+a\s+note\s*」/gi, "「添加备注」")
     .replace(/「\s*Skip\s*」/gi, "「跳过」");
 
-  // Mixed English panel/tab references (e.g. "Screen 面板的 Browser 标签页").
+  // Mixed English panel/tab references (e.g. "Screen 面板的 Computer 标签页").
   out = out
     .replace(/(?<![A-Za-z0-9_「-])(?:the\s+)?Screen\s+(panel|面板|界面)(?!」)/gi, (_m, kind: string) => `「屏幕」${mapKind(kind)}`)
-    .replace(/(?<![A-Za-z0-9_「-])(?:the\s+)?Browser\s+(tabs?|panels?|标签页?|页签|面板)(?!」)/gi, (_m, kind: string) => `「浏览器」${mapKind(kind)}`)
     .replace(/(?<![A-Za-z0-9_「-])(?:the\s+)?Computer\s+(tabs?|panels?|标签页?|页签|面板)(?!」)/gi, (_m, kind: string) => `「电脑」${mapKind(kind)}`)
     .replace(/(?<![A-Za-z0-9_「-])(?:the\s+)?Files\s+(tabs?|panels?|标签页?|页签|面板)(?!」)/gi, (_m, kind: string) => `「文件」${mapKind(kind)}`)
     .replace(/(?<![A-Za-z0-9_「-])(?:the\s+)?Data\s+(tabs?|panels?|标签页?|页签|面板)(?!」)/gi, (_m, kind: string) => `「数据」${mapKind(kind)}`)
@@ -68,7 +66,7 @@ function rewriteZhProse(segment: string, doneLabel: string): string {
   // Unbracketed Chinese UI panel/tab names and clickable action buttons.
   out = out
     .replace(/(?<!「)(屏幕)(?=\s*(?:面板|界面)(?!」))/g, "「$1」")
-    .replace(/(?<!「)(浏览器|电脑|例行任务)(?=\s*(?:标签页?|页签|面板)(?!」))/g, "「$1」")
+    .replace(/(?<!「)(电脑|例行任务)(?=\s*(?:标签页?|页签|面板)(?!」))/g, "「$1」")
     .replace(SPECIFIC_BUTTON_RE, (_m, verb: string, _space: string, button: string) => `${verb}「${button}」`)
     .replace(SHORT_BUTTON_RE, (_m, verb: string, _space: string, button: string) => `${verb}「${button === "完成" ? doneLabel : button}」`);
 

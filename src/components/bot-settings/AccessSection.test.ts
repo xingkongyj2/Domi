@@ -183,7 +183,7 @@ describe("AccessSection Works on", () => {
     const markup = render(makeBot());
     expect(markup).toContain("Where Scout works: Chooses for you");
     expect(markup).toContain("Open the Screen panel");
-    expect([...markup.matchAll(/>(Auto|Cloud|Local VM|This computer|Browser|Off)<\/button>/g)]).toEqual([]);
+    expect([...markup.matchAll(/>(Auto|Cloud|Local VM|This computer|Off)<\/button>/g)]).toEqual([]);
     expect(render(makeBot({ computer: "off" }))).toContain("Where Scout works: No screen");
 
     let tree!: ReturnType<typeof AccessSection>;
@@ -228,7 +228,7 @@ describe("AccessSection Works on", () => {
     expect(renderToStaticMarkup(grid).replaceAll("&#x27;", "'")).toContain(local.view.line);
 
     const select = grid.props.onSelect as (mode: string | null) => void;
-    select("browser");
+    select("legacy");
     select(null);
     expect(vi.mocked(derived.patch).mock.calls).toEqual([[{ computer: "cloud", }], [{ computer: null }]]);
   });

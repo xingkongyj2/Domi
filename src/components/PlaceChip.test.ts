@@ -111,8 +111,8 @@ describe("the menu's first row", () => {
     const { html, rows: menu } = rows({ bot: { ...bot, computer: undefined }, task: { surface: "cloud", surfaceAuto: true } });
     expect(menu[0]).toEqual({ checked: true, text: "Auto Picks the right place for each task" });
     expect(menu.filter((row) => row.checked)).toHaveLength(1);
-    expect(html).toContain('aria-label="Where this conversation works: Browser"');
-    expect(html).toContain("Browser — From this bot&#x27;s Works on setting");
+    expect(html).toContain('aria-label="Where this conversation works: Cloud desktop"');
+    expect(html).toContain("Cloud desktop — From this bot&#x27;s Works on setting");
     expect(html).not.toContain("text-accent hover:text-accent");
   });
 
@@ -134,8 +134,8 @@ describe("the phone's place menu", () => {
     renderToStaticMarkup(createElement(Probe));
     const menu = item!.submenu!;
     expect(menu.filter((row) => row.active).map((row) => row.key)).toEqual(["place:follow"]);
-    menu.find((row) => row.key === "place:browser")!.onSelect();
-    expect(onPin).toHaveBeenCalledWith("browser");
+    menu.find((row) => row.key === "place:local")!.onSelect();
+    expect(onPin).toHaveBeenCalledWith("local");
   });
 });
 

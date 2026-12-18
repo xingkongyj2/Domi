@@ -23,9 +23,7 @@ services:
     # push; `docker compose up --build` builds from source instead.
     image: ${OMB_IMAGE:-ghcr.io/milind-soni/domi:latest}
     restart: unless-stopped
-    # The bots' browsers (docs/browser-packaging.md, "Process hygiene"): an
-    # init collects the browser processes whose parents exit, and Chrome
-    # gets the shared memory OMB's desktop containers give it.
+    # Reap orphaned child processes and provide shared memory for desktop containers.
     init: true
     shm_size: 512m
     volumes:

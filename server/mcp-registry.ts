@@ -4,7 +4,7 @@ import type { McpServerSpec, RemoteMcpSpec, StdioMcpSpec } from "./contracts.ts"
 import { trimmedHeaderValues, unsendableHeader } from "./bot-box/broker-headers.ts";
 
 const MCP_RESTART_ENV = "OMB_MCP_RESTARTS";
-const RESERVED_MCP_NAMES = new Set(["domi", "openmaus", "browser", "computer", "data", "device", "email", "mail"]);
+const RESERVED_MCP_NAMES = new Set(["domi", "openmaus", "computer", "data", "device", "email", "mail"]);
 
 export function slugMcpName(raw: string): string {
   return raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);

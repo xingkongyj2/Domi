@@ -184,9 +184,6 @@ describe("container images", () => {
   });
 
 
-  // An init collects browser processes whose parents exit, and Chrome gets the
-  // shared memory Domi's desktop containers give it.
-
   // Caddy in the server's network (network_mode: service:omb) stayed in the old, dead one whenever the server's
   // container restarted alone, and HTTPS was refused while both looked healthy. It reaches the server over sockets in
   // a volume both mount instead, and the Caddyfile names the paths the server listens on.

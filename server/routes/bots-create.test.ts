@@ -88,7 +88,7 @@ describe("where a new bot works", () => {
     expect((await fx.create({ name: "Ada", useDefaults: false, settings: { computer: "cloud" } })).computer).toBe("cloud");
     expect((await fx.create({ name: "Bea", useDefaults: false, settings: { computer: null } })).computer).toBeUndefined();
     const saved = fixture({ newBotComputer: () => "local", cfg: { newBotDefaults: { profile: { computer: "cloud" }, memory: {}, skills: [], routines: [] } } as Partial<AppConfig> });
-    expect((await saved.create({ name: "Cy" })).computer).toBe("browser");
+    expect((await saved.create({ name: "Cy" })).computer).toBe("cloud");
   });
 
   it("stays Auto with Approve for me, and wherever newBotComputer names no place (a Cloud, a server, Linux)", async () => {

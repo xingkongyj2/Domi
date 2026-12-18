@@ -197,7 +197,7 @@ describe("the Advanced composer in a bot chat", () => {
     render({ bot: { ...bot, tasks: [{ ...task, surface: "cloud", surfaceAuto: true }] } });
     expect(container.querySelector('[data-testid="place-chip"]')).toBeNull();
     render({ bot: { ...bot, tasks: [{ ...task, surface: "cloud" }] } });
-    expect(container.querySelector('[data-testid="place-chip"]')?.getAttribute("aria-label")).toContain("Browser");
+    expect(container.querySelector('[data-testid="place-chip"]')?.getAttribute("aria-label")).toContain("Cloud desktop");
   });
 
   it("swaps the call button for Send while there is something to send, in the bot's colour, and drops the call modes", () => {

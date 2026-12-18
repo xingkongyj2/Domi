@@ -13,7 +13,7 @@ vi.mock("react", async (importOriginal) => {
   } };
 });
 const dispatch = vi.fn();
-const bots = vi.hoisted(() => ({ value: [] as Array<{ id: string; name: string; browserProfile?: string }> }));
+const bots = vi.hoisted(() => ({ value: [] as Array<{ id: string; name: string }> }));
 vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(),
   useStore: () => ({ state: { bots: bots.value }, dispatch }),
@@ -21,12 +21,6 @@ vi.mock("@/state/store", async (original) => ({
 const answerSignIn = vi.fn();
 const here = { value: true };
 vi.mock("@/lib/sign-in", () => ({ answerSignIn: (...args: unknown[]) => answerSignIn(...args), signInHostIsHere: () => here.value }));
-const saveLoginFromCard = vi.fn();
-const cardSaveTarget = vi.fn();
-vi.mock("@/lib/logins", () => ({
-  saveLoginFromCard: (...args: unknown[]) => saveLoginFromCard(...args),
-  cardSaveTarget: (...args: unknown[]) => cardSaveTarget(...args),
-}));
 
 import { isPinnedSignIn, PinnedSignInSlot } from "./PinnedSignInSlot";
 import { SignInBanner, SignInRequestCard, SiteSignInCard } from "./SignInRequestCard";
@@ -66,8 +60,6 @@ const settle = async () => { for (let turn = 0; turn < 10; turn++) await Promise
 beforeEach(() => {
   vi.stubGlobal("window", {});
   dispatch.mockReset(); answerSignIn.mockReset().mockResolvedValue(undefined);
-  saveLoginFromCard.mockReset().mockResolvedValue(undefined);
-  cardSaveTarget.mockReset().mockResolvedValue({ site: "example.com" });
   fixture.setters = []; fixture.states = {}; here.value = true;
 });
 
@@ -79,7 +71,7 @@ describe("SignInRequestCard while it waits", () => {
     expect(html).toContain("“The report is behind a login.”");
     expect(html).toContain("— Pepper");
     for (const label of ["Open", "Done", "Cancel"]) expect(html).toContain(label);
-    expect(html).toContain("MausBot never sees it.");
+    expect(html).toContain("Domi never sees it.");
     expect(html).not.toContain("<input");
   });
 
@@ -100,7 +92,6 @@ describe("SignInRequestCard while it waits", () => {
   });
 
   it.each([
-    ["vm", "the private desktop Pepper works on"],
     ["cloud", "the cloud desktop Pepper works on"],
     ["local", "on this computer, in the browser Pepper is using"],
   ])("names the place for %s", (place, words) => {
@@ -109,13 +100,13 @@ describe("SignInRequestCard while it waits", () => {
 
   it("says the host computer, not this one, where this computer is somewhere else", () => {
     here.value = false;
-    expect(view({ place: "local" })).toContain("the computer MausBot runs on");
+    expect(view({ place: "local" })).toContain("the computer Domi runs on");
   });
 
   it("Open goes to the place the bot works", () => {
     button(tree(), "Open").props.onClick!();
     expect(dispatch).toHaveBeenCalledExactlyOnceWith({
-      type: "openSignIn", botId: "pepper", messageId: "card-1", url: "https://example.com/login", site: "example.com", place: "cloud",
+      type: "openSignIn", botId: "pepper", messageId: "card-1", threadId: "thread-1", url: "https://example.com/login", site: "example.com", place: "cloud",
     });
   });
 
@@ -125,10 +116,10 @@ describe("SignInRequestCard while it waits", () => {
     // explained (the second useState) turns on
     expect(fixture.setters[1]).toHaveBeenCalledWith(true);
     fixture.setters = []; fixture.states = { 1: true };
-    expect(view({ place: "local" })).toContain("Not the Browser tab: it keeps its own sign-ins");
+    expect(view({ place: "local" })).toContain("Go to the browser window Pepper is using on this computer and sign in there. Then press Done.");
   });
 
-  it.each(["vm", "cloud", "local"])("does not offer to save a login on %s, where fill_login cannot reach yet", (place) => {
+  it.each(["vm", "cloud", "local"])("does not offer to save a login on %s", (place) => {
     expect(view({ place })).not.toContain("Save a login");
   });
 
@@ -203,9 +194,6 @@ describe("SignInBanner", () => {
     nodes.find((node) => node.type === "button" && node.props.onClick === takeControl.onClick)!.props.onClick!();
     expect(takeControl.onClick).toHaveBeenCalledOnce();
   });
-});
-
-describe("SignInRequestCard saved logins", () => {
 });
 
 describe("PinnedSignInSlot", () => {

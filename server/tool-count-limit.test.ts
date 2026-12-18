@@ -29,8 +29,8 @@ describe("a provider's refusal for too many tools", () => {
 
 describe("sharing a tool budget among a turn's servers", () => {
   it("keeps a known list whole, then splits the rest evenly with the remainder to the earlier servers", () => {
-    expect(Object.fromEntries(shareToolBudget([{ name: "agents", tools: 40 }, { name: "browser" }, { name: "apps" }, { name: "notes" }], 50)))
-      .toEqual({ agents: 40, browser: 4, apps: 3, notes: 3 });
+    expect(Object.fromEntries(shareToolBudget([{ name: "agents", tools: 40 }, { name: "mail" }, { name: "apps" }, { name: "notes" }], 50)))
+      .toEqual({ agents: 40, mail: 4, apps: 3, notes: 3 });
   });
 
   it("never gives out more than the budget, whatever the counts", () => {

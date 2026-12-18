@@ -4,7 +4,7 @@
 //
 // Most of the debt sits in the non-Settings branches of shared components (the onboarding importer, the chat's own
 // Select variants, the bot panel's usage view) and in builder-detail folds not yet rebuilt (Desktop details, the engine
-// cards, browser profiles). Settings' own rows, cards and fields are already clean.
+// cards). Settings' own rows, cards and fields are already clean.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -19,8 +19,6 @@ const FILES = [
   "src/components/AppearanceSelectRows.tsx",
   "src/components/AttachmentStorageSettings.tsx",
   "src/components/AutomaticRecoverySettings.tsx",
-  "src/components/BrowserProfilesManager.tsx",
-  "src/components/BrowserSettingsRows.tsx",
   "src/components/CacheKeepWarmSettings.tsx",
   "src/components/CliEnginePanel.tsx",
   "src/components/Combobox.tsx",
@@ -90,7 +88,6 @@ const FILES = [
 const DEBT: Record<string, number> = {
   "src/components/AboutMeSettings.tsx": 2,
   "src/components/ActivitySection.tsx": 4,
-  "src/components/BrowserProfilesManager.tsx": 10,
   "src/components/EnginesSettings.tsx": 11,
   "src/components/ImportSettings.tsx": 6,
   "src/components/LocalComputerSection.tsx": 11,
