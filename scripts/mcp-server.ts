@@ -32,10 +32,10 @@ export function validateBaseUrl(url: string): string {
 const configuredUrl = process.env.DOMI_URL ||
   (process.env.OMB_PORT ? `http://127.0.0.1:${process.env.OMB_PORT}` : undefined);
 
-export const OMB_BASE_URL = validateBaseUrl(configuredUrl || "http://127.0.0.1:8799");
+export const OMB_BASE_URL = validateBaseUrl(configuredUrl || "http://127.0.0.1:8899");
 const DISCOVERY_URLS = configuredUrl
   ? [OMB_BASE_URL]
-  : [8799, 18799, 28799].map((port) => `http://127.0.0.1:${port}`);
+  : [8899, 18899, 28899].map((port) => `http://127.0.0.1:${port}`);
 let discoveredBaseUrl: string | undefined;
 
 export function log(msg: string) {

@@ -1,10 +1,10 @@
 # 多米 · Domi
 
-本地优先的多 Agent 桌面协作应用：把不同的 AI 助手当成联系人与团队成员，在桌面端与手机/局域网/节点小宝多设备间协同工作。
+本地优先的桌面 AI 助手应用。可以在一个窗口里和不同的 AI 助手聊天、整理工作和设置日程。
 
 - **多平台客户端**：macOS（Apple Silicon `arm64` + Intel `x64`）、Windows（`x64`）
 - **本地优先数据**：配置、会话记录、本地应用与工作区均保存在 `~/.domi`
-- **内置能力**：多 Bot 房间与部门分组、本地 AI 引擎与 API 模型、MCP / Skills、统一 E2B 云端桌面（阿里云 Agent Sandbox / PPIO / 自定义 E2B）与本机控制、内置浏览器、日程/Webhook 触发器、节点小宝（JDXB）私有网络互联与小团子视觉体系
+- **内置能力**：多助手会话与房间、本地 AI 引擎与 API 模型、技能、内置浏览器和定时自动化
 
 ## 下载安装包
 
@@ -41,17 +41,17 @@ pnpm install
 需要同时启动后端与前端，按需启动 Electron 桌面壳（在 3 个终端窗口中分别执行）：
 
 ```bash
-# 终端 1：启动本地 Harness 后端（默认监听 127.0.0.1:8799）
+# 终端 1：启动本地 Harness 后端（默认监听 127.0.0.1:8899，Bot API 为 8900）
 pnpm dev:server
 
-# 终端 2：启动前端 Vite 开发服务器（默认 http://127.0.0.1:5199）
+# 终端 2：启动前端 Vite 开发服务器（默认 http://127.0.0.1:5299）
 pnpm dev
 
 # 终端 3：启动 Electron 桌面端（依赖上面两个服务）
 pnpm dev:desktop
 ```
 
-如果只需要在浏览器里调试前端界面，仅运行 `pnpm dev:server` 和 `pnpm dev`，访问 `http://127.0.0.1:5199` 即可。
+也可以在 macOS 或 Linux 上运行 `./start.sh` 一次启动全部服务，或运行 `./start.sh --no-desktop` 并在浏览器打开 `http://127.0.0.1:5299`。需要换端口时，设置 `OMB_PORT`、`OMB_WEBHOOK_PORT` 或 `OMB_UI_PORT`。
 
 ### 3. 常用开发检查命令
 

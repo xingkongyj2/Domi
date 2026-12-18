@@ -192,9 +192,10 @@ function ImportSkillModal({
                   <Select
                     aria-label={t("skillMarket.targetBot")}
                     value={selectedBotId}
-                    onChange={onSelectBot}
-                    options={bots.map((bot) => ({ value: bot.id, label: bot.name }))}
-                  />
+                    onChange={(event) => onSelectBot(event.currentTarget.value)}
+                    >
+                      {bots.map((bot) => <option key={bot.id} value={bot.id}>{bot.name}</option>)}
+                    </Select>
                 </div>
               </div>
             )}
@@ -365,7 +366,7 @@ function SkillPreviewModal({
 export function SkillMarketPage() {
   const { setHeaderAction } = useSettingsShell();
   const bots = useStoreSelector((state) => state.bots);
-  const activeBotId = useStoreSelector((state) => state.activeBotId);
+  const activeBotId = useStoreSelector((state) => state.selectedId);
   const visibleBots = useMemo(() => bots.filter((bot) => !bot.hidden), [bots]);
 
   const [targetBotId, setTargetBotId] = useState<string>(() => {
@@ -387,7 +388,7 @@ export function SkillMarketPage() {
   }, [targetBotId, visibleBots]);
 
   useEffect(() => {
-    setHeaderAction(
+    setHeaderAction?.(
       <button
         type="button"
         onClick={() => setImportOpen(true)}
@@ -397,7 +398,7 @@ export function SkillMarketPage() {
         {t("skillMarket.importButton")}
       </button>,
     );
-    return () => setHeaderAction(null);
+    return () => setHeaderAction?.(null);
   }, [setHeaderAction]);
 
   const loadBotSkills = useCallback(async (botId: string) => {
@@ -493,9 +494,10 @@ export function SkillMarketPage() {
                 <Select
                   aria-label={t("skillMarket.targetBot")}
                   value={targetBotId}
-                  onChange={setTargetBotId}
-                  options={visibleBots.map((bot) => ({ value: bot.id, label: bot.name }))}
-                />
+                  onChange={(event) => setTargetBotId(event.currentTarget.value)}
+                  >
+                    {visibleBots.map((bot) => <option key={bot.id} value={bot.id}>{bot.name}</option>)}
+                  </Select>
               </div>
             </div>
           )}

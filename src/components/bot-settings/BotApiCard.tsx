@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, Code2, Copy } from "lucide-react";
+import { Code2, Copy } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { copyText } from "@/lib/copy-text";
@@ -8,7 +8,6 @@ import { relativeTime } from "@/lib/memory";
 import { api, type Bot } from "@/state/store";
 import { BOT_API_KEY_PLACEHOLDER, BOT_API_UPGRADE, botApiCurl } from "../../../shared/bot-api";
 import { Switch } from "../SettingsPrimitives";
-import { useStoreDispatch } from "@/state/store-select";
 import { useMinuteTick } from "@/lib/minute-tick";
 import { settingsBtnCls, settingsCardCls } from "./field";
 
@@ -68,17 +67,12 @@ export function callWords(call: Pick<BotApiCall, "outcome" | "statusCode" | "rep
 
 const onlyThisComputer = (url: string) => /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])[:/]/.test(url);
 
-export function webhooksLine(count: number): string {
-  return count === 0 ? t("botApi.webhooksNone") : count === 1 ? t("botApi.webhooksOne") : t("botApi.webhooks", { count });
-}
-
 /** The Bot API, the same in the bot panel and in Bot settings: a switch, the key once, the command to paste. */
-export function BotApiCard(props: { bot: Bot; webhooksLink?: boolean; panel?: boolean; className?: string }) {
+export function BotApiCard(props: { bot: Bot; panel?: boolean; className?: string }) {
   return <BotApiSection {...props} />;
 }
 
-function BotApiSection({ bot, webhooksLink = false, panel = false, className }: { bot: Bot; webhooksLink?: boolean; panel?: boolean; className?: string }) {
-  const dispatch = useStoreDispatch();
+function BotApiSection({ bot, panel = false, className }: { bot: Bot; panel?: boolean; className?: string }) {
   useMinuteTick();
   const [view, setView] = useState<BotApiView | null>(null);
   const [freshKey, setFreshKey] = useState<string | null>(null);
@@ -120,7 +114,6 @@ function BotApiSection({ bot, webhooksLink = false, panel = false, className }: 
     window.setTimeout(() => setCopied(null), 1500);
   };
   const refreshCalls = () => { api<BotApiView>(path).then(setView).catch(() => undefined); };
-  const webhookCount = 0;
   const canManage = view?.canManage ?? false;
 
   const actionBtnCls = panel ? panelButtonCls : buttonCls;
@@ -238,21 +231,6 @@ function BotApiSection({ bot, webhooksLink = false, panel = false, className }: 
         )}
         {error && <div className="mt-2 text-[12px] text-danger">{error}</div>}
       </div>
-      {webhooksLink && (
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "showRoutines", view: "list" })}
-          className={
-            panel
-              ? "flex w-full items-center justify-between gap-2 border-t border-ink/[0.05] px-3.5 py-2.5 text-left text-[13px] text-ink-secondary transition-colors hover:bg-ink/[0.03] hover:text-ink"
-              : "mt-3 text-[13px] text-ink-secondary hover:text-ink"
-          }
-          data-testid="bot-api-webhooks"
-        >
-          <span>{webhooksLine(webhookCount)}</span>
-          {panel && <ChevronRight size={15} className="shrink-0 text-ink-tertiary" aria-hidden="true" />}
-        </button>
-      )}
     </div>
   );
 }

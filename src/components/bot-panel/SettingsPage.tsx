@@ -213,7 +213,7 @@ export function SettingsPage({ bot, derived, editingInstructions = false, onEdit
 
       <AdvancedSettingsRow />
 
-      <BotApiCard bot={bot} webhooksLink panel />
+      <BotApiCard bot={bot} panel />
 
       <DefaultBotHideRow bot={bot} />
       {approval.dialogs}

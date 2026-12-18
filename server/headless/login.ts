@@ -11,7 +11,7 @@ import type { SavedServer, SavedServers } from "./saved-servers.ts";
 
 type Rec = Record<string, any>;
 
-const DISCOVERY_PORTS = [8799, 18799, 28799];
+const DISCOVERY_PORTS = [8899, 18899, 28899];
 const LOOPBACK = /^https?:\/\/(?:127\.\d+\.\d+\.\d+|localhost|\[::1\])(?::\d+)?$/i;
 
 /** The desktop app runs this server: it shows the Allow card itself, and its local changes need a sign-in. */
@@ -33,7 +33,7 @@ async function call(origin: string, path: string, init: RequestInit = {}, signal
   return { status: response.status, body: await response.json().catch(() => ({})) as Rec };
 }
 
-/** `maus.example.com` is https, `localhost:8799` http: the address a person types, as an origin. */
+/** `maus.example.com` is https, `localhost:8899` http: the address a person types, as an origin. */
 function typedOrigin(typed: string): string {
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `${/^(?:localhost|127\.|\[::1\])/i.test(typed) ? "http" : "https"}://${typed}`;
   return withScheme.replace(/\/+$/, "");
@@ -60,10 +60,10 @@ async function serverToSignInTo(ctx: VerbContext): Promise<string> {
   }
 }
 
-/** `local` for this computer's usual port, `local-18799` for another, else the host's name. */
+/** `local` for this computer's usual port, `local-18899` for another, else the host's name. */
 export function defaultServerName(origin: string): string {
   const url = new URL(origin);
-  if (LOOPBACK.test(origin)) return !url.port || url.port === "8799" ? "local" : `local-${url.port}`;
+  if (LOOPBACK.test(origin)) return !url.port || url.port === "8899" ? "local" : `local-${url.port}`;
   return url.hostname.replace(/[^\w.-]/g, "-").slice(0, 80);
 }
 

@@ -2,11 +2,11 @@ import { HEADLESS_VERBS } from "./headless/args.ts";
 
 export { HEADLESS_VERBS as HEADLESS_VERB_NAMES };
 
-/** Where a command line goes: the Domi account (`account login|logout|status`, and `login --email` or `--relay`
+/** Where a command line goes: the Domi account (`account login|logout|status`, and `login --email`
  * as before) and the other classic commands to cli.ts, the headless verbs to headless/main.ts. */
 export function routeCli(argv: readonly string[]): { headless: boolean; argv: string[] } {
   if (argv[0] === "account") return { headless: false, argv: ["login", "logout", "status"].includes(argv[1] ?? "") ? argv.slice(1) : ["--help"] };
-  if (argv[0] === "login" && argv.some((arg) => /^--(?:email|relay)(?:=|$)/.test(arg))) return { headless: false, argv: [...argv] };
+  if (argv[0] === "login" && argv.some((arg) => /^--email(?:=|$)/.test(arg))) return { headless: false, argv: [...argv] };
   return { headless: HEADLESS_VERBS.has((argv[0] === "help" ? argv[1] : argv[0]) ?? ""), argv: [...argv] };
 }
 
@@ -49,12 +49,12 @@ export const USAGE = `domi (多米) — your team of AI bots, ready in a few ste
   domi                             set up once, then open your workspace
   domi setup [--data-dir DIR]
   domi start [the same options as serve]
-  domi serve [--port 8799] [--data-dir DIR] [--label NAME]
-                [--public-url https://host | --domain HOST | --tunnel | --jdxb [IP|URL]] [--lan] [--relay]
-  domi pair  [--label NAME] [--phone [ios|android]] [--ttl 24h] [--public-url https://host]
+  domi serve [--port 8899] [--data-dir DIR] [--label NAME]
+                [--public-url https://host | --domain HOST] [--lan]
+  domi pair  [--label NAME] [--ttl 24h] [--public-url https://host]
   domi devices [revoke ID]
   domi --version
-  domi account login [--email you@example.com] [--relay] | logout | status
+  domi account login [--email you@example.com] | logout | status
   domi access list | add EMAIL [--chat-only] | remove EMAIL
   domi service install [the same way-in options as serve] [--port N] [--data-dir DIR] | uninstall
                     [--sentinel]   (the health scan below, every two minutes, instead of the server)
@@ -67,20 +67,12 @@ export const USAGE = `domi (多米) — your team of AI bots, ready in a few ste
                   | delete NAME --yes [--keep-data] | upgrade   (all take --dry-run)
                   | agent [--socket PATH] [--group USER]   (root; installed by init --operator)
 
-setup   choose AI access and optional phone access; keep existing bots and chats
+setup   choose AI access and open your workspace
 start   same as domi: use your saved settings and open the workspace
-serve   starts the server without prompts; in a terminal it prints a pairing
-        code, the link to paste into the desktop app (＋ → Connect to a
-        server) and a QR for a phone
-pair    a new pairing code for the running server, with its link and QR
-        (--phone: chat and approvals only; --ttl keeps it open up to 24h,
-        still single use)
-devices lists paired devices; "devices revoke ID" signs one out
-account login signs this machine in to a Domi account (an emailed
-        code) and reserves its public address for --tunnel; with --relay it
-        reserves none, for serve --relay. account logout releases that
-        address and signs out. account status: the running server, the
-        address others reach it at, and whether that address answers as it
+serve   start the server without prompts
+pair    create a single-use browser sign-in code and link (--ttl up to 24h)
+devices list signed-in sessions; "devices revoke ID" signs one out
+account status shows the running server and its address
 access  who may sign in with an emailed code at /pair: an address or
         @domain; --chat-only gives chat and approvals without settings.
         Takes effect at once, no restart.
@@ -108,22 +100,11 @@ Ways in (pick one; --lan can join any):
              server. http:// is accepted only for a private network address.
 --lan        this network only, plain http: listens on this machine's
              private addresses and answers nobody on the open internet
---jdxb       serve over 节点小宝 (JDXB) private network: auto-detects this
-             machine's 节点小宝 virtual IP, or pass an explicit virtual IP or
-             HTTPS tunnel address (e.g. --jdxb 10.20.30.2 or --jdxb https://…)
---tunnel     serve at a public https://c-… address through a
-             Cloudflare tunnel: no domain, no proxy, no open port. Run
-             \`domi account login\` once on this machine first.
 --domain     serve at https://HOST on your own domain: a pinned Caddy is
              downloaded once and run alongside the server, and gets the
              certificate itself. Point the domain's DNS at this machine and
              open ports 80 and 443.
 
---relay      phones only, and it can join any of the above except --tunnel:
-             the Domi phone app pairs by QR through Domi Relay,
-             end-to-end encrypted, with no address, open port or VPN. Run
-             \`domi account login --relay\` once on this machine first. Not on a
-             machine with a tunnel address: the relay stays off there.
 
 --no-open   do not open a browser window
 --no-pair   do not print a pairing code

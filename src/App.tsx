@@ -308,7 +308,7 @@ function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const previousViewRef = useRef(shell.activeView);
-  const calendarOriginRef = useRef<"chat" | "team-map" | "web-panel">("chat");
+  const calendarOriginRef = useRef<"chat" | "web-panel">("chat");
   const loading = loadingLine({ connected: shell.connected, hydrated: shell.hydrated && shell.configLoaded, developer: import.meta.env.DEV });
   const { open: drawerOpen, show: openDrawer, hide: hideDrawer, noteAction: noteDrawerAction } = useBotListDrawer({
     selectedId: shell.selectedId,
@@ -449,16 +449,12 @@ function Shell() {
 
   useEffect(() => {
     if (shell.activeView === "routines" && previousViewRef.current !== "routines") {
-      calendarOriginRef.current = previousViewRef.current === "team-map" || previousViewRef.current === "web-panel" ? previousViewRef.current : "chat";
+      calendarOriginRef.current = previousViewRef.current === "web-panel" ? previousViewRef.current : "chat";
     }
     previousViewRef.current = shell.activeView;
   }, [shell.activeView]);
 
   const closeCalendar = useCallback(() => {
-    if (calendarOriginRef.current === "team-map") {
-      dispatch({ type: "showTeamMap" });
-      return;
-    }
     if (calendarOriginRef.current === "web-panel" && shell.webPanelId) {
       dispatch({ type: "showWebPanel", id: shell.webPanelId });
       return;

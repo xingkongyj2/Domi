@@ -48,7 +48,7 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     descriptionKey: "assistantMarket.items.movieFinder.description",
     sectionKey: "assistantMarket.section.resources",
     tuanziVariant: "sprout-cool",
-    botColor: "indigo",
+    botColor: "purple",
     capabilityKeys: [
       "assistantMarket.items.movieFinder.cap1",
       "assistantMarket.items.movieFinder.cap2",
@@ -109,7 +109,7 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     descriptionKey: "assistantMarket.items.mealMenu.description",
     sectionKey: "assistantMarket.section.life",
     tuanziVariant: "oat-crave",
-    botColor: "amber",
+    botColor: "yellow",
     capabilityKeys: [
       "assistantMarket.items.mealMenu.cap1",
       "assistantMarket.items.mealMenu.cap2",
@@ -140,7 +140,7 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     descriptionKey: "assistantMarket.items.habitCheckin.description",
     sectionKey: "assistantMarket.section.life",
     tuanziVariant: "sage-leaf",
-    botColor: "emerald",
+    botColor: "green",
     capabilityKeys: [
       "assistantMarket.items.habitCheckin.cap1",
       "assistantMarket.items.habitCheckin.cap2",
@@ -170,7 +170,7 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     descriptionKey: "assistantMarket.items.docReader.description",
     sectionKey: "assistantMarket.section.office",
     tuanziVariant: "cream-monocle",
-    botColor: "slate",
+    botColor: "silver",
     capabilityKeys: [
       "assistantMarket.items.docReader.cap1",
       "assistantMarket.items.docReader.cap2",
@@ -200,7 +200,7 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     descriptionKey: "assistantMarket.items.pptBuilder.description",
     sectionKey: "assistantMarket.section.office",
     tuanziVariant: "party-love",
-    botColor: "rose",
+    botColor: "pink",
     capabilityKeys: [
       "assistantMarket.items.pptBuilder.cap1",
       "assistantMarket.items.pptBuilder.cap2",
@@ -260,7 +260,7 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     descriptionKey: "assistantMarket.items.tripPlanner.description",
     sectionKey: "assistantMarket.section.life",
     tuanziVariant: "sprout-star",
-    botColor: "sky",
+    botColor: "blue",
     capabilityKeys: [
       "assistantMarket.items.tripPlanner.cap1",
       "assistantMarket.items.tripPlanner.cap2",

@@ -14,7 +14,6 @@ export type NavEntry =
       routineId?: string;
       runStatus?: RoutineRunStatusFilter;
     }
-  | { kind: "team-map" }
   | { kind: "published-apps" }
   | { kind: "skill-burgers" }
   | { kind: "web-panel"; webPanelId: string }
@@ -72,9 +71,6 @@ export function snapshotFromApp({
     };
   }
 
-  if (state.activeView === "team-map") {
-    return { key: "team-map", entry: { kind: "team-map" } };
-  }
 
   if (state.activeView === "published-apps") {
     return { key: "published-apps", entry: { kind: "published-apps" } };
@@ -211,10 +207,6 @@ export function applyNavEntry(
     return;
   }
 
-  if (target.kind === "team-map") {
-    dispatch({ type: "showTeamMap" });
-    return;
-  }
 
   if (target.kind === "published-apps") {
     dispatch({ type: "showPublishedApps" });

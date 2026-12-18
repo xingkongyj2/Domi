@@ -146,7 +146,6 @@ describe("bot patch queue", () => {
         return bot({
           ...patch,
           computer: patch.computer ?? undefined,
-          phoneApps: patch.phoneApps ?? undefined,
           defaultBot: patch.defaultBot ?? undefined,
         });
       },

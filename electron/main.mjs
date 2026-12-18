@@ -71,8 +71,8 @@ const { MIN_BOUNDS, normalizeUnreadCount, resolveWindowState } = require("./wind
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // vite binds IPv4; a bare "localhost" can resolve to ::1.
-const DEV_URL = process.env.ELECTRON_START_URL ?? "http://127.0.0.1:5199";
-let SERVER_PORT = 8799;
+const DEV_URL = process.env.ELECTRON_START_URL || `http://127.0.0.1:${process.env.OMB_UI_PORT || 5299}`;
+let SERVER_PORT = app.isPackaged ? DESKTOP_PORTS[0] : Number(process.env.OMB_PORT || process.env.OGB_PORT || DESKTOP_PORTS[0]);
 function unpackedResource(relPath) {
   return resolveUnpackedResource(__dirname, relPath);
 }

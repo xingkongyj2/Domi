@@ -165,7 +165,7 @@ function DraftWorksOn({ bot, patch, seat }: { bot: Bot; patch: ReturnType<typeof
   </>;
 }
 
-export type AccessPart = "worksOn" | "folder" | "phone" | "mcp" | "tools" | "browser" | "webhooks" | "always";
+export type AccessPart = "worksOn" | "folder" | "tools" | "browser" | "botApi" | "always";
 
 export function AccessSection({
   bot,
@@ -264,7 +264,7 @@ export function AccessSection({
         )}
       </div>}
 
-      {!draft && shows("webhooks") && <BotApiCard bot={bot} />}
+      {!draft && shows("botApi") && <BotApiCard bot={bot} />}
 
       {!draft && shows("always") && <div className={settingsCardCls}>
         <div className={settingsSectionTitleCls}>{t("botAccess.always.title")}</div>

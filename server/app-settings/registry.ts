@@ -73,10 +73,8 @@ export interface RegistryDeps {
   /** PUT /api/config as Settings does; a refusal comes back as its text. */
   saveConfig(patch: Record<string, unknown>): Promise<string | null>;
   bots(): BotRecord[];
-  sections(): string[];
   reorderBots(botIds: string[]): Promise<string | null>;
   /** Moves bots into a sidebar group, making it when new; an empty name ungroups them. */
-  groupBots(name: string, botIds: string[]): Promise<string | null>;
   pinBot(botId: string, pinned: boolean): Promise<string | null>;
   /** PATCH /api/bots/:id as the bot's Settings panel does; a refusal comes back as its text. */
   patchBot(botId: string, body: Record<string, unknown>): Promise<string | null>;
@@ -154,7 +152,6 @@ export function createSettingsRegistry(deps: RegistryDeps): SettingEntry[] {
   });
   const enumOf = (values: readonly string[]) => values.join(", ");
   const pinned = () => deps.bots().filter((bot) => bot.pinned).map((bot) => bot.id);
-  const groups = () => Object.fromEntries(deps.sections().map((section) => [section, deps.bots().filter((bot) => bot.section === section).map((bot) => bot.id)]));
 
   const safe: SettingEntry[] = [
     windowPref("appearance.skin", "Skin", "The window's built-in look; \"system\" follows the computer's light or dark mode. A custom look (any colours, fonts, CSS, pictures) is a theme: use action theme.", "theme", ["theme", "dark mode", "light mode", "colors", "look"], enumOf(WINDOW_PREFS["appearance.skin"].options)),
@@ -186,26 +183,6 @@ export function createSettingsRegistry(deps: RegistryDeps): SettingEntry[] {
           if (refusal) return refusal;
         }
         return null;
-      },
-    }),
-    writable({
-      id: "bots.groups", label: "Sidebar groups", help: "Which bots sit in which sidebar group (department). Send an object of group name to bot ids; a bot in no listed group is ungrouped.", where: "sidebar",
-      synonyms: ["group", "groups", "department", "departments", "section", "sections", "team", "folder"],
-      value: z.record(z.string().trim().min(1).max(60), z.array(z.string().regex(/^[\w-]+$/)).max(100)), allowed: "an object: group name → array of bot ids",
-      current: groups,
-      read: () => {
-        const grouped = Object.entries(groups()).map(([section, ids]) => `${section}: ${names(ids) || "(empty)"}`);
-        const loose = deps.bots().filter((bot) => !bot.section).map((bot) => bot.id);
-        return [...grouped, ...(loose.length ? [`ungrouped: ${names(loose)}`] : [])].join("; ");
-      },
-      write: async (wanted: Record<string, string[]>) => {
-        const listed = new Set(Object.values(wanted).flat());
-        const loosen = deps.bots().filter((bot) => bot.section && !listed.has(bot.id)).map((bot) => bot.id);
-        for (const [name, botIds] of Object.entries(wanted)) {
-          const refusal = await deps.groupBots(name, botIds);
-          if (refusal) return refusal;
-        }
-        return loosen.length ? deps.groupBots("", loosen) : null;
       },
     }),
     writable({
@@ -310,15 +287,8 @@ export function createSettingsRegistry(deps: RegistryDeps): SettingEntry[] {
 
   const ownerOnly = (id: string, label: string, help: string, where: Where, synonyms: string[], read: () => string): SettingEntry => ({ id, label, help, where, synonyms, tier: "owner-only", read });
   const owner: SettingEntry[] = [
-    ownerOnly("vault.logins", "Vault and logins", "Saved website logins and secrets bots may use.", "vault", ["vault", "password", "passwords", "login", "logins"], () => "managed in Settings"),
     ownerOnly("data.backups", "Backups", "Making a backup (it takes a password), restoring or deleting one.", "backup-export",
       ["backup", "backups", "restore", "export", "import"], () => "managed in Settings"),
-    ownerOnly("phone.pairing", "Paired devices", "Pairing a phone or computer with a code, removing one, and what each paired device may do.", "pair",
-      ["pair", "pairing", "qr", "code", "paired", "revoke", "remove device", "device access"], () => "managed in Settings"),
-    ownerOnly("computer.lending", "Lending this computer", "Which folders and apps this computer lends to a server; each grant is picked and confirmed in the desktop app's own dialogs.", "your-computers",
-      ["lend", "lending", "share computer", "share folders", "pause sharing"], () => "managed in Settings"),
-    ownerOnly("appearance.sidebarPicture", "Sidebar picture", "The picture at the top of the sidebar; it is a file the person picks or removes.", "sidebar-picture",
-      ["wallpaper", "background", "banner", "sidebar image", "picture"], () => "managed in Settings"),
     ownerOnly("remote.domain", "Custom domain", "The web address this self-hosted server answers on. Changing it can cut off the address the person is using right now.", "domain",
       ["domain", "custom domain", "dns", "public url"], () => cfg().customDomain ?? ""),
   ];
@@ -344,8 +314,8 @@ export function findSettings(entries: readonly SettingEntry[], query: string, li
 /** The registry over the Settings window's own routes, called as the window calls them. */
 export function routeBackedRegistry(deps: {
   cfg(): AppConfig;
-  store: Pick<Store, "bots" | "sections">;
-  routes: { config: RouteHandler; botOrder: RouteHandler; botPatch: RouteHandler; sections: RouteHandler; instances: RouteHandler } & Record<AppRoute, RouteHandler>;
+  store: Pick<Store, "bots">;
+  routes: { config: RouteHandler; botOrder: RouteHandler; botPatch: RouteHandler; instances: RouteHandler } & Record<AppRoute, RouteHandler>;
   providers: Pick<ProviderRegistry, "instances" | "lastSnapshot">;
   credentials(): CredentialConfig;
   window: RegistryDeps["window"];
@@ -360,7 +330,7 @@ export function routeBackedRegistry(deps: {
     }
   };
   return createSettingsRegistry({
-    cfg: deps.cfg, bots: () => deps.store.bots, sections: () => deps.store.sections, credentials: deps.credentials, window: deps.window,
+    cfg: deps.cfg, bots: () => deps.store.bots, credentials: deps.credentials, window: deps.window,
     saveConfig: (patch) => refusal(callRoute(deps.routes.config, { method: "PUT", path: "/api/config", body: patch, auth })),
     reorderBots: (botIds) => refusal(callRoute(deps.routes.botOrder, { method: "PUT", path: "/api/bots/order", body: { botIds }, auth })),
     pinBot: (botId, pinned) => refusal(callRoute(deps.routes.botPatch, { method: "PATCH", path: `/api/bots/${encodeURIComponent(botId)}`, body: { pinned }, auth })),
@@ -370,7 +340,6 @@ export function routeBackedRegistry(deps: {
       const reply = await callRoute(deps.routes[route], { method: "GET", path, auth }).catch(() => null);
       return reply && reply.status < 300 ? reply.body : null;
     },
-    groupBots: (name, botIds) => refusal(callRoute(deps.routes.sections, { method: "POST", path: "/api/sidebar-sections", body: { name, botIds }, auth })),
     engines: () => deps.providers.instances().filter((instance) => instance.enabled).map((instance) => ({
       instanceId: instance.instanceId, working: deps.providers.lastSnapshot(instance.instanceId)?.state === "available",
       name: instance.displayName ?? BUILT_IN_DRIVERS.find((driver) => driver.driverKind === instance.driverKind)?.metadata.displayName ?? instance.instanceId,

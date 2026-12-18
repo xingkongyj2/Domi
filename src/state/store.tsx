@@ -493,7 +493,7 @@ export interface AppState {
   modelVariantSessions: Record<string, ModelVariantSession>;
   config: ConfigStatus | null;
   selectedId: string;
-  activeView: "chat" | "team-map" | "routines" | "web-panel" | "published-apps" | "skill-burgers";
+  activeView: "chat" | "routines" | "web-panel" | "published-apps" | "skill-burgers";
   webPanelId?: string;
   routines: Routine[]; routineRunLimits?: RoutineRunLimits;
   routineRuns: RoutineRun[];
@@ -572,7 +572,7 @@ export type Action =
   | { type: "botsOrdered"; botIds: string[] } | { type: "groupsOrdered"; groupIds: string[] }
   | { type: "sectionDeleted"; section: string; sections: string[] }
   | { type: "showRoutines"; section?: "schedule" | "logs"; view?: "calendar" | "list"; botId?: string; routineId?: string; runStatus?: RoutineRunStatusFilter }
-  | { type: "showTeamMap" } | { type: "showPublishedApps" } | { type: "showSkillBurgers" } | { type: "showWebPanel"; id: string }
+  | { type: "showPublishedApps" } | { type: "showSkillBurgers" } | { type: "showWebPanel"; id: string }
   | { type: "showChat" }
   | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number; runLimits?: RoutineRunLimits }
   | { type: "routinesLoadFailed" } | { type: "routineRunsLoaded"; runs: RoutineRun[]; from?: number; to?: number }
@@ -915,11 +915,10 @@ function reduceApp(state: AppState, action: Action): AppState {
     case "forkMessage": case "openForkPanel": case "forkPanelLoaded": case "forkPanelLoadFailed":
     case "forkPanelMessage": case "forkPanelActive": case "closeForkPanel":
       return reduceForkPanel(state, action);
-    case "showTeamMap":
     case "showWebPanel": case "showPublishedApps": case "showSkillBurgers":
       return {
         ...state,
-        activeView: action.type === "showWebPanel" ? "web-panel" : action.type === "showPublishedApps" ? "published-apps" : action.type === "showSkillBurgers" ? "skill-burgers" : "team-map",
+        activeView: action.type === "showWebPanel" ? "web-panel" : action.type === "showPublishedApps" ? "published-apps" : "skill-burgers",
         webPanelId: action.type === "showWebPanel" ? action.id : state.webPanelId,
         settingsOpen: false, settingsBotId: null, computerOpen: false, inspectorOpen: false, activityOpen: false, appSettingsOpen: false, mcpServersOpen: false,
       };
@@ -2182,7 +2181,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
 
     const wrapped: React.Dispatch<Action> = (action) => {
-      store.flushFrames(); if (["select", "newTask", "switchTask", "newGroupTask", "switchGroupTask", "showChat", "showRoutines", "showTeamMap", "showWebPanel", "showPublishedApps", "showSkillBurgers"].includes(action.type)) selectionRevision.current++;
+      store.flushFrames(); if (["select", "newTask", "switchTask", "newGroupTask", "switchGroupTask", "showChat", "showRoutines", "showWebPanel", "showPublishedApps", "showSkillBurgers"].includes(action.type)) selectionRevision.current++;
       // Pin before any await or optimistic state change.
       action = pinBotThreadAction(action, stateRef.current.bots); holdMarkedUnread(action, stateRef.current); const fed = feedThreadAction(action, stateRef.current); if (!fed) return; action = fed;
       if (runNewChat(action)) return;

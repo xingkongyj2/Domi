@@ -1,13 +1,13 @@
-// `domi` on the command line: run the server anywhere and pair devices to it.
+// `domi` on the command line: run and work with the server.
 //
 //   domi setup [--data-dir ~/.domi]
 //   domi start [serve options]
-//   domi serve [--port 8799] [--data-dir ~/.domi] [--label "cab mini"]
-//                 [--public-url https://host] [--jdxb [IP|URL] | --tunnel | --domain HOST] [--relay] [--no-pair]
+//   domi serve [--port 8899] [--data-dir ~/.domi] [--label "cab mini"]
+//                 [--public-url https://host] [--domain HOST] [--no-pair]
 //   domi pair  [--label "My MacBook"] [--client] [--public-url https://host]
 //   domi sessions [revoke <id>]
 //   domi account status
-//   domi account login [--email you@example.com] [--relay]
+//   domi account login [--email you@example.com]
 //   domi account logout
 //   domi run | send | wait | doctor | team apply | export | …
 //
@@ -35,7 +35,7 @@ import { isLoopbackHost } from "../electron/server-address.mjs";
 import { describeMs, parseDuration, serveReadyTimeoutMs } from "./headless/args.ts";
 import type { AppConfig } from "./config.ts";
 
-function normalizePhoneOrigin(raw: string): string | null {
+function normalizeServerOrigin(raw: string): string | null {
   try {
     const parsed = new URL(raw.trim());
     return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.origin : null;
@@ -68,10 +68,6 @@ export interface CliOptions {
   publicUrl?: string;
   /** `serve --domain host`: HTTPS on your own domain through a managed Caddy. */
   domain?: string;
-  jdxb: boolean;
-  jdxbAddress?: string;
-  tunnel: boolean;
-  relay?: boolean;
   /** `serve --lan`: every private address of this machine, plain http, each connection held to private ends. */
   lan?: boolean;
   client: boolean;
@@ -109,7 +105,6 @@ export interface CliOptions {
   local?: boolean;
   open?: boolean;
   guided?: boolean;
-  phone?: "ios" | "android";
   /** `pair --ttl 24h`: how long the code stays open. */
   pairTtlMs?: number;
 }
@@ -124,10 +119,8 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env, 
   }
   const options: CliOptions = {
     command: command === "--help" || command === "-h" ? "help" : command === "--version" || command === "-v" ? "version" : command === "devices" ? "sessions" : (command as CliOptions["command"]),
-    port: Number(env.OMB_PORT || 8799),
+    port: Number(env.OMB_PORT || 8899),
     dataDir: rest.includes("--data-dir") ? "" : defaultDataDir(env, homes.under, homes.realHome),
-    jdxb: false,
-    tunnel: false,
     client: false,
     pair: true,
     withDeps: false,
@@ -147,29 +140,13 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env, 
       else if (arg === "--data-dir") options.dataDir = resolve(value());
       else if (arg === "--label") options.label = value();
       else if (arg === "--public-url") options.publicUrl = value().replace(/\/+$/, "");
-      else if (arg === "--jdxb") {
-        options.jdxb = true;
-        const next = rest[i + 1];
-        if (next && !next.startsWith("--")) {
-          options.jdxbAddress = next;
-          i += 1;
-        }
-      }
       else if (arg === "--lan") options.lan = true;
       else if (arg === "--domain") {
         const domain = normalizeDomainOption(value());
         if (typeof domain !== "string") return domain;
         options.domain = domain;
       }
-      else if (arg === "--tunnel" || arg === "--relay") options[arg === "--tunnel" ? "tunnel" : "relay"] = true;
       else if (arg === "--client" || (options.command === "pair" && arg === "--chat-only")) options.client = true;
-      // Which phone will scan; only Android needs a different QR. `pair --phone` alone is a chat-only code for any phone.
-      else if (arg === "--phone") {
-        const kind = rest[i + 1]?.toLowerCase();
-        if (kind === "ios" || kind === "android") { options.phone = kind; i += 1; }
-        else if (options.command === "pair") options.phone = "ios";
-        else return { error: "--phone takes ios or android" };
-      }
       else if (options.command === "pair" && arg === "--ttl") options.pairTtlMs = parseDuration(value(), "--ttl", { min: 60_000 });
       else if (arg === "--help" || arg === "-h") options.command = "help";
       else if (arg === "--no-pair") options.pair = false;
@@ -211,11 +188,10 @@ export function parseArgs(argv: string[], env: NodeJS.ProcessEnv = process.env, 
   if (!Number.isInteger(options.port) || options.port < 1 || options.port > 65_535) return { error: "--port must be 1-65535" };
   const publicUrlRefusal = options.publicUrl ? publicUrlProblem(options.publicUrl) : null;
   if (publicUrlRefusal) return { error: publicUrlRefusal };
-  if (options.tunnel && (options.jdxb || options.relay)) return { error: options.relay ? "choose one of --relay (phones through Domi Relay) and --tunnel (a public address)" : "choose one of --jdxb (节点小宝 private network) and --tunnel (a public address)" };
   if (options.command === "access" && !options.accessAction) return { error: "access needs one of: list, add EMAIL [--chat-only], remove EMAIL" };
   if (options.command === "service" && !options.serviceAction) return { error: "service needs one of: install [the same options as serve], uninstall" };
-  if (options.domain && (options.jdxb || options.tunnel || options.publicUrl)) return { error: "--domain already gives the server its address; drop --jdxb, --tunnel and --public-url" };
-  if (options.local && (options.jdxb || options.tunnel || options.publicUrl || options.lan || options.relay)) return { error: "--local cannot be combined with a remote-access option" };
+  if (options.domain && options.publicUrl) return { error: "--domain already gives the server its address; drop --public-url" };
+  if (options.local && (options.publicUrl || options.lan || options.domain)) return { error: "--local cannot be combined with a remote-access option" };
   if (options.command === "browser" && !options.browserAction) return { error: "browser needs an action: install or status" };
   if (options.command === "fleet") {
     if (!options.fleetAction) return { error: "fleet needs one of: init --domain HOST [--operator USER], create NAME --admin EMAIL, list, users NAME add|remove EMAIL, suspend NAME, resume NAME, delete NAME --yes, upgrade, agent" };
@@ -298,52 +274,30 @@ export async function openDashboard(port: number, env = process.env): Promise<bo
   });
 }
 
-/** Its public descriptor must identify this exact server; never sends a pairing code or credential. */
-export async function verifyPhoneEndpoint(port: number, origin: string): Promise<boolean> {
-  return Boolean(normalizePhoneOrigin(origin)) && (await checkReach(port, origin)).ok;
-}
-
 export function applyStartupPreferences(options: CliOptions, saved: AppConfig["cliStartup"]): CliOptions {
-  if (options.local) return { ...options, tunnel: false, jdxb: false, jdxbAddress: undefined, publicUrl: undefined, phone: undefined };
-  if (!saved || options.tunnel || options.jdxb || options.publicUrl) return options;
-  if (saved.access === "public-url" && (!saved.publicUrl || !normalizePhoneOrigin(saved.publicUrl))) {
-    throw new Error(`The saved phone address is not a valid HTTPS origin. Run ${cliCommand("setup")} to correct it, or ${cliCommand("--local")} to start only on this computer.`);
+  if (options.local) return { ...options, publicUrl: undefined };
+  if (!saved || options.publicUrl) return options;
+  if (saved.access === "public-url" && (!saved.publicUrl || !normalizeServerOrigin(saved.publicUrl))) {
+    throw new Error(`The saved server address is not a valid HTTPS origin. Run ${cliCommand("setup")} to correct it, or ${cliCommand("--local")} to start only on this computer.`);
   }
   return {
     ...options,
-    tunnel: false, jdxb: saved.access === "jdxb",
     publicUrl: saved.access === "public-url" ? saved.publicUrl : undefined,
-    phone: saved.access === "local" ? undefined : saved.phone,
   };
 }
 
 function startupPreferences(options: CliOptions): NonNullable<AppConfig["cliStartup"]> {
-  const access = options.local ? "local" : options.jdxb ? "jdxb" : options.publicUrl ? "public-url" : "local";
-  const publicUrl = access === "public-url" ? normalizePhoneOrigin(options.publicUrl!) : null;
-  if (access === "public-url" && !publicUrl) throw new Error("Use an HTTPS origin without a password, path or query for saved phone access. The address was not saved.");
+  const access = !options.local && options.publicUrl ? "public-url" : "local";
+  const publicUrl = access === "public-url" ? normalizeServerOrigin(options.publicUrl!) : null;
+  if (access === "public-url" && !publicUrl) throw new Error("Use an HTTPS origin without a password, path or query for the saved server address. The address was not saved.");
   return {
     access,
     ...(publicUrl ? { publicUrl } : {}),
-    ...(!options.local && options.phone ? { phone: options.phone } : {}),
   };
 }
 
-async function showPhonePairing(options: CliOptions, origin: string | undefined, log: (line: string) => void): Promise<boolean> {
-  const ready = !!origin && await verifyPhoneEndpoint(options.port, origin);
-  if (!ready) {
-    log("Phone access is not reachable yet. Domi is ready on this computer; no phone pairing code was created.");
-    log(`Check the HTTPS connection, then run ${cliCommand("pair")} again with the same --data-dir and --port.`);
-    return false;
-  }
-  if (!origin) return false;
-  log(`Server origin: ${origin}${ready ? " (ready)" : ""}`);
-  log(await mintPairing(options.port, { client: true, label: options.label ?? (options.phone === "android" ? "Android" : "iPhone / iPad"), publicUrl: origin, phone: options.phone }));
-  log("Waiting for you to connect on the phone. Keep this terminal and the code private.");
-  return true;
-}
-
-async function mintPairing(port: number, options: { label?: string; client?: boolean; publicUrl?: string; phone?: "ios" | "android"; guided?: boolean; ttlMs?: number }): Promise<string> {
-  const chatOnly = Boolean(options.client || options.phone);
+async function mintPairing(port: number, options: { label?: string; client?: boolean; publicUrl?: string; guided?: boolean; ttlMs?: number }): Promise<string> {
+  const chatOnly = Boolean(options.client);
   const request = { ...(options.label ? { label: options.label } : {}), ...(chatOnly ? { scopes: ["client"] } : {}), ...(options.ttlMs ? { ttlMs: options.ttlMs } : {}) };
   const { status, body } = await api(port, "/api/auth/pairing", { method: "POST", body: JSON.stringify(request) });
   const refusal = refusedAsService(status, body) ? SERVICE_TRUST_HELP : desktopOwnedRefusal(status, body);
@@ -358,12 +312,12 @@ async function mintPairing(port: number, options: { label?: string; client?: boo
 /** Never asks anything: the running server's own address (its routes) goes in the link. */
 export async function runPair(options: CliOptions): Promise<number> {
   if (!(await serverUp(options.port))) {
-    console.error(`No Domi server is running here. Start it: ${cliCommand("serve")}${options.port !== 8799 ? ` (or name its port: --port ${options.port})` : ""}`);
+    console.error(`No Domi server is running here. Start it: ${cliCommand("serve")}${options.port !== 8899 ? ` (or name its port: --port ${options.port})` : ""}`);
     return 1;
   }
   const advertised = await api(options.port, "/api/auth/pairing").catch(() => ({ status: 0, body: {} as any }));
   const origin = options.publicUrl ?? (typeof advertised.body?.publicUrl === "string" ? advertised.body.publicUrl : undefined);
-  console.log(await mintPairing(options.port, { label: options.label, client: options.client, publicUrl: origin, phone: options.phone, ttlMs: options.pairTtlMs }));
+  console.log(await mintPairing(options.port, { label: options.label, client: options.client, publicUrl: origin, ttlMs: options.pairTtlMs }));
   if (origin && origin.startsWith("https:") && !isLoopbackHost(new URL(origin).hostname)) {
     const reach = await checkReach(options.port, origin);
     if (!reach.ok) for (const line of [...reachLines("public-url", origin, options.port, cliPrefix(), reach), "The code works once the address answers."]) console.log(line);
@@ -496,15 +450,7 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     console.error(`something already answers on http://127.0.0.1:${options.port}; use ${cliCommand("pair")} against it, or --port for a second server`);
     return 1;
   }
-  if (options.tunnel) {
-    console.error("--tunnel is not available in this build. Use --jdxb, --domain, or --lan instead.");
-    return 1;
-  }
   let publicUrl = options.publicUrl ?? (options.local ? undefined : envPublicUrl(process.env, log));
-  if (options.jdxb) {
-    console.error("--jdxb is not available in this build.");
-    return 1;
-  }
   let caddyBinary: string | null = null;
   if (options.domain) {
     try {
@@ -521,7 +467,7 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     ...process.env,
     OMB_DATA_DIR: options.dataDir,
     OMB_PORT: String(options.port),
-    OMB_WEBHOOK_PORT: process.env.OMB_WEBHOOK_PORT || String(options.port + 1), ...(options.relay ? { OMB_PHONE_RELAY: "1" } : {}),
+    OMB_WEBHOOK_PORT: process.env.OMB_WEBHOOK_PORT || String(options.port + 1),
   };
   if (options.local) delete env.OMB_PUBLIC_URL;
   // The per-launch secret goes over stdin, not the environment that every engine the server starts inherits.
@@ -538,7 +484,6 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
   else delete env.OMB_LAN;
   let logPath: string | undefined;
   let logFd: number | undefined;
-  let jdxbOrigin: string | null = null;
   let startupCancelled = false;
   const cancelStartup = () => { startupCancelled = true; };
   process.on("SIGINT", cancelStartup);
@@ -626,7 +571,7 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     }
     const prefix = cliPrefix();
     const described = await api(options.port, "/.well-known/domi/environment").catch(() => null);
-    const route: Route | null = options.domain ? "domain" : jdxbOrigin ? "jdxb" : publicUrl ? "public-url" : env.OMB_LAN === "1" ? "lan" : null;
+    const route: Route | null = options.domain ? "domain" : publicUrl ? "public-url" : env.OMB_LAN === "1" ? "lan" : null;
     const origin = route === "lan" ? lanUrl(options.port, env) : publicUrl ?? null;
     log("");
     log(`Domi ${serverVersion()} · server "${described?.body?.label ?? options.label ?? "this machine"}"`);
@@ -641,10 +586,7 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     const reach = route && origin && route !== "lan" ? await waitForReach(options.port, origin, route === "public-url" ? 3_000 : 15_000) : undefined;
     if (route && origin) for (const line of reachLines(route, origin, options.port, prefix, reach)) log(line);
     const interactive = process.stdout.isTTY === true;
-    if (options.pair && (options.phone || options.relay)) {
-      log("");
-      if (!stopping && exited === null) await showPhonePairing(options, publicUrl, log).catch((error: unknown) => log(`no pairing code: ${message(error)}`));
-    } else if (options.pair && (options.guided || ((route || serviceTrust) && interactive))) {
+    if (options.pair && (options.guided || ((route || serviceTrust) && interactive))) {
       log("");
       try {
         log(await mintPairing(options.port, { label: options.label ? `${options.label} owner` : undefined, client: options.client, publicUrl: origin ?? undefined, guided: options.guided && !route }));
@@ -660,7 +602,7 @@ export async function runServe(options: CliOptions, log: (line: string) => void 
     }
     if (serviceTrust && !(options.pair && interactive)) log(`This shared server takes no pairing commands from this machine. Let people sign in with their email: ${prefix} access add you@example.com`);
     if (interactive && !options.guided) log(`New code later   ${prefix} pair\nStop with Ctrl+C`);
-    if (options.guided) log(`\nKeep this terminal open while using your bots. Ctrl+C stops the server, not your saved work.\nNext time: ${prefix} · Change AI or phone setup: ${prefix} setup · Pair another device: ${prefix} pair`);
+    if (options.guided) log(`\nKeep this terminal open while using your bots. Ctrl+C stops the server, not your saved work.\nNext time: ${prefix} · Change AI setup: ${prefix} setup · Get a browser sign-in code: ${prefix} pair`);
     return await childExit;
   } finally {
     serveOwnerToken = undefined;
@@ -687,7 +629,7 @@ export async function runOnboardingCommand(
   options: CliOptions,
   io: CliIo = defaultIo(),
   startServer: (options: CliOptions) => Promise<number> = serveUntilStopped,
-  flow: { prompts?: SetupIo; phoneSetup?: unknown; running?: typeof isWorkspaceRunning; open?: typeof openDashboard } = {},
+  flow: { prompts?: SetupIo; running?: typeof isWorkspaceRunning; open?: typeof openDashboard } = {},
 ): Promise<number> {
   const interactive = process.stdin.isTTY === true && process.stdout.isTTY === true;
   if (options.command === "setup" && !interactive) {
@@ -696,7 +638,7 @@ export async function runOnboardingCommand(
   }
   process.env.OMB_DATA_DIR = options.dataDir;
   if (options.command !== "setup" && await (flow.running ?? isWorkspaceRunning)(options)) {
-    if (options.local || options.tunnel || options.jdxb || options.publicUrl) {
+    if (options.local || options.publicUrl || options.domain) {
       io.error("This workspace is already running. Stop it before changing local or remote access; the current connection was not changed.");
       return 1;
     }
@@ -724,7 +666,7 @@ export async function runOnboardingCommand(
     if (options.command === "setup") {
       saveCliStartup(options.dataDir, startupPreferences(launch));
       io.log(`\nAll set. Start with: ${cliPrefix()}`);
-      if (options.dataDir !== join(homedir(), ".domi") || options.port !== 8799) {
+      if (options.dataDir !== join(homedir(), ".domi") || options.port !== 8899) {
         io.log(`Use the same --data-dir (${options.dataDir}) and --port (${options.port}) options when starting.`);
       }
       return 0;
@@ -766,8 +708,8 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       return runAccess(options);
     case "service":
       return runServiceCommand({
-        action: options.serviceAction ?? "install", dataDir: options.dataDir, port: options.port, domain: options.domain, tunnel: options.tunnel,
-        jdxb: options.jdxb, jdxbAddress: options.jdxbAddress, publicUrl: options.publicUrl, lan: options.lan, relay: options.relay, label: options.label, sentinel: options.sentinel, script: process.argv[1] ?? "", node: process.execPath,
+        action: options.serviceAction ?? "install", dataDir: options.dataDir, port: options.port, domain: options.domain,
+        publicUrl: options.publicUrl, lan: options.lan, label: options.label, sentinel: options.sentinel, script: process.argv[1] ?? "", node: process.execPath,
       }, { log: (line) => console.log(line), error: (line) => console.error(line) });
     case "fleet":
       console.error("Fleet management is not available in this build.");

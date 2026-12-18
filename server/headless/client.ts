@@ -21,7 +21,7 @@ export interface ClientDeps {
   saved?: SavedServers;
 }
 
-const DISCOVERY_PORTS = [8799, 18799, 28799];
+const DISCOVERY_PORTS = [8899, 18899, 28899];
 
 let mcpModule: Promise<McpModule> | undefined;
 

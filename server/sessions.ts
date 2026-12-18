@@ -13,7 +13,7 @@ import { userError, type UserError } from "./user-errors.ts";
 export const PAIRING_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const PAIRING_CODE_LENGTH = 12;
 export const PAIRING_CREDENTIAL_PREFIX = "omb_pair_";
-export type PairingErrorCode = "pairing_code_wrong" | "pairing_too_many" | "pairing_code_too_many" | "pairing_code_malformed" | "pairing_code_expired" | "sign_in_too_many" | "cloud_personal";
+export type PairingErrorCode = "pairing_code_wrong" | "pairing_too_many" | "pairing_code_too_many" | "pairing_code_malformed" | "pairing_code_expired" | "pairing_bad_request" | "pairing_link_expired" | "sign_in_too_many" | "cloud_personal";
 
 export function normalizePairingCode(raw: string): string {
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/0/g, "O").replace(/[1IL]/g, "I");

@@ -1,6 +1,6 @@
 // The "agents" MCP server inside a bot's agent process: stdio JSON-RPC 2.0 (no MCP SDK), every tool
 // routed through the harness. Env, set by the harness:
-//   OMB_HARNESS_URL  base URL of the harness (http://127.0.0.1:8799)
+//   OMB_HARNESS_URL  base URL of the harness (http://127.0.0.1:8899)
 //   OMB_BOT_ID  the calling bot's id
 //   OMB_COMMS_TOKEN  shared secret for the localhost-only internal endpoints
 //   OMB_EXTERNAL_RUNTIME  "1" for a standing process: oversized results are cut instead of cached

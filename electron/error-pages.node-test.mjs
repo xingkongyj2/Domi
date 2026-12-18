@@ -20,12 +20,12 @@ test("the page for a server that never came up keeps its English, link and all",
 });
 
 test("the page speaks the app's language, with the log's link where the sentence puts it", () => {
-  const text = nativeText.createNativeText({ saved: "pt-br" });
+  const text = nativeText.createNativeText({ saved: "zh" });
   const html = page(buildErrorPage({ allPortsOccupied: true, logDir }, text));
-  assert.ok(html.includes(">Não foi possível iniciar o servidor dos bots</h2>"));
+  assert.ok(html.includes(">无法启动机器人服务</h2>"));
   assert.equal(html.slice(html.indexOf("<p "), html.indexOf("</p>") + 4),
-    '<p style="color:#fcfcfc99;line-height:1.5">Outro processo respondeu às verificações de integridade em todas as portas do Domi — provavelmente uma segunda cópia do app ou outro programa nas portas 8799–28799. Feche esse programa. Depois, saia do Domi e abra novamente. '
-    + `Se isso continuar acontecendo, confira ${logLink}.</p>`);
+    '<p style="color:#fcfcfc99;line-height:1.5">所有多米端口的健康检查都由另一个进程应答了——很可能是应用的第二个副本，或者 8899–28899 端口上的其他程序。请退出那个程序，然后退出并重新打开多米。 '
+    + `如果反复出现，请查看 ${logLink}。</p>`);
 });
 
 test("on an always-on home the page says, in one more line, that it keeps trying; without it the page is as before", () => {
@@ -33,8 +33,8 @@ test("on an always-on home the page says, in one more line, that it keeps trying
   const home = page(buildErrorPage({ allPortsOccupied: true, logDir, keepTrying: true }));
   assert.equal(page(buildErrorPage({ allPortsOccupied: true, logDir, keepTrying: false })), plainPage);
   assert.equal(home, plainPage.replace("</p></div>", "</p><p style=\"color:#fcfcfc99;line-height:1.5\">This computer is an always-on home, so it keeps trying to start the server every 5 minutes.</p></div>"));
-  const text = nativeText.createNativeText({ saved: "pt-br" });
-  assert.ok(page(buildErrorPage({ allPortsOccupied: false, logDir, keepTrying: true }, text)).includes("continua tentando iniciar o servidor a cada 5 minutos"));
+  const text = nativeText.createNativeText({ saved: "zh" });
+  assert.ok(page(buildErrorPage({ allPortsOccupied: false, logDir, keepTrying: true }, text)).includes("每 5 分钟持续尝试启动服务器"));
 });
 
 test("the launch failure box: a server that stopped answering keeps the app open, one that never started quits it", () => {

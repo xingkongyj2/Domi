@@ -73,7 +73,7 @@ if ($Help) {
 
   (默认)                  停止旧进程，自动发现 Node 24+（含 Conda 环境），缺依赖自动 pnpm install，并启动后端 + Vite 前端 + Electron 桌面端
   --conda-env <名称|路径>  指定使用某个 Conda 环境（如 --conda-env nodejs，也可设环境变量 DOMI_CONDA_ENV）
-  --no-desktop            仅启动后端与 Vite 前端（浏览器访问 http://127.0.0.1:5199），不启动 Electron
+  --no-desktop            仅启动后端与 Vite 前端（浏览器访问 http://127.0.0.1:5299），不启动 Electron
   --install               启动前强制执行一次 pnpm install
   --stop                  仅停止正在运行的前后端及 Electron 桌面端进程
   --no-pause              双击运行时结束后不暂停等待按键
@@ -86,9 +86,9 @@ $RootDir = $env:OMB_ROOT.TrimEnd('\', '/')
 $NormRoot = $RootDir.Replace('/', '\').TrimEnd('\')
 $StateDir = Join-Path $RootDir '.domi-scratch\dev'
 
-$BackendPort = if ($env:OMB_PORT) { [int]$env:OMB_PORT } elseif ($env:OGB_PORT) { [int]$env:OGB_PORT } else { 8799 }
+$BackendPort = if ($env:OMB_PORT) { [int]$env:OMB_PORT } elseif ($env:OGB_PORT) { [int]$env:OGB_PORT } else { 8899 }
 $WebhookPort = if ($env:OMB_WEBHOOK_PORT) { [int]$env:OMB_WEBHOOK_PORT } else { $BackendPort + 1 }
-$FrontendPort = if ($env:OMB_UI_PORT) { [int]$env:OMB_UI_PORT } else { 5199 }
+$FrontendPort = if ($env:OMB_UI_PORT) { [int]$env:OMB_UI_PORT } else { 5299 }
 
 $BackendPidFile = Join-Path $StateDir 'backend.pid'
 $FrontendPidFile = Join-Path $StateDir 'frontend.pid'
@@ -510,14 +510,6 @@ function Get-TargetPids {
         if ($id -and -not $Ancestors.Contains($id)) { [void]$targets.Add($id) }
     }
 
-    foreach ($port in @($BackendPort, $WebhookPort, $FrontendPort)) {
-        foreach ($id in (Get-ListeningPids $port)) {
-            if ($id -gt 4 -and -not $Ancestors.Contains($id)) {
-                [void]$targets.Add($id)
-            }
-        }
-    }
-
     try {
         foreach ($proc in (Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)) {
             $id = [int]$proc.ProcessId
@@ -575,18 +567,13 @@ function Stop-Existing {
                     break
                 }
             }
-            if (-not $anyAlive -and -not (Test-PortsBusy)) { break }
+            if (-not $anyAlive) { break }
             Start-Sleep -Milliseconds 200
         }
 
         $remaining = New-Object 'System.Collections.Generic.HashSet[int]'
         foreach ($id in $targets) {
             if (Get-Process -Id $id -ErrorAction SilentlyContinue) { [void]$remaining.Add($id) }
-        }
-        foreach ($port in @($BackendPort, $WebhookPort, $FrontendPort)) {
-            foreach ($id in (Get-ListeningPids $port)) {
-                if ($id -gt 4 -and -not $ancestors.Contains($id)) { [void]$remaining.Add($id) }
-            }
         }
         if ($Desktop -or $Stop) {
             try {
@@ -616,7 +603,7 @@ function Stop-Existing {
         }
     }
 
-    if (Test-PortsBusy) {
+    if (-not $Stop -and (Test-PortsBusy)) {
         $lines = New-Object 'System.Collections.Generic.List[string]'
         $lines.Add('以下端口仍被占用，无法继续重启:')
         foreach ($port in @($BackendPort, $WebhookPort, $FrontendPort)) {
@@ -732,6 +719,10 @@ try {
             throw 'pnpm install 后仍未找到 node_modules\vite\bin\vite.js。'
         }
     }
+
+    $env:OMB_PORT = "$BackendPort"
+    $env:OMB_WEBHOOK_PORT = "$WebhookPort"
+    $env:OMB_UI_PORT = "$FrontendPort"
 
     $BackendEntry = Join-Path $RootDir 'server\dev-server.ts'
     $QuotedBackendEntry = '"{0}"' -f $BackendEntry

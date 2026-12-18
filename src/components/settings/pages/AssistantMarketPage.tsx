@@ -22,7 +22,7 @@ function findInstalledBot(bots: readonly Bot[], item: MarketAssistant): Bot | un
     (bot) =>
       !bot.hidden &&
       (bot.name.trim().toLowerCase() === expectedName ||
-        (bot.avatarBody === expectedBody && bot.soul?.includes(item.backendModule.moduleId))),
+        (bot.mascotBody === expectedBody && bot.soul?.includes(item.backendModule.moduleId))),
   );
 }
 
@@ -231,7 +231,7 @@ export function AssistantMarketPage() {
         const patched = await api<{ bot: Bot }>(`/api/bots/${encodeURIComponent(bot.id)}`, {
           method: "PATCH",
           body: JSON.stringify({
-            avatarBody: `tuanzi-${item.tuanziVariant}`,
+            mascotBody: `tuanzi-${item.tuanziVariant}`,
             color: item.botColor,
             description,
             soul: item.soul,
@@ -252,7 +252,7 @@ export function AssistantMarketPage() {
 
   const handleOpenChat = (bot: Bot) => {
     setDetail(null);
-    dispatch({ type: "selectBot", botId: bot.id });
+    dispatch({ type: "select", id: bot.id });
     dispatch({ type: "toggleAppSettings", open: false });
   };
 

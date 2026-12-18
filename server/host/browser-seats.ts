@@ -101,7 +101,7 @@ export function createBrowserSeats(deps: BrowserSeatDeps) {
       const blocker = deps.resources.blocker(resource, owner);
       const { holder, threadRef } = blocker ? deps.holderOf(blocker) : { holder: undefined, threadRef: undefined };
       const language = deps.language(owner.threadId);
-      deps.row(owner.threadId, holder?.task
+      deps.row(owner.threadId, holder?.task && holder.name
         ? serverLine(language, "server.browser.waitingTask", { name: holder.name, task: holder.task })
         : serverLine(language, "server.browser.waiting"), threadRef);
       deps.waitStarted(owner.threadId, resource, position, holder);

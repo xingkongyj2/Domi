@@ -5,7 +5,7 @@ import { allowedServerOrigin, isLoopbackHost } from "../electron/server-address.
 export interface ReachableAddresses { lan: string[] }
 const reachableAddresses = (): ReachableAddresses => ({ lan: [] });
 
-export type Route = "public-url" | "domain" | "tunnel" | "jdxb" | "lan";
+export type Route = "public-url" | "domain" | "lan";
 
 const DESCRIPTOR = "/.well-known/domi/environment";
 
@@ -27,7 +27,7 @@ export function envPublicUrl(env: NodeJS.ProcessEnv, log: (line: string) => void
 
 /** `--lan` on a machine with no private address: say so, and serve on loopback only. */
 export function lanProblem(addresses: ReachableAddresses = reachableAddresses()): string | null {
-  return addresses.lan.length ? null : "--lan: this machine has no private network address, so --lan would reach nobody. Use --public-url, --domain or --jdxb.";
+  return addresses.lan.length ? null : "--lan: this machine has no private network address, so --lan would reach nobody. Use --public-url or --domain.";
 }
 
 export type ReachCheck = { ok: true; at: number } | { ok: false; kind: "other-server" | "unreachable"; reason?: string };
@@ -47,7 +47,7 @@ export async function checkReach(port: number, origin: string, fetchImpl: typeof
   }
 }
 
-/** Checks again for up to `budgetMs`: a tunnel, a certificate or a 节点小宝 address can take a few seconds to answer. */
+/** Checks again for up to `budgetMs`: a proxy or a certificate can take a few seconds to answer. */
 export async function waitForReach(port: number, origin: string, budgetMs = 15_000, check = checkReach, pause = (ms: number) => new Promise((done) => setTimeout(done, ms)), now = Date.now): Promise<ReachCheck> {
   const deadline = now() + budgetMs;
   let last: ReachCheck = { ok: false, kind: "unreachable" };
@@ -64,8 +64,6 @@ const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-dig
 const NOTE: Record<Route, string> = {
   "public-url": "",
   domain: "",
-  tunnel: "Domi web address",
-  jdxb: "节点小宝 private network",
   lan: "this network only, not encrypted",
 };
 
@@ -86,9 +84,7 @@ export function noRouteLines(port: number, prefix: string): string[] {
     "Pick a way in and run again:",
     `  ${prefix} serve --public-url https://…     you already have HTTPS in front (cloudflared, Caddy)`,
     `  ${prefix} serve --domain maus.example.com  we get the certificate (ports 80, 443)`,
-    `  ${prefix} serve --jdxb [IP|URL]            节点小宝 private network`,
     `  ${prefix} serve --lan                      this network only, not encrypted`,
-    `  ${prefix} serve --tunnel                   a free Domi web address; sign in first: ${prefix} login`,
     `Sign in from a browser on this machine with the link from: ${prefix} pair`,
   ];
 }

@@ -54,7 +54,7 @@ export interface PackageImportDeps {
     writeIndex(botId: string, text: string): void;
     writeTopic(botId: string, name: string, text: string): void;
   };
-  mcp: {
+  mcp?: {
     servers(): Readonly<Record<string, unknown>>;
     refusal(name: string, server: object): string | undefined;
     persist(next: Record<string, unknown>): void;
@@ -256,7 +256,9 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
 
     const serverForKey = new Map<string, string>();
     const connections: PackageImportResult["connections"] = [];
-    if (pkg?.connections?.length) {
+    if (pkg?.connections?.length && !deps.mcp) {
+      for (const connection of pkg.connections) skipped.push({ part: `connections[${connection.key}]`, reason: "connection_refused_by_policy" });
+    } else if (pkg?.connections?.length && deps.mcp) {
       const next: Record<string, unknown> = { ...deps.mcp.servers() };
       for (const connection of pkg.connections) {
         const part = `connections[${connection.key}]`;
@@ -503,7 +505,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
     for (const created of createdGroups) store.deleteGroup(created.id);
     for (const bot of importedBots) store.deleteBot(bot.id);
     deps.presets?.remove(createdPresets);
-    if (createdServers.length) {
+    if (createdServers.length && deps.mcp) {
       const next: Record<string, unknown> = { ...deps.mcp.servers() };
       for (const serverName of createdServers) delete next[serverName];
       deps.mcp.persist(next);

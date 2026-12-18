@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 
 import { removeTempDir } from "../../testing/cleanup.ts";
-import { LocalBackend, type LocalBackendOptions } from "../backends.ts";
+import { LocalBackend } from "../backends.ts";
 import { calibrateIdentity, chromeFingerprint, type CalibratedIdentity } from "../chrome/calibrate.ts";
 import { ProcessRegistry } from "../chrome/processes.ts";
 import { browserRoot } from "../chrome/profile.ts";
@@ -59,8 +59,6 @@ export async function startService({ screen, egressPort, registry: registered = 
     egressPort: egressPort ?? (async () => null),
     sandbox,
     handshakeTimeoutMs: FIRST_LAUNCH_MS,
-    ...(display ? { display } : {}),
-    ...(displayFailed ? { displayFailed } : {}),
     ...(registry ? { registry } : {}),
   });
   const service = new BrowserService({ dataDir, backend: () => backend, maxRunning: 4, idleMs: () => 600_000, ...options });

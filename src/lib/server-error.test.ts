@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import zh from "@/locales/zh.json";
 import { api, ApiError } from "@/state/api";
-import { saveLoginFromCard } from "./logins";
 import { pairWithCode, startEmailSignIn } from "./session";
 import { serverErrorText } from "./server-error";
 
@@ -30,17 +29,6 @@ describe("a refusal the server names by key", () => {
     const until = new Date(2026, 10, 7, 11, 19).getTime();
     expect(serverErrorText({ errorKey: "serverError.pair.tooMany", errorParams: { seconds: 300, until, time: "03:19 UTC" } }, "fallback"))
       .toBe("Too many wrong codes. Try again at 11:19 AM.");
-  });
-
-  it("reaches a member saving a login on a team, where only an admin may", async () => {
-    setLocale("zh");
-    vi.stubGlobal("fetch", respond(403, {
-      error: "On Acme only an admin can save a login, and it is then used by every bot in Acme.",
-      errorKey: "serverError.team.memberLogin", errorParams: { team: "Acme" },
-    }));
-    const fields = { username: "me", password: "pw", totp: "" };
-    await expect(saveLoginFromCard({ botId: "b", threadId: "t", messageId: "m" }, fields))
-      .rejects.toMatchObject({ message: zh["serverError.team.memberLogin"].replaceAll("{team}", "Acme") });
   });
 
   it("says the department and page refusals in zh, and their English exactly where there are no own words", () => {

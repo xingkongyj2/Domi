@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { t } from "@/lib/i18n";
 import { worksOnChoices, worksOnHintKey } from "./WorksOnGrid";
 
-const remote = { host: { platform: "linux" }, localComputer: { available: false, reasonCode: "remote-server" } } as DesktopCapabilities;
-const desktop = { host: { platform: "darwin" }, localComputer: { available: true } } as DesktopCapabilities;
+const remote = { host: { platform: "linux" }, localComputer: { available: false, reasonCode: "remote-server" } } as unknown as DesktopCapabilities;
+const desktop = { host: { platform: "darwin" }, localComputer: { available: true } } as unknown as DesktopCapabilities;
 
 describe("worksOnHintKey", () => {
   it("says how a shared computer is used when the list has no This computer", () => {

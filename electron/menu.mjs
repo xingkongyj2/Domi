@@ -42,7 +42,6 @@ function roleMenus(t, isMac) {
     submenu: [
       role(t, "reload", "native.role.reload"),
       role(t, "forceReload", "native.role.forceReload"),
-      role(t, "toggleDevTools", "native.role.toggleDevTools"),
       { type: "separator" },
       role(t, "resetZoom", "native.role.actualSize"),
       role(t, "zoomIn", "native.role.zoomIn"),

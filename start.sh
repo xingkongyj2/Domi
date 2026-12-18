@@ -5,9 +5,9 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_REAL="$(cd -- "$ROOT_DIR" && pwd -P)"
 STATE_DIR="$ROOT_DIR/.domi-scratch/dev"
 
-BACKEND_PORT="${OMB_PORT:-${OGB_PORT:-8799}}"
+BACKEND_PORT="${OMB_PORT:-${OGB_PORT:-8899}}"
 WEBHOOK_PORT="${OMB_WEBHOOK_PORT:-$((BACKEND_PORT + 1))}"
-FRONTEND_PORT="${OMB_UI_PORT:-5199}"
+FRONTEND_PORT="${OMB_UI_PORT:-5299}"
 
 BACKEND_PID_FILE="$STATE_DIR/backend.pid"
 FRONTEND_PID_FILE="$STATE_DIR/frontend.pid"
@@ -115,7 +115,9 @@ read_pid_file() {
   case "$pid" in
     ''|*[!0-9]*) return 0 ;;
   esac
-  if kill -0 "$pid" 2>/dev/null; then
+  local cmd
+  cmd="$(ps -o command= -p "$pid" 2>/dev/null || true)"
+  if [ -n "$cmd" ] && pid_in_repo "$pid" "$cmd"; then
     echo "$pid"
   fi
 }
@@ -149,12 +151,6 @@ collect_target_pids() {
     raw="${raw}$(read_pid_file "$DESKTOP_PID_FILE")
 "
   fi
-
-  local port
-  for port in "$BACKEND_PORT" "$WEBHOOK_PORT" "$FRONTEND_PORT"; do
-    raw="${raw}$(listening_pids "$port")
-"
-  done
 
   local ps_out line pid cmd matched
   ps_out="$(ps -axo pid=,command= 2>/dev/null || true)"
@@ -246,7 +242,7 @@ EOF
       done <<EOF
 $pids
 EOF
-      if [ "$alive" -eq 0 ] && ! ports_busy; then
+      if [ "$alive" -eq 0 ]; then
         break
       fi
       sleep 0.2
@@ -263,11 +259,6 @@ EOF
     done <<EOF
 $pids
 EOF
-    local port
-    for port in "$BACKEND_PORT" "$WEBHOOK_PORT" "$FRONTEND_PORT"; do
-      remaining="${remaining}$(listening_pids "$port")
-"
-    done
     if [ "$WITH_DESKTOP" -eq 1 ] || [ "$STOP_ONLY" -eq 1 ]; then
       local ancestors ps_rem rline rpid rcmd
       ancestors="$(ancestor_pids | tr '\n' ' ')"
@@ -317,7 +308,7 @@ EOF
     fi
   fi
 
-  if ports_busy; then
+  if [ "$STOP_ONLY" -eq 0 ] && ports_busy; then
     echo "[错误] 端口仍被占用，无法继续重启:" >&2
     local port p
     for port in "$BACKEND_PORT" "$WEBHOOK_PORT" "$FRONTEND_PORT"; do
@@ -398,6 +389,10 @@ if [ -z "$NODE_BIN" ]; then
   exit 1
 fi
 export PATH="$(dirname "$NODE_BIN"):$PATH"
+export OMB_PORT="$BACKEND_PORT"
+export OMB_WEBHOOK_PORT="$WEBHOOK_PORT"
+export OMB_UI_PORT="$FRONTEND_PORT"
+export ELECTRON_START_URL="${ELECTRON_START_URL:-http://127.0.0.1:${FRONTEND_PORT}}"
 
 echo "使用 Node: $("$NODE_BIN" -v) ($NODE_BIN)"
 

@@ -40,19 +40,19 @@ export function writeTokenFile(path: string, token: string, force: boolean): voi
 
 const PROBLEM: Record<string, string> = {
   empty: "give the server's address or its pairing link",
-  codeOnly: "that is a pairing code: give the server's address too, like domi connect http://192.168.1.20:8799 --code CODE",
+  codeOnly: "that is a pairing code: give the server's address too, like domi connect http://192.168.1.20:8899 --code CODE",
   emailCode: "that is a sign-in code from an email; pairing needs a 12-character code like 7KQ2-M9XD-H4TP",
   oldCode: "that is a code from an older version; pairing needs a 12-character code like 7KQ2-M9XD-H4TP",
   scriptKey: "that is a script key; pass it with --token-file instead of pairing",
   notACode: "that is not a pairing code; pairing needs a 12-character code like 7KQ2-M9XD-H4TP",
   phoneLink: "that link is for the Domi phone app; give the server's address or the link the server printed",
-  notAnAddress: "that is not a server address; give the link the server printed, or its address like http://192.168.1.20:8799",
+  notAnAddress: "that is not a server address; give the link the server printed, or its address like http://192.168.1.20:8899",
 };
 
 function target(ctx: VerbContext): { candidates: string[]; secret: string | null } {
   const typedCode = flag(ctx.flags, "code")?.trim() ?? "";
   const positional = ctx.positionals[0]?.trim();
-  const named = positional ? { url: positional } : namedServer(ctx.flags, ctx.env) ?? { port: "8799" };
+  const named = positional ? { url: positional } : namedServer(ctx.flags, ctx.env) ?? { port: "8899" };
   const read = parseServerInput("url" in named ? named.url : `http://127.0.0.1:${named.port}`, typedCode);
   if (read.ok) return { candidates: read.candidates, secret: read.code ?? read.credential };
   if (read.problem === "publicHttp") {

@@ -51,7 +51,6 @@ export interface ThreadRouteDeps {
   lendingEnabled(): boolean;
   workspaceAccess(): null;
   desktopMutationToken(): string | undefined;
-  companionMutationToken(): string | undefined;
   cliOwnerToken(): string | undefined;
   defaultPage: number;
   pageSize(raw: string | null): number | null | undefined;
@@ -61,7 +60,6 @@ export interface ThreadRouteDeps {
   publicBotQueuedMessages(): ReturnType<typeof queuedSteerSnapshot>;
   publicGroupState(record: GroupRecord): WireGroup;
   wireBot(bot: BotRecord): WireBot;
-  botComputerControlSnapshot(botId: string): { held: boolean; helpReason: string | null; help?: { threadId: string; messageId: string; site?: string; reason?: string; kind?: string } };
   messageFileRootsForThread(senderId: string, threadId: string): string[];
   viewerFor(auth: RequestAuth): Viewer;
   /** A room's unread mark as this person has read it (a Team Cloud); the room as it is anywhere else. */
@@ -85,7 +83,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     store, userName: userNameFor, sessions, groupUsageReader, lendingEnabled,
     hostedWorkspace: HOSTED_WORKSPACE, sessionCookie: SESSION_COOKIE, loopback: LOOPBACK, defaultPage: DEFAULT_PAGE,
     pageSize, messagePage, messagePageBefore, messageWindow, publicBotQueuedMessages, publicGroupState, wireBot,
-    botComputerControlSnapshot, messageFileRootsForThread, viewerFor, visibleTo,
+    messageFileRootsForThread, viewerFor, visibleTo,
   } = deps;
   const mediaLinks = new MessageMediaLinks();
   // tasks stays explicit: clients expect [] where wireBot() would omit the key.
@@ -104,7 +102,6 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     if (member && method === "GET" && path === "/api/bots") deps.memberDefaultBot?.(member);
     const visible = visibleTo(viewerFor(auth));
     const desktopMutationToken = deps.desktopMutationToken();
-    const companionMutationToken = deps.companionMutationToken();
     const cliOwnerToken = deps.cliOwnerToken();
     if (method === "GET" && path === "/api/bots") {
       try { groupUsageReader?.refresh(); } catch { }
@@ -123,14 +120,6 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
           const group = publicGroupState(g);
           return { ...(deps.groupFor?.(auth, group) ?? group), ...messagePage(g.threadId, limit) };
         }),
-        computerControl: Object.fromEntries(
-          shownBots.map((bot) => {
-            const snapshot = botComputerControlSnapshot(bot.id);
-            // A plea from someone else's private chat (a Team Cloud) names its site and reason: held is all that is shared.
-            if (snapshot.help && visible.hides?.(snapshot.help.threadId)) return [bot.id, { held: snapshot.held, helpReason: null }];
-            return [bot.id, { held: snapshot.held, helpReason: snapshot.helpReason, ...(snapshot.help ? { help: snapshot.help } : {}) }];
-          }),
-        ),
         together: { newBot: true },
       } satisfies BotsResponse<MessagePage["messages"][number]>);
     }
@@ -536,7 +525,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const found = await searchMessagesAsync(q, visible.everything ? limit : Math.min(limit * 10, 1_000), threadId);
       const current = resolveRequestAuth(req, {
         sessions, cookieName: SESSION_COOKIE, streamPath: "/api/events", url,
-        loopbackMutationToken: desktopMutationToken, companionMutationToken,
+        loopbackMutationToken: desktopMutationToken,
         features: { sharedComputers: lendingEnabled() }, loopbackTrust: LOOPBACK.trust, cliOwnerToken, trustLocalBrowser: LOOPBACK.localBrowsers,
       });
       if (!current.auth) return json(res, current.status, { error: current.error });

@@ -1,7 +1,7 @@
 // More preferences the app window keeps, or reaches through the desktop app's bridge, each applied with Undo on a card
 // saying what it does. A window that can't apply one (a browser has no desktop bridge) refuses it.
-import { ASSISTANT_BACKDROP_STYLES, PLACE_SWATCHES, type WindowPrefId } from "../../shared/app-settings.ts";
-import { personOnly, type SettingEntry, type WindowPref } from "./registry.ts";
+import { ASSISTANT_BACKDROP_STYLES, type WindowPrefId } from "../../shared/app-settings.ts";
+import { type SettingEntry, type WindowPref } from "./registry.ts";
 
 const turn = (on: boolean, yes: string, no: string) => (on ? yes : no);
 
@@ -14,10 +14,6 @@ export function windowEntries(windowPref: WindowPref, read: (id: WindowPrefId) =
     : null);
   const flag = (id: Parameters<WindowPref>[0], label: string, help: string, where: Parameters<WindowPref>[3], synonyms: string[], yes: string, no: string, refusal?: () => string | null) =>
     windowPref(id, label, help, where, synonyms, "true or false", { says: (on: boolean) => turn(on, yes, no), ...(refusal ? { refusal } : {}) });
-  /** A way in to this computer: a bot may turn it on, but turning it off can cut off the device the person is using now. */
-  const wayIn = (id: Parameters<WindowPref>[0], label: string, help: string, where: Parameters<WindowPref>[3], synonyms: string[], yes: string) =>
-    windowPref(id, label, help, where, synonyms, "true (turning it off is done by the person, in Settings)",
-      { says: () => yes, refusal: (on: boolean) => (on ? null : personOnly(`Turning off ${label}`, where)) });
   return [
     flag("appearance.userBubbles", "Coloured messages", "Your own messages take the bot's colour.", "bubbles", ["bubbles", "message color", "my messages"],
       "Colour your messages with each bot's colour", "Show your messages in plain grey"),
@@ -27,18 +23,12 @@ export function windowEntries(windowPref: WindowPref, read: (id: WindowPrefId) =
       { says: (layout: "rows" | "toolbar") => (layout === "rows" ? "Show the sidebar's tools as rows" : "Show the sidebar's tools as a toolbar of icons"), refusal: advancedOnly("Sidebar tools layout") }),
     flag("appearance.pinnedCircles", "Pinned bots as circles", "Pinned bots show as a row of circles at the top of the sidebar.", "layout", ["pinned", "circles", "pins"],
       "Show pinned bots as circles", "Show pinned bots as rows", advancedOnly("Pinned bots as circles")),
-    flag("appearance.universalPins", "Universal pins", "Pinned bots stay pinned in every place on the rail.", "layout", ["universal pins", "pins everywhere"],
-      "Keep pinned bots pinned in every place", "Pin bots in each place on its own"),
     windowPref("appearance.pinnedPages", "Pinned pages", "Web pages pinned beside the chat. Send the full list; chat pages pinned from a conversation stay.", "layout",
       ["pinned panels", "pinned pages", "web panel", "side page"], 'a list of up to 6 {"name","url"} with http(s) addresses; an empty list unpins every web page',
       { says: (pages: Array<{ name: string; url: string }>) => (pages.length ? `Pin these pages beside the chat: ${pages.map((page) => `${page.name} (${page.url})`).join(", ")}` : "Unpin every web page beside the chat"),
         refusal: advancedOnly("Pinned pages", () => read("appearance.windowFrame") === true) }),
-    flag("appearance.showComputers", "Show your computers", "The rail of places down the side of the window (desktop app).", "layout", ["rail", "show your computers", "places"],
-      "Show the rail of your computers and Clouds", "Hide the rail of your computers and Clouds"),
     flag("appearance.windowFrame", "Window frame", "Draw the system's own title bar around the window (desktop app; on Windows after a restart).", "layout", ["window frame", "title bar"],
       "Draw the system title bar around the window", "Draw the window without the system title bar"),
-    windowPref("appearance.sidebarColor", "Sidebar colour", "This place's colour, tinting its sidebar and its circle on the rail (desktop app).", "sidebar-color", ["sidebar color", "sidebar colour", "tint", "cloud color", "place color"],
-      `${PLACE_SWATCHES.join(", ")} or none`, { says: (swatch: string) => (swatch === "none" ? "Take the colour off this place's sidebar" : `Tint this place's sidebar ${swatch}`) }),
     windowPref("appearance.tianshuBackdrop", "Tianshu background animation", "Background animation shown on Tianshu's empty chat.", "tianshu-backdrop", ["tianshu background", "background animation", "backdrop", "wallpaper", "contours", "inkwash", "dotwave", "horizon"],
       ASSISTANT_BACKDROP_STYLES.join(", "),
       { says: (style: string) => `Set Tianshu's background animation to ${style}` }),
@@ -53,10 +43,6 @@ export function windowEntries(windowPref: WindowPref, read: (id: WindowPrefId) =
       "Keep a feed of bot updates", "Turn off the feed of bot updates"),
     flag("general.openAtLogin", "Open at login", "Start MausBot when you log in to this computer (desktop app).", "startup", ["startup", "launch", "login", "open at login"],
       "Open MausBot when you log in", "Don't open MausBot at login"),
-    wayIn("remote.wifi", "Same Wi-Fi", "Paired phones reach this computer on the same Wi-Fi network.", "wifi", ["wifi", "wi-fi", "lan", "local network", "remote access"],
-      "Let your paired phones reach this computer on the same Wi-Fi"),
-    wayIn("remote.jdxb", "节点小宝", "Paired devices reach this computer over your 节点小宝 private network.", "private-network", ["jdxb", "节点小宝", "iepose", "private network", "remote access"],
-      "Let your devices reach this computer over 节点小宝"),
     flag("remote.keepAwake", "Keep awake", "Keep this computer awake so scheduled routines can run on time; it holds the computer awake the hour before one is due, plugged in only.", "keep-awake", ["sleep", "awake", "overnight", "scheduled"],
       "Keep this computer awake for scheduled routines", "Let this computer sleep"),
   ];

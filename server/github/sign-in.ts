@@ -66,7 +66,7 @@ export interface GithubSignInDeps {
   /** A Team Cloud: every audience is a member's person key, and none is the server's. */
   team: boolean;
   tools: GhTools;
-  vault: {
+  vault?: {
     githubToken(audience: string): { token: string; login: string | null } | null;
     setGithubToken(audience: string, value: { token: string; login: string | null } | null): void;
   };
@@ -274,11 +274,11 @@ export function createGithubSignIn(deps: GithubSignInDeps): GithubSignIn {
       }
       return state.known;
     }
-    const saved = deps.vault.githubToken(audience);
+    const saved = deps.vault?.githubToken(audience);
     if (saved) {
       if (ask || state.known?.source !== "token") {
         const checked = await checkToken(saved.token, saved.login);
-        state.known = checked === "unreachable" ? { state: "signed-in", login: saved.login, source: "token", scopes: [], checkedAt: null } : checked;
+        state.known = checked === "unreachable" ? { state: "signed-in", login: saved.login ?? "unknown", source: "token", scopes: [], checkedAt: null } : checked;
         state.stale = false;
       }
       return state.known;
@@ -309,7 +309,7 @@ export function createGithubSignIn(deps: GithubSignInDeps): GithubSignIn {
       state.last = undefined;
       state.stale = true;
       // One source at a time: a pasted token steps aside for the sign-in just made.
-      if (deps.vault.githubToken(audience)) deps.vault.setGithubToken(audience, null);
+      if (deps.vault?.githubToken(audience)) deps.vault?.setGithubToken(audience, null);
       return;
     }
     const failure = loginFailure(attempt.output);
@@ -415,6 +415,7 @@ export function createGithubSignIn(deps: GithubSignInDeps): GithubSignIn {
 
   async function saveToken(audienceIn: string, raw: string): Promise<GithubSignInStatus> {
     const audience = must(audienceIn);
+    if (!deps.vault) throw new GithubSignInError(403, "Use GitHub sign-in to connect your account.");
     const token = typeof raw === "string" ? raw.trim() : "";
     if (!/^[A-Za-z0-9_]{20,255}$/u.test(token)) throw new GithubSignInError(400, "Paste a GitHub token: it starts with github_pat_ (fine-grained) or ghp_.");
     const checked = await checkToken(token, null);
@@ -423,7 +424,7 @@ export function createGithubSignIn(deps: GithubSignInDeps): GithubSignIn {
     stopAttempt(audience);
     // One source at a time: the pasted token replaces Domi's own gh sign-in.
     rmSync(githubFolders(deps.dataDir, audience).root, { recursive: true, force: true });
-    deps.vault.setGithubToken(audience, { token, login: checked.login });
+    deps.vault?.setGithubToken(audience, { token, login: checked.login });
     const state = of(audience);
     Object.assign(state, { known: checked, stale: false, last: undefined });
     return checked;
@@ -432,7 +433,7 @@ export function createGithubSignIn(deps: GithubSignInDeps): GithubSignIn {
   async function signOut(audienceIn: string): Promise<GithubSignInStatus> {
     const audience = must(audienceIn);
     stopAttempt(audience);
-    const ours = ownSignedIn(audience) || existsSync(githubFolders(deps.dataDir, audience).root) || deps.vault.githubToken(audience) !== null;
+    const ours = ownSignedIn(audience) || existsSync(githubFolders(deps.dataDir, audience).root) || Boolean(deps.vault?.githubToken(audience));
     if (!ours) {
       const shown = await readStatus(audience, {});
       if (shown.state !== "signed-out" && "source" in shown && shown.source === "cli") {
@@ -444,7 +445,7 @@ export function createGithubSignIn(deps: GithubSignInDeps): GithubSignIn {
     // the person's own (gh-cli.ts). The token was only ever in this folder, so removing the folder forgets it; neither
     // revokes it on GitHub (docs: GitHub sign-in).
     rmSync(githubFolders(deps.dataDir, audience).root, { recursive: true, force: true });
-    if (deps.vault.githubToken(audience)) deps.vault.setGithubToken(audience, null);
+    if (deps.vault?.githubToken(audience)) deps.vault?.setGithubToken(audience, null);
     Object.assign(of(audience), { known: undefined, stale: false, last: undefined });
     return readStatus(audience, {});
   }
@@ -465,7 +466,7 @@ export function createGithubSignIn(deps: GithubSignInDeps): GithubSignIn {
         const result = await deps.tools.run(file, ["auth", "token", "--hostname", "github.com"], ownEnv(audience));
         return remember(result.code === 0 ? tokenFrom(result.stdout) : null);
       }
-      const saved = deps.vault.githubToken(audience);
+      const saved = deps.vault?.githubToken(audience);
       if (saved) return remember(saved.token);
       const own = deps.team ? null : deps.tools.personal();
       if (!own) return null;
@@ -486,7 +487,7 @@ export function createGithubSignIn(deps: GithubSignInDeps): GithubSignIn {
       const audience = resolve(audienceIn);
       if (!audience) return false;
       try {
-        return ownSignedIn(audience) || deps.vault.githubToken(audience) !== null || (!deps.team && deps.tools.personal() !== null && personalGhLogin() !== null);
+        return ownSignedIn(audience) || Boolean(deps.vault?.githubToken(audience)) || (!deps.team && deps.tools.personal() !== null && personalGhLogin() !== null);
       } catch {
         return false;
       }

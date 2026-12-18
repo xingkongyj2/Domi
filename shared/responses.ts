@@ -37,7 +37,7 @@ export interface BotsResponse<Message = WireMessage> {
   sections: string[];
   groups: Array<WireGroup & WireMessagePage<Message>>;
   /** By bot id. */
-  computerControl: Record<string, WireComputerControl>;
+  computerControl?: Record<string, WireComputerControl>;
   /** What this place's page does when the person's other place asks: `newBot`, it makes a new bot. */
   together?: { newBot: true };
 }
