@@ -53,12 +53,6 @@ describe("computer panel entry focus", () => {
     expect(focusedId()).toBe("tab-data");
   });
 
-  it("ignores a nested tab row, such as the browser's tab strip", () => {
-    const root = panel(`<div role="tabpanel">${tabRow("computer")}</div>` + close());
-    focusComputerPanelEntry(root);
-    expect(focusedId()).toBe("close");
-  });
-
   it("falls back to the close button when the panel has no tab row", () => {
     const root = panel(close());
     focusComputerPanelEntry(root);

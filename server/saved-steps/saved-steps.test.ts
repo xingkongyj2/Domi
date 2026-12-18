@@ -383,14 +383,6 @@ describe("SavedSteps.requestSettled", () => {
     expect(patches).toEqual([]);
   });
 
-  it("a browser call leaves the request saveable", async () => {
-    await sentThrough();
-    steps.gateChecked({ botId: "b1", threadId: "t1", generation: "g1", kind: "browser" });
-    record(textEditJournal().calls);
-    steps.requestSettled(settled());
-    expect(saved()?.steps).toHaveLength(2);
-  });
-
   it("saves a computer-only run beside rows that are not tool calls", async () => {
     await sentThrough();
     record(textEditJournal().calls);

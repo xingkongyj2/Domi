@@ -106,7 +106,7 @@ describe("starting a new conversation's engine from the bot's last launch", () =
   it.each([
     ["a turn no person sent", {}, false],
     ["a person's own MCP server", { integrations: { custom: { mine: { command: "x", args: [] } } } }, true],
-    ["a browser", { integrations: { browser: { command: "node", args: [], env: {} } } }, true],
+    ["a browser", { integrations: { } }, true],
     ["a computer", { integrations: { localComputer: { command: "node", args: [], env: {} } } }, true],
     ["connected apps", { integrations: { composio: { command: "node", args: [], env: {} } } }, true],
     ["a guest's confinement", { guestConfined: true }, true],

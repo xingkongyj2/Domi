@@ -6,7 +6,7 @@ import { engineFailureKind } from "./drivers/engine-errors.ts";
 import { classifyError } from "./drivers/retry.ts";
 import { EngineMemory, FIRST_FRAME_MS, readHostMemory, withEngineMemory, type HostMemory } from "./engine-memory.ts";
 import { containerLimited, readCgroupMemory, readPids, readProcessLimits } from "./process-limits.ts";
-import { BROWSER_NO_ROOM, BROWSER_TASKS, ENGINE_TASKS, engineTasks, gateHost, linuxTreeUse, margin, ProcessBudget, turnsSetting, turnsUnder, type TreeUse } from "./process-room.ts";
+import { ENGINE_TASKS, engineTasks, gateHost, linuxTreeUse, margin, ProcessBudget, turnsSetting, turnsUnder, type TreeUse } from "./process-room.ts";
 import { outOfProcesses, shortageCode } from "./process-shortage.ts";
 import { describeSpawnFailure, linuxGroupOnlyExited } from "./procs.ts";
 import { classifyRoutineFailure, recoverRun, ROUTINE_BUSY_WAIT_MS } from "./routine-recovery.ts";
@@ -421,20 +421,6 @@ describe("room under the pids limit", () => {
     await Promise.all(turns);
   });
 
-  it("keeps room for one more browser while starts are pending, not one for each bot that may browse", async () => {
-    const s = server({ pids: 512, turns: 40 });
-    s.memory.useBrowsers({ starts: () => true, running: () => false, stopped: () => {} });
-    const admitted: string[] = [];
-    const turns = ["a", "b", "c", "d", "e", "f"].map(async (thread) => {
-      if (await s.memory.admit(thread, new AbortController().signal, () => {}, "process")) admitted.push(thread);
-    });
-    await settle();
-    // 26 now, 60 for each engine promised and 170 for one browser: four fit under 461 (one each would have let in one).
-    expect(admitted).toEqual(["a", "b", "c", "d"]);
-    for (const thread of ["a", "b", "c", "d", "e", "f"]) s.memory.turnEnded(thread);
-    await Promise.all(turns);
-  });
-
   it("never holds back the only task, and holds nothing where no pids limit can be read", async () => {
     const full = server({ pids: 64, turns: 40 });
     expect(await full.start("a")).toBe(true);
@@ -822,7 +808,7 @@ describe("browsers under the pids limit", () => {
   afterEach(() => { vi.useRealTimers(); });
 
   function room(current: { value: number }, measured: { value: number | null }, running: Set<string>) {
-    const budget = new ProcessBudget({ read: () => ({ max: 1024, current: current.value }), browserTasks: () => measured.value, log: () => {}, pollMs: 100 });
+    const budget = new ProcessBudget({ read: () => ({ max: 1024, current: current.value }),  log: () => {}, pollMs: 100 });
     return { budget, room: budget.browserRoom((session) => running.has(session)) };
   }
 
@@ -844,27 +830,4 @@ describe("browsers under the pids limit", () => {
     expect(await browsers.enter("bot-b")).toBeNull();
   });
 
-  it("holds each running browser's room against new engines for as long as it runs, and frees it when it closes", async () => {
-    vi.useFakeTimers();
-    const current = { value: 500 }, measured = { value: 40 }, running = new Set<string>(["bot-a"]);
-    const { budget, room: browsers } = room(current, measured, running);
-    expect(await browsers.enter("bot-a")).toBeNull();
-    // 500 now, of which the browser shows 40 while it starts: 130 more are held for it, and an engine's 60 still fit (690 of 922).
-    expect(budget.short(ENGINE_TASKS, 0)).toBe(false);
-    current.value = 750;
-    expect(budget.short(ENGINE_TASKS, 0)).toBe(true);
-    // Long after it started, still running at 40 threads: still held at its full size.
-    vi.advanceTimersByTime(10 * 60_000);
-    expect(budget.short(ENGINE_TASKS, 0)).toBe(true);
-    running.delete("bot-a"); measured.value = 0; current.value = 710;
-    vi.advanceTimersByTime(2_000);
-    expect(budget.short(ENGINE_TASKS, 0)).toBe(false);
-  });
-
-  it("reads each browser and engine tree from /proc's own rows", () => {
-    const row = (pid: number, ppid: number, name: string, cpuMs: number, state = "S", threads = 1) => ({ pid, ppid, name, cpuMs, rssBytes: 0, start: "1", threads, state });
-    const rows = [row(10, 1, "claude", 500), row(11, 10, "npm exec", 2_000), row(12, 11, "node", 300), row(13, 10, "sh", 0, "Z"), row(20, 1, "node", 9_000)];
-    expect(linuxTreeUse(10, () => rows, () => 100)).toEqual({ cpuMs: 2_900, children: 2 });
-    expect(linuxTreeUse(99, () => rows, () => 0)).toBeNull();
-  });
 });

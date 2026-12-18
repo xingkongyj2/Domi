@@ -157,10 +157,4 @@ describe("useDesktopNotificationOpens", () => {
     expect(fixture.link).toBeNull();
   });
 
-  it("subscribes to nothing on a browser or an older app", () => {
-    vi.stubGlobal("window", {});
-    const dispatch = vi.fn();
-    expect(opens(ready, dispatch)[0]).toBeUndefined();
-    expect(dispatch).not.toHaveBeenCalled();
-  });
 });

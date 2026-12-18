@@ -83,9 +83,4 @@ describe("initial desktop capabilities", () => {
     expect(desktop.initialDesktopCapabilities().dictation).toEqual(dictation);
   });
 
-  it("report no dictation in a browser", async () => {
-    vi.stubGlobal("window", {});
-    const desktop = await import("./desktop");
-    expect(desktop.initialDesktopCapabilities().dictation).toMatchObject({ available: false, reasonCode: "desktop-app-required" });
-  });
 });

@@ -6,7 +6,7 @@ import type { BotRecord, Message } from "../store.ts";
 import { createHandoffRequests, handoffPlace, type HandoffRequestDeps } from "./handoff-requests.ts";
 import { createSignInSettle, type SignInSettleDeps } from "./sign-in-settle.ts";
 
-const BOT = { id: "dachs", name: "Dachs", color: "teal", browser: true } as unknown as BotRecord;
+const BOT = { id: "dachs", name: "Dachs", color: "teal", } as unknown as BotRecord;
 
 /** One conversation's rows behind both halves: the request that makes the card and the settle that ends it. */
 function world(options: { place?: "browser" | "cloud" | null; page?: string | null; rows?: Message[]; start?: number; room?: boolean; resourceThread?: string } = {}) {
@@ -28,7 +28,7 @@ function world(options: { place?: "browser" | "cloud" | null; page?: string | nu
     signInMessage: (_botId, _threadId, messageId) => rows.find((row) => row.id === messageId) ?? null,
     answerCardNode: (_threadId, messageId, text) => { answered.push({ messageId, text }); return true; },
     releaseCardNode: () => {}, resumableCards: () => [], parkedDirect: () => undefined, settleHelp: () => [],
-    handBackBrowser: (_bot, threadId) => { handedBack.push(threadId); },
+
     releaseComputer: (key) => { handedBack.push(key); }, computerKey: (bot, threadId) => `${bot.id}/${threadId}`, sharedKey: () => false, pleas: () => [],
   });
   const deps: HandoffRequestDeps = {
@@ -36,7 +36,7 @@ function world(options: { place?: "browser" | "cloud" | null; page?: string | nu
     owner: () => (options.room ? { group: {} } : {}),
     place: () => options.place === undefined ? "browser" : options.place,
     computer: () => "cloud",
-    browserOn: () => true,
+
     pageNow: async () => options.page === undefined ? "github.com" : options.page,
     cardText: (name, site) => `${name} asks you to sign in to ${site}`,
     supersede: (threadId, prior) => { store.patchMessage(threadId, prior.id, { signIn: { ...prior.signIn!, superseded: true } }); },
@@ -62,10 +62,10 @@ describe("a bot hands one step to the person", () => {
   it("makes a pending card tied to the conversation, with the bot's page and a 30-minute expiry", async () => {
     const w = world();
     const made = await w.requests.request(BOT, "work", ask);
-    expect(made).toMatchObject({ messageId: "m1", site: "github.com", place: "browser", instruction: ask.instruction, expiresAt: 1_000_000 + HANDOFF_EXPIRY_MS });
+    expect(made).toMatchObject({ messageId: "m1", site: "github.com", place: "cloud", instruction: ask.instruction, expiresAt: 1_000_000 + HANDOFF_EXPIRY_MS });
     expect(w.rows()[0]).toMatchObject({ kind: "signin", text: ask.instruction });
-    expect(w.rows()[0]!.signIn).toMatchObject({ instruction: ask.instruction, need: "sign_in", site: "github.com", url: "https://github.com/", place: "browser" });
-    expect(w.helped).toEqual([{ botId: "dachs", threadId: "work", messageId: "m1", site: "github.com", place: "browser", instruction: ask.instruction }]);
+    expect(w.rows()[0]!.signIn).toMatchObject({ instruction: ask.instruction, need: "sign_in", site: "github.com", url: "https://github.com/", place: "cloud" });
+    expect(w.helped).toEqual([{ botId: "dachs", threadId: "work", messageId: "m1", site: "github.com", place: "cloud", instruction: ask.instruction }]);
     expect(signInOutcome(w.rows()[0]!.signIn!)).toBeNull();
   });
 
@@ -183,7 +183,6 @@ describe("a bot hands one step to the person", () => {
     const w = world();
     await w.requests.request(BOT, "work", ask);
     const rows = w.rows();
-    rows.push({ id: "step", at: 2_000_000, role: "bot", kind: "activity", tool: { name: "agent_browser_open", ok: true, input: "https://github.com/" } } as Message);
     w.settle.verified("dachs", "work", 0);
     expect(signInOutcome(w.rows()[0]!.signIn!)).toBeNull();
   });

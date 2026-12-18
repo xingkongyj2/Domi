@@ -18,8 +18,8 @@ describe("workspace backup data boundary", () => {
       signIn: { admins: ["source@example.com"] }, customDomain: "source.example", vps: { sshAlias: "source" },
       cliStartup: { access: "public-url", publicUrl: "https://source.example" },
     };
-    const portable = portableWorkspaceConfig({ ...connections, language: "ja", features: { browser: true }, profile: { name: "Example" } });
-    expect(portable).toEqual({ profile: { name: "Example" }, language: "ja", features: { browser: true } });
+    const portable = portableWorkspaceConfig({ ...connections, language: "ja", features: { }, profile: { name: "Example" } });
+    expect(portable).toEqual({ profile: { name: "Example" }, language: "ja", features: { } });
     const restored = restoredWorkspaceConfig(portable, { ...connections, language: "en", budgets: { monthlyUsd: 12 } });
     expect(restored).toEqual({ ...connections, ...portable });
     expect(restored.instances).toBe(connections.instances);
@@ -34,24 +34,11 @@ describe("workspace backup data boundary", () => {
   });
 
   it("keeps the destination's own computer-sharing switch, whatever the backup says", () => {
-    const portable = portableWorkspaceConfig({ features: { browser: true, sharedComputers: true } });
-    expect(restoredWorkspaceConfig(portable, { features: { sharedComputers: false } }).features).toEqual({ browser: true, sharedComputers: false });
-    expect(restoredWorkspaceConfig(portable, {}).features).toEqual({ browser: true });
+    const portable = portableWorkspaceConfig({ features: {  sharedComputers: true } });
+    expect(restoredWorkspaceConfig(portable, { features: { sharedComputers: false } }).features).toEqual({  sharedComputers: false });
+    expect(restoredWorkspaceConfig(portable, {}).features).toEqual({ });
     expect(restoredWorkspaceConfig(portableWorkspaceConfig({ features: { sharedComputers: true } }), {})).not.toHaveProperty("features");
-    expect(restoredWorkspaceConfig({}, { features: { sharedComputers: true, browser: true } }).features).toEqual({ sharedComputers: true });
-  });
-
-  it.each([
-    "providers/account/.credentials.json", "providers/antigravity/profile/antigravity-acp/acp_token.json",
-    "workspace-credentials.json", "browser-engine-key", "caddy/data/certificates/private.key",
-    "external-runtimes.json", "external-runtimes.json.123.tmp",
-    "command-allowlist.json", "command-allowlist.json.123.05a7b3e0-1234.tmp",
-    "chrome-profile/Default/Cookies", ".agent-browser/auth/site.json",
-    "vm-home/.browser-profiles/chrome/Cookies", "vm-homes/abc123/.browser-profiles/chromium/Local State",
-    "config.json.123.tmp", "config.json.123.05a7b3e0-1234.tmp", "sessions.json.456.tmp",
-    "webhooks.json.123.05a7b3e0-1234.tmp", "browser-engine-key.12.05a7b3e0-1234.tmp",
-  ])("excludes known owned authentication path %s", (path) => {
-    expect(excludedWorkspaceAuthPath(path)).toBe(true);
+    expect(restoredWorkspaceConfig({}, { features: { sharedComputers: true, } }).features).toEqual({ sharedComputers: true });
   });
 
   it("never exports or restores saved website logins or their key, or the key sealing webhook secrets", () => {

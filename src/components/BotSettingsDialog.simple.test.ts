@@ -260,11 +260,11 @@ beforeEach(() => {
   fixture.derived = {
     patch, approvalMode: "ask", engine: engine(), trustedModesAvailable: false, activeState: "idle",
     botRoutines: [], canCoordinate: true, sectionName: "General", mascotMotion: null,
-    canUseConnectedApps: true, connectedAppsConfigured: true, connectedAppsEnabled: true, browserEnabled: true,
+    canUseConnectedApps: true, connectedAppsConfigured: true, connectedAppsEnabled: true,
   };
   fixture.mcp = { servers: [], error: false };
   fixture.places = {
-    cloud: [true, true, "Cloud desktop"], vm: [true, true, "Private desktop"], local: [true, true, "Your screen"], browser: [true, true, "Web pages only"],
+    cloud: [true, true, "Cloud desktop"], vm: [true, true, "Private desktop"], local: [true, true, "Your screen"],
   };
   (window as unknown as { ogb?: unknown }).ogb = undefined;
 });
@@ -404,22 +404,6 @@ describe("the bot panel in Simple mode", () => {
     expect(shown(panel(makeBot(), "access"))).toEqual({ tab: "computer", page: undefined });
   });
 
-  it("shows no switch on any tab, and on Bot settings only Notifications and Bot API's: memory, upkeep, browser, record steps and Work until done live elsewhere", () => {
-    const bot = makeBot();
-    expect(switches(panel(bot).html)).toBe(0);
-    expect(panel(bot).html).not.toContain('aria-label="Work until done"');
-    for (const tab of ["library", "computer"]) {
-      click(find(panel(bot), "data-panel-tab", tab));
-      const rendered = panel(bot);
-      expect(switches(rendered.html), tab).toBe(0);
-      for (const text of ["Memory", "Upkeep", "Record"]) expect(rendered.html).not.toContain(`>${text}<`);
-    }
-    click(find(panel(bot), "data-panel-gear"));
-    const settings = panel(bot).html;
-    expect(switches(settings)).toBe(2);
-    expect(settings).toContain('aria-label="Notifications"');
-    expect(settings).toContain('aria-label="Let apps talk to this bot"');
-  });
 });
 
 describe("the hero", () => {
@@ -590,7 +574,6 @@ describe("the avatar editor", () => {
     expect(event.stopPropagation).toHaveBeenCalled();
   });
 });
-
 
 describe("the Details tab", () => {
   it("holds the model, what the bot keeps with its routines, and this conversation's rows, without duplicating the sidebar conversation list", () => {
@@ -999,7 +982,7 @@ describe("the Computer tab", () => {
     expect(at("local")).toContain("Right now: This PC");
     expect(at("browser")).toContain("Right now: Browser");
     expect(at(undefined)).not.toContain("Right now");
-    expect(at("browser", { computer: "browser" })).not.toContain("Right now");
+    expect(at("browser", { computer: "cloud" })).not.toContain("Right now");
   });
 
   it("leads to the signed-in sites, and opens the full view from the screen", () => {
@@ -1049,14 +1032,6 @@ describe("the Where it works page", () => {
     expect(where(makeBot()).html).not.toContain("Self-hosted VPS");
   });
 
-  it("offers Let it choose, this computer, the bot's browser and the Cloud desktop, with the chosen one checked", () => {
-    // The tests run on no platform in particular, so this computer is a PC; a Mac says This Mac.
-    expect(choices(where(makeBot()))).toEqual([
-      ["auto", "Let it choose", false, true], ["local", "This PC", false, false], ["browser", "Browser", false, false], ["cloud", "Cloud desktop", false, false],
-    ]);
-    expect(where(makeBot()).html).toContain('role="radiogroup"');
-  });
-
   it("saves each place through the bot patch, and sends nothing for the place already chosen", () => {
     const rendered = where(makeBot());
     choose(rendered, "cloud");
@@ -1064,7 +1039,7 @@ describe("the Where it works page", () => {
     choose(rendered, "local");
     expect(patch).toHaveBeenLastCalledWith({ computer: "local" });
     choose(rendered, "browser");
-    expect(patch).toHaveBeenLastCalledWith({ computer: "browser", browser: true });
+    expect(patch).toHaveBeenLastCalledWith({ computer: "cloud", });
     choose(where(makeBot({ computer: "cloud" })), "auto");
     expect(patch).toHaveBeenLastCalledWith({ computer: null });
     patch.mockReset();
@@ -1091,13 +1066,7 @@ describe("the Where it works page", () => {
     fixture.places.local = [false, false, "Not offered"];
     fixture.places.browser = [false, false, "Not offered"];
     expect(choices(where(makeBot())).map(([value]) => value)).toEqual(["auto"]);
-    expect(choices(where(makeBot({ computer: "browser" }))).map(([value, , disabled]) => [value, disabled])).toEqual([["auto", false], ["browser", true]]);
-  });
-
-  it("names the browser My Chrome when the bot's profile is the person's own Chrome", () => {
-    fixture.storeState = { ...fixture.storeState, config: { browserEngine: { myChrome: true }, browserProfiles: [{ id: "bank", name: "Bank", browser: "chrome" }] } };
-    expect(find(where(makeBot({ browserProfile: "bank" })), "data-panel-choice", "browser").props.title).toBe("My Chrome");
-    expect(find(where(makeBot()), "data-panel-choice", "browser").props.title).toBe("Browser");
+    expect(choices(where(makeBot({ computer: "cloud" }))).map(([value, , disabled]) => [value, disabled])).toEqual([["auto", false], ["browser", true]]);
   });
 
   it("says where the bot works right now when that is not the place chosen", () => {
@@ -1289,22 +1258,6 @@ describe("the drill-in pages", () => {
     expect(fixture.api).toHaveBeenLastCalledWith("/api/bots/scout", { method: "PATCH", body: JSON.stringify({ cwd: "/tmp/work" }) });
   });
 
-  it("shows only the signed-in sites on the browser page, with no browser or record-steps switch", () => {
-    fixture.ownerOrAdmin = true;
-    const page = body("browser");
-    expect(ofType(page, BrowserLogins)!.props).toMatchObject({ bot: expect.objectContaining({ id: "scout" }), browserEnabled: true });
-    const rendered = capture(() => BrowserLogins({ bot: makeBot(), browserEnabled: true, onOpenBrowser: vi.fn() }));
-    expect(ofType(rendered, SignedInSites)!.props).toMatchObject({ bare: true, target: { bot: "scout" }, sharedBy: ["Scout"], disabled: false });
-    expect(switches(rendered.html)).toBe(0);
-    expect(rendered.html).not.toContain("Record");
-    expect(rendered.html).not.toContain(">Logins<");
-    const onOpenBrowser = vi.fn();
-    click(find(capture(() => BrowserLogins({ bot: makeBot(), browserEnabled: true, onOpenBrowser })), "data-panel-action", "add-login"));
-    expect(onOpenBrowser).toHaveBeenCalled();
-    fixture.derived.browserEnabled = false;
-    expect(ofType(body("browser"), BrowserLogins)!.props.browserEnabled).toBe(false);
-    expect(capture(() => BrowserLogins({ bot: makeBot(), browserEnabled: false, onOpenBrowser: vi.fn() })).html).toContain("Scout&#x27;s browser is off.");
-  });
 });
 
 describe("the bot settings dialog", () => {

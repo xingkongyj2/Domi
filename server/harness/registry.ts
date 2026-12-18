@@ -25,7 +25,7 @@ import { modelManifest, startModelManifestRefresh } from "../model-manifest/mani
 import { machinePressure } from "../machine-pressure.ts";
 export { engineMemory } from "../engine-memory.ts";
 
-function signInMethodOf(inst: { authenticationMethod?: string; getAuthentication?: unknown; completeAuthentication?: unknown }): "paste-code" | "device-code" | "callback-url" | "browser-pkce" | "browser" {
+function signInMethodOf(inst: { authenticationMethod?: string; getAuthentication?: unknown; completeAuthentication?: unknown }): "paste-code" | "device-code" | "callback-url" | "browser" | "browser-pkce" {
   if (inst.authenticationMethod === "browser-pkce" || inst.authenticationMethod === "browser" || inst.authenticationMethod === "callback-url") return inst.authenticationMethod;
   return inst.getAuthentication && inst.completeAuthentication ? "paste-code" : inst.getAuthentication ? "device-code" : "callback-url";
 }
@@ -796,7 +796,6 @@ export class ProviderRegistry {
             deviceMcp: inst.adapter.capabilities.deviceMcp === true,
             dataMcp: inst.adapter.capabilities.dataMcp === true,
             emailMcp: inst.adapter.capabilities.emailMcp === true,
-            browserMcp: inst.adapter.capabilities.browserMcp === true,
             images: inst.adapter.capabilities.images === true,
             effortLevels: inst.adapter.capabilities.effortLevels,
             modelVariants: inst.adapter.capabilities.modelVariants === true,

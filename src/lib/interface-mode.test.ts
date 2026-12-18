@@ -34,15 +34,6 @@ afterEach(() => {
 });
 
 describe("with Simple the only mode", () => {
-  it("reads Advanced as off whatever this browser stored, and never turns it on", async () => {
-    local.setItem("omb-skin", "lagoon");
-    local.setItem("omb-advanced-mode", "1");
-    const { readAdvancedMode, setAdvancedMode } = await fresh(true);
-    expect(readAdvancedMode()).toBe(false);
-    setAdvancedMode(true);
-    expect(readAdvancedMode()).toBe(false);
-    expect(local.getItem("omb-advanced-mode")).toBe("1");
-  });
 
   it("ships with the switch off: Advanced mode can be turned on, and stays on", async () => {
     vi.resetModules();

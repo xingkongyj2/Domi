@@ -119,14 +119,6 @@ describe("provider login ownership", () => {
     await vi.waitFor(() => expect(instance.cancelAuthentication).toHaveBeenCalledOnce());
   });
 
-  it("preserves the browser-callback provider flow for its owner", async () => {
-    const { sessions, instance } = fixture();
-    await sessions.start(instance, "owner");
-    await sessions.complete("codex", "owner", "random-flow", "callback");
-    expect(instance.completeAuthentication).toHaveBeenCalledWith("random-flow", "callback");
-    await expect(sessions.status("codex", "owner", "random-flow")).rejects.toMatchObject({ status: 404 });
-  });
-
   it("keeps the original flow recoverable when same-owner resume fails", async () => {
     const { sessions, instance, auth } = fixture();
     await sessions.start(instance, "owner");

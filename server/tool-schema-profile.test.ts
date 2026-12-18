@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { TOOL_LIST as BROWSER_TOOLS } from "./browser/tools.ts";
 import { CLOUD_COMPUTER_TOOLS } from "./cloud-computer-tools.ts";
 import { DATA_TOOLS } from "./data/tools.ts";
 import bridgedAgents from "./drivers/agents-catalog-goldens/bridged.tools-list.json" with { type: "json" };

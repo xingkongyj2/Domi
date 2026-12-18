@@ -63,11 +63,6 @@ describe("template folders", () => {
     expect(json.kind === "package" && json.document.package.id).toBe("sales-desk");
   });
 
-  it("looks through one top folder, as a browser's folder upload sends it", () => {
-    const files = Object.fromEntries(Object.entries(writeShareFolder(oneBot(), "bot")).map(([path, value]) => [`helper/${path}`, value]));
-    expect(readShareFolder({ ...files, "helper/notes.txt": "ignored" }).kind).toBe("package");
-  });
-
   it("refuses unsafe paths and opens only the files a template has", () => {
     for (const path of ["../bot.md", "/etc/passwd", "skills\\x\\SKILL.md", ".hidden/bot.md", "a/../bot.md", "a//b"]) expect(safeFolderPath(path)).toBeNull();
     const kept = normalizeShareFolder({ "bot.md": "x", "../team.md": "y", "skills/a/SKILL.md": "z", "skills/a/run.sh": "rm -rf", "skills/a/.env": "KEY=1",

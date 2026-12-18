@@ -5,10 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { TurnNotStartedError, type ProviderInstance, type RuntimeEvent, type RuntimeEventListener, type SendTurnInput } from "./contracts.ts";
-import {
-  BOT_TURN_GIVES_WAY_MS, BROWSER_BYTES, CHAT_RUNTIME_KINDS, EngineMemory, memoryStallText, memoryStillWaitingText, memoryStopped, memoryStopText, memoryWaitText, PressureLedger, processGroupBytes, readHostMemory,
-  withEngineMemory, type HostMemory,
-} from "./engine-memory.ts";
+import { BOT_TURN_GIVES_WAY_MS, CHAT_RUNTIME_KINDS, EngineMemory, memoryStopText, memoryStallText, memoryStillWaitingText, memoryStopped, memoryWaitText, PressureLedger, processGroupBytes, readHostMemory, withEngineMemory, type HostMemory } from "./engine-memory.ts";
 import { OOM_SCORE, protectSupervisor, spawnBotWork, spawnWithOomScore } from "./oom-score.ts";
 
 const MB = 1024 * 1024, GB = 1024 * MB;
@@ -339,10 +336,10 @@ describe("running short", () => {
     h.memory.tick();
     await settle();
     expect(h.signals).toEqual(["SIGKILL -1004"]);
-    expect(h.memory.stopText("e")).toBe(memoryStopText(false));
-    expect(memoryStopText(false)).toBe("Ran out of room, so I stopped this task to keep everything else running.");
+    expect(h.memory.stopText("e")).toBe(memoryStopText());
+    expect(memoryStopText()).toBe("Ran out of room, so I stopped this task to keep everything else running.");
     expect(memoryStopText(true)).toBe("Ran out of room, so I closed the browser to keep everything else running.");
-    expect([memoryStopped(`${memoryStopText(true)} (opencodeGo exited null)`), memoryStopped(memoryStopText(false)), memoryStopped("the run ended without a result")]).toEqual([true, true, false]);
+    expect([memoryStopped(`${memoryStopText(true)} (opencodeGo exited null)`), memoryStopped(memoryStopText()), memoryStopped("the run ended without a result")]).toEqual([true, true, false]);
     // Within the cooldown, the next tick stops nothing more.
     h.memory.tick();
     await settle();
@@ -398,9 +395,9 @@ describe("running short", () => {
     h.memory.tick();
     await settle();
     expect(h.signals).toEqual(["SIGKILL -1000"]);
-    expect(h.memory.stopText("a")).toBe(memoryStopText(false, true));
-    expect(memoryStopText(false, true)).toBe("Ran out of room, so I stopped this task to keep everything here from freezing.");
-    expect(memoryStopped(memoryStopText(false, true))).toBe(true);
+    expect(h.memory.stopText("a")).toBe(memoryStopText(true));
+    expect(memoryStopText(true)).toBe("Ran out of room, so I stopped this task to keep everything here from freezing.");
+    expect(memoryStopped(memoryStopText(true))).toBe(true);
   });
 
   it("leaves the only busy engine alone through a burst: 40% stalled with 400 MB of 4 GB available", async () => {
@@ -436,85 +433,6 @@ describe("running short", () => {
     expect(h.signals).toEqual(["SIGKILL -1000"]);
   });
 
-  it("closes the browsers no task is using before it stops a busy engine, and asks them once per two cooldowns", async () => {
-    const h = host();
-    const asks = reclaimer(h, { unused: 1 });
-    for (const thread of ["a", "b"]) { h.memory.turnStarted(thread); h.spawn(thread); h.advance(1_000); }
-    h.state.available = 100 * MB + 2 * 700 * MB;
-    h.memory.tick();
-    await settle();
-    expect([asks.length, h.signals]).toEqual([1, []]);
-    expect(asks[0]).toEqual({ thrashing: false, busy: ["a", "b"] });
-    // Within the cooldown nothing more; past it, the browsers aren't asked again so soon: the newest busy engine goes.
-    h.memory.tick();
-    await settle();
-    expect(asks).toHaveLength(1);
-    h.advance(20_000);
-    h.memory.tick();
-    await settle();
-    expect([asks.length, h.signals]).toEqual([1, ["SIGKILL -1001"]]);
-  });
-
-  it("stops an idle engine before closing any browser, and asks the browsers in the same look once the machine thrashes", async () => {
-    const calm = host();
-    const calmAsks = reclaimer(calm, { unused: 1 });
-    calm.memory.turnStarted("a"); calm.spawn("a"); calm.memory.turnEnded("a");
-    calm.state.available = 100 * MB + 700 * MB;
-    calm.memory.tick();
-    await settle();
-    expect([calmAsks.length, calm.signals]).toEqual([0, ["SIGTERM -1000"]]);
-    // One idle engine, an unused browser, stalled 80% with 100 MB available: both in one look.
-    const h = host();
-    const asks = reclaimer(h, { unused: 1 });
-    h.memory.turnStarted("a"); h.spawn("a"); h.memory.turnEnded("a");
-    h.state.available = 100 * MB + 700 * MB;
-    h.state.fullStall10 = 80;
-    h.memory.tick();
-    await settle();
-    expect(h.signals).toEqual(["SIGTERM -1000"]);
-    expect(asks).toEqual([{ thrashing: true, busy: [] }]);
-  });
-
-  it("keeps watching memory while a bot's browser runs after the last engine is gone", async () => {
-    const h = host({ tickMs: 5 });
-    const asks = reclaimer(h, { unused: 1, running: true });
-    h.memory.turnStarted("a"); h.spawn("a"); h.memory.turnEnded("a");
-    [...h.children.values()][0]!.exit(null);
-    await settle();
-    expect(h.children.size).toBe(0);
-    h.state.available = 50 * MB;
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    expect(asks.length).toBeGreaterThan(0);
-  });
-
-  it("stops one busy engine at a time: none while a stop or its browser's close is under way, and two cooldowns after", async () => {
-    const h = host();
-    let closed!: () => void;
-    reclaimer(h, { close: new Promise((resolve) => { closed = () => resolve(undefined); }) });
-    for (const thread of ["a", "b", "c"]) { h.memory.turnStarted(thread); h.spawn(thread); h.advance(1_000); }
-    h.state.available = 100 * MB + 3 * 700 * MB;
-    h.memory.tick();
-    await settle();
-    expect(h.signals).toEqual(["SIGKILL -1002"]);
-    // Still short after it (what it freed went to the others), and its browser's close still runs: nothing more, however long.
-    h.state.available = 100 * MB + 2 * 700 * MB;
-    h.advance(60_000);
-    h.memory.tick();
-    await settle();
-    expect(h.signals).toHaveLength(1);
-    closed();
-    await settle();
-    // Closed now: two cooldowns from then.
-    h.advance(20_000);
-    h.memory.tick();
-    await settle();
-    expect(h.signals).toHaveLength(1);
-    h.advance(11_000);
-    h.memory.tick();
-    await settle();
-    expect(h.signals).toEqual(["SIGKILL -1002", "SIGKILL -1001"]);
-  });
-
   it("stops a bot's own work before a turn a person started", async () => {
     const h = host();
     h.memory.useTurnOrder((threadId) => threadId === "person");
@@ -546,7 +464,7 @@ describe("running short", () => {
     h.memory.turnStarted("b"); h.spawn("b");
     h.oomKill();
     a.exit("SIGKILL");
-    expect(h.memory.stopText("a")).toBe(memoryStopText(false));
+    expect(h.memory.stopText("a")).toBe(memoryStopText());
     // A kill without the kernel's count moving (someone's kill -9) is not memory.
     const c = (h.memory.turnStarted("c"), h.spawn("c"));
     c.exit("SIGKILL");
@@ -561,47 +479,6 @@ describe("bots' browsers", () => {
     h.memory.useBrowsers({ starts: (threadId) => pending.has(threadId), running: (threadId) => running.has(threadId), stopped: (threadId) => { closed.push(threadId); } });
     return { pending, closed };
   }
-
-  it("counts the browser a turn may start, so a burst of browsing turns waits before the home runs out", async () => {
-    const h = host();
-    browsers(h, ["a", "b", "c"]);
-    // 3.4 GB free less the 410 MB kept back: two engines with a browser each fit, not four engines.
-    for (const thread of ["a", "b"]) {
-      expect(await h.memory.admit(thread, new AbortController().signal, () => {})).toBe(true);
-      h.memory.turnStarted(thread);
-      h.spawn(thread);
-    }
-    const notices: string[] = [];
-    const stop = new AbortController();
-    const third = h.memory.admit("c", stop.signal, (text) => notices.push(text));
-    await settle();
-    expect(notices).toEqual([memoryWaitText(2)]);
-    stop.abort();
-    expect(await third).toBe(false);
-  });
-
-  it("lets a second thread of one bot run beside the first on a 2 GB Cloud, counting the bot's one browser once", async () => {
-    let clock = 1_800_000_000_000;
-    const running = new Map<number, number>();
-    const memory = new EngineMemory({
-      enabled: true, tickMs: 5,
-      // 2 GB with no swap, 1.5 GB available beside the server; an engine takes 350 MB once it has run a while.
-      read: (): HostMemory => ({ totalBytes: 2 * GB, availableBytes: 1.5 * GB - [...running.values()].reduce((sum, bytes) => sum + bytes, 0), swapFreeBytes: 0, oomKills: 0, fullStall10: 0 }),
-      groups: () => new Map(running), now: () => clock, signal: () => {}, log: () => {},
-    });
-    memory.useBrowsers({ starts: () => true, which: () => "bot-a", running: () => false, stopped: () => {} });
-    expect(await memory.admit("first", new AbortController().signal, () => {})).toBe(true);
-    memory.turnStarted("first");
-    memory.within("first", () => { const child = new FakeChild(1000); running.set(child.pid, 350 * MB); memory.track(child as unknown as ChildProcess); });
-
-    const notices: string[] = [];
-    const second = memory.admit("second", new AbortController().signal, (text) => notices.push(text));
-    await settle();
-    expect(notices, "said why while the first engine has not been measured").toEqual([memoryWaitText(1)]);
-    // Measured, with the reservation for its browser still held: no more than 30 s, not the 90 s of a browser counted twice.
-    clock += 31_000;
-    await expect.poll(async () => Promise.race([second, settle().then(() => "waiting")]), { timeout: 2_000, interval: 10 }).toBe(true);
-  });
 
   it.each([[2, 1.5, 2], [8, 7.2, 10]])("holds sixteen threads on a %d GB Cloud to what fits: the rest wait and say so, none refused or stopped", async (totalGb, availableGb, fits) => {
     let clock = 1_800_000_000_000;
@@ -634,100 +511,6 @@ describe("bots' browsers", () => {
     expect(signals).toEqual([]);
   });
 
-  it("stops holding a browser's share once it has run a while, where what it takes shows in free memory", async () => {
-    const h = host();
-    const { pending } = browsers(h, ["a", "b", "c"]);
-    for (const thread of ["a", "b"]) {
-      await h.memory.admit(thread, new AbortController().signal, () => {});
-      h.memory.turnStarted(thread);
-      h.spawn(thread);
-    }
-    let admitted = false;
-    const third = h.memory.admit("c", new AbortController().signal, () => {}).then((ok) => { admitted = ok; });
-    await settle();
-    // Both browsers started on a light page: 100 MB each, not the 400 MB held for each.
-    pending.delete("a"); pending.delete("b");
-    h.state.available -= 200 * MB;
-    await settle();
-    // Just started, a browser may still grow: its share stays held.
-    expect(admitted).toBe(false);
-    h.advance(30_000);
-    await third;
-    expect(admitted).toBe(true);
-    expect(BROWSER_BYTES).toBe(400 * MB);
-  });
-
-  it("closes the browser of a turn stopped for memory, and leaves an idle engine's alone", async () => {
-    const h = host();
-    const { closed } = browsers(h, []);
-    for (const thread of ["a", "b", "c"]) { h.memory.turnStarted(thread); h.spawn(thread); h.advance(1_000); }
-    h.memory.turnStarted("d"); h.spawn("d");
-    h.memory.turnEnded("d");
-    h.state.available = 100 * MB;
-    h.memory.tick();
-    await settle();
-    expect(h.signals).toEqual(["SIGTERM -1003"]);
-    expect(closed).toEqual([]);
-    h.advance(20_000);
-    h.memory.tick();
-    await settle();
-    expect(h.signals).toEqual(["SIGTERM -1003", "SIGKILL -1002"]);
-    expect(closed).toEqual(["c"]);
-  });
-
-  it("closes the browser of a turn the kernel's OOM killer stopped, and its turn says so in one line", () => {
-    const h = host();
-    const { closed } = browsers(h, [], ["a"]);
-    h.memory.turnStarted("a"); const a = h.spawn("a");
-    h.memory.turnStarted("b"); const b = h.spawn("b");
-    h.oomKill();
-    a.exit("SIGKILL");
-    expect(closed).toEqual(["a"]);
-    expect(h.memory.stopText("a")).toBe("Ran out of room, so I closed the browser to keep everything else running.");
-    // A turn whose bot had no browser open: only the task was stopped.
-    h.oomKill();
-    b.exit("SIGKILL");
-    expect(h.memory.stopText("b")).toBe(memoryStopText(false));
-  });
-
-  it("stops the only busy engine when the browser its turn holds is closed for memory, and its turn says the browser was closed", async () => {
-    const h = host();
-    // The ceiling kills Chrome right after: the browser no longer counts as running when the stop is noted.
-    const { closed } = browsers(h, []);
-    h.memory.turnStarted("a"); h.spawn("a");
-    expect(h.memory.stopForBrowser("a")).toBe(true);
-    await settle();
-    expect(h.signals).toEqual(["SIGKILL -1000"]);
-    expect(closed).toEqual(["a"]);
-    expect(h.memory.stopText("a")).toBe(memoryStopText(true));
-    // The automatic retry knows this line, and starts it again once per request (host/chief-notices.ts).
-    expect(memoryStopped(`${memoryStopText(true)} (claude exited null before result)`)).toBe(true);
-    // No engine of ours runs this turn: nothing to stop.
-    expect(h.memory.stopForBrowser("elsewhere")).toBe(false);
-  });
-
-  it("on an engine that carries two conversations, says the browser was closed only to the one whose browser it was", async () => {
-    const h = host();
-    browsers(h, []);
-    h.memory.turnStarted("a"); const shared = h.spawn("a");
-    h.memory.turnStarted("b"); h.memory.attach(shared as unknown as ChildProcess, "b");
-    expect(h.memory.stopForBrowser("a")).toBe(true);
-    await settle();
-    expect(h.memory.stopText("a")).toBe(memoryStopText(true));
-    expect(h.memory.stopText("b")).toBe(memoryStopText(false));
-  });
-
-  it("calls memory short only under relief's floor, not counting swap", () => {
-    const h = host();
-    h.state.swapFree = 4 * GB;
-    h.state.available = 420 * MB;
-    expect(h.memory.memoryShort()).toBe(false);
-    h.state.available = 400 * MB;
-    expect(h.memory.memoryShort()).toBe(true);
-    // Twice the floor: when the browser ceiling looks again sooner.
-    h.state.available = 800 * MB;
-    expect([h.memory.memoryShort(), h.memory.memoryShort(2)]).toEqual([false, true]);
-  });
 });
 
 function fakeInstance(driverKind = "opencodeGo") {
@@ -799,14 +582,14 @@ describe("an engine's adapter on a Cloud home", () => {
     fake.emit({ threadId: "b", turnId: "tb", type: "turn.completed", ok: false, stopReason: "exit_before_result" });
     await settle();
     expect(seen.map((event) => event.type === "runtime.error" ? event.message : event.type)).toEqual([
-      `${memoryStopText(false)} (opencodeGo exited null before the prompt result)`, "turn.completed"]);
+      `${memoryStopText()} (opencodeGo exited null before the prompt result)`, "turn.completed"]);
     expect(seen[0]).toMatchObject({ text: { key: "chat.notice.memoryReclaimedTaskDetail", params: { detail: "opencodeGo exited null before the prompt result" } } });
     expect(h.memory.stopText("b")).toBeNull();
     // An engine that ends its turn without an error of its own: the reason comes first.
     h.oomKill();
     h.children.get(1000)!.exit("SIGKILL");
     fake.emit({ threadId: "a", turnId: "ta", type: "turn.completed", ok: false, stopReason: "exit_before_result" });
-    expect(seen.slice(2).map((event) => event.type === "runtime.error" ? event.message : event.type)).toEqual([memoryStopText(false), "turn.completed"]);
+    expect(seen.slice(2).map((event) => event.type === "runtime.error" ? event.message : event.type)).toEqual([memoryStopText(), "turn.completed"]);
   });
 
   it("makes a chat-runtime turn wait for memory, as its MCP servers need it", async () => {
@@ -1002,7 +785,7 @@ describe("engines that run several threads' sessions", () => {
     h.memory.tick();
     await settle();
     expect(h.signals).toEqual([`SIGKILL -${shared.pid}`]);
-    expect([h.memory.stopText("s1"), h.memory.stopText("s2"), h.memory.stopText("x")]).toEqual([memoryStopText(false), memoryStopText(false), null]);
+    expect([h.memory.stopText("s1"), h.memory.stopText("s2"), h.memory.stopText("x")]).toEqual([memoryStopText(), memoryStopText(), null]);
     expect(h.memory.stallCause("s2", "x")).toBe(memoryStallText("x", 3));
 
     const g = host();
@@ -1101,7 +884,7 @@ describe("the day's memory pressure, for the Admin", () => {
     // The kernel then stops the turn's own engine: one plain line for it, and the server goes on.
     proc.kills = 10;
     engine.exit("SIGKILL");
-    expect(memory.stopText("t")).toBe(memoryStopText(false));
+    expect(memory.stopText("t")).toBe(memoryStopText());
     expect(memory.dayPressure()).toMatchObject({ stopped: 1, killed: 3 });
     memory.turnEnded("t");
     expect(await memory.admit("next", new AbortController().signal, () => {})).toBe(true);

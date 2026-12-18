@@ -55,7 +55,6 @@ export interface OverviewFacts {
     | "autoApprove"
     | "approvalMode"
     | "connectorTools"
-    | "browser"
     | "chiefOfStaff"
     | "managedSections"
   >;
@@ -71,8 +70,7 @@ export interface OverviewFacts {
   runs: Array<{ routineId: string; status: string; finishedAt?: number; startedAt?: number; scheduledFor: number }>;
   webhooks: Array<{ name: string; enabled: boolean }>;
   skills: Array<{ name: string; description: string; enabled: boolean }>;
-  engine: { agentsMcp?: boolean; composioMcp?: boolean; browserMcp?: boolean; computerMcp?: boolean } | null;
-  browserEnabled?: boolean;
+  engine: { agentsMcp?: boolean; composioMcp?: boolean; computerMcp?: boolean } | null;
   cloudHome?: boolean;
   connectedApps: { configured: boolean; authoritative: boolean; services: string[] };
   sectionPeers: number;
@@ -218,8 +216,6 @@ function computerReach(computer: BotRecord["computer"], cloudHome = false): stri
       return "Computer preference: cloud computer.";
     case "local":
       return `Computer preference: this computer${unavailable}.`;
-    case "browser":
-      return "Computer preference: browser only.";
     case "off":
       return null;
     default:
@@ -239,7 +235,6 @@ function reachesLines(facts: OverviewFacts): string[] {
   } else if (couldUseApps(facts) && !apps.authoritative) {
     lines.push("Connected apps could not be checked.");
   }
-  if (facts.browserEnabled && facts.engine?.browserMcp && facts.bot.browser !== false && facts.bot.computer !== "off") lines.push("Has the built-in browser.");
   const peers = facts.sectionPeers;
   if (facts.engine?.agentsMcp && peers > 0) lines.push(peers === 1 ? "Can talk to the other bot." : `Can talk to all ${peers} other bots, in any department.`);
   if (facts.bot.chiefOfStaff) lines.push("Coordinates its department as Chief of Staff.");

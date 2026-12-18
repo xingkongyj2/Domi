@@ -89,16 +89,6 @@ describe("buildBotOverview", () => {
     }
   });
 
-  it("does not advertise a browser disabled globally or unsupported by the engine", () => {
-    const facts = baseFacts({ bot: { ...baseFacts().bot, computer: "browser" }, browserEnabled: true, engine: { browserMcp: false } });
-    expect(buildBotOverview(facts).reaches).not.toContain("Has the built-in browser.");
-    facts.engine = { browserMcp: true };
-    facts.browserEnabled = false;
-    expect(buildBotOverview(facts).reaches).not.toContain("Has the built-in browser.");
-    facts.browserEnabled = true;
-    expect(buildBotOverview(facts).reaches).toContain("Has the built-in browser.");
-  });
-
   it("renders an enabled interval routine with its last completed run", () => {
     const facts = baseFacts({
       routines: [

@@ -17,15 +17,15 @@ import { accessSync, constants, existsSync, readFileSync } from "node:fs";
 import { boxMemory } from "./box-memory.ts";
 import { noticeFailure } from "./chat-notices.ts";
 import { newEventId, type ProviderAdapter, type ProviderInstance, type RuntimeEvent } from "./contracts.ts";
-import { BROWSER_BYTES, ENGINE_DEFAULT_BYTES } from "./engine-memory.ts";
+import { ENGINE_DEFAULT_BYTES } from "./engine-memory.ts";
 import { attributeRows, type BotTally, type FootprintOwner, type FootprintUnit } from "./perf/bot-footprint.ts";
 import type { ProcessRow } from "./perf/process-buckets.ts";
 import type { GateHost } from "./process-room.ts";
 
 export const BOT_MEMORY_ENV = "OMB_BOT_MEMORY_MAX_MB";
 const MB = 1_048_576;
-/** No cap is set below a busy engine at its largest (engine-memory's ENGINE_MAX_BYTES) with its browser open. */
-export const BOT_CAP_FLOOR_BYTES = 1500 * MB + BROWSER_BYTES;
+/** No cap is set below a busy engine at its largest (engine-memory's ENGINE_MAX_BYTES). */
+export const BOT_CAP_FLOOR_BYTES = 1500 * MB;
 /** Nor above this share of the server's memory: one bot never takes most of it. */
 const CAP_SHARE = 0.8;
 /** The fair share of a bot is the memory over the turns that may run at once; one bot may use twice that. */
@@ -65,7 +65,7 @@ export interface CapSetting { mode: CapMode; bytes: number }
 /** OMB_BOT_MEMORY_MAX_MB: a number of MB to enforce (any Linux host, desktop included: the watchdog reads /proc); "off" or 0 for no watchdog at all;
  * unset or "auto" to only write down where a bot goes over the default, which is computed wherever turns wait for room
  * (never on the desktop): twice one bot's fair share of the memory (the memory over the turns that may run at once), at
- * least an engine at its largest with its browser, at most 80% of the memory. */
+ * least an engine at its largest, at most 80% of the memory. */
 export function botMemoryCap(env: NodeJS.ProcessEnv, inputs: CapInputs, warn: (line: string) => void = () => undefined): CapSetting | null {
   const raw = env[BOT_MEMORY_ENV]?.trim().toLowerCase();
   if (raw === "off" || raw === "0") return null;
@@ -138,9 +138,6 @@ export interface WatchdogOptions {
   owners: () => readonly FootprintOwner[];
   pressure: () => CapPressure;
   pss?: (pid: number) => number | null;
-  /** Closes the browsers of these conversations (their stopped engines') the way a memory stop closes one: its sign-ins
-   * saved, once no turn holds it. */
-  closeBrowsers?: (threadIds: readonly string[]) => Promise<void>;
   signal?: (pid: number, signal: NodeJS.Signals) => void;
   /** What each pid's start is now (Linux's start tick): only the process that was read is signalled. */
   startOf?: (pid: number) => string | null;
@@ -163,7 +160,6 @@ export class BotMemoryWatchdog {
   readonly #stopped = new Map<number, CapStop>();
   readonly #events: CapEvent[] = [];
   #timer: ReturnType<typeof setInterval> | null = null;
-  #acting: Promise<unknown> = Promise.resolve();
   #running = false;
   #stops = 0;
   #flagged = 0;
@@ -258,8 +254,6 @@ export class BotMemoryWatchdog {
     const top = due[0]!;
     if (top.id !== largest?.id) return [];
     const over = this.#over.get(top.id)!;
-    // Only engines are stopped: a browser goes with the engines of its conversations (it is closed once their turn lets
-    // it go), so a browser a running turn holds is never the step, and a Team Cloud's other members keep theirs.
     const engines = [...top.tally.units.values()].filter((unit) => unit.kind === "engine" && !unit.shareable);
     const busy = this.#options.busy ?? ((threadId: string) => runningTurns.has(threadId));
     const first = over.stepped ? [] : engines.filter((unit) => unit.exited || !unit.threads.some(busy));
@@ -289,8 +283,6 @@ export class BotMemoryWatchdog {
     await this.#signalUnits(top.id, step.units, starts);
     // Their conversations' browsers close on their own time (each waits for its stopped turn to let it go): the next look
     // does not wait.
-    const threads = [...new Set(step.units.flatMap((unit) => unit.threads))];
-    this.#acting = threads.length && this.#options.closeBrowsers ? this.#options.closeBrowsers(threads).catch(() => undefined) : Promise.resolve();
     return [done];
   }
 
@@ -347,8 +339,6 @@ export class BotMemoryWatchdog {
     return stop !== undefined && stop.threads.includes(threadId) && at - stop.at <= EXPLAIN_FOR_MS;
   }
 
-  /** Resolves once the last step's browsers have closed: for tests. */
-  closed(): Promise<unknown> { return this.#acting; }
 
   /** Steps taken since the server started (the opt-in cap only). */
   stops(): number { return this.#stops; }
@@ -433,7 +423,7 @@ let report: () => CapReport = () => ({ mb: null, mode: null, rung: "none", offer
  * each look, as the most turns at once may change (a plan's limit arrives after start). */
 export function startBotMemoryCap(deps: {
   gate: GateHost; turns: () => number | undefined; owners: () => readonly FootprintOwner[]; botName: (botId: string) => string;
-  closeBrowsers: (threadIds: readonly string[]) => Promise<void>; list: () => readonly ProcessRow[]; startOf: (pid: number) => string | null; pressure: () => CapPressure;
+  list: () => readonly ProcessRow[]; startOf: (pid: number) => string | null; pressure: () => CapPressure;
   env?: NodeJS.ProcessEnv; memoryBytes?: number; log?: (line: string) => void; platform?: NodeJS.Platform;
 }): BotMemoryWatchdog | null {
   const env = deps.env ?? process.env, log = deps.log ?? ((line: string) => console.warn(line));
@@ -441,7 +431,7 @@ export function startBotMemoryCap(deps: {
   const cap = () => botMemoryCap(env, { gate: deps.gate, memoryBytes: deps.memoryBytes ?? boxMemory().bytes, ...(deps.turns() === undefined ? {} : { turns: deps.turns() }) },
     (line) => { if (!warned) { warned = true; log(`memory: ${line}`); } });
   const first = cap(), ladder = capLadder(first, { platform: deps.platform ?? process.platform });
-  const dog = ladder.rung === "watchdog" ? new BotMemoryWatchdog({ cap, list: deps.list, owners: deps.owners, pressure: deps.pressure, pss: (pid) => pssBytes(pid), closeBrowsers: deps.closeBrowsers, startOf: deps.startOf, log }) : null;
+  const dog = ladder.rung === "watchdog" ? new BotMemoryWatchdog({ cap, list: deps.list, owners: deps.owners, pressure: deps.pressure, pss: (pid) => pssBytes(pid), startOf: deps.startOf, log }) : null;
   report = () => {
     const now = dog ? cap() : null;
     return { mb: now ? mb(now.bytes) : null, mode: now?.mode ?? null, rung: dog ? ladder.rung : "none", offered: ladder.offered, stops: dog?.stops() ?? 0, flagged: dog?.flagged() ?? 0, events: dog?.events() ?? [] };

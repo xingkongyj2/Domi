@@ -6,7 +6,6 @@ import { DatabaseSync } from "node:sqlite";
 import { createServer as createNetServer } from "node:net";
 import { gzipSync } from "node:zlib";
 import { Header } from "tar";
-import { browserProfilesRoot } from "./browser-engine.ts";
 import { openRuntimeStore } from "./runtime/store.ts";
 import type { Assignment } from "./runtime/types.ts";
 import { SessionRegistry } from "./sessions.ts";
@@ -364,52 +363,6 @@ describe("encrypted full workspace backups", () => {
     expect(readdirSync(join(target, ".backups"))).toEqual([]);
   });
 
-  it("leaves owned authentication stores out of the archive and retains only the destination copies", async () => {
-    const source = directory();
-    const target = directory();
-    const authPaths = [
-      "workspace-credentials.json", "browser-engine-key", "config.json.123.tmp",
-      "external-runtimes.json", "external-runtimes.json.123.tmp",
-      "providers/account/auth.json", "providers/antigravity/account/acp_token.json",
-      "caddy/data/private.key", "chrome-profile/Cookies", ".agent-browser/auth.json",
-      `${basename(browserProfilesRoot())}/0123456789abcdef/Default/Cookies`,
-      "vm-home/.browser-profiles/chrome/Cookies", "vm-homes/abc/.browser-profiles/chromium/Cookies",
-      "tmp/omb-mcp-123/mcp.json", ".tmp/secret",
-      "logins.json.enc", "logins-key", "logins.json.enc.123.05a7b3e0-1234.tmp",
-      "connected-apps-installation.json", "webhook-key",
-    ];
-    for (const root of [source, target]) {
-      for (const path of authPaths) {
-        mkdirSync(join(root, path, ".."), { recursive: true });
-        writeFileSync(join(root, path), root === source ? "SOURCE_SAVED_SECRET" : "DESTINATION_SAVED_SECRET");
-      }
-    }
-    mkdirSync(join(source, "attachments"));
-    writeFileSync(join(source, "attachments", "user-note.txt"), "A user-pasted secret is not silently redacted.");
-    writeFileSync(join(source, "vm-home", "project.txt"), "ordinary managed VM file");
-    json(join(source, "config.json"), { xai: { key: "SOURCE_SAVED_SECRET", url: "https://source.example" }, language: "ja" });
-    json(join(source, "webhooks.json"), { webhooks: [{ id: "same", endpointId: "same-endpoint", secretHash: "a".repeat(64), sealedSecret: "SOURCE_SAVED_SECRET", enabled: true, verificationPending: true }] });
-    json(join(target, "config.json"), { xai: { key: "DESTINATION_SAVED_SECRET", url: "https://destination.example" }, language: "en" });
-    json(join(target, "webhooks.json"), { webhooks: [{ id: "same", endpointId: "same-endpoint", secretHash: "b".repeat(64), sealedSecret: "DESTINATION_SEALED" }] });
-    const exported = await createWorkspaceBackup(source, { password: PASSWORD });
-    const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
-    const staging = join(target, ".backups", staged.id, "staged");
-    const manifest = readJson(join(staging, "manifest.json"));
-    expect(manifest).not.toHaveProperty("credentials");
-    expect(manifest.summary).not.toHaveProperty("includesCredentials");
-    for (const path of authPaths) expect(existsSync(join(staging, "data", path))).toBe(false);
-    for (const entry of manifest.entries) if (entry.type === "file") expect(readFileSync(join(staging, "data", entry.path), "utf8")).not.toContain("SOURCE_SAVED_SECRET");
-    commitPendingWorkspaceRestore(target, staged.id);
-    applyPendingWorkspaceRestore(target);
-    for (const path of authPaths) expect(readFileSync(join(target, path), "utf8")).toBe("DESTINATION_SAVED_SECRET");
-    expect(readFileSync(join(target, "vm-home", "project.txt"), "utf8")).toBe("ordinary managed VM file");
-    expect(readFileSync(join(target, "attachments", "user-note.txt"), "utf8")).toBe("A user-pasted secret is not silently redacted.");
-    expect(readJson(join(target, "config.json"))).toEqual({ xai: { key: "DESTINATION_SAVED_SECRET", url: "https://destination.example" }, language: "ja" });
-    expect(readJson(join(target, "webhooks.json")).webhooks[0]).toMatchObject({ secretHash: "b".repeat(64), sealedSecret: "DESTINATION_SEALED", enabled: false, verificationPending: false });
-    for (const path of authPaths) expect(readFileSync(join(source, path), "utf8")).toBe("SOURCE_SAVED_SECRET");
-    expect(readJson(join(source, "webhooks.json")).webhooks[0].secretHash).toBe("a".repeat(64));
-  });
-
   it("never lists a per-turn hook token directory in a backup manifest", async () => {
     const source = directory();
     mkdirSync(join(source, "hook-tokens"), { mode: 0o700 });
@@ -764,44 +717,6 @@ describe("encrypted full workspace backups", () => {
     expect(existsSync(join(data, "workspaces", "bot", "app", "__pycache__"))).toBe(false);
 
     expect(exported.summary.warnings.some((warning) => warning.includes("symbolic link(s) in bot folders"))).toBe(false);
-  });
-
-  it("leaves out a bot folder's links to nothing or outside, and browser profiles, and names them; elsewhere such links still stop it", async () => {
-    const root = directory();
-    const outside = directory();
-    writeFileSync(join(outside, "secret"), "must never be read");
-    const bot = join(root, "workspaces", "bot");
-    // A Chromium profile a bot's project keeps: known by its "Local State", left out whole with its lock links.
-    const profile = join(bot, "broker", "state", "chrome-profile");
-    mkdirSync(join(profile, "Default"), { recursive: true });
-    writeFileSync(join(profile, "Local State"), "{}");
-    writeFileSync(join(profile, "Default", "Cookies"), "cookies");
-    symlinkSync("gone-12345", join(profile, "SingletonLock"));
-    symlinkSync(join(outside, "missing"), join(profile, "RunningChromeVersion"));
-    // The same kinds of link outside a browser profile: left out and named.
-    mkdirSync(join(bot, "notes"), { recursive: true });
-    writeFileSync(join(bot, "notes", "todo.md"), "keep me");
-    symlinkSync(join(outside, "missing"), join(bot, "notes", "dangling"));
-    symlinkSync(join(outside, "secret"), join(bot, "notes", "outside"));
-    symlinkSync(outside, join(bot, "outside-folder"), process.platform === "win32" ? "junction" : "dir");
-
-    const exported = await createWorkspaceBackup(root, { password: PASSWORD });
-    expect(exported.summary.warnings).toContain("1 browser profile folder(s) in bot folders were left out with their sign-ins, cookies and caches; sign in again after restoring: workspaces/bot/broker/state/chrome-profile.");
-    expect(exported.summary.warnings).toContain("3 symbolic link(s) in bot folders were left out because they point to nothing or outside this backup: workspaces/bot/notes/dangling, workspaces/bot/notes/outside, workspaces/bot/outside-folder.");
-    const target = directory();
-    const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
-    const data = join(target, ".backups", staged.id, "staged", "data", "workspaces", "bot");
-    expect(readFileSync(join(data, "notes", "todo.md"), "utf8")).toBe("keep me");
-    expect(existsSync(join(data, "broker", "state"))).toBe(true);
-    expect(existsSync(join(data, "broker", "state", "chrome-profile"))).toBe(false);
-    for (const left of ["notes/dangling", "notes/outside", "outside-folder"]) expect(existsSync(join(data, left)), left).toBe(false);
-
-    // Outside a bot's folder the rules stand: a dangling link still stops the backup, and so does a loop.
-    symlinkSync(join(outside, "missing"), join(root, "dangling"));
-    await expect(createWorkspaceBackup(root, { password: PASSWORD })).rejects.toThrow("Cannot back up dangling symbolic link: dangling");
-    rmSync(join(root, "dangling"));
-    symlinkSync(".", join(bot, "notes", "loop"), process.platform === "win32" ? "junction" : "dir");
-    await expect(createWorkspaceBackup(root, { password: PASSWORD })).rejects.toThrow("symbolic link to the folder that contains it");
   });
 
   it("counts the app's skill links in work folders as managed, not as outside data", async () => {

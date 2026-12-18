@@ -54,7 +54,6 @@ export function toolCallContextFromEnv(env: NodeJS.ProcessEnv): ToolCallContext 
 }
 
 const SIGN_IN_PLACES: Record<string, string> = {
-  browser: "your built-in browser",
   local: "this computer",
   vm: "the Local VM",
   cloud: "the cloud computer",
@@ -385,8 +384,8 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   if (name === SET_MAIN_THREAD_TOOL) return callSetMainThreadTool(args, context);
   if (WORKFLOW_TOOL_NAMES.has(name)) return callWorkflowTool(name, args, context);
   if (name === "select_computer") {
-    if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "local", "browser"].includes(args.surface))) {
-      return { text: "Choose auto, cloud, local or browser; omit surface to inspect connected choices.", isError: true };
+    if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "local"].includes(args.surface))) {
+      return { text: "Choose auto, cloud or local; omit surface to inspect connected choices.", isError: true };
     }
     const result = await api("/api/internal/computer/select", args.surface === undefined ? undefined : {
       method: "POST", body: JSON.stringify({ surface: args.surface }),
@@ -614,15 +613,6 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
       text: `Waiting for the person. Asked them on ${where}: ${JSON.stringify(instruction)} The request expires in 30 minutes. Say in one short line that you are waiting for them, then stop, or do other work that does not need ${where}. Domi resumes you with the outcome: done, skipped or expired. Never ask for a password, a code or payment details in chat.`,
     };
   }
-  if (name === "fill_login") {
-    const username = typeof args.username === "string" ? args.username.trim().slice(0, 512) : "";
-    const email = typeof args.email === "string" ? args.email.trim().slice(0, 320) : "";
-    const r = await api("/api/internal/fill-login", {
-      method: "POST",
-      body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, ...(username ? { username } : {}), ...(email ? { email } : {}), ...(args.submit === false ? { submit: false } : {}) }),
-    });
-    return { text: typeof r.text === "string" && r.text ? r.text : "fill_login did not answer. Call request_sign_in instead.", ...(r.ok === true ? {} : { isError: true }) };
-  }
   if (name === "propose_profile") {
     if (args.notifications !== undefined && typeof args.notifications !== "boolean") {
       return { text: "propose_profile notifications must be true or false.", isError: true };
@@ -634,9 +624,8 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     if (typeof args.soul === "string") changes.soul = args.soul;
     if (typeof args.cwd === "string") changes.cwd = args.cwd.trim();
     if (typeof args.notifications === "boolean") changes.notifications = args.notifications;
-    if (typeof args.browserProfile === "string") changes.browserProfile = args.browserProfile.trim();
     if (!Object.keys(changes).length) {
-      return { text: "propose_profile needs at least one of name, title, description, soul, cwd, notifications, or browserProfile.", isError: true };
+      return { text: "propose_profile needs at least one of name, title, description, soul, cwd, or notifications.", isError: true };
     }
     const forBotId = String(args.for_bot_id ?? "").trim();
     const r = await api("/api/internal/profile-requests", {

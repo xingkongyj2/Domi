@@ -281,11 +281,9 @@ run_step "编译前端与类型（pnpm build）" "${PNPM_CMD[@]}" build
 run_step "构建后端服务包（pnpm build:server）" "${PNPM_CMD[@]}" build:server
 
 if [ "$ARCH" = "all" ]; then
-  run_step "准备内置浏览器引擎（arm64 + x64）" "${PNPM_CMD[@]}" build:browser
   run_step "准备 DuckDB / resvg 原生模块（arm64 + x64）" "${PNPM_CMD[@]}" build:duckdb
   run_step "Electron Builder 打包 DMG / ZIP（arm64 + x64）" "${PNPM_CMD[@]}" exec electron-builder --mac --publish never
 else
-  run_step "准备内置浏览器引擎（darwin-${ARCH}）" "$NODE_BIN" scripts/prepare-browser.mjs --target "darwin-${ARCH}"
   run_step "准备 DuckDB / resvg 原生模块（${ARCH}）" "${PNPM_CMD[@]}" build:duckdb
   run_step "Electron Builder 打包 DMG / ZIP（${ARCH}）" "${PNPM_CMD[@]}" exec electron-builder --mac "--${ARCH}" --publish never
 fi

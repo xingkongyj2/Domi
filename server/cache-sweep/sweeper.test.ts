@@ -66,12 +66,6 @@ describe("limits", () => {
 });
 
 describe("what may ever be removed", () => {
-  it("only whole tool folders the box routes a tool to, by fixed name, and never a browser's", () => {
-    const routed = new Set(TOOL_CACHES.map((cache) => cache.folder));
-    for (const name of TOOL_UNITS) expect(routed.has(name), name).toBe(true);
-    for (const name of TOOL_UNITS) expect(name).not.toMatch(/playwright|puppeteer|chrom|browser|mcp/i);
-    for (const name of ["go-mod", "go-build", "corepack"]) expect(TOOL_UNITS).not.toContain(name);
-  });
 
   it("the tools' roots only while their folders are in use (the switch and a live box); the app's own always", () => {
     const input = { home: "/data", dataDir: "/data/.domi", audienceHomes: ["/data/.domi/engine-homes/member-a"] };

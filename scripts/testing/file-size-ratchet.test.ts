@@ -42,7 +42,6 @@ const LINES: Record<string, number> = {
   "src/components/PhoneSetupFlow.tsx": 1085,
   "server/cli.ts": 1053,
   "src/components/AttachmentPreview.tsx": 1025,
-  "server/meetings/meetbot.ts": 1047,
   "electron/data-dir-lease.node-test.mjs": 846, // the data-folder lease's own tests: many platform cases (Windows probes in data-dir-lease-windows.node-test.mjs)
 };
 

@@ -4,7 +4,6 @@ import { skillsLibraryEnabled } from "@/lib/feature-flags";
 import { useStoreSelector } from "@/state/store-select";
 import { AutomaticRecoverySettings } from "../../AutomaticRecoverySettings";
 import { AiProvidersPanel } from "../../AiProvidersPanel";
-import { BrowserControlModeRow, BrowserProxyRow, BrowserWorkerModelRow, BuiltInBrowserRow, NewBrowserSettings, ServerSitesRow } from "../../BrowserSettingsRows";
 import { CacheKeepWarmSettings } from "../../CacheKeepWarmSettings";
 import { DecisionModelSettings } from "../../DecisionModelSettings";
 import { ImageGenerationSettings } from "../../ImageGenerationSettings";
@@ -17,7 +16,7 @@ import { Card, SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
 import { SkillsSection } from "../../SkillsSection";
 import { ThreadConcurrencySettings } from "../../ThreadConcurrencySettings";
 import { KeysPage } from "../../keys/KeysPage";
-import { BrowserProfilesRow, ExperimentalFeaturesRow, NewBotEffortRow } from "../../AppSettingsRows";
+import { ExperimentalFeaturesRow, NewBotEffortRow } from "../../AppSettingsRows";
 import { useSettingsShell } from "../settings-shell";
 import { AdvancedPagePart, AdvancedSection } from "../AdvancedSection";
 
@@ -62,10 +61,6 @@ export function BotsPage() {
 export function DesktopsPage() {
   const { ctx } = useSettingsShell();
   return <>
-    <AdvancedPagePart anchor="browser"><SettingsGroup label={t("settings.desktops.browserSection")} block="browser">
-      <SettingsRows><BuiltInBrowserRow /><BrowserControlModeRow /><div data-settings-block="new-browser" className="contents"><NewBrowserSettings /></div><BrowserWorkerModelRow /><ServerSitesRow /><BrowserProxyRow /></SettingsRows>
-    </SettingsGroup></AdvancedPagePart>
-    <AdvancedPagePart anchor="browser"><BrowserProfilesRow /></AdvancedPagePart>
     {ctx.savedSteps && <AdvancedSection anchor="automation"><SettingsGroup label={t("settings.desktops.automation")} block="automation"><SettingsRows><SavedStepsRow /></SettingsRows></SettingsGroup></AdvancedSection>}
   </>;
 }

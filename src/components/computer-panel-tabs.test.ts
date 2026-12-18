@@ -14,8 +14,4 @@ describe("the computer panel's tab row under a mouse wheel", () => {
     expect(wheel({ scrollWidth: 600, clientWidth: 300, scrollLeft: 100 }, 0, -40)).toBe(60);
   });
 
-  it("leaves a row that fits, and a sideways gesture the browser already handles, alone", () => {
-    expect(wheel({ scrollWidth: 300, clientWidth: 300, scrollLeft: 0 }, 0, 40)).toBe(0);
-    expect(wheel({ scrollWidth: 600, clientWidth: 300, scrollLeft: 0 }, 50, 10)).toBe(0);
-  });
 });

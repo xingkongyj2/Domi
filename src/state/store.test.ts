@@ -372,7 +372,7 @@ describe("independent bot threads", () => {
     expect(unpinned.bots[0]?.tasks?.[0]?.surface).toBeUndefined();
     expect(unpinned.bots[0]?.tasks?.[0]?.surfaceAuto).toBeUndefined();
     const listPinned = reducer(autoPinned, { type: "updateTask", botId: bot.id, threadId: "first", patch: { pinned: true } });
-    expect(listPinned.bots[0]?.tasks?.[0]).toMatchObject({ surface: "browser", surfaceAuto: true });
+    expect(listPinned.bots[0]?.tasks?.[0]).toMatchObject({ surface: "cloud", surfaceAuto: true });
   });
 });
 
@@ -1513,7 +1513,7 @@ describe("computer destination announcements", () => {
     const bot: Bot = {
       id: "computer-bot", threadId: "computer-thread", name: "Ziggy", title: "", description: "",
       notifications: true, color: "green", unread: false,
-      modelSelection: { instanceId: "codex", model: "default" }, computer: "browser",
+      modelSelection: { instanceId: "codex", model: "default" }, computer: "cloud",
       messages: [{ id: "message", role: "user", kind: "text", at: 1, text: "Keep this conversation" }],
     };
     const { computer: _oldComputer, ...announcement } = bot;
@@ -1601,23 +1601,6 @@ describe("teammate wait announcements", () => {
     const { messages, ...rest } = waiting;
     const next = reducer({ ...initialState, bots: [waiting] }, { type: "botPatched", bot: rest });
     expect(next.bots[0]?.waitingForTeammates).toBe(true);
-    expect(next.bots[0]?.messages).toBe(messages);
-  });
-});
-
-describe("browser profile announcements", () => {
-  it.each([undefined, null, "guest", "another-profile"])("replaces an old shared profile with %s without losing chat", (profile) => {
-    const bot: Bot = {
-      id: "browser-bot", threadId: "browser-thread", name: "Pepper", title: "", description: "",
-      notifications: true, color: "green", unread: false,
-      modelSelection: { instanceId: "codex", model: "default" }, browserProfile: "old-profile",
-      messages: [{ id: "message", role: "user", kind: "text", at: 1, text: "Keep this conversation" }],
-    };
-    const { messages, browserProfile: _oldProfile, ...announcement } = bot;
-    const next = reducer({ ...initialState, bots: [bot] }, {
-      type: "botPatched", bot: { ...announcement, ...(profile === undefined ? {} : { browserProfile: profile }) },
-    });
-    expect(next.bots[0]?.browserProfile).toBe(profile);
     expect(next.bots[0]?.messages).toBe(messages);
   });
 });
@@ -2524,7 +2507,6 @@ describe("live config frames", () => {
     });
   });
 });
-
 
 describe("conversation model variant discoveries", () => {
   const selection = { instanceId: "qwen", model: "qwen3-coder-plus", variant: "minimal" };

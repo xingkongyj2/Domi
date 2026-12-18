@@ -9,7 +9,7 @@ import { Store, type BotRecord } from "../store.ts";
 import { createPersonWaits } from "./person-waits.ts";
 
 const SECRET: SecretRequestCardData = { target: CUSTOM_SECRET_TARGET, label: "Mailbox password", description: "desc", reason: "To read the mail.", placeholder: "", helpUrl: "", requestKey: "k", delivery: "ref" };
-const SIGN_IN = { url: "https://example.com", site: "example.com", place: "browser", reason: "The dashboard is behind a login." } as const;
+const SIGN_IN = { url: "https://example.com", site: "example.com", place: "cloud", reason: "The dashboard is behind a login." } as const;
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 function fixture() {

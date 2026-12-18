@@ -627,7 +627,6 @@ try {
 
     Invoke-Step -Title '编译前端与类型（pnpm build）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('build'))
     Invoke-Step -Title '构建后端服务包（pnpm build:server）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('build:server'))
-    Invoke-Step -Title '准备内置浏览器引擎（pnpm build:browser）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('build:browser'))
     Invoke-Step -Title '准备 DuckDB / resvg 原生模块（pnpm build:duckdb）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('build:duckdb'))
     Invoke-Step -Title 'Electron Builder 打包 NSIS 安装包与 ZIP（win32 x64）' -Exe $PnpmExe -Arguments ($PnpmPrefix + @('exec', 'electron-builder', '--win', '--publish', 'never'))
 

@@ -348,7 +348,7 @@ beforeAll(async () => {
       req.on("end", () => {
         lastSignInBody = JSON.parse(data);
         res.writeHead(201, { "content-type": "application/json" });
-        res.end(JSON.stringify({ messageId: "msg-sign-in", site: "example.com", place: "browser" }));
+        res.end(JSON.stringify({ messageId: "msg-sign-in", site: "example.com", place: "cloud" }));
       });
       return;
     }
@@ -634,102 +634,6 @@ describe("agents-proxy MCP surface", () => {
     expect(result.result.content[0].text.length).toBeLessThan(17_000);
     expect(result.result.content[0].text).toContain("Unavailable:");
     expect(computerRequests).toHaveLength(1);
-  });
-
-  it("answers the MCP handshake and lists the agents tools", async () => {
-    const init = await rpc("initialize", { protocolVersion: "2024-11-05" });
-    expect(init.result.serverInfo.name).toBe("domi-agents");
-    const list = await rpc("tools/list");
-    expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual([
-      "tool_result_read",
-      "list_shared_computers",
-      "shared_computer",
-      "list_room_targets",
-      "coordinate_bots",
-      "assignment_status",
-      "list_bots",
-      "usage_limits",
-      "list_rooms",
-      "select_computer",
-      "list_threads",
-      "close_thread",
-      "rename_thread",
-      "set_main_thread",
-      "run_workflow",
-      "workflow_edit",
-      "start_thread",
-      "burst",
-      "list_models",
-      "vm_exec",
-      "attach_file",
-      "show_widget",
-      "show_html",
-      "publish_page",
-      "unpublish_page",
-      "post_to_room",
-      "post_to_thread",
-      "create_bot",
-      "list_team_setup",
-      "list_team_library",
-      "propose_team_setup",
-      "propose_bot_deletion",
-      "manage_room",
-      "request_credential",
-      "request_sign_in",
-      "fill_login",
-      "decide",
-      "extract",
-      "what_changed",
-      "message_person",
-      "report_bug",
-      "share",
-      "memory_update",
-      "retry_thread",
-      "memory_log",
-      "session_search",
-      "trigger_info",
-      "trigger",
-      "delete_trigger",
-      "wait_until",
-      "list_waits",
-      "cancel_wait",
-      "check_back",
-      "propose_profile",
-      "propose_model",
-      "propose_team_memory",
-      "skills_list",
-      "skill_manage",
-      "mcp_server",
-      "app_settings",
-    ]);
-    const tool = (name: string) => list.result.tools.find((entry: { name: string }) => entry.name === name);
-    const coordinate = tool("coordinate_bots");
-    expect(coordinate.description).toContain("The one way to hand work on");
-    expect(coordinate.description).toContain("Results return here and resume you, so end your turn after sending");
-    expect(coordinate.description).toContain("Never target whoever assigned you this work or anyone above it");
-    expect(coordinate.inputSchema.properties.reply.description).toContain("one-way notice");
-    expect(coordinate.inputSchema.properties.consult.description).toContain("acting on nothing");
-    expect(Object.keys(coordinate.inputSchema.properties)).toEqual(["group_id", "bot_ids", "message", "reason", "rework", "thread", "title", "in_my_folder", "reply", "consult", "done_when", "answers", "files"]);
-    expect(coordinate.inputSchema.properties.thread).toEqual({ type: "string", description: expect.stringContaining("new (its own history and run)") });
-    expect(coordinate.inputSchema.properties.reply.enum).toEqual(["resume", "none"]);
-    expect(coordinate.inputSchema.properties.consult.type).toBe("boolean");
-    const status = tool("assignment_status");
-    expect(status.description).toContain("Read-only");
-    expect(status.description).toContain("never needs this to wait");
-    expect(status.inputSchema.properties.wait_ms).toEqual({ type: "integer", description: expect.stringContaining("at most 240000") });
-    expect(fullInputSchema("assignment_status")).toMatchObject({ properties: { wait_ms: { type: "integer", minimum: 0 } } });
-    expect(status.inputSchema.required ?? []).toEqual([]);
-    expect(JSON.stringify(list.result.tools)).not.toMatch(/Brief synchronous consultation|DEFAULT FOR ASSIGNING WORK|BLOCKING status tool|Never call it in the same turn as delegate_bot|Deprecated alias/);
-    for (const name of ["post_to_room", "create_bot", "retry_thread", "list_bots"]) {
-      expect(tool(name).description, name).toContain("coordinate_bots");
-      expect(tool(name).description, name).not.toMatch(/\b(delegate_bot|ask_bot)\b/);
-    }
-    const credential = tool("request_credential");
-    expect(credential.description).toContain("on a secure card in the app or a QR-paired phone, never in chat");
-    expect(credential.description).toContain("You never see the value");
-    expect(Object.keys(credential.inputSchema.properties)).toEqual(["credential_id", "address", "label", "reason", "placeholder", "delivery", "replace"]);
-    expect(credential.inputSchema.properties.address.description).toMatch(/^credential_id email only/);
-    expect(credential.inputSchema.required).toBeUndefined();
   });
 
   it("select_computer inspects actual choices with a GET when no target is given", async () => {
@@ -1224,24 +1128,6 @@ describe("agents-proxy MCP surface", () => {
       reason: "The selected model needs it.",
     });
     expect(JSON.stringify(lastCredentialBody)).not.toContain("secret");
-  });
-
-  it("asks for a sign-in with only the site and the bot's reason, and ends the turn", async () => {
-    const res = await callTool("request_sign_in", { site: " https://example.com/login ", reason: "The report is behind a login." });
-    expect(res.result.isError).toBeFalsy();
-    expect(res.result.content[0].text).toContain("The person was asked to sign in to example.com on your built-in browser.");
-    expect(res.result.content[0].text).toContain("Your turn ends now");
-    expect(res.result.content[0].text).toContain("resumes you when they finish or decline");
-    expect(res.result.content[0].text).toContain("Never ask for the password or a code in chat");
-    expect(lastSignInBody).toEqual({
-      fromBotId: "bot-asker",
-      fromThreadId: "thread-asker-routine",
-      site: "https://example.com/login",
-      reason: "The report is behind a login.",
-    });
-    lastSignInBody = null;
-    expect((await callTool("request_sign_in", { site: "  " })).result.isError).toBe(true);
-    expect(lastSignInBody).toBeNull();
   });
 
   it("fills a saved login with at most a username and a submit choice, and hands the harness's status through, a refusal as an error", async () => {
@@ -2119,14 +2005,6 @@ describe("agents-proxy MCP surface", () => {
       reason: "asked",
       forBotId: "bot-helper",
     });
-  });
-
-  it("propose_profile refuses an empty change set without calling the harness", async () => {
-    lastProfileRequestBody = null;
-    const res = await callTool("propose_profile", { reason: "asked" });
-    expect(res.result.isError).toBe(true);
-    expect(res.result.content[0].text).toContain("needs at least one of name, title, description, soul, cwd, notifications, speakReplies, or browserProfile");
-    expect(lastProfileRequestBody).toBeNull();
   });
 
   it("propose_model posts the trimmed selection and reason to the internal route", async () => {

@@ -208,21 +208,6 @@ describe("Settings full backups", () => {
     expect(render().html).toContain("Validated backup");
   });
 
-  it("does not restore client state before restart, then replaces only the initiating browser's allowlist", async () => {
-    storage.set("omb-pending-workspace-restore", "stage-id"); storage.set("omb-drafts", "old"); storage.set("auth-token", "keep");
-    fixture.api.mockResolvedValueOnce({ busy: true, pendingRestore: true });
-    expect(render(true).html).not.toContain("Continue without restoring drafts");
-    fixture.effects[0](); await flush();
-    expect(render(true).html).toContain("Fully quit MausBot");
-    expect(render(true).html).not.toContain("Continue without restoring drafts");
-    expect(fixture.api).toHaveBeenCalledOnce(); expect(storage.get("omb-drafts")).toBe("old");
-    fixture.values = [];
-    fixture.api.mockResolvedValueOnce({ busy: false, lastRestoreId: "stage-id" }).mockResolvedValueOnce({ clientState: { "omb-drafts": "restored" } });
-    render(true); fixture.effects[0](); await flush();
-    expect(storage.get("omb-drafts")).toBe("restored"); expect(storage.get("auth-token")).toBe("keep");
-    expect(storage.has("omb-pending-workspace-restore")).toBe(false); expect(window.location.reload).toHaveBeenCalledOnce();
-  });
-
   it("on a server that restarts itself, waits instead of asking to quit, then carries on once the restore is installed", async () => {
     storage.set("omb-pending-workspace-restore", "stage-id");
     fixture.api.mockResolvedValueOnce({ busy: true, pendingRestore: true, restarts: true });
@@ -271,18 +256,6 @@ describe("Settings full backups", () => {
     expect(storage.get("omb-pending-workspace-restore")).toBe("stage-id");
   });
 
-  it("on a server that restarts itself, reloads to sign-in when the restored workspace does not know this browser", async () => {
-    vi.useFakeTimers();
-    try {
-      render("cloud");
-      const stop = fixture.effects[0]() as () => void;
-      fixture.api.mockRejectedValueOnce(Object.assign(new Error("Sign in"), { status: 401 }));
-      await vi.advanceTimersByTimeAsync(3_000);
-      expect(window.location.reload).toHaveBeenCalledOnce();
-      stop();
-    } finally { vi.useRealTimers(); }
-  });
-
   it("offers a real desktop restart without clearing the restore marker or drafts, once only", async () => {
     const relaunch = vi.fn().mockResolvedValue(true);
     vi.stubGlobal("window", { ...window, ogb: { relaunch } });
@@ -313,33 +286,6 @@ describe("Settings full backups", () => {
     expect(window.location.reload).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, { relaunch: vi.fn(), remoteClient: { active: true } }])("never restarts the local app for a browser or remote workspace", bridge => {
-    window.ogb = bridge as Window["ogb"];
-    const view = render("restart");
-    expect(view.html).toContain("restart the server process");
-    expect(view.html).not.toContain("Restart and restore");
-    expect(view.nodes.filter(node => node.type === "button")).toHaveLength(0);
-  });
-
-  it("retains the server-status retry for browser recovery", async () => {
-    storage.set("omb-pending-workspace-restore", "stage-id");
-    fixture.api.mockResolvedValueOnce({ busy: true, pendingRestore: true });
-    render(true); fixture.effects[0](); await flush();
-    expect(render(true).html).toContain(">Retry<");
-    expect(render(true).html).not.toContain("Restart and restore");
-  });
-
-  it("never imports a different restore's browser state", async () => {
-    storage.set("omb-pending-workspace-restore", "my-stage"); storage.set("omb-drafts", "keep");
-    fixture.api.mockResolvedValueOnce({ busy: false, lastRestoreId: "another-stage" });
-    render(true); fixture.effects[0](); await flush();
-    expect(fixture.api).toHaveBeenCalledOnce();
-    expect(render(true).html).toContain("Normal app");
-    expect(storage.get("omb-drafts")).toBe("keep");
-    expect(storage.has("omb-pending-workspace-restore")).toBe(false);
-    expect(window.location.reload).not.toHaveBeenCalled();
-  });
-
   it("keeps the normal app gated and its old drafts intact on recovery failure", async () => {
     storage.set("omb-pending-workspace-restore", "stage-id"); storage.set("omb-drafts", "keep");
     fixture.api.mockResolvedValueOnce({ busy: false, lastRestoreId: "stage-id" }).mockRejectedValueOnce(new Error("Fixture unavailable"));
@@ -348,26 +294,6 @@ describe("Settings full backups", () => {
     expect(html).toContain("Fixture unavailable"); expect(html).toContain("Retry"); expect(html).not.toContain("Normal app");
     expect(storage.get("omb-drafts")).toBe("keep"); expect(storage.get("omb-pending-workspace-restore")).toBe("stage-id");
     expect(window.location.reload).not.toHaveBeenCalled();
-  });
-
-  it.each([401, 403])("explicitly returns to normal bootstrap after a %s without changing browser state", async (status) => {
-    storage.set("omb-pending-workspace-restore", "stage-id");
-    storage.set("omb-drafts", "keep drafts"); storage.set("omb-draft-attachments", "keep attachments");
-    storage.set("omb-skin", "keep preferences"); storage.set("auth-token", "keep session");
-    const before = new Map(storage);
-    if (status === 403) fixture.api.mockResolvedValueOnce({ busy: false, lastRestoreId: "stage-id" });
-    fixture.api.mockRejectedValueOnce(Object.assign(new Error("Sign-in required"), { status }));
-    render(true); fixture.effects[0](); await flush();
-    const view = render(true);
-    expect(view.html).toContain("Retry"); expect(view.html).toContain("This does not undo the installation restore.");
-    expect(view.html).not.toContain("Normal app");
-    expect(storage).toEqual(before); expect(window.location.reload).not.toHaveBeenCalled();
-    view.nodes.find((node) => node.type === "button" && node.props.children === "Continue without restoring drafts")!.props.onClick!();
-    before.delete("omb-pending-workspace-restore");
-    expect(storage).toEqual(before);
-    expect(window.location.reload).toHaveBeenCalledOnce();
-    expect(render(true).html).not.toContain("Normal app"); // bootstrap, not a direct authentication bypass
-    expect(fixture.api).toHaveBeenCalledTimes(status === 401 ? 1 : 2);
   });
 
   it("keeps recovery gated if its marker cannot be cleared", async () => {

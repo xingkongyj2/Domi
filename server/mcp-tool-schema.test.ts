@@ -47,15 +47,6 @@ const BROWSER_PREPARE_0_22_1 = {
 const ROOT_COMBINATORS = ["anyOf", "oneOf", "allOf", "not"];
 
 describe("providerSafeInputSchema", () => {
-  it("gives the bundled driver's browser_prepare a plain object root", () => {
-    const safe = providerSafeInputSchema(BROWSER_PREPARE_0_22_1);
-
-    expect(safe.type).toBe("object");
-    for (const keyword of ROOT_COMBINATORS) expect(safe).not.toHaveProperty(keyword);
-    expect(safe.properties).toEqual(BROWSER_PREPARE_0_22_1.properties);
-    expect(safe.required).toBeUndefined();
-    expect(safe.additionalProperties).toBe(true);
-  });
 
   it("returns an already provider-safe schema unchanged", () => {
     const schema = {
@@ -253,7 +244,6 @@ describe("a tool list under a provider's schema profile", () => {
     expect(lines).toHaveLength(1);
   });
 });
-
 
 describe("owned tools across paginated catalogs", () => {
   const own = { name: "read_file", description: "Read through the authorized host relay", inputSchema: { type: "object", properties: { path: { type: "string" } } } };

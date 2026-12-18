@@ -21,7 +21,7 @@ const rows = (): ProcessRow[] => [
   row(1, 0, "tini", 1), row(7, 1, "node"), row(SERVER, 7, "node", 11),
   row(100, SERVER, "claude", 12), row(101, 100, "node"), row(102, 100, "node"), row(103, 100, "sh", 1), row(104, 103, "git", 1),
   row(200, SERVER, "node", 9), row(201, 200, "uvx", 3),
-  row(300, SERVER, "agent-browser", 12), row(301, 300, "chromium", 35), row(302, 301, "chromium", 18),
+  row(300, SERVER, "external-tool", 12), row(301, 300, "chromium", 35), row(302, 301, "chromium", 18),
   row(400, 1, "sleep", 1, "Z"), row(401, 1, "chromium", 1, "Z"),
 ];
 const limits = (over: Partial<ProcessLimits> = {}): ProcessLimits => ({ pidsMax: 512, pidsCurrent: 126, nproc: "unlimited", shmBytes: 64 * MB, pid1: "init", reaper: "yes", ...over });
@@ -29,26 +29,6 @@ const quiet = { running: 0, queued: 0, longestWaitMs: 0, most: null, queuedEver:
 const none = { limit: null, spawnFailed: { EAGAIN: 0, EMFILE: 0, ENFILE: 0, ENOMEM: 0, ENOENT: 0, other: 0 }, forceKilled: 0, lateReaped: 0 };
 
 describe("the process-room record", () => {
-  it("counts processes by kind, threads, zombies and open files, and keeps the most of each since start", () => {
-    const list = rows(), buckets = classifyProcesses(list, SERVER, true, new Map([[100, "claudeAgent"], [200, "codex"]]));
-    const health = createProcessHealth({ platform: "linux", pid: SERVER, limits: () => limits(), memoryLimitBytes: () => 4096 * MB, memoryUsedBytes: () => null, peaks: () => ({ pids: 197, memoryBytes: 1530 * MB }), fds: () => 61,
-      turns: () => ({ running: 2, queued: 3, longestWaitMs: 41_400, most: 7, queuedEver: 9, starvedEver: 1 }),
-      counts: () => ({ limit: 512, spawnFailed: { EAGAIN: 4, EMFILE: 0, ENFILE: 0, ENOMEM: 1, ENOENT: 2, other: 0 }, forceKilled: 3, lateReaped: 5 }) });
-    health.sample(list, buckets);
-    // agent-browser's daemon is no browser by name: it counts with the commands the server started, and its Chrome as the browser.
-    const now = { procs: 15, threads: 126, zombies: 2, fds: 61, pidsUsed: 126, engines: { claudeAgent: 1, codex: 1 }, browser: 2, mcp: 3, shell: 3, other: 4 };
-    expect(health.report()).toEqual({
-      pid1: "init", reaper: "yes", serverIsPid1: false,
-      limits: { pids: 512, memMB: 4096, nproc: "unlimited", shmMB: 64, gate: 512 },
-      now, peak: now, kernelPeak: { pids: 197, memMB: 1530 },
-      turns: { running: 2, queued: 3, longestWaitS: 41, most: 7 },
-      since: { queued: 9, starved: 1, spawnFailed: { EAGAIN: 4, EMFILE: 0, ENFILE: 0, ENOMEM: 1, ENOENT: 2, other: 0 }, forceKilled: 3, lateReaped: 5 },
-    });
-    // A quieter minute later: now falls, the most stays.
-    health.sample(list.slice(0, 3), classifyProcesses(list.slice(0, 3), SERVER, true));
-    expect(health.report().now).toMatchObject({ procs: 3, threads: 19, zombies: 0, browser: 0, engines: {} });
-    expect(health.report().peak).toEqual(now);
-  });
 
   it("is unknown, never zero, where the system has no such files: macOS's process list, Windows with none at all", () => {
     const mac = createProcessHealth({ platform: "darwin", turns: () => quiet, counts: () => none, memoryLimitBytes: () => { throw new Error("not read off Linux"); } });
@@ -110,41 +90,6 @@ describe("the process-room record", () => {
       "procs", "threads", "zombies", "fds", "pidsUsed", "engines", "browser", "mcp", "shell", "turns", "running", "queued", "longestWaitS", "most", "since", "starved", "spawnFailed",
       "EAGAIN", "EMFILE", "ENFILE", "ENOMEM", "ENOENT", "forceKilled", "lateReaped"]);
     expect(strings.filter((word) => !fixed.has(word))).toEqual([]);
-  });
-
-  it("fits the health report's budget with every part at its fullest, giving up its own detail before the whole part", () => {
-    const full = (count: number) => ({ procs: 99_999, threads: 999_999, zombies: 99_999, fds: 99_999, pidsUsed: 999_999, browser: 9_999, mcp: 9_999, shell: 9_999, other: 9_999,
-      engines: Object.fromEntries(Array.from({ length: count }, (_, index) => [`someVeryLongEngineKindName${index}`, 9_999])) });
-    const processes: ProcessHealth = { pid1: "unknown", reaper: "unknown", serverIsPid1: false, limits: { pids: 4_194_304, memMB: 1_048_576, nproc: 4_194_304, shmMB: 65_536, gate: 4_194_304 },
-      now: full(8), peak: full(8), kernelPeak: { pids: 4_194_304, memMB: 1_048_576 }, turns: { running: 999, queued: 999, longestWaitS: 999_999, most: 999 },
-      since: { queued: 999_999, starved: 999_999, spawnFailed: { EAGAIN: 999_999, EMFILE: 999_999, ENFILE: 999_999, ENOMEM: 999_999, ENOENT: 999_999, other: 999_999 }, forceKilled: 999_999, lateReaped: 999_999 } };
-    const alone = JSON.stringify(processes).length;
-    console.log(`process room, every part full: ${alone} bytes of the perf field's ${PERF_HEALTH_MAX_BYTES}`);
-    expect(alone).toBeLessThan(1_400);
-    expect(JSON.stringify(trimmedProcessHealth(processes)).length).toBeLessThan(alone / 2 + 200);
-    expect(trimmedProcessHealth(processes)).toMatchObject({ peak: "unknown", since: processes.since, turns: processes.turns });
-    expect(Object.keys((trimmedProcessHealth(processes).now as { engines: object }).engines)).toHaveLength(4);
-    // The rest of the report at its fullest, as perf-privacy.test.ts builds it, leaves room for it.
-    let clock = 1_800_000_000_000;
-    const big = createTurnTimings({ now: () => clock });
-    const kinds = ["mcp__browser__a", "mcp__computer__a", "Bash", "Read", "WebSearch", "WebFetch", "mcp__x__y", "remember", "routine", "publish_page", "show_widget", "delegate", "phone_tap", "TodoWrite", "generate_image", "mcp__data__q", "GMAIL_SEND_EMAIL", "anything"];
-    for (let turn = 0; turn < 300; turn++) {
-      const threadId = `thread_${turn}`;
-      big.noteEvent({ eventId: "e", provider: "someVeryLongEngineKindName-abcdefghijk", threadId, createdAt: "", turnId: `t${turn}`, type: "turn.started" });
-      kinds.forEach((title, index) => big.noteEvent({ eventId: "e", provider: "p", threadId, createdAt: "", turnId: `t${turn}`, type: "item.started", itemType: "tool", itemId: `i${index}`, title }));
-      for (let retry = 0; retry < 4; retry++) big.noteEvent({ eventId: "e", provider: "p", threadId, createdAt: "", turnId: `t${turn}`, type: "turn.retrying", attempt: retry, delayMs: 1000, reason: `reason_${(turn * 4 + retry) % 20}` });
-      big.noteEvent({ eventId: "e", provider: `engine${turn % 20}`, threadId, createdAt: "", turnId: `t${turn}`, type: "runtime.error", message: "m", limit: (["engine", "model", "credits"] as const)[turn % 3] });
-      clock += 1_234_567;
-      if (turn < 250) big.noteEvent({ eventId: "e", provider: "p", threadId, createdAt: "", turnId: `t${turn}`, type: "turn.completed", ok: turn % 2 === 0 });
-    }
-    clock = 1_800_000_000_000 + 250 * 1_234_567;
-    const process = { at: clock, intervalS: 60, scope: "all" as const, samples: 60, browsers: 9, unseen60mS: 1234.5,
-      buckets: Array.from({ length: 12 }, (_, index) => ({ bucket: `engine:someVeryLongEngineKindName${index}` as const, procs: 99, cpu5mS: 1234.5, cpu60mS: 12345.6, peakPct: 100, rssMB: 4096 })),
-      loop: { eluPct: 100, eluMaxPct: 100, driftP95Ms: 123_456, driftMaxMs: 1_234_567 } };
-    const body = perfHealth({ hour: big.window(), day: big.day(), live: big.live(), limits: null, process, processes });
-    expect(JSON.stringify(body).length).toBeLessThanOrEqual(PERF_HEALTH_MAX_BYTES);
-    expect(body.processes).not.toBeNull();
-    expect(body.processes!.since).toEqual(processes.since);
   });
 
   it("reads at most a fixed number of processes for a sample", () => {

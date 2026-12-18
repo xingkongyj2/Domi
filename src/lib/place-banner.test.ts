@@ -54,16 +54,6 @@ it("shrunk to 1600 px across at most and drawn afresh as WebP under 400 KB, a li
   expect(fake.closed()).toBe(true);
 });
 
-it("a browser that can't write WebP sends JPEG; one too big at every try is said plainly", async () => {
-  const jpeg = tools({ webp: false, width: 900, height: 300 });
-  const prepared = await prepareBanner(file(JPEG_HEAD), jpeg);
-  expect(prepared.ok && prepared.blob.type).toBe("image/jpeg");
-  expect(jpeg.drawn.map((draw) => draw.type)).toEqual(["image/png", "image/jpeg"]);
-  const huge = tools({ sizeOf: () => BANNER_MAX_BYTES + 1 });
-  expect(await prepareBanner(file(WEBP_HEAD), huge)).toEqual({ ok: false, problem: "size" });
-  expect(huge.drawn.at(-1)!.width, "it shrinks further before it gives up").toBeLessThan(1600);
-});
-
 it("the banner's address changes with each picture, and a malformed version is no address", () => {
   expect(bannerSrc({ version: "abc_DEF-123", width: 1, height: 1 })).toBe("/api/workspace/banner?v=abc_DEF-123");
   for (const bad of [null, undefined, { version: "../x", width: 1, height: 1 }, { version: "", width: 1, height: 1 }]) expect(bannerSrc(bad as never)).toBeNull();

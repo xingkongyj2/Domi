@@ -194,9 +194,9 @@ describe("the Advanced composer in a bot chat", () => {
   });
 
   it("shows the place chip only while this conversation is pinned to a place", () => {
-    render({ bot: { ...bot, tasks: [{ ...task, surface: "browser", surfaceAuto: true }] } });
+    render({ bot: { ...bot, tasks: [{ ...task, surface: "cloud", surfaceAuto: true }] } });
     expect(container.querySelector('[data-testid="place-chip"]')).toBeNull();
-    render({ bot: { ...bot, tasks: [{ ...task, surface: "browser" }] } });
+    render({ bot: { ...bot, tasks: [{ ...task, surface: "cloud" }] } });
     expect(container.querySelector('[data-testid="place-chip"]')?.getAttribute("aria-label")).toContain("Browser");
   });
 

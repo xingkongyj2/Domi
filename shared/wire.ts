@@ -60,7 +60,7 @@ export interface ModelSelection {
 export type CloudBackend = "box" | "vps";
 
 /** A place a bot can act. `cloud` covers both cloud backends. */
-export type Surface = "cloud" | "local" | "browser";
+export type Surface = "cloud" | "local";
 
 export const MAUS_COLOR_NAMES = [
   "green", "blue", "red", "orange", "purple", "cyan", "pink",
@@ -337,11 +337,6 @@ export interface WireBot extends DefaultBotFields {
   outbound?: { policy: "ask" | "allow" };
   /** Ordered backups used only by opt-in, pre-prompt startup recovery. */
   fallback?: ModelSelection[];
-  /** Whether this bot gets the app's built-in browser. */
-  browser?: boolean;
-  /** Record a screenshot and a short note of each browser action, kept with
-   * the conversation. Off unless true. */
-  recordBrowserSteps?: boolean;
   /** Capture facts from finished chats into memory and About me, and tidy nightly. On unless false. */
   memoryUpkeep?: boolean;
   /** The model memory upkeep uses on this bot's OpenRouter connection; absent uses the connection's automatic pick. */
@@ -355,8 +350,6 @@ export interface WireBot extends DefaultBotFields {
   mcpServers?: string[];
   /** Owner-selected original tool identities. An empty allowlist permits none. */
   toolScope?: ToolScope;
-  /** Id of a named browser profile; absent = the bot's own private session. */
-  browserProfile?: string;
   playbooks?: InstalledPlaybook[];
   installedPackage?: InstalledPackageMetadata;
   /** Aggregate of task and room activity; transient, reset on load. */
@@ -705,9 +698,7 @@ export interface SecretRequestCardData {
   stopped?: boolean;
 }
 
-/** A bot asked the person to sign in to a website themselves: they type the
- * password into the page, or save a login the server fills for the bot. The
- * bot never sees the password either way. */
+/** The site and computer for a sign-in request. */
 export interface SignInRequestCardData extends HandoffCardFields {
   /** The page to open, an http(s) address. */
   url: string;
@@ -717,17 +708,11 @@ export interface SignInRequestCardData extends HandoffCardFields {
   reason?: string;
   /** Where the login has to happen: the place the asking turn worked in. */
   place: Surface;
-  /** The asking bot's own conversation where its browser works, when the turn ran in a room: the card stays in the room,
-   * but the page it shows and Take over open there. */
-  resourceThread?: string;
   done?: boolean;
   cancelled?: boolean;
   /** A newer request for the same site in this conversation replaced this
    * card; it no longer offers Done or Cancel. */
   superseded?: boolean;
-  /** Answered by saving a login: the site it was saved for (and a sign-in
-   * host on another site the person confirmed), which the bot then fills
-   * with fill_login. */
   savedLogin?: string;
   resumed?: boolean;
   error?: string;
@@ -925,8 +910,7 @@ export type ServerFrame =
   | { kind: "runtime"; event: RuntimeEvent }
   /** An MCP server was added, changed or removed: a list of them is stale. `cli-login`: a terminal sign-in waits or was answered (admins only). */
   | { kind: "mcp.changed" } | { kind: "cli-login" }
-  /** `surface` names what the frame shows: the bot's desktop (`computer`) or its built-in browser. */
-  | { kind: "screen"; botId: string; threadId: string; png: string; mime?: string; surface?: "browser" | "computer" }
+  | { kind: "screen"; botId: string; threadId: string; png: string; mime?: string; surface?: "computer" }
   /** A bot's computer is being set up or woken for a turn; the chat shows
    * one progress line until its first screen frame. `place` names a cloud
    * computer (absent: a Local VM). */

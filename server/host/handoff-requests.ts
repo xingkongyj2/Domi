@@ -9,7 +9,7 @@ import type { ComputerHelpRef, SignInRequestCardData } from "../../shared/wire.t
 import type { BotRecord, Message, Store } from "../store.ts";
 import type { Surface } from "../surface.ts";
 
-export type HandoffTarget = "browser" | "computer";
+export type HandoffTarget = "computer";
 
 export interface SignInAsk {
   site?: unknown;
@@ -29,18 +29,11 @@ export interface HandoffRequestDeps {
   owner(botId: string, threadId: string): { group?: unknown } | null;
   /** Where the asking turn works now. */
   place(bot: BotRecord, threadId: string): Surface | null;
-  /** The computer this conversation works on, when it has one besides the browser. */
-  computer(bot: BotRecord, threadId: string): Surface | null;
-  browserOn(bot: BotRecord): boolean;
-  /** The page the bot's browser shows, for a handoff that names no site. */
-  pageNow(bot: BotRecord, threadId: string): Promise<string | null>;
   cardText(botName: string, site: string, threadId: string): string;
   /** A newer card for the same site replaces this open one. */
   supersede(threadId: string, prior: Message, next: Message): void;
   requestHelp(bot: BotRecord, threadId: string, place: Surface, reason: string, ref: ComputerHelpRef): void;
   expire(botId: string, threadId: string, messageId: string): void;
-  /** The bot's own conversation for this room's browser, made if needed: the card streams and takes over there. */
-  resourceThread?(botId: string, threadId: string): string | undefined;
   /** Conversations that may hold an open card asked since then. */
   threadsWithCards(since: number): readonly string[];
   /** The bot whose conversation this is. */
@@ -50,13 +43,6 @@ export interface HandoffRequestDeps {
   setTimer?: (run: () => void, ms: number) => { cancel(): void };
 }
 
-/** The card is made without the page's address rather than wait on a slow browser. */
-const PAGE_LOOK_MS = 3_000;
-const pageWithin = (look: Promise<string | null>, ms: number): Promise<string | null> => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([look.catch(() => null), new Promise<null>((done) => { timer = setTimeout(() => done(null), ms); })]).finally(() => clearTimeout(timer));
-};
-
 const oneLine = (raw: unknown, max: number): string => typeof raw === "string" ? raw.replace(/\s+/gu, " ").trim().slice(0, max) : "";
 
 const defaultTimer = (run: () => void, ms: number) => {
@@ -64,14 +50,6 @@ const defaultTimer = (run: () => void, ms: number) => {
   timer.unref?.();
   return { cancel: () => clearTimeout(timer) };
 };
-
-/** The place a handoff names: the browser, or the computer the conversation works on. Without a target, where the turn
- * works now. */
-export function handoffPlace(target: unknown, here: Surface | null, computer: Surface | null, browserOn: boolean): Surface | null {
-  if (target === "browser") return browserOn ? "browser" : null;
-  if (target === "computer") return here && here !== "browser" ? here : computer;
-  return here;
-}
 
 export function createHandoffRequests(deps: HandoffRequestDeps) {
   const now = deps.now ?? Date.now;
@@ -92,23 +70,21 @@ export function createHandoffRequests(deps: HandoffRequestDeps) {
     const owner = deps.owner(from.id, threadId);
     if (!owner) return { status: 403, error: "source conversation does not belong to sender" };
     const instruction = oneLine(ask.instruction, HANDOFF_INSTRUCTION_MAX);
-    if (ask.target !== undefined && ask.target !== "browser" && ask.target !== "computer") return { status: 400, error: "target must be browser or computer" };
+    if (ask.target !== undefined && ask.target !== "computer") return { status: 400, error: "target must be computer" };
     if (ask.kind !== undefined && !handoffNeed(ask.kind)) return { status: 400, error: "kind must be one of sign_in, captcha, payment, approval or other" };
-    const place = instruction ? handoffPlace(ask.target, deps.place(from, threadId), deps.computer(from, threadId), deps.browserOn(from)) : deps.place(from, threadId);
+    const place = deps.place(from, threadId);
     if (!place) {
-      return { status: 409, error: ask.target === "browser" ? "the browser is off for this bot" : "this conversation has no browser or computer for the person to work on" };
+      return { status: 409, error: "this conversation has no computer for the person to work on" };
     }
-    const rawSite = ask.site ?? (instruction && place === "browser" ? await pageWithin(deps.pageNow(from, threadId), PAGE_LOOK_MS) : null);
+    const rawSite = ask.site;
     const target = rawSite === null || rawSite === undefined || rawSite === "" ? null : normalizeSignInSite(rawSite);
     if (!target && (!instruction || ask.site !== undefined)) return { status: 400, error: "site must be a web address or a domain, such as example.com" };
     const reason = oneLine(ask.reason, 240);
     const need: HandoffNeed | null = instruction ? handoffNeed(ask.kind) ?? (target ? "sign_in" : "other") : null;
     const expiresAt = instruction ? now() + expiryMs : undefined;
-    const resourceThread = place === "browser" && owner.group ? deps.resourceThread?.(from.id, threadId) : undefined;
     const card: SignInRequestCardData = {
       url: target?.url ?? "", site: target?.site ?? "", place,
       ...(reason ? { reason } : {}),
-      ...(resourceThread ? { resourceThread } : {}),
       ...(instruction ? { instruction, need: need!, expiresAt } : {}),
     };
     const message = deps.store.appendMessage(threadId, {

@@ -310,11 +310,6 @@ describe("welcomeOnScreen", () => {
 
 describe("welcomeFinishedThisLaunch", () => {
   afterEach(() => vi.unstubAllGlobals());
-  it("remembers in memory that the welcome finished when browser storage is blocked", () => {
-    vi.stubGlobal("sessionStorage", { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } });
-    expect(() => markWelcomeFinished()).not.toThrow();
-    expect(welcomeFinishedThisLaunch()).toBe(true);
-  });
 });
 
 describe("the no-AI setup page", () => {

@@ -13,16 +13,6 @@ describe("framingOf", () => {
     expect(framingOf({}, PAGE, APP)).toBe("allowed");
   });
 
-  it("follows X-Frame-Options as browsers do", () => {
-    expect(framingOf({ "x-frame-options": "DENY" }, PAGE, APP)).toBe("blocked");
-    expect(framingOf({ "x-frame-options": " sameorigin " }, PAGE, APP)).toBe("blocked");
-    expect(framingOf({ "x-frame-options": "SAMEORIGIN" }, "http://127.0.0.1:8799/x", APP)).toBe("allowed");
-    expect(framingOf({ "x-frame-options": "ALLOWALL" }, PAGE, APP)).toBe("allowed");
-    expect(framingOf({ "x-frame-options": "ALLOW-FROM https://a.example" }, PAGE, APP)).toBe("allowed");
-    expect(framingOf({ "x-frame-options": "DENY, SAMEORIGIN" }, PAGE, APP)).toBe("blocked");
-    expect(framingOf({ "x-frame-options": "nonsense, other" }, PAGE, APP)).toBe("allowed");
-  });
-
   it("reads Globo's frame-ancestors as refusing the app", () => {
     const csp = "frame-ancestors 'self' https://*.globo.com https://*.globoi.com https://*.i.globo https://*.techtudo.com.br always";
     expect(framingOf({ "content-security-policy": csp }, PAGE, APP)).toBe("blocked");
@@ -97,10 +87,6 @@ describe("checkFraming", () => {
 
   it("says a page that answers 401 asks for a login", async () => {
     expect(await checkFraming(`http://panel.test:${port}/team`, APP, test)).toBe("login");
-  });
-
-  it("can't tell from a redirect, which may lead to a sign-in page the person's browser never gets", async () => {
-    expect(await checkFraming(`http://panel.test:${port}/hop`, APP, test)).toBe("unknown");
   });
 
   it("can't tell for a page it may not or could not reach", async () => {

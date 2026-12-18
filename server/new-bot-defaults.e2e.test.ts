@@ -63,9 +63,9 @@ it("applies independent creation templates through the real isolated HTTP routes
     for (const body of [null, [], {}, { profile: {}, prompt: 42 }]) {
       await api("POST", "/api/bot-defaults/avatar", body, 400);
     }
-    await api("PATCH", "/api/config", { browserProfiles: [{ id: "fixture-profile", name: "Fixture profile" }] });
-    await api("PATCH", "/api/config", { newBotDefaults: { profile: { browserProfile: "fixture-profile" } } });
-    await api("PATCH", "/api/config", { browserProfiles: [] });
+    await api("PATCH", "/api/config", { });
+    await api("PATCH", "/api/config", { newBotDefaults: { profile: { } } });
+    await api("PATCH", "/api/config", { });
     expect((await api("GET", "/api/bot-defaults")).defaults.profile.browserProfile).toBeUndefined();
     expect((await api("POST", "/api/bots", { name: "After profile removal" }, 201)).bot.browserProfile).toBeUndefined();
     await api("PATCH", "/api/config", { newBotDefaults: { profile: { voiceNotes: false, voiceNoteEveryReply: true } } });

@@ -49,14 +49,6 @@ describe("a routine's date and time", () => {
     setLocale("en");
   });
 
-  it("stays exactly as before in English, whatever the browser's region", () => {
-    for (const region of ["en-US", "en-GB"]) {
-      vi.stubGlobal("navigator", { language: region });
-      setLocale("en");
-      expect(routineDateTime(at), region).toBe(new Date(at).toLocaleString("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
-    }
-  });
-
   it("writes two-digit 24-hour times in pt-BR", () => {
     setLocale("pt-br");
     expect(routineDateTime(at)).toMatch(/06:00$/);

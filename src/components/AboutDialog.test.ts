@@ -29,12 +29,6 @@ describe("About", () => {
     expect(html).toContain(`>Connected to bots.example.test · version ${appVersion()}</p>`);
   });
 
-  it("in a browser, keeps the page's version on one line", () => {
-    const html = about({ location: { host: "bots.example.test" } });
-    expect(html).toContain(`>Version ${appVersion()}</p>`);
-    expect(html).not.toContain("Connected to");
-  });
-
   it("in an app too old to say which version it is, keeps the page's version as before", () => {
     const html = about({ ogb: { platform: "darwin" }, location: { host: "bots.example.test" } });
     expect(html).toContain(`>Version ${appVersion()} · macOS</p>`);

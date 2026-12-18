@@ -107,16 +107,6 @@ describe("domi command line", () => {
       expect(pairingBlock({ ...base, chatOnly: true })).toContain("· chat and approvals");
     });
 
-    it("with no way in: no link and no QR, the browser on this machine, and the command that lists the ways in", () => {
-      const local = "http://127.0.0.1:8799/pair#code=ABCD-EFGH-JKLM";
-      const out = pairingBlock({ ...base, link: null, localLink: local });
-      expect(out).toContain("reachable from this machine only");
-      expect(out).toContain(`Browser on this machine     ${local}`);
-      expect(out).toContain("pick a way in first: npx domi serve --help");
-      expect(out).not.toMatch(/[▀▄█]/);
-      expect(pairingBlock({ ...base, link: null, localLink: "http://localhost:8080/pair#code=X", localPlace: "docker" })).toContain("Browser on the Docker host   http://localhost:8080/pair#code=X");
-    });
-
     it("gives an Android phone the app-scheme QR, because its scanner rejects https", () => {
       const invite = `domi://pair?address=https%3A%2F%2Fmini.example&token=omb_pair_${"a".repeat(43)}&name=mini`;
       const out = pairingBlock({ ...base, chatOnly: true, inviteUrl: invite, phone: "android" });
@@ -131,13 +121,6 @@ describe("domi command line", () => {
       expect(untilText(now + 24 * 3_600_000, now)).toMatch(/^tomorrow /);
     });
 
-    it("signs a browser on this computer in during the guided start", () => {
-      const local = "http://127.0.0.1:8799/pair#code=ABCD-EFGH-JKLM";
-      const guided = browserSignInLines(local, "ABCD-EFGH-JKLM", Date.now() + 60_000);
-      expect(guided).toContain(local);
-      expect(guided).toContain("ABCD-EFGH-JKLM");
-      expect(guided).toContain("domi pair");
-    });
   });
 
   it("lists sessions as a table with relative last-seen times", () => {

@@ -138,23 +138,6 @@ describe("who gets the welcome flow", () => {
     expect(gate({ hosted: false, canSave: true, cloudHome: true }).tree?.type).toBe(WelcomeFlow);
   });
 
-  it("adds nothing for a member of a server that is not hosted, such as the owner's own paired browser", () => {
-    const { tree, html } = gate({ hosted: false, canSave: false });
-    expect(tree).toBeNull();
-    expect(html).toBe("");
-    store.state = { ...store.state, welcomeOpen: true };
-    const replay = gate({ hosted: false, canSave: false }).tree!;
-    expect(replay.type).toBe(WelcomeFlow);
-    expect(replay.props).toMatchObject({ hosted: false, replay: true });
-  });
-
-  it("shows nothing to a remote client member or while a browser's session is unknown", () => {
-    expect(gate(null).tree).toBeNull();
-    vi.stubGlobal("window", { ogb: { remoteClient: { active: true } } });
-    expect(gate({ hosted: true, canSave: false }).tree).toBeNull();
-    expect(gate(LOCAL_VIEWER).tree).toBeNull();
-  });
-
   it("stays closed after the admin finished it", () => {
     store.state = { ...store.state, config: { onboarding: { ...EMPTY_ONBOARDING, completedAt: "2026-09-23T00:00:00.000Z", version: WELCOME_VERSION } } };
     expect(gate({ hosted: true, canSave: true }).tree).toBeNull();
@@ -213,15 +196,6 @@ describe("useWelcomeViewer", () => {
 
   it("asks the server from a hosted page the desktop app opened, whose bridge is reduced", async () => {
     vi.stubGlobal("window", REMOTE_PAGE);
-    store.api.mockResolvedValueOnce({ kind: "session", scopes: ["client"], hosted: true });
-    expect(viewer()).toBeNull();
-    for (const effect of fixture.effects) effect();
-    await flush();
-    expect(store.api).toHaveBeenCalledExactlyOnceWith("/api/auth/session", { timeoutMs: 10_000 });
-    expect(viewer()).toEqual({ hosted: true, canSave: false });
-  });
-
-  it("asks a browser's server once and reads hosted and scope from the answer", async () => {
     store.api.mockResolvedValueOnce({ kind: "session", scopes: ["client"], hosted: true });
     expect(viewer()).toBeNull();
     for (const effect of fixture.effects) effect();

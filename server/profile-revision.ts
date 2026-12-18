@@ -4,7 +4,7 @@ import type { ProfileRequestChanges } from "../shared/profile-request.ts";
 
 export function profileSnapshot(
   bot: { name: string; title: string; description: string; soul?: string; cwd?: string; notifications?: boolean },
-): Required<Omit<ProfileRequestChanges, "browserProfile">> {
+): Required<ProfileRequestChanges> {
   return {
     name: bot.name,
     title: bot.title,

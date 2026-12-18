@@ -28,7 +28,7 @@ function world(parked?: Partial<HandoffView>, pleas = new Map<string, string[]>(
       pleas.set(key, cards.filter((id) => id !== messageId));
       return key;
     }),
-    handBackBrowser: (_bot, threadId) => { handedBack.push(threadId); },
+
     releaseComputer: (key) => { handedBackKeys.push(key); },
     computerKey: (bot, threadId) => `${bot.id}/${threadId}`,
     sharedKey: (key) => key.startsWith("computer_"),

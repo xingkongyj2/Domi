@@ -103,41 +103,12 @@ function dog(rows: () => ProcessRow[], options: {
     cap: () => ({ mode: options.mode ?? "enforce", bytes: 1000 * MB }), list: rows, owners: options.owners ?? (() => OWNERS), pressure: options.pressure ?? (() => SHORT),
     pss: (pid) => { pssReads += 1; return pss(pid); }, startOf: options.startOf ?? ((pid) => `s${pid}`), graceMs: 0, now: () => clock,
     busy: (threadId) => (options.busy ?? new Set(["tb", "ta"])).has(threadId),
-    signal: (pid, value) => signals.push(`${value} ${pid}`), closeBrowsers: async (threadIds) => { closed.push([...threadIds]); }, log: (line) => logs.push(line),
+    signal: (pid, value) => signals.push(`${value} ${pid}`),  log: (line) => logs.push(line),
   });
   return { watchdog, signals, closed, logs, pssReads: () => pssReads, advance: (ms: number) => { clock += ms; }, now: () => clock };
 }
 
 describe("watch only, the default", () => {
-  it("writes down a bot over its cap (once while it stays over) and sends no signal, closes no browser, explains nothing", async () => {
-    // Bot B at 1,700 MB against 1,000 MB, memory short: an opt-in cap would act.
-    let sizes = { b: 1600 };
-    const h = dog(() => processes(sizes), { mode: "log" });
-    const [event] = await h.watchdog.check();
-    expect(event).toEqual({ at: h.now(), botId: "bot_b", usedMB: 1700, measured: "pss", capMB: 1000, engines: 1, room: 0.1, freeMB: 300, pressure: true, action: "logged" });
-    expect(h.logs).toEqual(["memory: bot bot_b uses 1700 MB (proportional), over the 1000 MB one bot may use with 1 engine running; room 0.1, 300 MB free: "
-      + "watch only, nothing stopped (set OMB_BOT_MEMORY_MAX_MB to a number of MB to enforce)"]);
-    for (let look = 0; look < 30; look++) { h.advance(10_000); expect(await h.watchdog.check()).toEqual([]); }
-    expect(h.signals).toEqual([]);
-    expect(h.closed).toEqual([]);
-    expect(h.watchdog.stops()).toBe(0);
-    expect(h.watchdog.flagged()).toBe(1);
-    expect(h.watchdog.stopFor("tb", h.now())).toBeNull();
-    expect(h.watchdog.stoppedEngine("tb", 300, h.now())).toBe(false);
-    useBotMemoryWatchdog(h.watchdog);
-    try { expect(stoppedForRoom("tb", 300)).toBe(false); } finally { useBotMemoryWatchdog(null); }
-    // Back under, then over again past the window: a second event.
-    sizes = { b: 500 };
-    h.advance(20_000);
-    await h.watchdog.check();
-    sizes = { b: 1300 };
-    h.advance(20_000);
-    expect(await h.watchdog.check()).toEqual([]);
-    h.advance(OVER_FOR_MS);
-    expect((await h.watchdog.check()).map((noted) => noted.action)).toEqual(["logged"]);
-    expect(h.watchdog.events().map((noted) => noted.usedMB)).toEqual([1700, 1400]);
-    expect(h.signals).toEqual([]);
-  });
 
   it("puts its events in the health report's perf part, trimmed with the bots", () => {
     const timings = createTurnTimings({ now: () => 1_800_000_000_000 });
@@ -202,25 +173,6 @@ describe("an opt-in cap (a number of MB set)", () => {
     expect(h.closed).toEqual([["tc", "td"], ["tb"]]);
     expect(h.watchdog.stops()).toBe(2);
     expect(h.logs.at(-1)).toMatch(/^memory: bot bot_b uses 1700 MB \(proportional\), over the 1000 MB .*: stopping its largest busy engine$/);
-  });
-
-  it("acts on the bot using the most only, and stops an engine even when its browser is larger (the browser goes with it)", async () => {
-    // Both far over with memory short: due at once. Bot B (2,000 MB) over bot A (1,500 MB): bot B only. Its browser
-    // (1,400 MB) is larger than its busy engine, but a browser a running turn holds can't be closed: the engine goes,
-    // and its conversation's browser with it.
-    const h = dog(() => processes({ a: 1500, b: 600, browser: 1400 }));
-    const [event, ...more] = await h.watchdog.check();
-    expect(more).toEqual([]);
-    expect(event).toMatchObject({ botId: "bot_b", action: "engine" });
-    await h.watchdog.closed();
-    expect(h.closed).toEqual([["tb"]]);
-    expect(h.signals).toEqual(["SIGTERM 300", "SIGTERM 301", "SIGKILL 300", "SIGKILL 301"]);
-    // Its browser never closes (the turn still holds it): the next step is an engine again, never the browser.
-    h.advance(10_000);
-    await h.watchdog.check();
-    expect((await h.watchdog.check()).map((step) => step.action)).toEqual(["engine"]);
-    // Bot A, over too, is left alone while bot B uses more.
-    expect(h.signals.some((line) => /\b20[01]$/.test(line))).toBe(false);
   });
 
   it("stops at once only far over with memory short, and with room factor alone waits the window", async () => {

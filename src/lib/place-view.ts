@@ -1,6 +1,6 @@
 import { activeLocale, t } from "@/lib/i18n";
 import { engineSignedOut } from "@/lib/failed-turn";
-import { browserAvailable, builtInBrowserEnabled, type FeatureFlagConfig } from "@/lib/feature-flags";
+import { type FeatureFlagConfig } from "@/lib/feature-flags";
 import { writeComputerPanelView } from "@/lib/computer-panel-view";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { openBotSettings } from "@/components/bot-panel/panel-link";
@@ -39,7 +39,6 @@ function engineFacts(instance: InstanceInfo | undefined, model: string | undefin
     name: instance?.displayName || instance?.driverKind || model || "",
     model: label || model || instance?.displayName || "",
     computer: instance?.capabilities?.computerMcp === true,
-    browser: instance?.capabilities?.browserMcp === true,
     signedIn: !engineSignedOut(instance),
   };
 }
@@ -65,7 +64,6 @@ export function placeFacts(input: {
     backend: bot.cloudBackend === "vps" ? "vps" : "box",
     engine: engineFacts(instance, bot.modelSelection.model),
     toolsAllowComputer: canUseMcpServer(bot.toolScope, "computer"),
-    browserOn: builtInBrowserEnabled(config) && browserAvailable(config),
     role: seat.role,
     mode: seat.mode,
     ...(input.local ? { local: input.local } : {}),
@@ -83,7 +81,7 @@ export function placeRowViewFor(row: PlaceRow, seat: PlaceSeat, worksOnLabel?: s
 }
 
 export function placeBlocked(view: PlaceView): boolean {
-  return view.state === "cc-cannot" || view.state === "cc-on-my-cloud" || view.state === "browser-off" || view.state === "browser-cannot"
+  return view.state === "cc-cannot" || view.state === "cc-on-my-cloud"
     || view.state === "vm-cannot" || view.state === "local-unavailable";
 }
 
@@ -122,8 +120,7 @@ export function openPlaceAction(
       return true;
     case "watch":
     case "open-computer-panel":
-    case "turn-on-browser":
-      writeComputerPanelView(target.botId, id === "turn-on-browser" ? "browser" : "computer");
+      writeComputerPanelView(target.botId, "computer");
       dispatch({ type: "toggleComputer", open: true });
       return true;
     default:
@@ -134,7 +131,6 @@ export function openPlaceAction(
 export const SIMPLE_PLACE_LABEL = {
   auto: "vm.dest.auto",
   cloud: "place.cloud",
-  browser: "vm.dest.browser",
   off: "vm.dest.off",
 } as const satisfies Record<string, LocaleKey>;
 

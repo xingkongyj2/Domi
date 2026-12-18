@@ -125,24 +125,6 @@ describe("lazyScreen", () => {
     expect(warnings).toHaveBeenCalledWith(expect.stringContaining("SettingsModal"), failure);
   });
 
-  it("the next open asks once more, so a browser that fetches it again recovers", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const load = vi.fn<() => Loaded>()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch dynamically imported module"))
-      .mockResolvedValue(Label);
-    const Screen = lazyScreen("TriggersPage", load);
-    render(createElement(Screen, { text: "Triggers" }));
-    await settle();
-    expect(document.querySelector('[role="alert"]')).not.toBeNull();
-    render(createElement("p"));
-    expect(document.querySelector('[role="alert"]')).toBeNull();
-    render(createElement(Screen, { text: "Triggers" }));
-    await settle();
-    expect(document.body.textContent).toBe("Triggers");
-    expect(document.querySelector('[role="alert"]')).toBeNull();
-    expect(load).toHaveBeenCalledTimes(2);
-  });
-
   it("asks once per open and never polls, since a cached failure cannot recover by asking", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "warn").mockImplementation(() => {});

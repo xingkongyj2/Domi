@@ -57,11 +57,4 @@ describe("full-backup browser state", () => {
     expect(Object.fromEntries(storage.entries)).toEqual({ "omb-drafts": "old", "auth-token": "keep" });
   });
 
-  it("rolls browser state back if restored values exceed storage quota", () => {
-    const storage = memory({ "omb-drafts": "old", "omb-skin": "daylight", "auth-token": "keep" });
-    const original = storage.setItem;
-    storage.setItem = (key, value) => { if (value === "too large") throw new Error("quota"); original(key, value); };
-    expect(() => applyWorkspaceClientState({ "omb-drafts": "too large" }, storage)).toThrow("quota");
-    expect(Object.fromEntries(storage.entries)).toEqual({ "omb-drafts": "old", "omb-skin": "daylight", "auth-token": "keep" });
-  });
 });

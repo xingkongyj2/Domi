@@ -9,7 +9,7 @@ import { reshowWhenMoved } from "../shared/default-bot.ts";
 import { ensureSections, readSections, changeEmptySection, reorderSectionNames } from "./section-context.ts";
 import { removeBotFolder, soulFile, soulHash, writeSoulMirror } from "./bot-folder.ts";
 import type { BotProfilePatch } from "./bot-profile.ts";
-import { DATA_DIR, EVENTS_DIR, NATIVE_DIR, loadBrowserProfileIdAliases } from "./config.ts";
+import { DATA_DIR, EVENTS_DIR, NATIVE_DIR } from "./config.ts";
 import * as mdb from "./message-db.ts";
 import { forgetBotMemoryJournal, journalFile } from "./memory-journal.ts";
 import { runCommand, type Command } from "./commands.ts";
@@ -329,20 +329,25 @@ export class Store {
     this.rememberSections([...this.bots, ...this.groups].map((record) => record.section));
     // Before the grant recovery below sets a thread to Ask: that Ask is not the legacy default's.
     const legacyWork = repairLegacyWorkThreads(DATA_DIR, this.bots, botsLoaded || !existsSync(BOTS_FILE)); let botsMigrated = Boolean(legacyWork?.changed);
-    const browserProfileAliases = loadBrowserProfileIdAliases();
     const chiefSectionsSeen = new Set<string>();
     let groupsMigrated = false;
     for (const b of this.bots) {
       if (b.busy || (b.activity !== undefined && b.activity !== "idle")) botsMigrated = true;
       b.busy = false;
       b.activity = "idle"; if (grantScopedApps(b)) botsMigrated = true; if (trimOutboundPolicy(b)) botsMigrated = true;
-      if ((b.computer as string | undefined) === "vm") {
-        b.computer = undefined;
+      for (const field of ["browser", "browserProfile", "recordBrowserSteps"]) {
+        if (Object.hasOwn(b, field)) {
+          Reflect.deleteProperty(b, field);
+          botsMigrated = true;
+        }
+      }
+      if (b.computer !== undefined && !["cloud", "local", "off"].includes(b.computer)) {
+        b.computer = (b.computer as string) === "browser" ? "off" : undefined;
         botsMigrated = true;
       }
       if (Array.isArray(b.tasks)) {
         for (const task of b.tasks) {
-          if ((task.surface as string | undefined) === "vm") {
+          if (task.surface !== undefined && task.surface !== "cloud" && task.surface !== "local") {
             task.surface = undefined;
             task.surfaceSource = undefined;
             botsMigrated = true;
@@ -360,13 +365,6 @@ export class Store {
       if (!existsSync(soulFile(b.id))) {
         try { writeSoulMirror(b.id, b.soul, false); } catch (e) {
           console.warn(`[bot-folder] could not create SOUL.md for ${b.id}: ${(e as Error).message}`);
-        }
-      }
-      if (b.browserProfile) {
-        const browserProfile = browserProfileAliases.get(b.browserProfile);
-        if (browserProfile && browserProfile !== b.browserProfile) {
-          b.browserProfile = browserProfile;
-          botsMigrated = true;
         }
       }
       if (b.cloudBackend !== undefined && b.cloudBackend !== "box" && b.cloudBackend !== "vps") {
@@ -1541,7 +1539,7 @@ export class Store {
     return bot;
   }
 
-  patchBotProfile(id: string, patch: BotProfilePatch & Partial<Pick<BotRecord, "cwd" | "browserProfile" | "lastProfileRequestId">>): BotRecord | null {
+  patchBotProfile(id: string, patch: BotProfilePatch & Partial<Pick<BotRecord, "cwd" | "lastProfileRequestId">>): BotRecord | null {
     const bot = this.own(id);
     if (!bot) return null;
     const next = { ...bot, ...reshowWhenMoved(bot, patch) };

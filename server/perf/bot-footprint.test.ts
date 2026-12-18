@@ -43,10 +43,10 @@ function server() {
     301: stat(301, "node", 300, { pgid: 300, sid: 300, rssMB: 40, threads: 7 }),
     400: stat(400, "opencode", SERVER, { rssMB: 400, threads: 30 }),
     401: stat(401, "node", 400, { pgid: 400, sid: 400, rssMB: 30 }),
-    500: stat(500, "agent-browser", 1, { rssMB: 20, threads: 5 }),
+    500: stat(500, "external-tool", 1, { rssMB: 20, threads: 5 }),
     501: stat(501, "chrome", 500, { pgid: 500, sid: 500, rssMB: 200, threads: 40 }),
     502: stat(502, "chrome", 501, { pgid: 500, sid: 500, rssMB: 100, threads: 20 }),
-    600: stat(600, "agent-browser", 1, { rssMB: 20 }),
+    600: stat(600, "external-tool", 1, { rssMB: 20 }),
     601: stat(601, "chrome", 600, { pgid: 600, sid: 600, rssMB: 250 }),
     900: stat(900, "postgres", 1, { rssMB: 500 }),
   });
@@ -60,16 +60,6 @@ const OWNERS: FootprintOwner[] = [
 ];
 
 describe("a bot's footprint, from a process list", () => {
-  it("counts each bot's engine tree, what outlived its parent in the engine's session, and its own browser", () => {
-    const { bots, shared } = attributeRows(server(), OWNERS);
-    expect(Object.fromEntries([...bots].map(([id, tally]) => [id, { procs: tally.procs, threads: tally.threads, mb: tally.rssBytes / MB, engines: tally.engines, browsers: tally.browsers, pids: tally.pids.sort((a, b) => a - b) }]))).toEqual({
-      bot_a: { procs: 7, threads: 12 + 7 + 1 + 1 + 5 + 40 + 20, mb: 300 + 50 + 4 + 1 + 20 + 200 + 100, engines: 1, browsers: 1, pids: [200, 201, 202, 203, 500, 501, 502] },
-      bot_b: { procs: 2, threads: 27, mb: 160, engines: 1, browsers: 0, pids: [300, 301] },
-    });
-    // A process that serves both bots is neither bot's.
-    expect(shared).toMatchObject({ procs: 4, rssBytes: (400 + 30 + 20 + 250) * MB, engines: 1, browsers: 1 });
-    expect(shared.pids.sort((a, b) => a - b)).toEqual([400, 401, 600, 601]);
-  });
 
   it("never counts another bot's processes: a shared or unknown record makes its tree shared, and a reused pid is no one's", () => {
     const rows = server();

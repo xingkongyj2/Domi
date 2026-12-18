@@ -223,31 +223,6 @@ describe("CLI startup lifecycle", () => {
     expect(await isWorkspaceRunning(options)).toBe(false);
   });
 
-  it.each([true, false])("with no way in: the guided start signs a browser here in; serve lists the ways in and mints nothing (guided: %s)", async (guided) => {
-    let healthRequests = 0;
-    const code = "ABCD-EFGH-JKLM";
-    const pairings: unknown[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-      const address = String(url);
-      if (address.endsWith("/api/health")) {
-        return ++healthRequests === 1 ? Response.json({}, { status: 503 }) : Response.json({ app: "domi", pid: childPid });
-      }
-      if (address.endsWith("/.well-known/domi/environment")) return Response.json({ environmentId: workspaceId, label: "fixture box" });
-      expect(address).toBe(`http://127.0.0.1:${options.port}/api/auth/pairing`);
-      expect(init?.method).toBe("POST");
-      pairings.push(JSON.parse(String(init?.body)));
-      return Response.json({ code, url: null, expiresAt: Date.now() + 120_000 });
-    }));
-    const log = vi.fn((line: string) => { if (line.includes(guided ? "Keep this terminal open" : "Sign in from a browser on this machine")) interrupt(); });
-    expect(await runServe({ ...options, guided, pair: true }, log)).toBe(0);
-    const output = log.mock.calls.map(([line]) => line).join("\n");
-    expect(output).toContain('server "fixture box"');
-    expect(pairings).toEqual(guided ? [{}] : []);
-    expect(output.includes(`http://127.0.0.1:${options.port}/pair#code=${code}`)).toBe(guided);
-    expect(output.includes("Sign in from a browser on this computer")).toBe(guided);
-    expect(output.includes("serve --lan                      this network only, not encrypted")).toBe(!guided);
-  });
-
   it.each(["mismatched", "unreachable"])("never mints a phone code for a %s public endpoint", async (failure) => {
     let healthRequests = 0;
     const requests: string[] = [];

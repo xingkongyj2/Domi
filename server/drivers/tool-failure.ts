@@ -33,14 +33,9 @@ export function toolFailureMessage(failed: readonly string[], refused: readonly 
 export function toolFailureNotice(
   failed: readonly string[],
   refused: readonly string[],
-  options?: { browserHeld?: boolean },
 ): { message: string; text: ServerText } {
   const notAllowed = [...new Set(refused)];
   const broke = [...new Set(failed)].filter((name) => !notAllowed.includes(name));
-  if (options?.browserHeld && broke.length > 0 && notAllowed.length === 0) {
-    const call = broke[0]!.length > NAME_CHARS ? `${broke[0]!.slice(0, NAME_CHARS - 1)}…` : broke[0]!;
-    return noticeFailure("chat.notice.browserHeldPaused", { call });
-  }
   const message = toolFailureMessage(failed, refused);
   let text: ServerText;
   if (broke.length && notAllowed.length) {

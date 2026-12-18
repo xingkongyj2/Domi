@@ -23,32 +23,6 @@ let base: string;
 /** The route under test; a test may swap in one with shorter timings or smaller limits. */
 let routes: RouteHandler = ownMcpHttpRoutes;
 
-beforeAll(async () => {
-  server = createServer(async (req, res) => {
-    const url = new URL(req.url ?? "/", "http://127.0.0.1");
-    if (url.pathname.startsWith(OWN_MCP_HTTP_PATH)) {
-      await routes({ req, res, url, path: url.pathname, method: req.method ?? "GET", auth: {} as RequestAuth, json, readBody });
-      return;
-    }
-    const body = req.method === "POST" ? await readBody(req) : undefined;
-    internalCalls.push({ path: `${url.pathname}${url.search}`, authorization: req.headers.authorization, body });
-    if (req.headers.authorization !== "Bearer turn-capability") return json(res, 401, { error: "unauthorized" });
-    if (url.pathname === "/api/internal/browser/mcp") {
-      const call = body as { method: string; params?: { name?: string } };
-      return json(res, 200, { result: call.method === "tools/list"
-        ? { tools: [{ name: "agent_browser_open", inputSchema: { type: "object" } }] }
-        : call.params?.name === "slow" || call.params?.name === "slower"
-          ? await new Promise((resolve) => setTimeout(() => resolve({ content: [{ type: "text", text: `ran ${call.params?.name}` }] }), call.params?.name === "slow" ? 600 : 2_500))
-          : call.params?.name === "large" ? { content: [{ type: "text", text: "x".repeat(2_000) }] }
-            : { content: [{ type: "text", text: `ran ${call.params?.name}` }] } });
-    }
-    if (url.pathname === "/api/internal/agents") return json(res, 200, { bots: [{ id: "w1", name: "W1", model: "m" }] });
-    return json(res, 404, { error: "no such endpoint" });
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-});
-
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
 const post = (kind: string, body: unknown, headers: Record<string, string> = { authorization: "Bearer turn-capability" }) =>
@@ -64,28 +38,6 @@ const agentsHeaders = (settings: Record<string, string>) => ({ authorization: "B
   [AGENTS_ENV_HEADER]: Buffer.from(JSON.stringify(settings)).toString("base64url") });
 
 describe("Domi's own MCP servers over HTTP", () => {
-  it("answers a browser session the way its stdio proxy does, with the turn's capability on every call", async () => {
-    const init = await post("browser", { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {} } });
-    expect(init.status).toBe(200);
-    expect(await init.json()).toMatchObject({ id: 1, result: { protocolVersion: "2025-06-18", serverInfo: { name: "domi-browser" } } });
-    const notice = await post("browser", { jsonrpc: "2.0", method: "notifications/initialized" });
-    expect([notice.status, await notice.text()]).toEqual([202, ""]);
-    expect(await (await post("browser", { jsonrpc: "2.0", id: 2, method: "tools/list" })).json())
-      .toEqual({ jsonrpc: "2.0", id: 2, result: { tools: [{ name: "agent_browser_open", inputSchema: { type: "object" } }] } });
-    const batch = await read(await post("browser", [{ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "agent_browser_open", arguments: {} } },
-      { jsonrpc: "2.0", id: 4, method: "ping" }]));
-    expect(batch).toEqual([{ jsonrpc: "2.0", id: 3, result: { content: [{ type: "text", text: "ran agent_browser_open" }] } }, { jsonrpc: "2.0", id: 4, result: {} }]);
-    expect(internalCalls.filter((call) => call.path === "/api/internal/browser/mcp").every((call) => call.authorization === "Bearer turn-capability")).toBe(true);
-  });
-
-  it("refuses without a capability, passes a wrong one to the endpoint that refuses it, and offers no stream or unknown server", async () => {
-    expect((await post("browser", { jsonrpc: "2.0", id: 1, method: "tools/list" }, {})).status).toBe(401);
-    const wrong = await read(await post("browser", { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "agent_browser_open" } },
-      { authorization: "Bearer stolen" }));
-    expect(wrong).toMatchObject({ id: 1, result: { isError: true } });
-    expect((await fetch(`${base}${OWN_MCP_HTTP_PATH}browser`, { headers: { authorization: "Bearer turn-capability" } })).status).toBe(405);
-    expect((await post("shell", { jsonrpc: "2.0", id: 1, method: "tools/list" })).status).toBe(404);
-  });
 
   it("serves the agents server with the bot's own settings, and calls the harness as that bot with the turn's capability", async () => {
     const list = async (settings: Record<string, string>) =>
@@ -124,17 +76,6 @@ describe("Domi's own MCP servers over HTTP", () => {
     expect(await agents({ OMB_BOT_ID: "w2", OMB_THREAD_ID: "t2", [TOOL_LIMIT_ENV]: "3" })).toEqual(whole.slice(0, 3));
   });
 
-  it("fits each server's list into its share of the session's tool budget, every tool kept", async () => {
-    const agents = async (settings: Record<string, string>) =>
-      ((await (await post("agents", { jsonrpc: "2.0", id: 8, method: "tools/list" }, agentsHeaders(settings))).json()) as { result: { tools: ListedTool[] } }).result.tools;
-    const whole = await agents({ OMB_BOT_ID: "w2", OMB_THREAD_ID: "t2" });
-    const shared = await agents({ OMB_BOT_ID: "w2", OMB_THREAD_ID: "t2", [TOOL_SCHEMA_PROFILE_ENV]: toolListShareProfile(definitionListBytes(whole) - 5_000) });
-    expect(shared.map((tool) => tool.name)).toEqual(whole.map((tool) => tool.name));
-    expect(definitionListBytes(shared)).toBeLessThanOrEqual(definitionListBytes(whole) - 5_000);
-    const browser = await (await post("browser", { jsonrpc: "2.0", id: 9, method: "tools/list" },
-      { authorization: "Bearer turn-capability", [TOOL_SHARE_HEADER]: toolListShareProfile(1) })).json();
-    expect(browser).toEqual({ jsonrpc: "2.0", id: 9, result: { tools: [{ name: "agent_browser_open", inputSchema: { type: "object" } }] } });
-  });
 });
 
 describe("a long tool call, and the stdio proxy's limits", () => {
@@ -203,29 +144,4 @@ describe("a long tool call, and the stdio proxy's limits", () => {
 
 // The box's harness gate listens on a unix socket, which Windows refuses at a file path; the box runs only on Linux.
 describe.skipIf(process.platform === "win32")("an engine in the bot box", () => {
-  it("reaches these servers through the box's harness gate, as its stdio proxies reach the routes behind them", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-own-mcp-gate-"));
-    const gate = await openHarnessGate({ socketPath: join(dir, "harness.sock"), port: Number(new URL(base).port) });
-    const call = (path: string, body: unknown) => new Promise<{ status: number; text: string }>((resolve, reject) => {
-      const req = request({ socketPath: gate.socketPath, path, method: "POST", headers: { "content-type": "application/json",
-        accept: "application/json, text/event-stream", authorization: "Bearer turn-capability" } }, (res) => {
-        let text = "";
-        res.on("data", (chunk) => { text += chunk; });
-        res.on("end", () => resolve({ status: res.statusCode ?? 0, text }));
-      });
-      req.on("error", reject);
-      req.end(JSON.stringify(body));
-    });
-    try {
-      const listed = await call(`${OWN_MCP_HTTP_PATH}browser`, { jsonrpc: "2.0", id: 1, method: "tools/list" });
-      expect(JSON.parse(listed.text)).toMatchObject({ id: 1, result: { tools: [{ name: "agent_browser_open" }] } });
-      const called = await call(`${OWN_MCP_HTTP_PATH}browser`, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "agent_browser_open", arguments: {} } });
-      expect(JSON.parse(called.text.split("\n").find((line) => line.startsWith("data: "))!.slice(6))).toEqual(
-        { jsonrpc: "2.0", id: 2, result: { content: [{ type: "text", text: "ran agent_browser_open" }] } });
-      expect((await call("/api/bots", {})).status).toBe(403);
-    } finally {
-      await gate.close();
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
 });

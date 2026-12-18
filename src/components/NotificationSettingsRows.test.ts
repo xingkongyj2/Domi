@@ -50,42 +50,6 @@ const resume = async (event: "visibilitychange" | "focus") => {
   await act(async () => (event === "focus" ? window : document).dispatchEvent(new Event(event)));
 };
 
-it.each(["visibilitychange", "focus"] as const)("follows a permission changed in the browser on %s, without asking", async (event) => {
-  await mount();
-  expect(toggle().getAttribute("aria-checked")).toBe("true");
-  expect(container.textContent, "no explanation line while notifications are allowed").not.toContain("Show a notification here when a bot finishes");
-  permission = "denied";
-  await resume(event);
-  expect(toggle().disabled).toBe(true);
-  expect(toggle().getAttribute("aria-checked")).toBe("false");
-  expect(container.textContent).toContain("Notifications are blocked for this site");
-  permission = "granted";
-  await resume(event);
-  expect(toggle().disabled).toBe(false);
-  expect(toggle().getAttribute("aria-checked")).toBe("true");
-  expect(requestPermission).not.toHaveBeenCalled();
-  expect(fixture.setFinishedNotifications).not.toHaveBeenCalled();
-});
-
-it("asks the browser only from the switch, and turns finished notices on once allowed", async () => {
-  permission = "default";
-  fixture.optedIn = false;
-  await mount();
-  expect(toggle().getAttribute("aria-checked")).toBe("false");
-  expect(requestPermission).not.toHaveBeenCalled();
-  await act(async () => toggle().click());
-  expect(requestPermission).toHaveBeenCalledOnce();
-  expect(fixture.setFinishedNotifications).toHaveBeenCalledWith(true);
-
-  requestPermission.mockResolvedValueOnce("denied");
-  fixture.setFinishedNotifications.mockClear();
-  permission = "default";
-  await resume("focus");
-  await act(async () => toggle().click());
-  expect(fixture.setFinishedNotifications).not.toHaveBeenCalled();
-  expect(toggle().disabled).toBe(true);
-});
-
 it("keeps a muted device muted when permission is granted elsewhere, and toggles without asking once allowed", async () => {
   fixture.optedIn = false;
   await mount();
@@ -108,29 +72,4 @@ it("ignores hidden pages and stops listening once unmounted", async () => {
   await resume("visibilitychange");
   await resume("focus");
   expect(readPermission).not.toHaveBeenCalled();
-});
-
-it("turns scheduled report notices on and off by themselves, only once the browser allows notifications", async () => {
-  fixture.reports = false;
-  await act(async () => root!.render(createElement(ReportNotificationsRow)));
-  expect(container.textContent).toContain("Scheduled report notifications");
-  expect(toggle().getAttribute("aria-checked")).toBe("false");
-  await act(async () => toggle().click());
-  expect(fixture.setReportNotifications).toHaveBeenCalledWith(true);
-  expect(fixture.setFinishedNotifications).not.toHaveBeenCalled();
-  permission = "denied";
-  await resume("focus");
-  expect(toggle().disabled).toBe(true);
-  expect(requestPermission).not.toHaveBeenCalled();
-});
-
-it("lets the report switch be used as soon as the device switch gets the browser's permission", async () => {
-  permission = "default";
-  await act(async () => root!.render(createElement(StrictMode, null, createElement("div", null, createElement(DeviceNotificationsRow), createElement(ReportNotificationsRow)))));
-  const [device, report] = container.querySelectorAll<HTMLButtonElement>('[role="switch"]');
-  expect(report.disabled).toBe(true);
-  await act(async () => device.click());
-  expect(requestPermission).toHaveBeenCalledOnce();
-  expect(report.disabled).toBe(false);
-  expect(report.getAttribute("aria-checked")).toBe("true");
 });

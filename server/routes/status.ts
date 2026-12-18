@@ -1,9 +1,5 @@
 import { readBotActivity } from "../activity.ts";
-import { browserEngineStatus, ensureChrome, installAgentBrowserBinary, resolveAgentBrowserBinary } from "../browser-engine.ts";
-import { externalBrowserProfileMode, type ExternalBrowserProfileMode } from "../browser/config.ts";
-import { dedicatedExternalBrowserDir, launchAndWaitExternalBrowser, probeExternalBrowser, toPublicExternalBrowserProbe, type PublicExternalBrowserProbe } from "../browser/external-cdp.ts";
-import { importDefaultBrowserProfile, type ExternalProfileImportResult } from "../browser/external-profile-import.ts";
-import { browserEngineAttachCdpUrl, DATA_DIR, EVENTS_DIR, NATIVE_DIR, instanceConfigs, type AppConfig } from "../config.ts";
+import { DATA_DIR, EVENTS_DIR, NATIVE_DIR, instanceConfigs, type AppConfig } from "../config.ts";
 import { decisionsCsv, readDecisionRange, readDecisions } from "../decision-log.ts";
 import { doctorSummary } from "../doctor/start.ts";
 import { flushNativeLog } from "../drivers/native.ts";
@@ -15,7 +11,6 @@ import { checkProviderKey, PROVIDER_KEY_KINDS, providerBaseUrl, type AiKeyKind }
 import type { Store } from "../store.ts";
 import { readThreadEvents } from "../thread-events.ts";
 import { parseUsageRange } from "../usage-ledger.ts";
-import type { ConfigStatus } from "./config.ts";
 import { fromPairedDevice, type RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -24,13 +19,6 @@ export interface StatusRouteDeps {
   cfg: AppConfig;
   staticDir: string | null;
   sharedWorkspaceFullAccessEnabled(): boolean;
-  configStatus(): ConfigStatus;
-  broadcast(payload: Record<string, unknown>): void;
-  browserEngineInstall: { get(): Promise<void> | null; set(install: Promise<void> | null): void };
-  browserEngineInstallError: { set(error: string | null): void };
-  checkExternalBrowser?(cdpUrl?: string, externalProfile?: ExternalBrowserProfileMode): Promise<PublicExternalBrowserProbe>;
-  launchExternalBrowser?(cdpUrl?: string, externalProfile?: ExternalBrowserProfileMode): Promise<PublicExternalBrowserProbe>;
-  importExternalBrowserProfile?(): Promise<ExternalProfileImportResult>;
   threadShown?(auth: RequestAuth): (threadId: string) => boolean;
   boxOn?(): boolean;
   eventLogDrops?(): EventLogDrops;
@@ -40,7 +28,6 @@ export interface StatusRouteDeps {
 export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
   const {
     store, cfg, staticDir: STATIC_DIR, sharedWorkspaceFullAccessEnabled,
-    configStatus, broadcast, browserEngineInstall, browserEngineInstallError,
   } = deps;
   const version = reportableServerVersion();
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
@@ -55,76 +42,6 @@ export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
         ...(sharedWorkspaceFullAccessEnabled() ? { sharedWorkspaceFullAccess: 1 } : {}),
       }, ...(deps.boxOn ? { box: deps.boxOn() ? "on" : "off" } : {}), ...(deps.eventLogDrops ? { eventLogDrops: deps.eventLogDrops() } : {}), ...(doctor ? { doctor } : {}) });
     }
-    // JSON-only, so a form posted from another local page cannot start the install. One install at a time.
-    if (method === "POST" && path === "/api/browser-engine/install") {
-      const mediaType = String(req.headers["content-type"] ?? "").split(";", 1)[0].trim().toLowerCase();
-      if (mediaType !== "application/json") {
-        return json(res, 415, { error: "content-type must be application/json" });
-      }
-      if (!browserEngineInstall.get()) {
-        const status = browserEngineStatus();
-        if (status.kind === "unavailable" && !status.installable) return json(res, 409, { error: status.reason });
-        browserEngineInstallError.set(null);
-        browserEngineInstall.set((async () => {
-          const binary = resolveAgentBrowserBinary() ?? await installAgentBrowserBinary({ log: (line) => console.log(line) });
-          await ensureChrome(binary, { log: (line) => console.log(line) });
-        })().then(
-          () => { browserEngineInstallError.set(null); },
-          (error: unknown) => { browserEngineInstallError.set(error instanceof Error ? error.message : String(error)); },
-        ).finally(() => {
-          browserEngineInstall.set(null);
-          broadcast({ kind: "config", ...configStatus() });
-        }));
-        broadcast({ kind: "config", ...configStatus() });
-      }
-      return json(res, 202, { installing: true });
-    }
-
-    if (method === "POST" && path === "/api/browser-engine/external-check") {
-      res.setHeader("cache-control", "no-store");
-      const body = await readBody(req, 8_192).catch(() => ({}));
-      const rawCdpUrl = typeof body?.cdpUrl === "string" ? body.cdpUrl : undefined;
-      const rawProfile = body?.externalProfile === "dedicated" || body?.externalProfile === "existing"
-        ? body.externalProfile as ExternalBrowserProfileMode
-        : undefined;
-      const result = deps.checkExternalBrowser
-        ? await deps.checkExternalBrowser(rawCdpUrl, rawProfile)
-        : toPublicExternalBrowserProbe(await probeExternalBrowser({
-          attachCdpUrl: rawCdpUrl !== undefined ? (rawCdpUrl.trim() || null) : browserEngineAttachCdpUrl(cfg),
-          externalProfile: rawProfile ?? externalBrowserProfileMode(cfg),
-          dedicatedUserDataDir: dedicatedExternalBrowserDir(DATA_DIR),
-        }));
-      return json(res, 200, result);
-    }
-
-    if (method === "POST" && path === "/api/browser-engine/external-launch") {
-      res.setHeader("cache-control", "no-store");
-      const body = await readBody(req, 8_192).catch(() => ({}));
-      const rawCdpUrl = typeof body?.cdpUrl === "string" ? body.cdpUrl : undefined;
-      const rawProfile = body?.externalProfile === "dedicated" || body?.externalProfile === "existing"
-        ? body.externalProfile as ExternalBrowserProfileMode
-        : undefined;
-      const result = deps.launchExternalBrowser
-        ? await deps.launchExternalBrowser(rawCdpUrl, rawProfile)
-        : toPublicExternalBrowserProbe(await launchAndWaitExternalBrowser({
-          attachCdpUrl: rawCdpUrl !== undefined ? (rawCdpUrl.trim() || null) : browserEngineAttachCdpUrl(cfg),
-          externalProfile: rawProfile ?? externalBrowserProfileMode(cfg),
-          dedicatedUserDataDir: dedicatedExternalBrowserDir(DATA_DIR),
-        }));
-      return json(res, 200, result);
-    }
-
-    if (method === "POST" && path === "/api/browser-engine/external-import") {
-      res.setHeader("cache-control", "no-store");
-      if (fromPairedDevice(req, auth)) {
-        return json(res, 403, { ok: false, error: "Profile import is only available on this computer." });
-      }
-      const result = deps.importExternalBrowserProfile
-        ? await deps.importExternalBrowserProfile()
-        : await importDefaultBrowserProfile({ targetDir: dedicatedExternalBrowserDir(DATA_DIR) });
-      return json(res, 200, result);
-    }
-
     m = path.match(/^\/api\/threads\/([\w-]+)\/events$/);
     if (m && method === "GET") {
       const threadId = m[1];

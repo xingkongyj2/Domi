@@ -36,9 +36,9 @@ export const BOT_SECTIONS: Array<{
   { id: "memory", label: "Memory", labelKey: "botSettings.sections.memory", icon: Brain, keywords: ["memory", "notes", "remember", "topics"] },
   { id: "library", label: "Library", labelKey: "botPanel.tab.library", icon: Library, keywords: ["library", "made", "pages", "apps", "files", "published"] },
   { id: "routines", label: "Routines", labelKey: "botSettings.sections.routines", icon: CalendarClock, keywords: ["schedule", "routines", "cron", "tasks"] },
-  { id: "access", label: "Access", labelKey: "botSettings.sections.access", icon: Network, keywords: ["works on", "computer", "vm", "cloud", "vps", "folder", "workspace", "browser", "webhooks", "always allow", "tool selection", "tools", "mcp", "allow", "exclude"], headingKeys: [
+  { id: "access", label: "Access", labelKey: "botSettings.sections.access", icon: Network, keywords: ["works on", "computer", "vm", "cloud", "vps", "folder", "workspace", "webhooks", "always allow", "tool selection", "tools", "mcp", "allow", "exclude"], headingKeys: [
     "computer.worksOn", "botAccess.folder.title", "botAccess.phone.title",
-    "research.title", "connectors.tab.mcp", "botAccess.tools.title", "botAccess.browser.title", "botAccess.recordSteps.title",
+    "research.title", "connectors.tab.mcp", "botAccess.tools.title",
     "botAccess.webhooks.title", "botAccess.always.title",
   ] },
   { id: "model", label: "Model", labelKey: "botSettings.sections.model", icon: Cpu, keywords: ["engine", "model", "provider", "cli", "effort", "check before done", "checker", "second opinion"] },

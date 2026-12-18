@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { KeyRound, Loader2, LockKeyhole, RefreshCw } from "lucide-react";
+import { Loader2, LockKeyhole, RefreshCw } from "lucide-react";
 
 import { HANDOFF_NOTE_MAX } from "../../shared/sign-in-request";
 import type { Surface } from "../../shared/wire";
 import { cn } from "@/lib/cn";
-import { handoffEnd, handoffPlaceLabel, handoffResourceThread, handoffSummary, handoffTitle, newestWaitingHandoff } from "@/lib/handoff";
 import { t } from "@/lib/i18n";
 import { answerSignIn, signInHostIsHere } from "@/lib/sign-in";
 import { localizeZhUiMentions, UiCopyText } from "@/lib/ui-copy-zh";
@@ -15,15 +14,11 @@ import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { ASK_DARK_PRIMARY, ASK_QUIET_BUTTON, ASK_SECONDARY_BUTTON, AskCard, AskError, returnFocusToComposer } from "./AskCard";
 import { CHAT_CARD_WIDTH } from "./chat-card";
 import { ELEVATED_CARD } from "./elevated";
-import { CookieImportDialog } from "./browser/cookie-import";
 import { HandoffPreview } from "./HandoffPreview";
-import { useSignInImport } from "./HandoffSuggestion";
-import { BrowserWindowIcon, CloudDesktopIcon, HandoffDoneIcon, HandoffSkipIcon, HandoffTakeOverIcon, LocalMacIcon } from "./PlaceIcons";
+import { CloudDesktopIcon, HandoffDoneIcon, HandoffSkipIcon, HandoffTakeOverIcon, LocalMacIcon } from "./PlaceIcons";
 
 export const placeIcon = (place: Surface) =>
-  place === "browser"
-    ? <BrowserWindowIcon size={15} active />
-    : place === "cloud"
+  place === "cloud"
       ? <CloudDesktopIcon size={15} active />
       : <LocalMacIcon size={15} active />;
 
@@ -69,10 +64,7 @@ export function HandoffCard({ botId, botName, color: _color, threadId, message, 
   const [note, setNote] = useState("");
   const [explained, setExplained] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
-  const importFor = useSignInImport(botId, threadId, !end && card.place === "browser" && card.need === "sign_in" ? card.site : "");
   const ref = { botId, threadId, messageId: message.id, place: card.place };
-  const resourceThread = useStoreSelector((state) => handoffResourceThread(state.bots.find((bot) => bot.id === botId), threadId, card));
   const instruction = card.instruction ?? "";
   const doneLabel = t("handoff.done");
   const displayInstruction = localizeZhUiMentions(instruction, { doneLabel });
@@ -106,7 +98,7 @@ export function HandoffCard({ botId, botName, color: _color, threadId, message, 
   const takeOver = () => {
     if (card.place === "local") { setExplained(true); return; }
     if (currentInboxPanel().open) closeInbox();
-    dispatch({ type: "openSignIn", botId, messageId: message.id, url: card.url, site: card.site, place: card.place, expand: true, threadId: resourceThread ?? threadId });
+    dispatch({ type: "openSignIn", botId, messageId: message.id, url: card.url, site: card.site, place: card.place, expand: true, threadId: threadId });
   };
   const preview = showPreview ?? (newest === null || newest === message.id);
   const minutesLeft = card.expiresAt ? Math.max(1, Math.ceil((card.expiresAt - Date.now()) / 60_000)) : null;
@@ -120,7 +112,7 @@ export function HandoffCard({ botId, botName, color: _color, threadId, message, 
         title={handoffTitle(card.need)}
         subtitle={<bdi dir="auto"><UiCopyText text={instruction} doneLabel={doneLabel} /></bdi>}
         media={preview && card.place !== "local" ? (
-          <HandoffPreview botId={botId} threadId={threadId} resourceThread={resourceThread} place={card.place} onOpen={takeOver} disabled={pending !== null}
+          <HandoffPreview botId={botId} threadId={threadId} place={card.place} onOpen={takeOver} disabled={pending !== null}
             label={t("handoff.previewLabel", { name: botName, place: placeLabel })} />
         ) : undefined}
         footer={<>
@@ -161,19 +153,8 @@ export function HandoffCard({ botId, botName, color: _color, threadId, message, 
             <LockKeyhole size={11} aria-hidden="true" /> {t("handoff.private")}
           </p>
         )}
-        {importFor && (
-          <button type="button" onClick={() => setImporting(true)} disabled={pending !== null} data-handoff-import=""
-            className={cn(ASK_QUIET_BUTTON, "-ms-2 mt-2")}>
-            <KeyRound size={14} aria-hidden="true" />{t("handoff.importSignIn")}
-          </button>
-        )}
         {localError && <AskError>{localError}</AskError>}
       </AskCard>
-      {importFor && (
-        <CookieImportDialog open={importing} botId={botId} botName={botName} threadId={importFor.threadId} site={importFor.site}
-          onClose={() => setImporting(false)}
-          onImported={(imported) => void answerSignIn(ref, "done", `imported the person's sign-in for ${imported.site} from their own ${imported.browser}`).catch(() => undefined)} />
-      )}
     </>
   );
 }

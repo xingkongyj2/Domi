@@ -94,30 +94,6 @@ linuxBox("the box plan", () => {
     expect(text).not.toContain("--new-session");
   });
 
-  it("puts the engines Domi installed back whole and read-only, whatever else the turn may write", () => {
-    // npm's bin entries are relative links into the prefix: `bin/opencode -> ../lib/node_modules/opencode-ai/bin/opencode.exe`.
-    const prefix = join(dataDir, "tools", "npm");
-    const engineFiles = [`${prefix}/bin/opencode`, `${prefix}/lib/node_modules/opencode-ai/bin/opencode.exe`, `${prefix}/bin/codex`,
-      `${prefix}/lib/node_modules/@openai/codex/bin/codex.js`, join(dataDir, "tools", "antigravity-acp", "linux-x64", "versions", "abc", "agy_acp_server"),
-      // An AI's own build the app installed without Node.js: the PATH entry and its version folder.
-      join(dataDir, "tools", "standalone", "opencode", "bin", "opencode"), join(dataDir, "tools", "standalone", "opencode", "1.19.4", "opencode")];
-    const asked = planBox(setup(), {
-      command: `${prefix}/bin/opencode`, args: ["acp", `${prefix}/lib/node_modules/opencode-ai/package.json`], cwd,
-      env: { HOME: home, XDG_CACHE_HOME: `${prefix}/cache`, OPENCODE_HOME: `${prefix}/lib` }, rw: [`${prefix}/bin`, join(dataDir, "tools")],
-    });
-    for (const plan of [turn(), turn(["bind-data"]), asked]) {
-      for (const file of engineFiles) expect(visibleInBox(plan, file), file).toBe("ro");
-    }
-    for (const other of ["tools/chrome/131/linux/chrome", "tools/agent-browser/0.37/agent-browser", "tools/token"]) {
-      expect(visibleInBox(turn(), join(dataDir, other)), other).toBe("none");
-    }
-    const args = bwrapArgs(turn());
-    const engines = args.findIndex((arg, i) => arg === "--ro-bind-try" && args[i + 1] === prefix && args[i + 2] === prefix);
-    expect(engines).toBeGreaterThan(args.findIndex((arg, i) => arg === "--tmpfs" && args[i + 1] === dataDir));
-    const lastWritable = args.reduce((last, arg, i) => (arg === "--bind" || arg === "--bind-try") && !args[i + 2]!.startsWith("/run/omb/") ? i : last, -1);
-    expect(engines).toBeGreaterThan(lastWritable);
-  });
-
   it("the engines are there wherever HOME and the data folder are", () => {
     const own = join(dataDir, "engine-homes", "member-aaaaaaaaaaaaaaaa");
     const team = planBox(setup(), { command: "opencode", args: [], cwd, env: { HOME: own }, home: own });
@@ -133,15 +109,6 @@ linuxBox("the box plan", () => {
     expect(visibleInBox(plan, "/tmp")).toBe("none");
     const elsewhere = planBox(setup(), { command: "/usr/bin/x", args: [], cwd, env: { TMPDIR: "/data/scratch" } });
     expect(visibleInBox(elsewhere, "/data/scratch/x")).toBe("rw");
-  });
-
-  it("a shared-network box (a browser) has no bridges and no network namespace", () => {
-    const plan = planBox(setup(), { command: "/opt/chrome", args: [], env: {}, net: "shared", rw: ["/data/.domi/browser/profiles/p1"] });
-    expect(plan.net).toBe("shared");
-    expect(bwrapArgs(plan).join(" ")).not.toContain("--unshare-net");
-    expect(bwrapArgs(plan).join(" ")).not.toContain("/run/omb");
-    expect(visibleInBox(plan, "/data/.domi/browser/profiles/p1/Default")).toBe("rw");
-    expect(visibleInBox(plan, "/data/.domi/messages.db")).toBe("none");
   });
 
   it("a relay socket goes in at /run/omb/relay.sock only for a box with its own network", () => {

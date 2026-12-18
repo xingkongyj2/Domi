@@ -12,7 +12,7 @@ const bot = { id: "ada", name: "Ada", messages: [], busy: false } as unknown as 
 describe("sidebar previews", () => {
   it("says what a waiting bot waits for when it handed the person a step, and the plain wait otherwise", () => {
     const waiting = { ...bot, activity: "waiting-on-you" } as Bot;
-    const step = (instruction: string, fields: object = {}) => message({ kind: "signin", signIn: { url: "", site: "", place: "browser", instruction, ...fields } } as Partial<Message>);
+    const step = (instruction: string, fields: object = {}) => message({ kind: "signin", signIn: { url: "", site: "", place: "cloud", instruction, ...fields } } as Partial<Message>);
     expect(botPreview(waiting, [step("Sign in to GitHub."), step("Approve the payment.")], [], false)).toBe("Waiting for you: Approve the payment.");
     expect(botPreview(waiting, [step("Sign in to GitHub."), step("Approve the payment.", { done: true })], [], false)).toBe("Waiting for you: Sign in to GitHub.");
     expect(waitingHandoffPreview([step("Sign in to GitHub.", { expired: true })])).toBeNull();

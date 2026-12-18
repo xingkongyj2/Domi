@@ -159,19 +159,6 @@ describe("what a waiting computer turn can be told", () => {
     expect(leases.holderSince("computer:host")).toBeUndefined();
   });
 
-  it("finds a turn's computer queue place, never a browser seat's", () => {
-    const leases = new TurnResources();
-    leases.claim("browser:one", a);
-    leases.startWaiting("browser:one", b);
-    expect(leases.computerWaitOf(b)).toBeUndefined();
-    leases.claim("computer:host", a);
-    leases.startWaiting("computer:host", c);
-    leases.startWaiting("computer:host", b);
-    expect(leases.computerWaitOf(b)).toEqual({ resource: "computer:host", position: 2 });
-    leases.stopWaiting("computer:host", b);
-    expect(leases.computerWaitOf(b)).toBeUndefined();
-  });
-
   it("leaves the second waiter with a place but no holder between turns", () => {
     const leases = new TurnResources();
     leases.claim("computer:host", a);

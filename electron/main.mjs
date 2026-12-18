@@ -1,7 +1,5 @@
 import { launchRecord } from "./launch-record-main.mjs";
-import { app, BrowserWindow, Tray, WebContentsView, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
-import { createBrowserPanes, fromAppWindow } from "./browser-pane-main.mjs";
-import { BROWSER_OVERLAY_PATH, createBrowserPaneOverlay } from "./browser-pane-overlay.mjs";
+import { app, BrowserWindow, Tray, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
 import { createRequire } from "node:module";
 import { randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -104,7 +102,7 @@ let desktopTray = null;
 let linuxTray = null;
 
 function appWindows() {
-  return BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && !isLocalAppWindow(win) && !browserPanes.ownsWindow(win));
+  return BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && !isLocalAppWindow(win));
 }
 
 let pendingPackageInstallUrl = packageUrlFromCommandLine(process.argv);
@@ -124,29 +122,6 @@ function syncNativeTheme(skin) {
     nativeTheme.themeSource = skinIsLight(skin) ? "light" : "dark";
   } catch {}
 }
-
-let devPaneBridge = null;
-const browserPaneOverlay = createBrowserPaneOverlay({
-  createView: (options) => new WebContentsView(options),
-  preload: path.join(__dirname, "browser-overlay-preload.cjs"),
-  url: () => (serverReady ? `${rendererOrigin()}${BROWSER_OVERLAY_PATH}` : null),
-  log: (line) => slog(line),
-});
-
-const browserPanes = createBrowserPanes({
-  createView: (options) => new WebContentsView(options),
-  createPopup: (options) => new BrowserWindow({ icon: resolvedWindowIcon(), backgroundColor: windowBackground(savedSkinPrefersDark()), ...options }),
-  createParking: () => new BrowserWindow({ show: false, width: 1280, height: 800, skipTaskbar: true, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } }),
-  keepsRunning: () => process.platform === "darwin" || hiddenStart || alwaysOnHome.on(),
-  quitting: () => desktopShutdownStarted,
-  fromPartition: (name) => session.fromPartition(name),
-  cookieDir: path.join(desktopDataDir(), "browser", "pane-cookies"),
-  owner: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null),
-  chromeVersion: process.versions.chrome,
-  overlay: browserPaneOverlay,
-  backgroundColor: () => (skinIsLight((desktopPrefs ?? nativeText.prefs).skin() ?? DEFAULT_SKIN) ? "#faf9f7" : "#18181b"),
-  log: (line) => slog(line),
-});
 
 const serverUnavailableWindows = new WeakSet();
 let unreadCount = 0;
@@ -292,7 +267,6 @@ const serverSupervisor = createServerSupervisor({
     serverStartConflictOnly = false;
     slog(`server ready pid=${proc.pid} port=${SERVER_PORT}`);
     launchRecord.serverReady();
-    browserPaneOverlay.warm();
     void systemProxy.refresh();
     reportOwnListeners(proc);
     routineWake.start();
@@ -475,7 +449,6 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     OMB_CREDENTIAL_STORE: credentialStoreUnavailable ? "unavailable" : "ok",
     ...workspaceCredentialEnv(secureCredentials),
   };
-  delete childEnv.OMB_BROWSER_CONNECTION;
   if (app.isPackaged) delete childEnv.OMB_TEST_COOKIE_KEY;
   delete childEnv.OMB_SERVER_COMPILE_CACHE;
   if (compileCacheDir) childEnv.OMB_SERVER_COMPILE_CACHE = compileCacheDir;
@@ -499,7 +472,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
   proc.on("message", (message) => {
     if (!serverSupervisor.isCurrent(proc)) return;
     try {
-      if (browserPanes.receive(proc, message) || trustedApprovalMode.receive(proc, message)) return;
+      if (trustedApprovalMode.receive(proc, message)) return;
     } catch (error) {
       slog(`desktop private sync rejected: ${error?.message ?? error}`);
     }
@@ -509,7 +482,6 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
     launchRecord.mark("serverSpawned");
     if (!serverSupervisor.isCurrent(proc)) return;
     syncDesktopMutationToken(proc);
-    browserPanes.attach(proc);
   });
   let exited = false;
   proc.once("exit", (code) => {
@@ -1040,7 +1012,6 @@ function createWindow({ deferNavigation = false } = {}) {
     applyWindowIcon(win, winIcon, { platform: process.platform, log: slog });
   }
   mainWindow = win;
-  browserPanes.windowOpened(win);
   hiddenStart = false;
   win.on("show", () => desktopTray?.windowShown(win));
   win.on("focus", () => { if (isWin) try { win.flashFrame(false); } catch {} });
@@ -1084,7 +1055,6 @@ function createWindow({ deferNavigation = false } = {}) {
     if (mainWindow === win) {
       mainWindow = null;
       mainWindowCloseControl = null;
-      browserPanes.windowClosed(win);
     }
   });
 
@@ -1294,33 +1264,6 @@ ipcMain.handle("desktop:open-external", localOnly("desktop:open-external", async
   return true;
 }));
 
-ipcMain.handle("browser-pane:show", localOnly("browser-pane:show", (event, input) => {
-  if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error("The browser pane belongs to the main app window");
-  return browserPanes.show(input);
-}));
-ipcMain.handle("browser-pane:hold", localOnly("browser-pane:hold", (event, input) => {
-  fromAppWindow(event, mainWindow);
-  return browserPanes.hold(input);
-}));
-ipcMain.handle("browser-pane-overlay:stop", (event) => {
-  if (!browserPaneOverlay.owns(event)) throw new Error("Only the browser overlay can stop AI control");
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send("browser-pane:overlay-stop");
-  }
-  return true;
-});
-ipcMain.handle("browser-cookies:sources", localOnly("browser-cookies:sources", (event) => {
-  fromAppWindow(event, mainWindow);
-  return browserPanes.cookieSources();
-}));
-ipcMain.handle("browser-cookies:offer", localOnly("browser-cookies:offer", (event, input) => {
-  fromAppWindow(event, mainWindow);
-  return browserPanes.cookieOffer(input);
-}));
-ipcMain.handle("browser-cookies:import", localOnly("browser-cookies:import", (event, input) => {
-  fromAppWindow(event, mainWindow);
-  return browserPanes.importCookies(input);
-}));
 let appPermissions = null;
 ipcMain.handle("perm:status", (event) => ({
   mic:
@@ -1351,7 +1294,6 @@ ipcMain.handle("desktop:reset-all-data", localOnly("desktop:reset-all-data", asy
         for (const win of BrowserWindow.getAllWindows()) {
           if (win !== mainWindow && !win.isDestroyed()) win.close();
         }
-        browserPanes.closeAll();
         routineWake.stop();
         try { alwaysOnHome.set(false); } catch {}
         if (loginItem.available()) try { loginItem.choose(false); } catch {}
@@ -1836,14 +1778,6 @@ app.whenReady().then(async () => {
       if (showBootFailure(dialog, nativeT, { retried: await startServerPackaged(), folder: bootDataDir })) app.quit();
     }
     if (!serverReady && !desktopShutdownStarted) serverSupervisor.startLater(startServerPackaged);
-  } else {
-    const { createDevPaneBridgeClient } = await import("./dev-pane-bridge.mjs");
-    devPaneBridge = createDevPaneBridgeClient({
-      dataDir: desktopDataDir(),
-      browserPanes,
-      log: slog,
-    });
-    await devPaneBridge.start();
   }
   if (desktopShutdownStarted) return;
 
@@ -1876,7 +1810,6 @@ app.whenReady().then(async () => {
       createWindow();
     }
   }
-  if (serverReady) browserPaneOverlay.warm();
   alwaysOnHome.start(powerMonitor);
   autoUpdater.start();
   refreshApplicationMenu();
@@ -1918,20 +1851,12 @@ process.once("SIGTERM", requestSignalQuit);
 let desktopCleanupPromise = null;
 function performDesktopShutdownCleanup() {
   if (desktopCleanupPromise) return desktopCleanupPromise;
-  devPaneBridge?.stop();
   desktopShutdownStarted = true;
   autoUpdater.stop();
   startupScreen?.dispose();
-  const flushingPanes = Promise.race([
-    browserPanes.flushCookies().catch((error) => slog(`browser pane cookie flush failed: ${error?.message ?? error}`)),
-    new Promise((resolve) => setTimeout(resolve, 1_500).unref()),
-  ]).finally(() => {
-    browserPanes.closeAll();
-  });
   const stoppingServer = serverSupervisor.shutdown();
   routineWake.stop();
   desktopCleanupPromise = Promise.all([
-    flushingPanes,
     stoppingServer.then((stopped) => {
       if (!stopped) slog("server child did not stop before desktop exit; retaining the data-directory lease");
     }),
@@ -1943,7 +1868,6 @@ function performDesktopShutdownCleanup() {
 
 app.on("before-quit", (e) => {
   if (shutdownCleanedUp) {
-    browserPanes.closeAll();
     return;
   }
   e.preventDefault();

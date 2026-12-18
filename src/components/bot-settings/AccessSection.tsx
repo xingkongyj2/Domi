@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { browserUnavailableReason } from "@/lib/feature-flags";
 import { FolderOpen } from "lucide-react";
 
 import { type Bot } from "@/state/store";
@@ -11,7 +10,6 @@ import { shortPath } from "@/lib/short-path";
 import { isOwnThreadFolder } from "../../../shared/thread-folder";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { worksOnChoices, WorksOnGrid, worksOnHintKey, worksOnSelected, type WorksOnMode } from "../WorksOnGrid";
-import { Switch } from "../SettingsPrimitives";
 import { ProposalStatus } from "./ProposalStatus";
 import { ToolGroupsCard } from "./ToolGroupsCard";
 import { ToolSelectionCard } from "./ToolSelectionCard";
@@ -111,27 +109,6 @@ export function WorkingFolder({ bot }: { bot: Bot }) {
   );
 }
 
-function RecordStepsRow({ on, browserOn, myChrome, onChange }: { on: boolean; browserOn: boolean; myChrome: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <div className="mt-3 flex items-center justify-between gap-4 border-t border-ink/[0.06] pt-3">
-      <div>
-        <div className="text-[13px] font-medium text-ink">{t("botAccess.recordSteps.title")}</div>
-        <div className="mt-0.5 text-[12.5px] text-ink-secondary">
-          {!browserOn ? t("botAccess.recordSteps.needsBrowser") : on ? t("botAccess.recordSteps.on") : t("botAccess.recordSteps.off")}
-          {browserOn && on && myChrome ? ` ${t("botAccess.recordSteps.myChrome")}` : ""}
-        </div>
-      </div>
-      <Switch
-        checked={on && browserOn}
-        aria-label={t("botAccess.recordSteps.title")}
-        disabled={!browserOn}
-        onClick={() => onChange(!on)}
-        className="disabled:cursor-not-allowed"
-      />
-    </div>
-  );
-}
-
 export function cloudPreferenceShown(_bot: Pick<Bot, "computer">): boolean {
   return false;
 }
@@ -157,7 +134,7 @@ function DraftWorksOn({ bot, patch, seat }: { bot: Bot; patch: ReturnType<typeof
       note: placeHasIssue(view) ? view.line : undefined,
     };
   });
-  const choose = (mode: WorksOnMode) => patch(mode === "browser" ? { computer: mode, browser: true } : { computer: mode });
+  const choose = (mode: WorksOnMode) => patch({ computer: mode });
   return <>
     <div className="text-[15px] font-medium text-ink">{t("computer.worksOn")}</div>
     <p className="mt-1 text-[12px] leading-5 text-ink-secondary">{t(worksOnHintKey(state.config, capabilities))}</p>
@@ -165,7 +142,7 @@ function DraftWorksOn({ bot, patch, seat }: { bot: Bot; patch: ReturnType<typeof
   </>;
 }
 
-export type AccessPart = "worksOn" | "folder" | "tools" | "browser" | "botApi" | "always";
+export type AccessPart = "worksOn" | "folder" | "tools" | "botApi" | "always";
 
 export function AccessSection({
   bot,
@@ -178,18 +155,9 @@ export function AccessSection({
 }) {
   const { draft } = useBotEditor();
   const state = useStoreSelector((s) => ({ config: s.config, instances: s.instances }), sameFields), dispatch = useStoreDispatch();
-  const {
-    patch,
-    canUseBrowser,
-    desktopBrowser,
-    browserBlockedOnWindows,
-    browserFeature,
-    browserAllowed,
-    browserEnabled,
-  } = derived;
-  const browserInstallable = state.config?.browserEngine?.installable === true;
   const { capabilities } = useDesktopCapabilities();
   const placeSeat = usePlaceSeat(state.config, capabilities);
+  const { patch } = derived;
   const worksOn = placeViewFor(placeFacts({
     bot, place: bot.computer ?? "auto", seat: placeSeat, config: state.config, instances: state.instances,
   }));
@@ -220,49 +188,6 @@ export function AccessSection({
 
       {!draft && shows("tools") && <ToolGroupsCard bot={bot} patch={patch} />}
       {shows("tools") && <ToolSelectionCard key={bot.id} bot={bot} engineKind={derived.engine?.driverKind} />}
-
-      {shows("browser") && <div className={settingsCardCls}>
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <div className={settingsSectionTitleCls}>{t("botAccess.browser.title")}</div>
-            <div className="mt-0.5 text-[12.5px] text-ink-secondary">
-              {!desktopBrowser
-                ? browserBlockedOnWindows && !browserInstallable
-                  ? t("botAccess.browser.windowsUnavailable")
-                  : browserUnavailableReason(state.config)
-                : !browserFeature
-                  ? t("botAccess.browser.disabledInSettings")
-                  : !canUseBrowser
-                    ? t("botAccess.browser.modelUnsupported")
-                    : bot.computer === "off"
-                      ? t("botAccess.browser.off")
-                      : browserEnabled
-                        ? t("botAccess.browser.enabled")
-                        : t("botAccess.browser.disabled")}
-            </div>
-            <ProposalStatus bot={bot} kind="owner" />
-          </div>
-          <Switch
-            checked={browserEnabled && bot.computer !== "off"}
-            aria-label={t("botAccess.browser.allow")}
-            disabled={
-              bot.computer === "off" ||
-              (!browserEnabled && ((!desktopBrowser && !browserInstallable) || !browserFeature || !canUseBrowser))
-            }
-            onClick={() => patch({ browser: !browserAllowed })}
-            title={bot.computer === "off" ? t("botAccess.browser.offShort") : undefined}
-            className="disabled:cursor-not-allowed"
-          />
-        </div>
-        {!draft && (
-          <RecordStepsRow
-            on={bot.recordBrowserSteps === true}
-            browserOn={browserEnabled && bot.computer !== "off"}
-            myChrome={state.config?.browserEngine?.myChrome === true && (state.config?.browserProfiles ?? []).some((profile) => profile.id === bot.browserProfile && profile.browser === "chrome")}
-            onChange={(recordBrowserSteps) => patch({ recordBrowserSteps })}
-          />
-        )}
-      </div>}
 
       {!draft && shows("botApi") && <BotApiCard bot={bot} />}
 

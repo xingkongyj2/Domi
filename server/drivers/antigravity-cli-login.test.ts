@@ -98,10 +98,6 @@ describe("the native CLI's environment and sign-in file", () => {
     expect(antigravityCliAccessToken({ client_id: "c", refresh_token: "r" }, now)).toBeNull();
   });
 
-  it("takes the CLI's no-browser answer to authenticate as a sign-in request", () => {
-    expect(antigravitySignInError({ code: -32603, message: "No browser is available here. Run agy --login." })).toBe(true);
-    expect(antigravitySignInError({ code: -32603, message: "Internal error" })).toBe(false);
-  });
 });
 
 describe.skipIf(WINDOWS)("signing in with `antigravity acp --login`", () => {

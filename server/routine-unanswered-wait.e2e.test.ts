@@ -48,8 +48,8 @@ it("starts the next scheduled run of a routine whose sign-in nobody answered, an
     `await import(${JSON.stringify(pathToFileURL(join(process.cwd(), "server/testing/fake-claude-cli.ts")).href)});`,
   ].join("\n"), { mode: 0o700 });
   await api("PATCH", "/api/instances/claude", { cli: wrapper });
-  await api("PATCH", "/api/config", { features: { browser: true } });
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser" });
+  await api("PATCH", "/api/config", { features: { } });
+  await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
   const { routine } = await api("POST", "/api/routines", {
     name: "Morning check", prompt: "Sign in to the site and check the dashboard.", botId: bot.id,
     schedule: { type: "cron", expression: "30 7 * * 1-5", timeZone: "Europe/London" },

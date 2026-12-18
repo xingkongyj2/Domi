@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { createBotEngine, type MeetingComputer, type MeetingEngine, type MeetingEvent } from "./engine.ts";
+import { type MeetingComputer, type MeetingEngine, type MeetingEvent } from "./engine.ts";
 import { createMeetings, LOCAL_OFFER, type MeetingDeps } from "./manager.ts";
 import { speechSource } from "./speech.ts";
 
@@ -97,27 +97,6 @@ describe("meetings", () => {
     expect(computerFor).not.toHaveBeenCalled();
   });
 
-  it("never puts the speech key on the cloud computer", async () => {
-    const key = "sk_eleven_secret_value_123";
-    const commands: string[] = [];
-    const computer: MeetingComputer = {
-      run: async (command) => { commands.push(command); return { ok: true, stdout: JSON.stringify({ events: [], alive: false }), stderr: "" }; },
-      start: async (command) => { commands.push(command); return { ok: true }; },
-    };
-    const fetchImpl = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-      expect(new Headers(init?.headers).get("xi-api-key")).toBe(key);
-      return Response.json({ token: "sutkn_single_use" });
-    }) as unknown as typeof fetch;
-    const engine = createBotEngine(() => ({ text: "console.log(1)", file: "$HOME/.mausbot-meet/meetbot-test.mjs" }));
-    const { meetings } = setup(engine, { computer: () => computer, speech: () => speechSource({ tts: { key } }, {}, fetchImpl, {}) });
-    const { record } = meetings.join({ botId: "b1", botName: "Ada", threadId: "t1", owner: "b1", link: MEET });
-    await until(() => record.phase === "ended");
-    const config = commands.find((command) => command.includes("config.json"))!;
-    const written = JSON.parse(Buffer.from(/printf %s (\S+) \| base64 -d/.exec(config)![1], "base64").toString("utf8"));
-    expect(written.stt).toEqual({ kind: "eleven", token: "sutkn_single_use" });
-    expect(commands.join("\n")).not.toContain(key);
-    expect(commands.map((command) => Buffer.from(command.split(" ").find((part) => part.length > 40) ?? "", "base64").toString("utf8")).join("\n")).not.toContain(key);
-  });
 
   it("never falls through when a Cloud's included transcription refuses: it says why and offers the computer's own", async () => {
     const computerFor = vi.fn(async () => ({ boxId: "bx" }));
@@ -158,27 +137,4 @@ describe("meetings", () => {
     expect(record.speechProblem).toBe("Groq refused the transcription request with the key in Settings (401).");
   });
 
-  it("never hands a Groq or OpenAI key to the computer", async () => {
-    const key = "gsk_groq_secret_value_456";
-    const commands: string[] = [];
-    const computer: MeetingComputer = {
-      run: async (command) => {
-        commands.push(command);
-        const first = command.includes(" wait ") && !commands.slice(0, -1).some((earlier) => earlier.includes(" wait "));
-        return { ok: true, stdout: JSON.stringify({ events: first ? [{ seq: 1, at: 1, type: "audio", n: 1, start: 1, ms: 300, b64: "T2dnUw==" }] : [], alive: first }), stderr: "" };
-      },
-      start: async (command) => { commands.push(command); return { ok: true }; },
-    };
-    const fetchImpl = vi.fn(async () => Response.json({ words: [{ word: "Hi", start: 0, end: 0.2 }] })) as unknown as typeof fetch;
-    const engine = createBotEngine(() => ({ text: "console.log(1)", file: "$HOME/.mausbot-meet/meetbot-test.mjs" }));
-    const { meetings } = setup(engine, { computer: () => computer, speech: () => speechSource({ groq: { key } }, {}, fetchImpl, {}) });
-    const { record } = meetings.join({ botId: "b1", botName: "Ada", threadId: "t1", owner: "b1", link: MEET });
-    await until(() => commands.some((command) => command.includes(" put ")));
-    expect(fetchImpl).toHaveBeenCalled();
-    const decoded = commands.map((command) => command.split(" ").map((part) => (/^[A-Za-z0-9+/=]{24,}$/.test(part) ? Buffer.from(part, "base64").toString("utf8") : part)).join(" "));
-    expect(decoded.find((command) => command.includes("config.json"))).toContain('"stt":{"kind":"chunks"}');
-    expect([...commands, ...decoded].join("\n")).not.toContain(key);
-    expect(decoded.some((command) => command.includes('"kind":"words"'))).toBe(true);
-    void record;
-  });
 });

@@ -6,8 +6,7 @@
 // boot, same start time), and processes carrying the run's random tag (spawnCli puts it in the environment, and children
 // inherit it) that are still in a recorded leader's process group or session. A daemon an engine started that left for a
 // session of its own (an adb server, tmux, pm2, a dev server, a browser) carries the tag too, and is never touched; nothing
-// is ever found by name. agent-browser daemons and their Chromes are left to the browser sweep, which closes them so they
-// save their sign-ins. Windows: off (engines there are not detached).
+// is ever found by name.
 import { randomBytes } from "node:crypto";
 import { execFile, execFileSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
@@ -134,7 +133,7 @@ export function leftBehind(table: readonly Listed[], tag: string, leaders: Reado
   return table.filter((entry) => {
     if (entry.zombie || entry.pid === self.pid || entry.pid <= 1) return false;
     const tagged = entry.env?.get(ENGINE_TAG_ENV);
-    if ((self.tag && tagged === self.tag) || entry.env?.get("AGENT_BROWSER_DAEMON") === "1" || !startedBefore(entry.start, self.start)) return false;
+    if ((self.tag && tagged === self.tag) || !startedBefore(entry.start, self.start)) return false;
     const leader = leaders.get(entry.pid);
     if (leader && sameStart(leader, entry.start)) return true;
     return tagged === tag && (leadersGroup(entry.pgid) || leadersGroup(entry.sid));

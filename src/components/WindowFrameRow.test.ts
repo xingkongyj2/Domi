@@ -64,14 +64,4 @@ describe("Settings' switch for the window's frame", () => {
     expect(note()?.querySelector("button")).toBeNull();
   });
 
-  it("is nowhere a window has its own title bar for good: Linux, a browser, or an older app", async () => {
-    fixture.platform = "linux";
-    await mount();
-    expect(toggle()).toBeNull();
-    await act(async () => root!.unmount());
-    fixture.platform = "darwin";
-    delete (window as { ogb?: unknown }).ogb;
-    await mount();
-    expect(toggle()).toBeNull();
-  });
 });

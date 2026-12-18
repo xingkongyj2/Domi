@@ -79,18 +79,6 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("bot draft dialog", () => {
-  it("preserves upstream audience selection for browser admins before creation", () => {
-    fixture.admin = true;
-    vi.stubGlobal("window", {});
-    expect(render().html).toContain("Who can see it");
-    expect(render().html).toContain("Admins only");
-    expect(render(true).html).not.toContain("Who can see it");
-    fixture.admin = false;
-    expect(render().html).not.toContain("Who can see it");
-    fixture.admin = true;
-    vi.stubGlobal("window", { ogb: {} });
-    expect(render().html).not.toContain("Who can see it");
-  });
   it.each([false, true])("closes after a successful creation when its caller fails (async=%s)", async asyncFailure => {
     fixture.ready = true;
     const bot = { id: "created", name: "Fixture" };

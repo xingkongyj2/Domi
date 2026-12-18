@@ -451,7 +451,6 @@ for (const expected of [
   if (!rpmFields.includes(expected)) fail(`RPM metadata is missing ${JSON.stringify(expected)}`);
 }
 // rpm runs these as %post and %postun; without them the Chromium sandbox
-// stays unprivileged and an upgrade would drop the browser policy.
 const rpmScripts = new Map(
   execFileSync("rpm", ["-qp", "--scripts", rpm], { encoding: "utf8" })
     .split(/^(?=\w+ scriptlet)/m)
@@ -459,7 +458,6 @@ const rpmScripts = new Map(
 );
 for (const [scriptlet, line] of [
   ["postinstall", "repair_chromium_sandbox \"$APP_ROOT/chrome-sandbox\""],
-  ["postuninstall", "profile=$APPARMOR_DIR/domi-browser"],
 ]) {
   if (!rpmScripts.get(scriptlet)?.includes(line)) {
     fail(`RPM ${scriptlet} scriptlet does not run the Linux package hook`);

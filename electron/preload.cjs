@@ -195,21 +195,6 @@ const bridge = {
     openChat: (link) => ipcRenderer.invoke("local-apps:open-chat", link),
   },
   setUnreadCount: (count) => ipcRenderer.send("desktop:unread-count", count),
-  browserPane: {
-    show: (input) => ipcRenderer.invoke("browser-pane:show", input),
-    hold: (input) => ipcRenderer.invoke("browser-pane:hold", input),
-    onOverlayStop: (cb) => {
-      if (typeof cb !== "function") return () => {};
-      const handler = () => cb();
-      ipcRenderer.on("browser-pane:overlay-stop", handler);
-      return () => ipcRenderer.removeListener("browser-pane:overlay-stop", handler);
-    },
-  },
-  browserCookies: {
-    sources: () => ipcRenderer.invoke("browser-cookies:sources"),
-    offer: (input) => ipcRenderer.invoke("browser-cookies:offer", input),
-    import: (input) => ipcRenderer.invoke("browser-cookies:import", input),
-  },
   pickFolder: (current) => ipcRenderer.invoke("desktop:pick-folder", current),
   saveFile: (filePath) => invokeWithPlainError("desktop:save-file", filePath),
   revealInFolder: (filePath) => ipcRenderer.invoke("desktop:reveal-file", filePath),

@@ -150,11 +150,6 @@ describe("search", () => {
   it("puts All bots on You and your bots", () => expect(first("all bots")?.page).toBe("bots"));
   it.each(["kimi", "hidden providers", "unhide"])("puts AI › Providers first for “%s”", (query) => expect(first(query)?.id).toBe("providers"));
   it("finds AI › Providers for “cursor” beside importing from Cursor", () => expect(find("cursor").map((hit) => hit.entry.id)).toEqual(expect.arrayContaining(["providers", "ai-apps"])));
-  it("opens an old link to Activity at the top of Data in the desktop app, where only a browser has it", () => {
-    expect(resolveSettingsTarget("activity", fullContext({ advanced: false }))).toEqual({ page: "data", advanced: true });
-    expect(resolveSettingsTarget("activity", fullContext())).toEqual({ page: "data" });
-    expect(resolveSettingsTarget("activity", fullContext({ desktop: false, admin: false, advanced: false }))).toEqual({ page: "data", advanced: true });
-  });
 
   it("finds Repeat computer tasks without AI only where the server can repeat saved steps", () => {
     const simple = fullContext({ advanced: false });
@@ -194,12 +189,6 @@ describe("search", () => {
 
   it("finds Advanced rows from Simple too, so they can be used in place", () => {
     expect(find("parallel threads", fullContext({ advanced: false }))[0]?.advanced).toBe(true);
-  });
-
-  it("lists This computer's rows under On your other places on a remote server's rail, and never in a browser", () => {
-    const wifi = find("wifi", PEOPLE["remote server in the desktop window"]);
-    expect(wifi.find((hit) => hit.entry.id === "wifi")?.elsewhere).toBe(true);
-    expect(find("wifi", PEOPLE["remote server in a browser"]).some((hit) => hit.entry.id === "wifi")).toBe(false);
   });
 
   it("finds nothing for nonsense", () => {

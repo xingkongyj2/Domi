@@ -262,7 +262,6 @@ describe("agents proxy tools/list golden", () => {
     }
   });
 
-
   it("mounts message_person everywhere: every plan's bots can reach the person's Inbox", () => {
     const names = (wire: string) => toolsOf(wire).map((tool) => tool.name);
     for (const name of Object.keys(PROFILES)) expect(names(wires[name]!), name).toContain("message_person");
@@ -346,34 +345,6 @@ describe("agents proxy tools/list golden", () => {
       const surface = select(wires[name]!).inputSchema.properties.surface;
       expect(surface.enum).toEqual(["auto", "cloud", "browser"]);
       expect(surface.description).not.toMatch(/\b(?:vm|local) =/);
-    }
-  });
-
-  it("shows only a Chief of Staff the Chief-only tools, and for_bot_id on another bot's profile or model", () => {
-    type SchemaTool = Tool & { description: string; inputSchema: { properties: Record<string, unknown> } };
-    const nonChief = Object.keys(PROFILES).filter((name) => PROFILES[name]!.env.OMB_CHIEF_OF_STAFF === "0");
-    expect(nonChief).toHaveLength(10);
-    for (const name of nonChief) {
-      const chiefTools = toolsOf(wires[name.startsWith("non-chief") ? name.replace("non-chief", "default") : name.replace("+non-chief", "")]!) as SchemaTool[];
-      const tools = new Map((toolsOf(wires[name]!) as SchemaTool[]).map((tool) => [tool.name, tool]));
-      expect(chiefTools.map((tool) => tool.name)).toEqual(expect.arrayContaining(CHIEF_ONLY_TOOLS));
-      expect([...tools.keys()], name).toEqual(chiefTools.map((tool) => tool.name).filter((tool) => !CHIEF_ONLY_TOOLS.includes(tool)));
-      for (const chiefTool of chiefTools.filter((tool) => tools.has(tool.name))) {
-        let expected: SchemaTool = chiefTool;
-        if (CHIEF_TARGET_TOOLS.includes(chiefTool.name)) {
-          const { for_bot_id: forBotId, browserProfile, ...properties } = chiefTool.inputSchema.properties;
-          expect(forBotId, `${name}: ${chiefTool.name}`).toBeDefined();
-          expect(browserProfile !== undefined, `${name}: ${chiefTool.name}`).toBe(chiefTool.name === "propose_profile");
-          expected = { ...chiefTool, description: chiefTool.description.replace(CHIEF_PROFILE_TARGET, ""), inputSchema: { ...chiefTool.inputSchema, properties } };
-        }
-        expect(JSON.stringify(tools.get(chiefTool.name)), `${name}: ${chiefTool.name}`).toBe(JSON.stringify(expected));
-      }
-      expect(chiefTools.find((tool) => tool.name === "propose_profile")!.description).toContain(CHIEF_PROFILE_TARGET);
-      expect(JSON.stringify(CHIEF_TARGET_TOOLS.map((tool) => tools.get(tool)))).not.toContain("for_bot_id");
-      expect(JSON.stringify(tools.get("propose_profile"))).not.toContain("browserProfile");
-      for (const trigger of ["trigger_info", "trigger", "delete_trigger"]) {
-        expect(tools.get(trigger)!.inputSchema.properties, `${name}: ${trigger}`).toHaveProperty("for_bot_id");
-      }
     }
   });
 

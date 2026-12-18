@@ -60,7 +60,6 @@ export function DecisionModelSettings() {
   const configured = decider?.configured ?? false;
   const enabled = decider?.enabled ?? false;
   const roomRouting = decider?.jobs.roomRouting ?? true;
-  const browserSelect = decider?.jobs.browserSelect ?? true;
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
@@ -113,16 +112,6 @@ export function DecisionModelSettings() {
               checked={enabled && roomRouting}
               disabled={!enabled || switching}
               onClick={() => void patch({ jobs: { roomRouting: !roomRouting } })}
-              className="cursor-pointer"
-            />
-          </SettingRow>
-          <SettingRow title={t("decider.jobs.browserSelect")} subtitle={t("decider.jobs.browserSelectDetail")}>
-            <Switch
-              data-testid="decider-job-browserSelect"
-              aria-label={t("decider.jobs.browserSelect")}
-              checked={enabled && browserSelect}
-              disabled={!enabled || switching}
-              onClick={() => void patch({ jobs: { browserSelect: !browserSelect } })}
               className="cursor-pointer"
             />
           </SettingRow>

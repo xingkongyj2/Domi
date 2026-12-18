@@ -25,18 +25,6 @@ it("one policy counts for every launcher: again only on 75, not while stopping, 
 
 const options = { command: "serve", port: 8799, dataDir: "/tmp/omb", jdxb: false, tunnel: false, client: false, pair: true, json: false } as CliOptions;
 
-it("`serve` starts the server again in the same process on 75, without a second pairing code or browser tab", async () => {
-  const codes = [RESTART_EXIT_CODE, RESTART_EXIT_CODE, 0];
-  const runs: CliOptions[] = [];
-  const log = vi.spyOn(console, "log").mockImplementation(() => {});
-  try {
-    expect(await serveUntilStopped(options, async (next) => { runs.push(next); return codes.shift()!; })).toBe(0);
-  } finally { log.mockRestore(); }
-  expect(runs).toHaveLength(3);
-  expect(runs[0]).toBe(options);
-  for (const rerun of runs.slice(1)) expect(rerun).toMatchObject({ pair: false, open: false, port: 8799, dataDir: "/tmp/omb" });
-});
-
 it("`serve` stops after five restarts in a row, and passes any other exit straight through", async () => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
   try {

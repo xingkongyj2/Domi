@@ -1,13 +1,4 @@
-import { externalBrowserProfileMode } from "../browser/config.ts";
-import { browserEngineStatus, browserSessionId } from "../browser-engine.ts";
-import type { BrowserCleanupCoordinator, BrowserCleanupRequest } from "../browser-lifecycle-cleanup.ts";
-import { finalizeBrowserCleanupMutation, requireBrowserCleanupAcknowledged } from "../browser-lifecycle-cleanup.ts";
-import type { BrowserLive } from "../browser-live.ts";
-import type { BrowserRuntime } from "../browser-runtime.ts";
 import {
-  browserProfilePartitionTarget,
-  browserProfileReplacementConflict,
-  builtInBrowserEnabled,
   changedInstanceIds,
   engineLaunches,
   loadConfig,
@@ -45,19 +36,11 @@ export interface ConfigRouteDeps {
   store: Pick<Store, "bots" | "patchBot">;
   cfg: AppConfig;
   registry: Pick<ProviderRegistry, "get" | "forgetSnapshots">;
-  browserCleanup: Pick<BrowserCleanupCoordinator, "hasPendingProfile" | "prepare" | "abort" | "commit" | "ensure">;
-  browserLive: Pick<BrowserLive, "closeAll" | "closeForSession">;
-  browserRuntime: Pick<BrowserRuntime, "heldBy">;
-  usedBrowserSessions: Pick<Map<string, { command: string; env: Record<string, string> }>, "get" | "delete">;
-  closeBrowser(session: string, spec: { command: string; env: Record<string, string> }): Promise<boolean>;
-  /** After browserEngine.engine changed: migrates cookies and closes the viewers and browsers the other engine ran. */
-  browserEngineSwitched(): void | Promise<void>;
   decider: Pick<Decider, "testKey">;
   providerConfigs(): InstanceConfigMap;
   providerConfigBusy: BusyFlag;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   policyModelRefusal(instance: { instanceId: string; driverKind: string }): string | undefined;
-  browserSessionSpec(binaryPath: string, session: string, profile: string | undefined): { command: string; env: Record<string, string> };
   configStatus(): ConfigStatus;
   configForAccess(status: ConfigStatus, auth: RequestAuth): unknown;
   revokeEngineCapabilities(engines: ReadonlySet<string>): void;
@@ -68,10 +51,10 @@ export interface ConfigRouteDeps {
 
 export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
   const {
-    store, cfg, registry, browserCleanup, browserLive, browserRuntime, usedBrowserSessions, decider,
-    closeBrowser, browserEngineSwitched, providerConfigs,
+    cfg, registry, decider,
+    providerConfigs,
     providerConfigBusy,
-    checkedModelSelection, policyModelRefusal, browserSessionSpec, configStatus,
+    checkedModelSelection, policyModelRefusal, configStatus,
     configForAccess, revokeEngineCapabilities, reloadProviders, broadcast, drainQueuedSends,
   } = deps;
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
@@ -140,65 +123,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         patch.decider = planned.patch;
       }
       if (providerConfigBusy.get()) return json(res, 409, { error: "provider settings are already being updated" });
-      if (patch.browserProfiles !== undefined && body.expectedBrowserProfiles !== undefined) {
-        const current = (cfg.browserProfiles ?? []).map(({ id, name, browser }) => ({ id, name, ...(browser ? { browser } : {}) }));
-        if (JSON.stringify(body.expectedBrowserProfiles) !== JSON.stringify(current)) {
-          return json(res, 409, { error: "Browser profiles changed in another window. Review the refreshed list and try again." });
-        }
-      }
-      const disablingBuiltInBrowser = patch.features?.browser === false && builtInBrowserEnabled(cfg);
-      const switchingBrowserEngine = (patch.browserEngine?.engine !== undefined && patch.browserEngine.engine !== cfg.browserEngine?.engine)
-        || (patch.browserEngine?.surface !== undefined && patch.browserEngine.surface !== cfg.browserEngine?.surface)
-        || (patch.browserEngine?.mode !== undefined && patch.browserEngine.mode !== (cfg.browserEngine?.mode ?? "built-in"))
-        || (patch.browserEngine?.externalProfile !== undefined && patch.browserEngine.externalProfile !== externalBrowserProfileMode(cfg))
-        || (patch.browserEngine?.attachCdpUrl !== undefined && patch.browserEngine.attachCdpUrl !== (cfg.browserEngine?.attachCdpUrl ?? ""));
-      const removedBrowserProfileIds = patch.browserProfiles === undefined
-        ? []
-        : (cfg.browserProfiles ?? [])
-            .map((profile) => profile.id)
-            .filter((id) => !patch.browserProfiles!.some((profile) => profile.id === id));
-      const browserChoiceChanged = (patch.browserProfiles ?? []).filter((profile) => {
-        const current = cfg.browserProfiles?.find((candidate) => candidate.id === profile.id);
-        return current !== undefined && (current.browser ?? null) !== (profile.browser ?? null);
-      }).map((profile) => profile.id);
-      const profileControlConflict = () => removedBrowserProfileIds.some((id) => {
-        const target = browserProfilePartitionTarget(cfg, id);
-        return target && browserRuntime.heldBy(browserSessionId("", target.partitionId));
-      });
-      if (profileControlConflict()) return json(res, 409, { error: "Release browser control before deleting its profile." });
-      if (browserChoiceChanged.some((id) => {
-        const target = browserProfilePartitionTarget(cfg, id);
-        return target && browserRuntime.heldBy(browserSessionId("", target.partitionId));
-      })) return json(res, 409, { error: "Release browser control before changing its browser." });
-      if (patch.browserProfiles !== undefined) {
-        const currentProfiles = new Map((cfg.browserProfiles ?? []).map((profile) => [profile.id, profile]));
-        const nextProfiles = patch.browserProfiles.map((profile) => {
-          const partitionId = currentProfiles.get(profile.id)?.partitionId;
-          return partitionId ? { ...profile, partitionId } : profile;
-        });
-        const routingConflict = browserProfileReplacementConflict(cfg.browserProfiles ?? [], nextProfiles);
-        if (routingConflict) return json(res, 409, { error: routingConflict });
-        const currentIds = new Set((cfg.browserProfiles ?? []).map((profile) => profile.id));
-        const pendingReuse = patch.browserProfiles.find(
-          (profile) => !currentIds.has(profile.id) && browserCleanup.hasPendingProfile(profile.id),
-        );
-        if (pendingReuse) {
-          return json(res, 409, {
-            error: `the previous “${pendingReuse.name}” browser session is still being erased — wait before reusing it`,
-          });
-        }
-      }
-      if (patch.browserProfiles !== undefined) {
-        const retained = new Set(patch.browserProfiles.map((profile) => profile.id));
-        const activeReference = store.bots.find(
-          (bot) => bot.busy && bot.browserProfile && bot.browserProfile !== "guest" && !retained.has(bot.browserProfile),
-        );
-        if (activeReference) {
-          return json(res, 409, {
-            error: `stop ${activeReference.name}'s turn before removing its browser profile`,
-          });
-        }
-      }
       providerConfigBusy.set(true);
       try {
       const deciderKey = patch.decider ? deciderPatchKey(patch.decider, cfg.decider) : null;
@@ -208,54 +132,14 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           return json(res, 400, { ...userError(DECIDER_KEY_ERROR[deciderKey.provider]), code: "decider_rejected" });
         }
       }
-      if (patch.browserProfiles !== undefined) {
-        // Revalidated: the awaits above let a turn claim a profile. No awaits from here through the save.
-        const retained = new Set(patch.browserProfiles.map((profile) => profile.id));
-        const activeReference = store.bots.find(
-          (bot) => bot.busy && bot.browserProfile && bot.browserProfile !== "guest" && !retained.has(bot.browserProfile),
-        );
-        if (activeReference) {
-          return json(res, 409, {
-            error: `stop ${activeReference.name}'s turn before removing its browser profile`,
-          });
-        }
-        const switching = store.bots.find((bot) => bot.busy && bot.browserProfile && browserChoiceChanged.includes(bot.browserProfile));
-        if (switching) return json(res, 409, { error: `stop ${switching.name}'s turn before changing its browser` });
-      }
-      const browsing = switchingBrowserEngine ? store.bots.find((bot) => bot.busy && bot.browser !== false) : undefined;
-      if (browsing) return json(res, 409, { error: `stop ${browsing.name}'s turn before switching the browser` });
-      const browserCleanupRequests: BrowserCleanupRequest[] = [];
-      if (profileControlConflict()) return json(res, 409, { error: "Release browser control before deleting its profile." });
-      try {
-        for (const profileId of removedBrowserProfileIds) {
-          const target = browserProfilePartitionTarget(cfg, profileId);
-          if (!target) throw new Error(`browser profile cleanup target “${profileId}” is unavailable`);
-          browserCleanupRequests.push(
-            browserCleanup.prepare("profile", target.profileId, target.partitionId),
-          );
-        }
-      } catch (error) {
-        for (const request of browserCleanupRequests) browserCleanup.abort(request);
-        throw error;
-      }
       const resetKeys = PROVIDER_KEY_KINDS.flatMap((kind) => {
         const next = patch[kind]?.key;
         return next === undefined ? [] : [cfg[kind]?.key, next];
       });
-      const engineForSwitch = browserEngineStatus();
-      const browsersToClose = browserChoiceChanged.flatMap((id) => {
-        const target = browserProfilePartitionTarget(cfg, id);
-        if (!target) return [];
-        const session = browserSessionId("", target.partitionId);
-        const spec = usedBrowserSessions.get(session) ?? (engineForSwitch.kind === "ready" ? browserSessionSpec(engineForSwitch.binaryPath, session, id) : null);
-        return spec ? [{ session, spec }] : [];
-      });
-      let configWriteCommitted = false;
       const enginesBefore = engineLaunches(providerConfigs());
       // Only the desktop's own save has put the key in the encrypted store; a phone's must land in config.json.
       const externalSecretStorage = !pairedDevice && url.searchParams.get("secretStorage") === "external";
-      try {
-        if (externalSecretStorage) {
+      if (externalSecretStorage) {
           // Supplied credentials are already in the OS-encrypted store: tombstone them so no older plaintext survives the merge.
           const persisted = structuredClone(patch);
           if (persisted.anthropic?.key !== undefined) persisted.anthropic.key = "";
@@ -275,95 +159,28 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           if (persisted.imageGen?.openrouterKey !== undefined) persisted.imageGen.openrouterKey = "";
           if (persisted.treg?.key !== undefined) persisted.treg.key = "";
           saveConfig(persisted);
-          configWriteCommitted = true;
-          syncCredentialEnv(patch);
-          Object.assign(cfg, loadConfig());
-        } else {
+      } else {
           saveConfig(patch);
-          configWriteCommitted = true;
           // loadConfig prefers env over the file for credentials, so the env must follow the save.
-          syncCredentialEnv(patch);
-          Object.assign(cfg, loadConfig());
-        }
-      } catch (error) {
-        if (configWriteCommitted) {
-          for (const request of browserCleanupRequests) {
-            const committed = browserCleanup.commit(request);
-            void browserCleanup.ensure(committed);
-          }
-        } else {
-          for (const request of browserCleanupRequests) browserCleanup.abort(request);
-        }
-        throw error;
       }
+      syncCredentialEnv(patch);
+      Object.assign(cfg, loadConfig());
       for (const key of resetKeys) if (key) forgetKey(key);
       // A saved key reaches an engine through the environment its status read uses, often with no reload.
       if (patchMayChangeEngineStatus(patch)) registry.forgetSnapshots();
-      let browserReferenceCleanupError: unknown = null;
-      if (disablingBuiltInBrowser) browserLive.closeAll();
-      if (switchingBrowserEngine) await browserEngineSwitched();
-      for (const request of browserCleanupRequests) {
-        if (request.kind === "profile") browserLive.closeForSession(browserSessionId("", request.partitionId));
-      }
-      for (const { session, spec } of browsersToClose) {
-        browserLive.closeForSession(session);
-        usedBrowserSessions.delete(session);
-        void closeBrowser(session, spec).then((closed) => {
-          if (!closed) console.warn(`browser ${session}: could not close it after its browser changed; the next turn may still use the old one`);
-        });
-      }
-      if (patch.browserProfiles !== undefined) {
-        const retained = new Set(patch.browserProfiles.map((profile) => profile.id));
-        try {
-          for (const bot of store.bots) {
-            if (bot.browserProfile && bot.browserProfile !== "guest" && !retained.has(bot.browserProfile)) {
-              store.patchBot(bot.id, { browserProfile: undefined });
-            }
-          }
-        } catch (error) {
-          // Config is already durable: this failure must not skip revocation and reload below.
-          browserReferenceCleanupError = error;
-        }
-      }
       const changedEngines = new Set(changedInstanceIds(enginesBefore, engineLaunches(providerConfigs())));
       // Revoked before any await: a changed engine's old children are invalid at once.
       revokeEngineCapabilities(changedEngines);
-      // Commit failures wait until every mandatory effect has run: no journal failure may leave a bearer or stale engines active.
-      const finalized = await finalizeBrowserCleanupMutation({
-        requests: browserCleanupRequests,
-        referenceError: browserReferenceCleanupError,
-        commit: (request) => browserCleanup.commit(request),
-        ensure: (request) => browserCleanup.ensure(request),
-        mandatory: async () => {
-          let mandatoryError: unknown = null;
-          if (disablingBuiltInBrowser) {
-            try {
-            } catch (error) {
-              mandatoryError = error;
-            }
-          }
-          if (changedEngines.size > 0) {
-            try {
-              await reloadProviders(enginesBefore);
-            } catch (error) {
-              if (!mandatoryError) mandatoryError = error;
-            }
-          }
-          const status = configStatus();
-          broadcast({ kind: "config", ...status });
-          if (patch.threads !== undefined) {
-            drainQueuedSends();
-          }
-          if (mandatoryError) throw mandatoryError;
-          return status;
-        },
-      });
-      // Asserted after every mandatory post-commit effect, so the runtime matches the config even on a 503.
-      requireBrowserCleanupAcknowledged(
-        finalized.acknowledgements.every(Boolean),
-        removedBrowserProfileIds.length === 1 ? "The browser profile" : "The browser profiles",
-      );
-      return json(res, 200, configForAccess(finalized.value, auth) as object);
+      let reloadError: unknown;
+      if (changedEngines.size > 0) {
+        try { await reloadProviders(enginesBefore); }
+        catch (error) { reloadError = error; }
+      }
+      const status = configStatus();
+      broadcast({ kind: "config", ...status });
+      if (patch.threads !== undefined) drainQueuedSends();
+      if (reloadError) throw reloadError;
+      return json(res, 200, configForAccess(status, auth) as object);
       } finally {
         providerConfigBusy.set(false);
       }

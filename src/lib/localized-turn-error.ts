@@ -1,5 +1,4 @@
 import { activeLocale, t } from "@/lib/i18n";
-import { isBrowserControlRefusalMessage } from "../../shared/browser-control-refusal";
 
 const SPLIT_AND_MORE = /^(“[^”]+”(?:, “[^”]+”)*) and (\d+) more$/;
 const SPLIT_PAIR = /^(“[^”]+”(?:, “[^”]+”)*) and (“[^”]+”)$/;
@@ -13,16 +12,10 @@ export function formatCallListForLocale(raw: string): string {
   return raw;
 }
 
-export function isBrowserControlFailure(tool: { name?: string; nameCode?: string } | undefined, cause?: string): boolean {
-  if (tool?.nameCode === "chat.notice.browserHeldPaused" || tool?.nameCode === "chat.notice.browserHeldSimple") return true;
-  return isBrowserControlRefusalMessage(cause) || isBrowserControlRefusalMessage(tool?.name);
-}
-
 const TOOL_MIXED = /^Stopped because (?:the tool calls? )(.+?) failed and (.+?) (?:wasn't|weren't) allowed\. The bot's reply isn't proof the work was done; the failed step shows the error\.$/;
 const TOOL_FAILED = /^Stopped because (?:the tool calls? )(.+?) failed\. The bot's reply isn't proof the work was done; the failed step shows the error\.$/;
 const TOOL_DENIED = /^Stopped because (?:the tool calls? )(.+?) (?:wasn't|weren't) allowed\. The bot's reply isn't proof the work was done; that step didn't run\.$/;
 const TOOL_GENERIC = /^Stopped because a tool call failed\. The bot's reply isn't proof the work was done; the failed step shows the error\.$/;
-const BROWSER_HELD_PAUSED = /^Paused because you still control the browser \((.+?) couldn't run\)\. Hand control back so the bot can continue\.$/;
 const NUDGE_LIMIT = /^Stopped after (\d+) announcement nudges without a verified final answer\./;
 const NUDGE_STALLED = /^The model announced another action without tool progress after a nudge\./;
 const TOOL_CALL_LIMIT = /^Stopped after (\d+) tool calls without a final answer\./;
@@ -40,9 +33,6 @@ export function localizeTurnError(raw: string): string | null {
   if (activeLocale() === "en") return null;
   const text = raw.trim();
   if (!text) return null;
-  const heldPaused = BROWSER_HELD_PAUSED.exec(text);
-  if (heldPaused) return t("chat.notice.browserHeldPaused", { call: heldPaused[1]! });
-  if (isBrowserControlRefusalMessage(text)) return t("chat.notice.browserHeldSimple");
   const mixed = TOOL_MIXED.exec(text);
   if (mixed) return t("chat.notice.toolCallFailedAndDeniedOne", { failed: formatCallListForLocale(mixed[1]!), denied: formatCallListForLocale(mixed[2]!) });
   const failed = TOOL_FAILED.exec(text);

@@ -160,7 +160,7 @@ describe("an answer passed on by another bot", () => {
 
   it("does not take the requester's later message for a sign-in only the person can do", async () => {
     const w = world();
-    w.store.appendMessage("work", { role: "bot", kind: "signin", text: "Sign in", signIn: { url: "https://notion.so", site: "notion.so", place: "browser" } });
+    w.store.appendMessage("work", { role: "bot", kind: "signin", text: "Sign in", signIn: { url: "https://notion.so", site: "notion.so", place: "cloud" } });
     w.node({ question: "Waiting on the person: sign in to notion.so", cards: ["m1"] });
     expect(await w.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Prüf auch die Unterseiten", threadId: "work" })).toBeUndefined();
     expect(w.answeredNodes).toEqual([]);
@@ -207,7 +207,7 @@ describe("an answer passed on by another bot", () => {
     expect(w.rows("work")[0]!.card).toMatchObject({ answered: "answer", answeredText: "Ja", answeredBy: { kind: "bot", name: "Fuchs" } });
 
     const signIn = world();
-    signIn.store.appendMessage("work", { role: "bot", kind: "signin", text: "Sign in", signIn: { url: "https://notion.so", site: "notion.so", place: "browser" } });
+    signIn.store.appendMessage("work", { role: "bot", kind: "signin", text: "Sign in", signIn: { url: "https://notion.so", site: "notion.so", place: "cloud" } });
     const node = signIn.node({ question: "Waiting on the person: sign in to notion.so", cards: ["m1"] });
     expect(await signIn.routing.relay({ sender: FUCHS, senderThreadId: "inbox", target: DACHS, message: "Marco ist angemeldet", answers: node.id })).toMatchObject({ outcome: "injected" });
     expect(signIn.settled).toEqual([node.id]);

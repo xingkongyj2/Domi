@@ -20,11 +20,12 @@ export const botDefaultModelSchema = z.object({
   "choose either a model variant or an effort level");
 
 /** Saved defaults may still carry fields no bot has any more; they read as if absent. */
-const RETIRED_FIELDS = ["approvePeerComms", "peers"] as const;
+const RETIRED_FIELDS = ["approvePeerComms", "peers", "browser", "browserProfile", "recordBrowserSteps"] as const;
 function withoutRetiredFields(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const rest = { ...(value as Record<string, unknown>) };
   for (const field of RETIRED_FIELDS) delete rest[field];
+  if (rest.computer === "browser") rest.computer = "off";
   return rest;
 }
 
@@ -36,7 +37,7 @@ export const botDefaultsProfileSchema = z.preprocess(withoutRetiredFields, profi
   color: z.enum(MAUS_COLOR_NAMES).optional(),
   mascotExpression: z.string().max(60).nullable().optional(),
   modelSelection: botDefaultModelSchema.optional(),
-  computer: z.enum(["cloud", "local", "browser", "off"]).nullable().optional(),
+  computer: z.enum(["cloud", "local", "off"]).nullable().optional(),
   cloudBackend: z.enum(["box", "vps"]).optional(),
   autoStartVps: z.boolean().optional(),
   cwd: z.string().max(4096).nullable().optional(),
@@ -45,8 +46,6 @@ export const botDefaultsProfileSchema = z.preprocess(withoutRetiredFields, profi
   chiefOfStaff: z.boolean().optional(),
   managedSections: strings(100, 60).optional(),
   composio: z.boolean().optional(),
-  browser: z.boolean().optional(),
-  browserProfile: z.string().max(100).nullable().optional(),
   mcpServers: strings(100, 100).nullable().optional(),
   toolScope: z.custom<ToolScope>((value) => value !== undefined && parseToolScope(value).ok, "Invalid tool selection")
     .transform((value) => { const parsed = parseToolScope(value); return parsed.ok ? parsed.scope! : value; }).nullable().optional(),

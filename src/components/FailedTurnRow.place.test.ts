@@ -33,7 +33,6 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 const { FailedTurnRow } = await import("./ChatView");
 const { panelCloudRefusal, placeRowViewFor } = await import("@/lib/place-view");
 
-
 const stored = (place: PlaceRow): NonNullable<Message["tool"]> => failedTurnTool(placeRowText(place), { place });
 const hours: PlaceRow = { state: "cc-no-hours", params: { bot: "Scout", plan: "Pro", hours: 50, month: "November" }, source: "works-on" };
 

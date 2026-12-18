@@ -212,14 +212,6 @@ describe("sidebar top row", () => {
     expect(row).not.toContain("app-region:drag");
   });
 
-  it("draws no window buttons in a browser, where the browser has its own", () => {
-    const row = topRow(render());
-    expect(row).not.toContain("bg-[#ff5f57]");
-    expect(row).not.toContain("data-traffic-light-space");
-    const { slot, buttons } = order(row);
-    expect(buttons).toBeGreaterThan(slot);
-  });
-
   it("collapses Simple mode to a rail: traffic lights clearance, round search and + on top, and Settings + account at the foot", () => {
     fixture.advanced = false;
     fixture.density = "icons";
@@ -322,12 +314,6 @@ describe("the button that hides and shows the window's rail of places", () => {
     expect(toggle(rail)).toMatch(/class="[^"]*\bsize-9\b[^"]*\brounded-full\b/);
   });
 
-  it("is nowhere without a rail to hide: one place, a browser, an older app, or a page that isn't beside it", () => {
-    for (const rail of [null, { available: false, hidden: false }, { available: false, hidden: true }]) {
-      fixture.rail = rail;
-      expect(render()).not.toContain("data-rail-toggle");
-    }
-  });
 });
 
 describe("sidebar head and foot", () => {

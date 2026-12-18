@@ -9,11 +9,8 @@ import { parseToolsOff, TOOL_GROUPS } from "../../shared/tool-groups.ts";
 import { isMausColor, MAUS_COLOR_NAMES, type BotUpdateResponse, type WireBot } from "../../shared/wire.ts";
 import { dropRemovedGrants, MAX_ALWAYS_ALLOW } from "../always-allow.ts";
 import { recoveryCapabilityError } from "../automatic-recovery.ts";
-import { checkBrowserProfileChange, settleBrowserChange } from "../bot-browser-profile.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { parseBotProfilePatch } from "../bot-profile.ts";
-import type { BrowserLive } from "../browser-live.ts";
-import type { BrowserRuntime } from "../browser-runtime.ts";
 import type { CacheKeepWarm } from "../cache-keepwarm.ts";
 import type { AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
@@ -41,8 +38,6 @@ export interface BotPatchRouteDeps {
   cfg: AppConfig;
   registry: Pick<ProviderRegistry, "get">;
   sessions: Pick<SessionRegistry, "isLive">;
-  browserRuntime: Pick<BrowserRuntime, "heldBy">;
-  browserLive: Pick<BrowserLive, "closeForBot">;
   memoryUpkeep: Pick<MemoryUpkeep, "dropBot">;
   cacheKeepWarm: Pick<CacheKeepWarm, "refresh">;
   supportsApprovalMode: ReturnType<typeof createApprovalModeSupport>;
@@ -57,13 +52,11 @@ export interface BotPatchRouteDeps {
   activeGroupTurnForBot(botId: string): { group: GroupRecord; threadId: string } | null;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: ModelSelection): boolean;
-  currentBrowserSession(botId: string, profile: string | undefined): string;
   interruptAllDirectThreads(botId: string): Promise<void>;
   cancelGroupTurnOperations(groupId: string, threadId: string): void;
   revokeInternalCapabilitiesForThread(threadId: string): void;
   runningTurnInstance(bot: BotRecord | null | undefined, threadId: string): ReturnType<ProviderRegistry["get"]>;
   closeOpenApprovals(threadId: string): void;
-  forgetTemporaryBrowser(botId: string): Promise<void>;
   levelOf(auth: RequestAuth, botId: string): "none" | "view" | "chat" | "edit";
   mainThreadTasks(botId: string): readonly TaskRecord[];
   personMarkThread?(auth: RequestAuth, threadId: string, unread: boolean): boolean;
@@ -76,11 +69,11 @@ export interface BotPatchRouteDeps {
 
 export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
   const {
-    store, cfg, registry, sessions, browserRuntime, browserLive, memoryUpkeep, cacheKeepWarm, supportsApprovalMode,
+    store, registry, sessions, memoryUpkeep, cacheKeepWarm, supportsApprovalMode,
     hostedWorkspace: HOSTED_WORKSPACE, hostedFullAccessRefusal: HOSTED_FULL_ACCESS_REFUSAL, desktopManaged: DESKTOP_MANAGED,
     wireBot, storedAvatarExists, requestedTaskBot, threadBusy, activeGroupTurnForBot,
-    checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, interruptAllDirectThreads, cancelGroupTurnOperations,
-    revokeInternalCapabilitiesForThread, runningTurnInstance, closeOpenApprovals, forgetTemporaryBrowser,
+    checkedModelSelection, engineSwitchNeedsAsk, interruptAllDirectThreads, cancelGroupTurnOperations,
+    revokeInternalCapabilitiesForThread, runningTurnInstance, closeOpenApprovals,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
   return async ({ req, res, path, method, auth, json, readBody }) => {
@@ -134,8 +127,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (body.requireAvailableModel !== undefined && typeof body.requireAvailableModel !== "boolean") {
         return json(res, 400, { error: "requireAvailableModel must be true or false" });
       }
-      const beforeBrowserProfile = existingBot?.browserProfile;
-      const beforeBrowserEnabled = existingBot?.browser;
       // Codex and Grok accept any effort string, so this is the only gate on it; an unresolved
       // instance declares no levels and is let through (startTurn refuses an unavailable instance).
       if (body.keepThreadModels !== undefined) {
@@ -200,12 +191,12 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           patch.computer = undefined;
         } else if (
           typeof body.computer === "string" &&
-          ["cloud", "local", "browser", "off"].includes(body.computer)
+          ["cloud", "local", "off"].includes(body.computer)
         ) {
           requestedComputer = body.computer;
           patch.computer = body.computer;
         } else {
-          return json(res, 400, { error: "computer must be null (Auto), cloud, local, browser, or off" });
+          return json(res, 400, { error: "computer must be null (Auto), cloud, local, or off" });
         }
       }
       if (normalizedSelection) patch.modelSelection = normalizedSelection;
@@ -357,24 +348,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         const checker = parsed.data?.checker;
         if (checker !== undefined && (checker === m[1] || !store.bot(checker) || deps.levelOf(auth, checker) === "none")) return json(res, 400, { error: "checkWork.checker must be another bot here that you can reach" });
         patch.checkWork = parsed.data ?? undefined;
-      }
-      if (body.browser !== undefined) {
-        if (typeof body.browser !== "boolean") return json(res, 400, { error: "browser must be true or false" });
-        if (existingBot?.busy && body.browser !== (existingBot.browser !== false)) {
-          return json(res, 409, { error: "stop this bot's turn before changing its browser access" });
-        }
-        patch.browser = body.browser;
-      }
-      if (body.recordBrowserSteps !== undefined) {
-        if (typeof body.recordBrowserSteps !== "boolean") return json(res, 400, { error: "recordBrowserSteps must be true or false" });
-        patch.recordBrowserSteps = body.recordBrowserSteps;
-      }
-      if (body.browserProfile !== undefined) {
-        const checked = checkBrowserProfileChange(existingBot, body.browserProfile, {
-          profiles: () => cfg.browserProfiles ?? [], heldBy: (session) => browserRuntime.heldBy(session), currentBrowserSession,
-        });
-        if (!checked.ok) return json(res, checked.status, { error: checked.error });
-        patch.browserProfile = checked.profile;
       }
       if (body.cloudBackend !== undefined && !["box", "vps"].includes(String(body.cloudBackend))) {
         return json(res, 400, { error: "cloudBackend must be box or vps" });
@@ -557,30 +530,30 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         section !== undefined &&
         sectionKey(existingBot?.section) !== sectionKey(section);
       let bot: BotRecord | null;
-      const freshBrowserBot = store.bot(m[1]);
-      if (memoryModel && freshBrowserBot) {
+      const freshBot = store.bot(m[1]);
+      if (memoryModel && freshBot) {
         const { instanceId, model } = memoryModel;
         const instance = registry.get(instanceId);
-        if (instanceId !== (normalizedSelection ?? freshBrowserBot.modelSelection).instanceId || !instance?.openRouter ||
+        if (instanceId !== (normalizedSelection ?? freshBot.modelSelection).instanceId || !instance?.openRouter ||
             !instance.enabled || !instance.models.options.some((option) => option.id === model)) {
           return json(res, 400, { error: "Choose a model from this bot's current OpenRouter connection." });
         }
       }
       // Rechecked: the awaits above can yield after the first memory check.
-      if (freshBrowserBot && body.memoryEnabled !== undefined &&
-          body.memoryEnabled !== (freshBrowserBot.memoryEnabled !== false) &&
-          (freshBrowserBot.busy || activeGroupTurnForBot(freshBrowserBot.id))) {
+      if (freshBot && body.memoryEnabled !== undefined &&
+          body.memoryEnabled !== (freshBot.memoryEnabled !== false) &&
+          (freshBot.busy || activeGroupTurnForBot(freshBot.id))) {
         return json(res, 409, { error: "stop this bot's turn before changing its memory setting" });
       }
       if (Object.hasOwn(body, "toolScope")) {
         if (auth.kind === "session" && !sessions.isLive(auth.session.id)) {
           return json(res, 401, { error: "unauthorized: this session has expired or was revoked" });
         }
-        if (toolScopeWidens(freshBrowserBot?.toolScope, patch.toolScope) && auth.kind === "loopback" && !DESKTOP_MANAGED && !browserOrigin && store.bots.some((candidate) => candidate.busy)) {
+        if (toolScopeWidens(freshBot?.toolScope, patch.toolScope) && auth.kind === "loopback" && !DESKTOP_MANAGED && !browserOrigin && store.bots.some((candidate) => candidate.busy)) {
           return json(res, 409, { error: "A bot is working right now, so this change has to come from the desktop app or a paired device. Try again once every bot is idle." });
         }
       }
-      if (body.connectorScopes !== undefined && widensConnectorScopes(freshBrowserBot?.connectorScopes, trustPatch.connectorScopes) &&
+      if (body.connectorScopes !== undefined && widensConnectorScopes(freshBot?.connectorScopes, trustPatch.connectorScopes) &&
           auth.kind === "loopback" && !DESKTOP_MANAGED && !browserOrigin &&
           store.bots.some((candidate) => candidate.busy || activeGroupTurnForBot(candidate.id))) {
         return json(res, 409, { error: "A bot is working right now, so this change has to come from the desktop app or a paired device. Try again once every bot is idle." });
@@ -589,8 +562,8 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (auth.kind === "session" && !sessions.isLive(auth.session.id)) {
           return json(res, 401, { error: "unauthorized: this session has expired or was revoked" });
         }
-        if (Array.isArray(freshBrowserBot?.mcpServers) &&
-            (requestedMcpServers === undefined || requestedMcpServers.some((name) => !freshBrowserBot.mcpServers!.includes(name))) &&
+        if (Array.isArray(freshBot?.mcpServers) &&
+            (requestedMcpServers === undefined || requestedMcpServers.some((name) => !freshBot.mcpServers!.includes(name))) &&
             auth.kind === "loopback" && !DESKTOP_MANAGED && !browserOrigin && store.bots.some((candidate) => candidate.busy)) {
           return json(res, 409, { error: "A bot is working right now, so this change has to come from the desktop app or a paired device. Try again once every bot is idle." });
         }
@@ -600,15 +573,10 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (!current) return json(res, 404, { error: "no such task" });
         const checked = checkedModelSelection(normalizedSelection, { selection: current.modelSelection, busy: threadBusy(current.id, current.threadId) });
         if (!checked.ok) return json(res, checked.status, refusalBody(checked));
-        if (freshBrowserBot && activeGroupTurnForBot(freshBrowserBot.id)) {
-          const groupChecked = checkedModelSelection(normalizedSelection, { selection: freshBrowserBot.modelSelection, busy: true });
+        if (freshBot && activeGroupTurnForBot(freshBot.id)) {
+          const groupChecked = checkedModelSelection(normalizedSelection, { selection: freshBot.modelSelection, busy: true });
           if (!groupChecked.ok) return json(res, groupChecked.status, refusalBody(groupChecked));
         }
-      }
-      if (freshBrowserBot && body.browserProfile !== undefined &&
-          patch.browserProfile !== freshBrowserBot.browserProfile &&
-          (freshBrowserBot.busy || browserRuntime.heldBy(currentBrowserSession(freshBrowserBot.id, freshBrowserBot.browserProfile)))) {
-        return json(res, 409, { error: "Stop the bot and release browser control before changing its profile." });
       }
       // A mark goes out with its hold in one frame, below.
       delete patch.unread;
@@ -635,9 +603,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (computerSpecified && requestedComputer !== undefined) store.clearAutoSurfacePins(m[1], requestedComputer);
       if (normalizedSelection && movedTask) store.patchTask(bot.id, movedTask.threadId, { modelSelection: undefined });
       if (normalizedSelection && existingBot) deps.modelSwitched?.(bot.id, movedTask?.threadId ?? existingBot.threadId, movedTask?.modelSelection ?? existingBot.modelSelection, normalizedSelection, true);
-      if (existingBot) {
-        settleBrowserChange(bot, { browserProfile: beforeBrowserProfile, browser: beforeBrowserEnabled }, { closeForBot: (id) => browserLive.closeForBot(id), forgetTemporaryBrowser });
-      }
       const chiefChanges =
         body.chiefOfStaff === true || chiefMovedSections
           ? store.setChiefOfStaff(bot.id)

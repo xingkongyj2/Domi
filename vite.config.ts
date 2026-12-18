@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Connect, Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -16,21 +15,6 @@ const { version } = JSON.parse(
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const workers = Number(process.env.OMB_VITEST_WORKERS) || 1;
-const page = (file: string) => fileURLToPath(new URL(file, import.meta.url));
-
-/** Secondary app pages: the transparent AI browser takeover overlay (/browser-overlay). */
-function secondaryPages(): Plugin {
-  const rewrite: Connect.NextHandleFunction = (req, _res, next) => {
-    if (req.url === "/browser-overlay" || req.url?.startsWith("/browser-overlay?")) req.url = `/browser-overlay.html${req.url.slice("/browser-overlay".length)}`;
-    next();
-  };
-  return {
-    name: "secondary-pages",
-    configureServer: (server) => void server.middlewares.use(rewrite),
-    configurePreviewServer: (server) => void server.middlewares.use(rewrite),
-  };
-}
-
 const include = [
   "server/**/*.test.ts",
   "electron/**/*.test.mjs",
@@ -41,10 +25,7 @@ const include = [
 ];
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), secondaryPages()],
-  build: {
-    rollupOptions: { input: { index: page("./index.html"), browserOverlay: page("./browser-overlay.html") } },
-  },
+  plugins: [react(), tailwindcss()],
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },

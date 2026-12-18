@@ -11,7 +11,6 @@ import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 import { EXIT, HeadlessError } from "../server/headless/args.ts";
 import { runHeadlessCommand } from "../server/headless/main.ts";
 import type { handleToolCall, request } from "./mcp-server.ts";
-import { launchUi, runControlOmbUi } from "./testing/control-domi-ui.ts";
 import { removeTempDir, waitForExit } from "../server/testing/cleanup.ts";
 import { hostTimeout } from "../server/testing/host-timeout.ts";
 import { freePortBlock } from "../server/testing/ports.ts";
@@ -33,19 +32,6 @@ export interface ControlOmbDependencies {
   request?: typeof request;
   env?: NodeJS.ProcessEnv;
 }
-
-export const HELP_UI = `renderer (needs a ui launch handle; every verb takes --ui HANDLE, never discovery):
-  node --experimental-strip-types scripts/control-domi.ts ui launch [--entry threads] [--tool-calls JSON] [--mode happy] [--engine codex|acp|cline|copilot|opencode]
-  ui snapshot --ui HANDLE [--interactive]
-  ui click --ui HANDLE (--ref @eN | --name NAME)
-  ui type --ui HANDLE (--ref @eN | --name NAME) --text TEXT
-  ui press --ui HANDLE --keys KEYS
-  ui screenshot --ui HANDLE --out PATH.png
-  ui console --ui HANDLE
-  ui eval --ui HANDLE --js CODE
-  ui flag --ui HANDLE --set features.NAME=VALUE [--dry-run]
-  ui wait-settle --ui HANDLE [--timeout 30]
-  ui help`;
 
 export const HELP = `control-domi — the domi headless verbs (docs/headless-cli.md), for verifying a fixture
 
@@ -73,12 +59,11 @@ mutating (an explicit --url or DOMI_URL/OMB_PORT is required):
   set-model --bot ID --instance ID --model ID [--task ID] [--effort LEVEL] [--dry-run]
   team apply FILE [--dry-run | --check]
 
-${HELP_UI}
 
 isolated fixture:
   node --experimental-strip-types scripts/control-domi.ts launch
 
-Output is JSON. wait defaults to 30 seconds here. launch and ui launch own a temporary fake-engine server until interrupted.`;
+Output is JSON. wait defaults to 30 seconds here. launch owns a temporary fake-engine server until interrupted.`;
 
 const commonOptions = {
   url: { type: "string" },
@@ -108,10 +93,9 @@ export async function runControlOmb(
   argv: string[],
   dependencies: ControlOmbDependencies = {},
 ): Promise<unknown> {
-  const [command = "help", ...args] = argv;
+  const [command = "help"] = argv;
   if (command === "help" || command === "--help" || command === "-h") return HELP;
   if (command === "launch") throw new ControlOmbError("launch is available only from the executable CLI");
-  if (command === "ui") return runControlOmbUi(args);
   return runHeadlessCommand(argv, {
     env: dependencies.env ?? process.env,
     ...(dependencies.callTool ? { callTool: dependencies.callTool } : {}),
@@ -179,8 +163,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (parentEnv.OMB_TEST_ORG_LIBRARY_KEY) childEnv.OMB_TEST_ORG_LIBRARY_KEY = parentEnv.OMB_TEST_ORG_LIBRARY_KEY;
   // Enables POST /api/testing/internal-capability (a bot's own tool routes, such as publish_page); the route refuses without it.
   if (parentEnv.OMB_TEST_INTERNAL_CAPABILITY_KEY) childEnv.OMB_TEST_INTERNAL_CAPABILITY_KEY = parentEnv.OMB_TEST_INTERNAL_CAPABILITY_KEY;
-  // One log line per browser call and preview frame.
-  if (parentEnv.OMB_BROWSER_TIMING === "1") childEnv.OMB_BROWSER_TIMING = "1";
   // A share on the tailnet (server/tailnet-listener.ts): a test names one of this machine's own addresses as its stand-in.
   for (const key of ["OMB_TAILNET_NAME", "OMB_TAILNET_ADDRESSES", "OMB_TEST_TAILNET_STAND_IN"]) if (parentEnv[key]) childEnv[key] = parentEnv[key];
   // The limits of a turn nobody is watching (server/host/unattended-turns.ts), brought within a test's reach.
@@ -290,7 +272,6 @@ export async function launchVerificationServer(
   parentEnv: NodeJS.ProcessEnv = process.env,
   signal?: AbortSignal,
   localVm?: { binDir: string; host: string; sshKey: string; staticDir: string },
-  browser?: { binaryPath: string; executablePath: string },
   /** A stand-in enterprise layer (the folder shape core loads) and the key
    * it should accept, so a recipe can prove entitled behaviour offline. */
   enterprise?: { dir: string; licenseKey: string },
@@ -320,9 +301,7 @@ export async function launchVerificationServer(
   const port = range ? await freePortBlock([0, 1], Number(range[1]), Number(range[2]) - Number(range[1])) : await freePortBlock([0, 1]);
   if (signal?.aborted) throw new ControlOmbError("verification launch cancelled");
   const url = `http://127.0.0.1:${port}`;
-  // Native browser daemons use UNIX sockets, and a macOS temp home can exceed
-  // their path limit.
-  const dataDir = mkdtempSync(join(browser && process.platform !== "win32" ? "/tmp" : tmpdir(), "domi-verify-data-"));
+  const dataDir = mkdtempSync(join(tmpdir(), "domi-verify-data-"));
   const fixtureTemp = join(dataDir, "tmp");
   const fixtureDumpPath = join(dataDir, "fake-claude-dump.json");
   mkdirSync(fixtureTemp, { recursive: true });
@@ -392,10 +371,6 @@ export async function launchVerificationServer(
     OMB_STATIC_DIR: localVm.staticDir,
   });
   if (enterprise) Object.assign(childEnv, { OMB_ENTERPRISE_DIR: enterprise.dir, OMB_LICENSE_KEY: enterprise.licenseKey });
-  if (browser) Object.assign(childEnv, {
-    OMB_AGENT_BROWSER_PATH: browser.binaryPath,
-    AGENT_BROWSER_EXECUTABLE_PATH: browser.executablePath,
-  });
   if (boatFixtureApi) childEnv.OMB_BOAT_API = boatFixtureApi;
   if (staticDir) childEnv.OMB_STATIC_DIR = staticDir;
   const child = spawn(process.execPath, verificationServerArgs(childEnv), {
@@ -482,7 +457,7 @@ export async function launchVerificationServer(
 export function controlResultSucceeded(command: string, result: unknown): boolean {
   if (command === "doctor") return (result as { ok?: unknown })?.ok === true;
   if (command === "wait") return (result as { status?: unknown })?.status === "settled";
-  if (command === "ui" || command === "run" || command === "team") return (result as { ok?: unknown })?.ok !== false;
+  if (command === "run" || command === "team") return (result as { ok?: unknown })?.ok !== false;
   return true;
 }
 
@@ -498,11 +473,6 @@ function requireForegroundTerminal(command: string): void {
 
 async function main() {
   const command = process.argv[2] ?? "help";
-  if (command === "ui" && process.argv[3] === "launch") {
-    requireForegroundTerminal("ui launch");
-    await launchUi(process.argv.slice(4));
-    return;
-  }
   if (command === "launch") {
     requireForegroundTerminal("launch");
     const startup = new AbortController();

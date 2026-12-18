@@ -21,7 +21,6 @@ import { appMountFor, mcpStdioServer } from "../mcp-gate-config.ts";
 import { REMOTE_MCP_STARTUP_MS, remoteMcpSpec } from "../mcp-http.ts";
 import { compileToolSchema, schemaProblems, serverToolValidator, type ServerToolCheck } from "../mcp-schema-validator.ts";
 import { fitToolList, withoutDanglingReferences } from "../mcp-tool-schema.ts";
-import { READ_OPEN_PAGE_ONLY, readsAroundBrowser } from "../browser-tool-shape.ts";
 import { capToolList, learnToolCountLimit, shareToolBudget, toolCountLimitFromError } from "../tool-count-limit.ts";
 import type { ToolSchemaProfile } from "../tool-schema-profile.ts";
 import type { ServerText } from "../../shared/server-text.ts";
@@ -63,7 +62,7 @@ export interface ChatToolSession {
 
 type Server = { command: string; args: string[]; env: Record<string, string> };
 /** `required`: a server the turn must not run without (see `mustHave` in mountChatTools). */
-type RegisteredTool = { client: ChatMcpClient; server: string; launch: string; builtInBrowser: boolean; agents: boolean; hostComputer: boolean; required: boolean; name: string; schema: ValidateFunction; searched: boolean;
+type RegisteredTool = { client: ChatMcpClient; server: string; launch: string; agents: boolean; hostComputer: boolean; required: boolean; name: string; schema: ValidateFunction; searched: boolean;
   /** Listed from this computer's last start while this one finishes: a call waits for it. */ ready?: Promise<void> };
 function chatToolName(server: string, tool: string): string {
   return `${server}_${tool}`.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64) || "mcp_tool";
@@ -81,7 +80,7 @@ const REQUEST_TIMED_OUT = "MCP request timed out; execution outcome may be uncer
 const STDERR_TAIL_CHARS = 4_000, STDERR_LINE_CHARS = 300;
 /** Built-ins a turn can go on without, saying so. A turn can't run without the agents server, nor without a Local VM it
  * was given (mountChatTools `mustHave`). */
-const OPTIONAL_BUILT_INS: ReadonlySet<string> = new Set(["computer", "browser", "data", "email", "device"]);
+const OPTIONAL_BUILT_INS: ReadonlySet<string> = new Set(["computer", "data", "email", "device"]);
 
 /** How long a server that runs a command gets to start here: one of the app's own (`builtIn`) or one the person configured. */
 export function mcpStartupMs(env: Record<string, string | undefined> = process.env, platform: NodeJS.Platform = process.platform, builtIn = true): number {
@@ -95,7 +94,7 @@ export function agentsStartupMs(env: Record<string, string | undefined> = proces
 
 /** `startupMs` replaces every command server's startup budget (mcpStartupMs, agentsStartupMs), `hostComputerMs` hostComputerStartupMs. `notice` hears, for the person,
  * that this computer's tools did not start, worded once per `conversation`. With `background` and the agents server, setup
- * waits only for the built-ins a turn acts through (agents, a computer, the browser); the rest are listed by `join` once
+ * waits only for the built-ins a turn acts through (agents and a computer); the rest are listed by `join` once
  * started. `onSettled` hears each server's name once it has listed its tools or failed. */
 export interface ChatToolMountOptions {
   startupMs?: number;
@@ -435,54 +434,6 @@ async function savedOrBounded(value: string, tool: string, folder: string | unde
   }
 }
 
-/** Smaller models fill optional fields with "" instead of omitting them; for these a blank means omitted. */
-const BUILT_IN_BROWSER_BLANK_MEANS_OMITTED: Record<string, readonly string[]> = {
-  agent_browser_read: ["url"],
-  agent_browser_screenshot: ["ref", "selector"],
-};
-
-const ROUTE_LOOPBACK = /^(?:https?:\/\/)?(?:127\.0\.0\.1|localhost|\[::1\]|0\.0\.0\.0)(?::\d+)?(?:[/?#]|$)/iu;
-
-/** A screenshot names one target; a model that fills `ref` and `selector` (or a point) means the first, and the rest
- * would otherwise fail the call as "Pass only one of ref, selector, or x and y." */
-export function normalizeBuiltInBrowserArgs(tool: string, args: unknown): void {
-  if (!object(args)) return;
-  for (const field of BUILT_IN_BROWSER_BLANK_MEANS_OMITTED[tool] ?? []) {
-    const value = args[field];
-    if (typeof value === "string" && !value.trim()) delete args[field];
-  }
-  if (tool !== "agent_browser_screenshot") return;
-  if (args.ref !== undefined && args.selector !== undefined) delete args.selector;
-  if (args.ref !== undefined || args.selector !== undefined) { delete args.x; delete args.y; }
-}
-
-/** On a self-hosted server the browser runs on the server; 127.0.0.1 there is the server itself, not the person's computer.
- * Say so on the failed navigation instead of leaving only ERR_SOCKS_CONNECTION_FAILED, and point at the LAN address to use.
- * Not on the desktop app, where the browser runs on the person's own computer, nor on a Cloud home, which has no such setting. */
-export function loopbackNavigationHint(tool: string, args: unknown, text: string, env: NodeJS.ProcessEnv = process.env): string {
-  if (env.OMB_DESKTOP_PARENT === "1") return "";
-  if (!/^agent_browser_(?:open|navigate)$/u.test(tool) || !object(args) || typeof args.url !== "string") return "";
-  if (!ROUTE_LOOPBACK.test(args.url.trim()) || !/(?:ERR_[A-Z_]+|failed)/u.test(text)) return "";
-  return " That address is the loopback of the machine running this browser, not your own computer: open the site by the LAN address it answers on (for example http://192.168.1.20:8188), which must be reachable from the server, and allow it under Settings → Desktops & browser → Built-in browser.";
-}
-
-/** agent-browser's read hides `url`: a call whose only misfit is a string url gets the way to read an address instead of the bare schema misfit. */
-function readsAddressOnly(tool: RegisteredTool, args: unknown): boolean {
-  if (!tool.builtInBrowser || !readsAroundBrowser({ name: tool.name, arguments: args }) || !object(args) || typeof args.url !== "string") return false;
-  const { url: _url, ...rest } = args;
-  return tool.schema(rest);
-}
-
-/** READ_OPEN_PAGE_ONLY with the tool names this chat registered for the browser server. */
-function readOpenPageOnly(server: string): string {
-  return READ_OPEN_PAGE_ONLY.replace(/agent_browser_(?:open|read)/gu, (tool) => chatToolName(server, tool));
-}
-
-function omitBlankDefaults(builtInBrowser: boolean, tool: string, args: unknown) {
-  if (!builtInBrowser) return;
-  normalizeBuiltInBrowserArgs(tool, args);
-}
-
 type CheckedTool = { tool: Record<string, unknown> & { name: string; inputSchema: Record<string, unknown> }; schema: ValidateFunction; check: ServerToolCheck };
 type ToolOrigin = Omit<RegisteredTool, "name" | "schema">;
 const ARGUMENTS_MISFIT = (tool: string, problems: readonly string[]): string =>
@@ -544,7 +495,6 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   const searchable = new Set<string>();
   const eligible = (server: string) => scope === undefined || canUseMcpServer(scope, server);
   if (computerUse && integrations?.localComputer && eligible("computer")) servers.push(["computer", integrations.localComputer]);
-  if (computerUse && integrations?.browser && eligible("browser")) servers.push(["browser", integrations.browser]);
   // Security: a selection matches the name in the call, so with one the agents server is never bridged.
   const agentsServer = integrations?.agents && scope !== undefined ? unbridgedServer(integrations.agents) : integrations?.agents;
   if (agentsServer && eligible("agents")) servers.push(["agents", agentsServer]);
@@ -760,17 +710,17 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       // Harness mounts are known by descriptor, never by a name a configured server could claim. A grant
       // hashes the descriptor (no credential kept); machine bridges mint a bearer per turn, so theirs last a turn.
       const launch = createHash("sha256").update(JSON.stringify(descriptor)).digest("hex");
-      const origin: ToolOrigin = { client, server: name, launch, builtInBrowser: descriptor === integrations?.browser, agents: descriptor === agentsServer,
+      const origin: ToolOrigin = { client, server: name, launch, agents: descriptor === agentsServer,
         hostComputer, required: index < builtIns && mustHave(descriptor), searched: searchable.has(name) };
       return { origin, tools };
     });
     const settled = mounts.map((mount, index) => mount.then((value) => { outcomes[index] = { status: "fulfilled", value }; },
       (reason: unknown) => { outcomes[index] = { status: "rejected", reason }; }).then(() => options.onSettled?.(servers[index]![0])));
-    // Waited for in the background too: what the turn can't run without, the computer and browser a computer-use turn acts
+    // Waited for in the background too: what the turn can't run without, the computer a computer-use turn acts
     // through from its first step, and a server sharing its name with another, whose tools' names depend on the order.
     const waited = (index: number) => {
       const [name, descriptor] = servers[index]!;
-      return (index < builtIns && (mustHave(descriptor) || !OPTIONAL_BUILT_INS.has(name) || descriptor === integrations?.localComputer || descriptor === integrations?.browser))
+      return (index < builtIns && (mustHave(descriptor) || !OPTIONAL_BUILT_INS.has(name) || descriptor === integrations?.localComputer))
         || servers.filter(([other]) => other === name).length > 1;
     };
     const waitAll = !options.background || !servers.some(([, descriptor]) => descriptor === agentsServer);
@@ -807,10 +757,9 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     const tool = registered.get(name);
     if (!tool) throw new Error("The requested tool was not advertised for this turn");
     if (selectionExcludes(tool, args)) throw new Error("Tool selection excludes this tool");
-    omitBlankDefaults(tool.builtInBrowser, tool.name, args);
     if (!object(args) || (!(tool.searched && isDirectoryTool(tool.name)) && !tool.schema(args))) {
       const problems = object(args) ? schemaProblems(tool.schema.errors) : [ARGUMENTS_NOT_OBJECT];
-      throw new Error(readsAddressOnly(tool, args) ? readOpenPageOnly(tool.server) : ARGUMENTS_MISFIT(name, problems));
+      throw new Error(ARGUMENTS_MISFIT(name, problems));
     }
   };
   const viewOf = (tool: RegisteredTool, args: Record<string, unknown>, title: string): ChatToolCallView => {
@@ -847,8 +796,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       if (result.structuredContent !== undefined) parts.push(JSON.stringify(result.structuredContent));
       if (unsupported) parts.unshift(`[${unsupported} unsupported MCP content item(s) omitted. The operation may have taken effect, but its full result cannot be represented; inspect its state before retrying.]`);
       const body = parts.join("\n") || (images.length ? "Screenshot captured." : "(empty result)");
-      const hint = tool.builtInBrowser ? loopbackNavigationHint(tool.name, args, body) : "";
-      return { text: await savedOrBounded(body, chatToolName(tool.server, tool.name), resultFolder, scrub) + hint, ok: result.isError !== true && unsupported === 0,
+      return { text: await savedOrBounded(body, chatToolName(tool.server, tool.name), resultFolder, scrub), ok: result.isError !== true && unsupported === 0,
         ...(images.length ? { images } : {}) };
     } catch (error) {
       const reason = error instanceof Error ? error.message : "MCP transport failed; execution outcome may be uncertain";

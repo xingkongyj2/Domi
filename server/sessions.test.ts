@@ -94,43 +94,33 @@ describe("the native-app encoding of a pairing window", () => {
 });
 
 describe("a browser sign-in window (an OMB Cloud page's \"Use in your browser\")", () => {
-  it("is redeemed only by a browser sign-in, only by its credential, and only once", () => {
-    const { code, credential } = registry.openPairing({ scopes: ["admin", "client"], label: "Web browser", browser: true });
-    expect(registry.exchange({ code: credential, label: "", source: "10.0.0.5" }).ok).toBe(false);
-    expect(registry.exchange({ code, label: "", source: "10.0.0.5", browser: true }).ok).toBe(false);
-    expect(registry.openPairings()).toHaveLength(1);
-    const signedIn = registry.exchange({ code: credential, label: "Safari on iPad", source: "10.0.0.5", browser: true });
-    expect(signedIn).toMatchObject({ ok: true, session: { label: "Safari on iPad", scopes: ["admin", "client"] } });
-    expect(registry.exchange({ code: credential, label: "", source: "10.0.0.6", browser: true }).ok).toBe(false);
-    expect(registry.exchange({ code: credential, label: "", source: "10.0.0.6" }).ok).toBe(false);
-  });
 
   it("never redeems an ordinary window, and expires with its own term", () => {
     const ordinary = registry.openPairing({ label: "Pixel" });
-    expect(registry.exchange({ code: ordinary.credential, label: "", source: "10.0.0.7", browser: true }).ok).toBe(false);
-    expect(registry.exchange({ code: ordinary.code, label: "", source: "10.0.0.7", browser: true }).ok).toBe(false);
+    expect(registry.exchange({ code: ordinary.credential, label: "", source: "10.0.0.7", }).ok).toBe(false);
+    expect(registry.exchange({ code: ordinary.code, label: "", source: "10.0.0.7", }).ok).toBe(false);
     expect(registry.exchange({ code: ordinary.credential, label: "", source: "10.0.0.7" }).ok).toBe(true);
-    const { credential } = registry.openPairing({ ttlMs: 120_000, browser: true });
+    const { credential } = registry.openPairing({ ttlMs: 120_000, });
     clock += 120_000;
-    expect(registry.exchange({ code: credential, label: "", source: "10.0.0.7", browser: true }).ok).toBe(false);
+    expect(registry.exchange({ code: credential, label: "", source: "10.0.0.7", }).ok).toBe(false);
   });
 
   it("answers a lost-response retry only as the same kind of sign-in", () => {
-    const { credential } = registry.openPairing({ browser: true });
-    const first = registry.exchange({ code: credential, label: "", source: "10.0.0.8", attemptId: "attempt-browser-1", browser: true });
+    const { credential } = registry.openPairing({ });
+    const first = registry.exchange({ code: credential, label: "", source: "10.0.0.8", attemptId: "attempt-browser-1", });
     expect(first.ok).toBe(true);
-    expect(registry.exchange({ code: credential, label: "", source: "10.0.0.8", attemptId: "attempt-browser-1", browser: true })).toEqual(first);
+    expect(registry.exchange({ code: credential, label: "", source: "10.0.0.8", attemptId: "attempt-browser-1", })).toEqual(first);
     expect(registry.exchange({ code: credential, label: "", source: "10.0.0.8", attemptId: "attempt-browser-1" }).ok).toBe(false);
   });
 
   it("names its owner before anything is redeemed, and gives its session that owner and the cookie alone", () => {
-    const { credential } = registry.openPairing({ browser: true, owner: "ada@example.test", ttlMs: 120_000 });
+    const { credential } = registry.openPairing({  owner: "ada@example.test", ttlMs: 120_000 });
     expect(registry.previewBrowserSignIn(credential)).toEqual({ owner: "ada@example.test", expiresAt: clock + 120_000 });
     expect(registry.previewBrowserSignIn(credential)).toEqual({ owner: "ada@example.test", expiresAt: clock + 120_000 });
     const ordinary = registry.openPairing({ owner: "ignored@example.test" });
     expect(registry.previewBrowserSignIn(ordinary.credential)).toBeNull();
     expect(registry.previewBrowserSignIn(ordinary.code)).toBeNull();
-    const signedIn = registry.exchange({ code: credential, label: "", source: "10.0.0.9", browser: true });
+    const signedIn = registry.exchange({ code: credential, label: "", source: "10.0.0.9", });
     if (!signedIn.ok) throw new Error(signedIn.error);
     expect(signedIn.session.owner).toBe("ada@example.test");
     expect(registry.authenticate(signedIn.token)).toMatchObject({ cookieOnly: true, owner: "ada@example.test" });
@@ -616,15 +606,6 @@ describe("sessions", () => {
     expect(new SessionRegistry({ file: file(), now: () => clock }).list()).toMatchObject([{ id: paired.session.id, token: true, expiresAt: paired.session.expiresAt }]);
     clock += 60_001;
     expect(registry.authenticate(paired.token)).toBeNull();
-  });
-
-  it("never makes a token of a browser sign-in, and caps a token at the longest session", () => {
-    const browser = registry.openPairing({ browser: true, tokenTtlMs: 3_600_000 });
-    const signedIn = registry.exchange({ code: browser.credential, label: "", source: "b", browser: true });
-    expect(signedIn.ok && signedIn.session.token).toBeFalsy();
-    const { code } = registry.openPairing({ tokenTtlMs: SESSION_MAX_AGE_MS * 2 });
-    const long = registry.exchange({ code, label: "", source: "c" });
-    expect(long.ok && long.session.expiresAt).toBe(clock + SESSION_MAX_AGE_MS);
   });
 
   it("renews a session with half its term or less left, and never revives an expired one", () => {

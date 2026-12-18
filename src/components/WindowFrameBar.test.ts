@@ -108,13 +108,6 @@ describe("the window frame's top bar", () => {
     expect(Boolean(middle()!.querySelector("svg.lucide-laptop")), "This computer's laptop").toBe(shown.local);
   });
 
-  it("names nothing where main says nothing (a browser, a remote client, an older app)", async () => {
-    delete (window as { ogb?: unknown }).ogb;
-    await mount(createElement(WindowFrameBar));
-    expect(middle()).toBeNull();
-    expect(bar()!.children).toHaveLength(3);
-  });
-
   it("leaves the caption buttons the right end on Windows, and draws nothing where the window has its own title bar", async () => {
     fixture.windowChrome = "win-caption";
     await mount(createElement(WindowFrameBar));

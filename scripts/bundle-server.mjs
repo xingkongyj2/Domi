@@ -58,7 +58,6 @@ const SHARED_ENTRY_POINTS = [
 const STANDALONE_ENTRY_POINTS = [
   "bot-box/box-bridge.ts",
   "bot-box/box-probe.ts",
-  "meetings/meetbot.ts",
 ];
 
 await build({

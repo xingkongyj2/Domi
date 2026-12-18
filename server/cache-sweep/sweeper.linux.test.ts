@@ -125,21 +125,6 @@ describe.skipIf(process.platform !== "linux")("the cache cap on real folders", (
     expect(existsSync(join(f.tools, "huggingface", "token"))).toBe(true);
   });
 
-  it("a browser's folder is never removed: a Playwright MCP profile with its cookies and sign-ins stays", async () => {
-    const f = fixture();
-    put(join(f.tools, "ms-playwright", "chromium-1140", "chrome"), 300, 20, f.tools);
-    put(join(f.tools, "ms-playwright", "mcp-chrome-1a2b3c", "Default", "Cookies"), 10, 20, f.tools);
-    put(join(f.tools, "ms-playwright", "mcp-chromium-1a2b3c", "Default", "Login Data"), 10, 20, f.tools);
-    put(join(f.tools, "puppeteer", "chrome", "x"), 300, 20, f.tools);
-    await sweeper(f, withCap("1K")).made.sweep();
-    await sweeper(f, { volume: async () => ({ total: 100, free: 1 }) }).made.emergency();
-    await sweeper(f).made.clearCaches({ dryRun: false });
-    expect(existsSync(join(f.tools, "ms-playwright", "mcp-chrome-1a2b3c", "Default", "Cookies"))).toBe(true);
-    expect(existsSync(join(f.tools, "ms-playwright", "mcp-chromium-1a2b3c", "Default", "Login Data"))).toBe(true);
-    expect(existsSync(join(f.tools, "ms-playwright", "chromium-1140", "chrome"))).toBe(true);
-    expect(existsSync(join(f.tools, "puppeteer", "chrome", "x"))).toBe(true);
-  });
-
   it("a cache folder the server did not make is never looked into, nor one that is a link", async () => {
     const f = fixture();
     rmSync(join(f.tools, CACHE_TAG_FILE));

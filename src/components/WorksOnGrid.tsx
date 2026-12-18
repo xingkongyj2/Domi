@@ -7,7 +7,6 @@ import { placeOffered, type Place } from "@/lib/place";
 import type { LocaleKey } from "@/locales";
 import {
   AutoPlaceIcon,
-  BrowserWindowIcon,
   CloudDesktopIcon,
   LocalMacIcon,
   ScreenOffIcon,
@@ -20,12 +19,11 @@ const WORKS_ON_CHOICES = [
   [null, "vm.dest.auto", "computer.dest.autoDesc", AutoPlaceIcon],
   ["cloud", "place.cloud", "computer.dest.cloudDesc", CloudDesktopIcon],
   ["local", "vm.dest.local", "computer.dest.localDesc", LocalMacIcon],
-  ["browser", "vm.dest.browser", "computer.dest.browserDesc", BrowserWindowIcon],
   ["off", "vm.dest.off", "computer.dest.offDesc", ScreenOffIcon],
 ] as const satisfies ReadonlyArray<readonly [WorksOnMode, LocaleKey, LocaleKey, PlaceIconComponent]>;
 
 export function worksOnChoices(config: Parameters<typeof placeOffered>[1], _capabilities?: DesktopCapabilities) {
-  return WORKS_ON_CHOICES.filter(([mode]) => mode === null || mode === "off" || (mode === "browser" && placeOffered(mode, config)));
+  return WORKS_ON_CHOICES.filter(([mode]) => mode === null || mode === "off" || placeOffered(mode, config));
 }
 
 export function worksOnHintKey(_config: Parameters<typeof placeOffered>[1], _capabilities?: DesktopCapabilities): LocaleKey {

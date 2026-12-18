@@ -34,11 +34,6 @@ describe("a cron schedule in words", () => {
     expect(cronText(cron("0 10 * * 6"))).toBe("Todo sábado às 10:00 · America/Sao_Paulo");
   });
 
-  it("says in English exactly what the server says, whatever the browser's region", () => {
-    vi.stubGlobal("navigator", { language: "en-GB" });
-    setLocale("en");
-    for (const expression of [...EXPRESSIONS, "0 9 25 9 *"]) expect(cronText(cron(expression)), expression).toBe(cronScheduleLabel(cron(expression)));
-  });
 });
 
 describe("the mini month's weekday header", () => {

@@ -7,7 +7,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { TOOL_LIST as BROWSER_TOOLS } from "../browser/tools.ts";
 import { DATA_TOOLS } from "../data/tools.ts";
 import { fitToolList } from "../mcp-tool-schema.ts";
 import { SPAWNED_PROXIES } from "../proxy-paths.ts";
@@ -183,7 +182,7 @@ describe("the session's tool budget over every server", () => {
       threadId: "t1", text: "x", toolScope: { allow: ["mcp:agents:*", "mcp:browser:*", "mcp:data:*", "mcp:composio:*", "native:*"] },
       integrations: {
         agents: { command: process.execPath, args: [SPAWNED_PROXIES.agents], env: { ...envOf(agents) } },
-        browser: { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "browser"], env: { OMB_HARNESS_URL: HARNESS, OMB_MCP_TOKEN_BROWSER: "b" } },
+
         data: { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "data"], env: { OMB_HARNESS_URL: HARNESS, OMB_MCP_TOKEN_DATA: "d" } },
         composio: { command: process.execPath, args: [SPAWNED_PROXIES.mcpGate], env: { OMB_BOT_ID: "b1" } },
       },

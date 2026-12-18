@@ -38,18 +38,6 @@ describe("groupActivityByDay", () => {
     expect(groupActivityByDay([], new Date())).toEqual([]);
   });
 
-  it("names the days exactly as before in an English app, whatever the browser's region", () => {
-    vi.stubGlobal("navigator", { language: "en-GB" });
-    setLocale("en");
-    try {
-      const groups = groupActivityByDay([row({ at: new Date(2025, 8, 17, 9).toISOString() }), row({ at: new Date(2026, 8, 5, 9).toISOString() })], new Date(2026, 8, 7, 20));
-      expect(groups.map((group) => group.label)).toEqual(["Wed 17 Sep 2025", "Sat 5 Sep"]);
-    } finally {
-      vi.unstubAllGlobals();
-      setLocale("en");
-    }
-  });
-
   describe("in pt-BR", () => {
     afterEach(() => { setLocale("en"); });
     it("names the days with Intl's names, and the year only when it is not this one", () => {

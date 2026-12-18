@@ -205,12 +205,4 @@ describe("an idle engine goes before admission makes new work wait", () => {
     expect(await admitted).toBe(true);
   });
 
-  it("and a browser that has no room to open asks for the same", async () => {
-    const h = server();
-    expect(await h.memory.reclaimIdle()).toBe(false);
-    await h.idleEngine("a");
-    await h.idleEngine("b");
-    expect(await h.memory.reclaimIdle()).toBe(true);
-    expect(h.signals).toEqual(["SIGTERM -1000"]);
-  });
 });

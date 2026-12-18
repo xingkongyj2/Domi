@@ -1,12 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Settings, X } from "lucide-react";
-import { api, currentTaskBot, useStore, type Bot, type ConfigStatus } from "@/state/store";
+import { currentTaskBot, useStore, type Bot } from "@/state/store";
 import { isNewChatThread, newChatThreadId } from "@/state/new-chat";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { cn } from "@/lib/cn";
 import { useCaptionChrome } from "@/components/DesktopCapabilities";
-import { usePanelPage, type PanelPage } from "@/lib/page-open";
-import { browserAvailable, browserUnavailableReason, builtInBrowserEnabled } from "@/lib/feature-flags";
 import { releaseComputerPanelFocus, useComputerPanelEntry } from "@/lib/computer-panel-focus";
 import { takePanelFrameShown } from "@/lib/computer-panel-frame";
 import {
@@ -17,12 +15,8 @@ import {
   type ComputerPanelView,
 } from "@/lib/computer-panel-view";
 import { t } from "@/lib/i18n";
-import { BrowserWindowIcon } from "./PlaceIcons";
-import { Switch } from "./SettingsPrimitives";
 import { ComputerFilesPane } from "./ComputerFilesPane";
 import { RoutinesSection } from "./bot-settings/RoutinesSection";
-import { BrowserPanel, type BrowserSignIn } from "./BrowserPanel";
-import { SignInBanner } from "./SignInRequestCard";
 import { moveBetweenTabs, PANEL_TABS, panelTabProps, scrollTabsWithWheel, TAB_PANEL_FOCUS, tabPanelProps } from "./computer-panel-tabs";
 import { PANEL_MIN_WIDTH, useComputerPanelResize } from "./computer-panel-resize";
 
@@ -41,8 +35,6 @@ export function ComputerPanel({
   const isBlankChat = isNewChatThread(profileBot.threadId);
   const bot = currentTaskBot(profileBot);
 
-  const [error, setError] = useState<string | null>(null);
-  const [browserTurningOn, setBrowserTurningOn] = useState(false);
   const advanced = useAdvancedMode();
   const [storedPanelView, setPanelView] = useState<ComputerPanelView>(() => readComputerPanelView(bot.id));
   const requestedDataResult = state.dataResultFocus?.botId === bot.id ? state.dataResultFocus : undefined;
@@ -51,47 +43,15 @@ export function ComputerPanel({
   const panelView = resolveComputerPanelView(storedPanelView, { advanced });
   const panelRef = useComputerPanelEntry(profileBot.id, panelView);
 
-  const browserAvailableHere = browserAvailable(state.config);
-  const browserCanTurnOn = browserAvailableHere || state.config?.browserEngine?.installable === true;
-  const browserEnabled = builtInBrowserEnabled(state.config) && bot.browser !== false && browserCanTurnOn;
-
-  const [browserTabSeen, setBrowserTabSeen] = useState(false);
-  useEffect(() => {
-    if (panelView === "browser" && browserEnabled) setBrowserTabSeen(true);
-  }, [panelView, browserEnabled]);
-  const browserTabKept = browserEnabled && (browserTabSeen || panelView === "browser");
-
-  const pendingSignInView = useRef<{ threadId: string; view: ComputerPanelView } | null>(null);
-  const preserveBlankView = useRef(false);
-  const selectPanelView = (view: ComputerPanelView) => {
-    pendingSignInView.current = null;
-    setPanelView(view);
-    writeComputerPanelView(bot.id, view);
-  };
-
   const previousPanelTarget = useRef<string | null>(null);
   const panelTargetKey = `${profileBot.id}:${profileBot.threadId}`;
   useEffect(() => {
     const previous = previousPanelTarget.current;
     if (previous === panelTargetKey) return;
     previousPanelTarget.current = panelTargetKey;
-    const preserved = pendingSignInView.current;
-    if (preserved && preserved.threadId === profileBot.threadId) {
-      pendingSignInView.current = null;
-      setPanelView(preserved.view);
-      writeComputerPanelView(bot.id, preserved.view);
-      return;
-    }
-    const materializedFromBlank = previous === `${profileBot.id}:${newChatThreadId(profileBot.id)}`
-      && !isBlankChat
-      && (preserveBlankView.current || profileBot.busy === true);
-    preserveBlankView.current = false;
-    if (materializedFromBlank) return;
+    if (previous === `${profileBot.id}:${newChatThreadId(profileBot.id)}` && !isBlankChat) return;
     setDataRequest(undefined);
-    setSignInRequest(undefined);
-    setPageRequest(undefined);
-    setBrowserTabSeen(false);
-    setPanelView(previous === null ? readComputerPanelView(bot.id) : "browser");
+    setPanelView(previous === null ? readComputerPanelView(bot.id) : "files");
   }, [panelTargetKey, bot.id, profileBot.id, profileBot.threadId, profileBot.busy, isBlankChat]);
 
   useEffect(() => {
@@ -102,68 +62,7 @@ export function ComputerPanel({
     dispatch({ type: "dataResultFocusConsumed", requestId: requestedDataResult.requestId });
   }, [bot.id, dispatch, requestedDataResult]);
 
-  const requestedSignIn = state.signInFocus?.botId === bot.id ? state.signInFocus : undefined;
-  const [signInRequest, setSignInRequest] = useState<BrowserSignIn>();
-  const [pageRequest, setPageRequest] = useState<PanelPage>();
-  usePanelPage(bot.id, (page) => { selectPanelView("browser"); setPageRequest(page); });
-  useEffect(() => {
-    if (!requestedSignIn || requestedSignIn.consumed) return;
-    const view: ComputerPanelView = "browser";
-    pendingSignInView.current = requestedSignIn.threadId && requestedSignIn.threadId !== profileBot.threadId
-      ? { threadId: requestedSignIn.threadId, view }
-      : null;
-    setPanelView(view);
-    writeComputerPanelView(bot.id, view);
-    setSignInRequest({ url: requestedSignIn.url, site: requestedSignIn.site, nonce: requestedSignIn.requestId, ...(requestedSignIn.expand ? { expand: true } : {}) });
-    dispatch({ type: "signInFocusConsumed", requestId: requestedSignIn.requestId });
-  }, [bot.id, dispatch, profileBot.threadId, requestedSignIn]);
-
-  const control = state.computerControl[bot.id] ?? { held: false, helpReason: null };
-  const signInHelp = control.help ?? null;
-  const signInAsker = bot.name;
-
   const botRoutines = state.routines.filter((routine) => routine.botId === bot.id);
-
-  const turnOnBrowser = async () => {
-    if (browserTurningOn) return;
-    setBrowserTurningOn(true);
-    setError(null);
-    try {
-      if (!builtInBrowserEnabled(state.config)) {
-        const config: ConfigStatus = await api("/api/config", {
-          method: "PATCH",
-          body: JSON.stringify({ features: { browser: true } }),
-        });
-        dispatch({ type: "configStatus", config });
-      }
-      if (profileBot.browser === false) dispatch({ type: "updateBot", botId: profileBot.id, patch: { browser: true } });
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("settings.experimental.error"));
-    } finally {
-      setBrowserTurningOn(false);
-    }
-  };
-
-  const turnOffBrowser = () => {
-    setError(null);
-    dispatch({ type: "updateBot", botId: profileBot.id, patch: { browser: false } });
-  };
-
-  const browserSwitchRow = (
-    <div data-testid="browser-switch-row" className="computer-surface-card mb-3 flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5">
-      <BrowserWindowIcon size={17} className="shrink-0 text-ink-secondary" />
-      <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium text-ink">{t("computer.browserSwitch.title", { name: bot.name })}</div>
-        {!browserCanTurnOn && <div className="text-[12px] text-ink-secondary">{browserUnavailableReason(state.config)}</div>}
-      </div>
-      <Switch
-        checked={browserEnabled}
-        disabled={browserTurningOn || (!browserEnabled && !browserCanTurnOn)}
-        aria-label={t("computer.browserSwitch.title", { name: bot.name })}
-        onClick={() => (browserEnabled ? turnOffBrowser() : void turnOnBrowser())}
-      />
-    </div>
-  );
 
   const tabClass = (active: boolean) => cn(
     "computer-tab-item flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] transition-all duration-150 motion-reduce:transition-none @max-[28rem]/paneltabs:[&>svg]:hidden @max-[22rem]/paneltabs:px-2",
@@ -171,8 +70,8 @@ export function ComputerPanel({
   );
 
   const chooseTab = (view: ComputerPanelView) => {
-    if (view === "browser") setError(null);
-    selectPanelView(view);
+    setPanelView(view);
+    writeComputerPanelView(bot.id, view);
   };
 
   return (
@@ -246,39 +145,6 @@ export function ComputerPanel({
         {panelView === "routines" && (
           <div {...tabPanelProps("routines")} className={cn("col-start-1 row-start-1 min-w-0 min-h-0 overflow-y-auto px-4 pb-4", TAB_PANEL_FOCUS)}>
             <RoutinesSection key={bot.id} bot={bot} routines={botRoutines} runs={state.routineRuns} defaultRunOn="maus" />
-          </div>
-        )}
-        {browserTabKept && (
-          <div {...tabPanelProps("browser")} className={cn("col-start-1 row-start-1 min-w-0 flex min-h-0 flex-col overflow-y-auto px-4 pb-4 pt-2.5", TAB_PANEL_FOCUS, panelView !== "browser" && "invisible")}>
-            {browserSwitchRow}
-            {signInHelp?.place === "browser" && (
-              <div className="-mt-1 mb-3">
-                <SignInBanner help={signInHelp} askerName={signInAsker} onError={setError} />
-              </div>
-            )}
-            <BrowserPanel bot={bot} signIn={signInRequest} page={pageRequest} active={panelView === "browser"} onMaterializeNewChat={() => { preserveBlankView.current = true; }} />
-            {error && (
-              <div role="alert" className="mt-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger">
-                {error}
-              </div>
-            )}
-          </div>
-        )}
-        {panelView === "browser" && !browserEnabled && (
-          <div {...tabPanelProps("browser")} className={cn("col-start-1 row-start-1 min-w-0 overflow-y-auto px-4 pb-5 pt-2.5", TAB_PANEL_FOCUS)} data-testid="browser-off">
-            {browserSwitchRow}
-            <div className="computer-screen-frame mt-2 flex flex-col items-center gap-3 rounded-xl px-6 py-8 text-center" data-screen-empty="true">
-              <BrowserWindowIcon size={24} className="text-ink-secondary" />
-              <div className="text-[14px] font-medium text-ink">{t("computer.browserOff.title")}</div>
-              <p className="text-[12px] leading-5 text-ink-secondary">
-                {browserCanTurnOn ? t("computer.browserOff.body", { name: bot.name }) : browserUnavailableReason(state.config)}
-              </p>
-              {error && (
-                <div role="alert" className="w-full rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger">
-                  {error}
-                </div>
-              )}
-            </div>
           </div>
         )}
         {panelView === "data" && (

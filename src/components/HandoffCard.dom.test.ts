@@ -26,7 +26,7 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); setLocale("en"); container.remove(); vi.unstubAllGlobals(); });
 
 const handoff = (fields: Partial<SignInRequestCardData> = {}): SignInRequestCardData => ({
-  url: "", site: "", place: "browser", instruction: "Solve the check on the page.", need: "captcha", expiresAt: Date.now() + 20 * 60_000, ...fields,
+  url: "", site: "", place: "cloud", instruction: "Solve the check on the page.", need: "captcha", expiresAt: Date.now() + 20 * 60_000, ...fields,
 });
 const row = (id: string, signIn: SignInRequestCardData): Message => ({ id, at: 1, role: "bot", kind: "signin", text: signIn.instruction ?? "", signIn } as Message);
 
@@ -59,13 +59,6 @@ describe("a step the bot handed to the person", () => {
     expect(container.textContent).toContain("Computer");
     await act(async () => button("Take over")!.click());
     expect(dispatch).toHaveBeenCalledWith({ type: "openSignIn", botId: "scout", messageId: "m1", url: "", site: "", place: "cloud", expand: true, threadId: "t1" });
-  });
-
-  it("Take over opens the bot's own conversation where its browser works, for a card asked in a room", async () => {
-    const lane = { threadId: "lane-1", openedBy: { roomLane: true, threadId: "t1" } } as unknown as NonNullable<Bot["tasks"]>[number];
-    const dispatch = await show([row("m1", handoff())], 0, undefined, { tasks: [lane] });
-    await act(async () => button("Take over")!.click());
-    expect(dispatch).toHaveBeenCalledWith({ type: "openSignIn", botId: "scout", messageId: "m1", url: "", site: "", place: "browser", expand: true, threadId: "lane-1" });
   });
 
   it("I'm done sends the person's note with the answer", async () => {
@@ -112,48 +105,12 @@ describe("a step the bot handed to the person", () => {
     expect(container.querySelector("[data-handoff-suggestion]")).toBeNull();
   });
 
-  it("offers the person's own sign-in from their browser when the app can import one for the site, and answers done once it did", async () => {
-    const offer = vi.fn(async () => ({ offered: true }));
-    const importIt = vi.fn(async () => ({ ok: true, site: "github.com", imported: 4, sessionOnly: 0, skipped: {} }));
-    (window as unknown as { ogb: unknown }).ogb = { browserCookies: { offer, sources: async () => [{ id: "chrome", name: "Chrome", engine: "chromium", profiles: [{ id: "Default", name: "Person 1" }] }], import: importIt } };
-    try {
-      await show([row("m1", handoff({ need: "sign_in", site: "github.com", url: "https://github.com/" }))], 0, { browserEngine: { cookieImport: true } });
-      expect(offer).toHaveBeenCalledWith({ botId: "scout", threadId: null, site: "github.com" });
-      await act(async () => button("Use my sign-in from my own browser")!.click());
-      // The dialog's code loads on its first open.
-      await vi.waitFor(async () => { await act(async () => { await new Promise((done) => setTimeout(done, 0)); }); expect(container.querySelector("dialog form")).not.toBeNull(); });
-      await act(async () => { container.querySelector<HTMLFormElement>('dialog form')!.requestSubmit(); await new Promise((done) => setTimeout(done, 0)); });
-      expect(importIt).toHaveBeenCalledWith({ botId: "scout", threadId: null, site: "github.com", source: "chrome", profile: "Default" });
-      expect(calls.find((call) => call.url.endsWith("/sign-in-cards/m1/done"))?.body).toEqual({ threadId: "t1", note: "imported the person's sign-in for github.com from their own Chrome" });
-      offer.mockClear();
-      await show([row("m2", handoff({ need: "captcha", site: "github.com", url: "https://github.com/" }))], 0, { browserEngine: { cookieImport: true } });
-      expect(offer).not.toHaveBeenCalled();
-      expect(button("Use my sign-in from my own browser")).toBeUndefined();
-    } finally {
-      delete (window as unknown as { ogb?: unknown }).ogb;
-    }
-  });
-
   it("leaves a site sign-in without an instruction on its own card", async () => {
-    await show([row("m1", { url: "https://notion.so", site: "notion.so", place: "browser" })]);
+    await show([row("m1", { url: "https://notion.so", site: "notion.so", place: "cloud" })]);
     expect(container.querySelector('[data-shell="kicker"]')).toBeNull();
     expect(container.textContent).toContain("notion.so");
   });
 
-  it("localizes mixed Screen/Browser copy and brackets button references in zh locale with unified action icons", async () => {
-    setLocale("zh");
-    await show([row("m1", handoff({ need: "sign_in", instruction: "请打开 Screen 面板的 Browser 标签页，使用手机 QQ 扫描页面上的二维码完成登录（登录成功后点击完成）。" }))]);
-    const card = container.querySelector('[data-shell="kicker"]')!;
-    expect(card.textContent).toContain("请打开「屏幕」面板的「浏览器」标签页，使用手机 QQ 扫描页面上的二维码完成登录（登录成功后点击「完成」）。");
-    expect(card.textContent).not.toContain("Screen");
-    expect(card.textContent).not.toContain("Browser");
-    const footerButtons = [...card.querySelectorAll("button")].slice(-3);
-    expect(footerButtons.map((one) => one.textContent?.trim())).toEqual(["跳过", "完成", "接管"]);
-    for (const one of footerButtons) {
-      expect(one.querySelector("svg")).not.toBeNull();
-    }
-    expect(card.querySelector('[data-ask-kicker=""] svg')).not.toBeNull();
-  });
 });
 
 describe("the viewer pill", () => {

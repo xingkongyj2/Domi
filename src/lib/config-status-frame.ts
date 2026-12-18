@@ -2,7 +2,7 @@ import type { ConfigStatus } from "@/state/config-status";
 
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "pausedByPerson" | "heldBots" | "anthropic" | "deepseek" | "qwenApi" | "treg" | "openaiCompat" | "box" | "vps" | "rooms" | "mcp" | "threads" | "automaticRecovery" | "cacheKeepWarm" | "decider" | "helpers" | "imageGen" | "savedKeys" | "profile" | "everyBotRules" | "language" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "budgets" | "billing" | "workspaceBanner" | "toolGroups"
+  "pausedByPerson" | "heldBots" | "anthropic" | "deepseek" | "qwenApi" | "treg" | "openaiCompat" | "box" | "vps" | "rooms" | "mcp" | "threads" | "automaticRecovery" | "cacheKeepWarm" | "decider" | "helpers" | "imageGen" | "savedKeys" | "profile" | "everyBotRules" | "language" | "features" | "onboarding" | "budgets" | "billing" | "workspaceBanner" | "toolGroups"
 >;
 
 const PLACE_FIELDS = ["computerName", "newBots", "decisions", "safetyFloor", "routinesUnreadable"];
@@ -36,8 +36,6 @@ export function configStatusFromFrame(frame: ConfigStatusFrame, held?: ConfigSta
     language: frame.language,
     features: frame.features,
     onboarding: frame.onboarding,
-    browserEngine: frame.browserEngine,
-    browserProfiles: frame.browserProfiles,
     budgets: frame.budgets,
     billing: frame.billing,
     ...(frame.pausedByPerson ? { pausedByPerson: frame.pausedByPerson } : {}),

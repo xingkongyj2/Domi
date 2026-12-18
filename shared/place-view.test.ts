@@ -14,8 +14,8 @@ const PARAMS: PlaceParams = {
 };
 
 const facts = (patch: Partial<PlaceFacts> = {}): PlaceFacts => ({
-  place: "cloud", server: "my-cloud", bot: "Scout", boat: "included", role: "admin", toolsAllowComputer: true, browserOn: true,
-  engine: { name: "Claude", model: "Claude Fable 5", computer: true, browser: true, signedIn: true },
+  place: "cloud", server: "my-cloud", bot: "Scout", boat: "included", role: "admin", toolsAllowComputer: true,
+  engine: { name: "Claude", model: "Claude Fable 5", computer: true,  signedIn: true },
   ...patch,
 });
 
@@ -98,8 +98,6 @@ describe("U1: one line and at most one action for every state", () => {
     expect(placeViewOf("cc-on-my-cloud", {}, { role: "admin", server: "mac" })).toMatchObject({
       line: "Cloud desktops from your plan work for Cloud bots for now.", action: { id: "open-my-cloud", label: "Open the Cloud" },
     });
-    expect(placeViewOf("auto", {}, { role: "admin", server: "mac" }).line)
-      .toBe("Uses the built-in browser, a private desktop on this computer, or this computer's screen, whichever the task needs.");
     expect(placeViewOf("cc-provider", { bot: "Scout", words: "Start the $20/month Boat plan." }, admin))
       .toMatchObject({ short: "Couldn't start", line: "Your Boat account couldn't start Scout's cloud desktop: Start the $20/month Boat plan." });
   });
@@ -107,9 +105,9 @@ describe("U1: one line and at most one action for every state", () => {
 
 describe("placeState", () => {
   it("reads the cloud computer's facts in order: model, what it can use, sign-in, provider, state", () => {
-    expect(placeState(facts({ engine: { name: "Llama", computer: false, browser: true, signedIn: true } })).state).toBe("cc-cannot");
+    expect(placeState(facts({ engine: { name: "Llama", computer: false,  signedIn: true } })).state).toBe("cc-cannot");
     expect(placeState(facts({ toolsAllowComputer: false })).state).toBe("cc-tools-off");
-    expect(placeState(facts({ engine: { name: "Claude", computer: true, browser: true, signedIn: false } }))).toEqual({
+    expect(placeState(facts({ engine: { name: "Claude", computer: true,  signedIn: false } }))).toEqual({
       state: "cc-sign-in", params: { bot: "Scout", engine: "Claude" },
     });
     expect(placeState(facts({ server: "mac", boat: "none", plan: true })).state).toBe("cc-on-my-cloud");
@@ -124,24 +122,11 @@ describe("placeState", () => {
     expect(placeState(facts({ backend: "vps" })).state).toBe("vps");
   });
 
-  it("reads Auto, Off, the browser, this computer and a Local VM", () => {
-    expect(placeState(facts({ place: "auto" })).state).toBe("auto");
-    expect(placeState(facts({ place: "auto", teamComputer: "Team desk" }))).toEqual({ state: "auto-team", params: { bot: "Scout", computer: "Team desk" } });
-    expect(placeState(facts({ place: "off" })).state).toBe("off");
-    expect(placeState(facts({ place: "browser" })).state).toBe("browser");
-    expect(placeState(facts({ place: "browser", browserOn: false })).state).toBe("browser-off");
-    expect(placeState(facts({ place: "browser", engine: { name: "X", computer: true, browser: false, signedIn: true } })).state).toBe("browser-cannot");
-    expect(placeState(facts({ place: "local", local: { ready: false, reason: "Not yet." } }))).toEqual({
-      state: "local-unavailable", params: { bot: "Scout", reason: "Not yet." },
-    });
-    expect(placeState(facts({ place: "vm", engine: { name: "X", computer: false, browser: true, signedIn: true } })).state).toBe("vm-cannot");
-  });
-
   it("words the Auto line for where this server runs", () => {
     expect(placeView(facts({ place: "auto" })).line).toMatch(/starts its cloud desktop by itself/);
     expect(placeView(facts({ place: "auto", server: "pc" })).line).not.toMatch(/Local VM/);
     expect(placeView(facts({ place: "auto", server: "linux" })).line).toMatch(/a running private desktop/);
-    expect(placeView(facts({ engine: { name: "Claude", computer: true, browser: true, signedIn: false } })).line)
+    expect(placeView(facts({ engine: { name: "Claude", computer: true,  signedIn: false } })).line)
       .toBe("Sign in to Claude in the Cloud first. Scout uses it on its cloud desktop too.");
   });
 });

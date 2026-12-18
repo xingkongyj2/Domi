@@ -67,12 +67,12 @@ describe("saving config and the engines' status", () => {
       cfg: {},
       registry: { get: () => undefined, forgetSnapshots: () => { forgotten += 1; } },
       sessions: { revalidateEmailSessions: () => {} },
-      browserCleanup: { hasPendingProfile: () => false, prepare: () => { throw new Error("no profile is removed here"); }, abort: () => {}, commit: () => { throw new Error("no profile is removed here"); }, ensure: async () => true },
-      browserLive: { closeAll: () => {}, closeForSession: () => {} },
-      browserRuntime: { heldBy: () => undefined },
-      usedBrowserSessions: new Map(),
-      closeBrowser: async () => true,
-      browserEngineSwitched: () => {},
+
+
+
+
+
+
       decider: { testKey: async () => ({ ok: true }) },
       sharedComputers: { close: () => {} },
       sharedComputerControl: { close: () => {} },
@@ -90,7 +90,7 @@ describe("saving config and the engines' status", () => {
       providerOperationConflict: () => null,
       checkedModelSelection: () => ({ ok: false, status: 400, error: "no engines here" }),
       policyModelRefusal: () => undefined,
-      browserSessionSpec: () => ({ command: "", env: {} }),
+
       configStatus: () => ({}),
       configForAccess: (status: unknown) => status,
       resyncOpenCodeProviderKeys: () => {},

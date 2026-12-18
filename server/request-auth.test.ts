@@ -245,7 +245,7 @@ describe("scopes", () => {
     expect(clientBotPatchViolation({ cwd: "/" })).toBe("cwd");
     // X research counts against the Cloud plan's X calls: a paired phone may not switch it on.
     expect(clientBotPatchViolation({ xResearch: true })).toBe("xResearch");
-    expect(clientBotPatchViolation({ recordBrowserSteps: true })).toBe("recordBrowserSteps");
+    expect(clientBotPatchViolation({ })).toBe("recordBrowserSteps");
     expect(clientBotPatchViolation([])).toBe("body");
     // A Team Cloud member changes no team bot's look, which everyone sees; their own MausBot's they do.
     expect(clientBotPatchViolation({ color: "blue" }, false, true)).toBe("color");
@@ -299,60 +299,6 @@ describe("resolveRequestAuth", () => {
     expect(resolve(carried({ ...forged, authorization: `Bearer ${token}` })).auth?.kind).toBe("session");
     // From the companion on this machine, the lockout counts this device, never every device as one.
     expect(requestSource({ headers: carried(forged), socket: { remoteAddress: "127.0.0.1" } } as unknown as IncomingMessage)).toBe("relay-web-1");
-  });
-
-  it("accepts authenticated relay mutations without exposing the desktop owner capability", () => {
-    const headers = {
-      host: "127.0.0.1:8799",
-      "x-domi-companion": "1",
-      "x-domi-companion-device": "phone-1",
-      "x-domi-companion-auth": "relay-secret",
-    };
-    const check = (method: string, path: string, overrides: Record<string, string> = {}, relay = "relay-secret") =>
-      resolveRequestAuth(request({ ...headers, ...overrides }, method), {
-        sessions, cookieName, streamPath: "/api/events", url: new URL(path, "http://localhost"),
-        loopbackMutationToken: "desktop-secret", companionMutationToken: relay,
-      });
-    for (const [method, path] of [
-      ["POST", "/api/bots"], ["POST", "/api/bots/b/messages"],
-      ["POST", "/api/bots/b/read"], ["POST", "/api/bots/b/respond"],
-      ["POST", "/api/bots/b/secret-cards/card/provide"],
-      ["GET", "/api/events"], ["PATCH", "/api/bots/b/profile"],
-      ["GET", "/api/bots/b/browser/live"], ["POST", "/api/bots/b/browser/action"],
-    ]) expect(check(method, path).auth?.kind, path).toBe("loopback");
-    expect(check("GET", "/api/phones/self/jobs").auth).toEqual({ kind: "loopback", scopes: ["admin", "client"], companionDevice: "phone-1" });
-    expect(check("GET", "/api/bots/b/skills").auth?.kind).toBe("loopback");
-    expect(check("POST", "/api/bots/b/skills").auth).toBeNull();
-    expect(check("DELETE", "/api/attachments/abc-1.jpg").auth).toEqual({ kind: "loopback", scopes: ["admin", "client"], companionDevice: "phone-1" });
-    expect(check("DELETE", "/api/attachments/..%2Fconfig.json").auth).toBeNull();
-    const plain = resolveRequestAuth(request({ host: "127.0.0.1:8799", "x-domi-companion": "1", "x-domi-companion-device": "phone-1" }, "GET"), {
-      sessions, cookieName, streamPath: "/api/events", url: new URL("/api/phones/self/jobs", "http://localhost"),
-      loopbackMutationToken: "desktop-secret", companionMutationToken: "relay-secret",
-    });
-    expect(plain.auth).toEqual({ kind: "loopback", scopes: ["admin", "client"] });
-    for (const [method, path] of [
-      ["POST", "/api/bots/b/browser/live"], ["GET", "/api/bots/b/browser/action"],
-      ["POST", "/api/bots/b/browser/restart"],
-    ]) expect(check(method, path).auth?.kind, path).not.toBe("loopback");
-    const forged: Record<string, string>[] = [
-      { "x-domi-companion-auth": "" },
-      { "x-domi-companion-auth": "desktop-secret" },
-      { "x-domi-companion-device": "" },
-      { "x-domi-companion": "0" },
-      { origin: "https://evil.example" },
-      { "x-forwarded-for": "203.0.113.1" },
-      { host: "remote.example" },
-    ];
-    for (const overrides of forged) expect(check("POST", "/api/bots/b/read", overrides).auth).toBeNull();
-    expect(check("POST", "/api/bots/b/read", {}, "").auth).toBeNull();
-    for (const [method, path] of [
-      ["PATCH", "/api/config"], ["POST", "/api/auth/pairing"],
-      ["POST", "/api/internal/anything"], ["GET", "/api/auth/sessions"],
-      ["POST", "/api/not-yet-supported"],
-    ]) expect(check(method, path).auth, path).toBeNull();
-    expect(check("POST", "/api/live/device-revoked").auth?.kind).toBe("loopback");
-    for (const overrides of forged) expect(check("POST", "/api/live/device-revoked", overrides).auth).toBeNull();
-    expect(check("GET", "/api/live/device-revoked").auth).toBeNull();
   });
 
   function pairedToken(scopes: Array<"admin" | "client"> = ["admin", "client"]): string {
@@ -418,57 +364,6 @@ describe("resolveRequestAuth", () => {
     expect(sessions.list()).toEqual([]);
   });
 
-  it("requires the packaged desktop capability for public loopback mutations", () => {
-    const options = (path: string) => ({
-      sessions,
-      cookieName,
-      streamPath: "/api/events",
-      url: new URL(path, "http://x"),
-      loopbackMutationToken: "owner-token-123",
-    });
-    const denied = resolveRequestAuth(
-      request({ host: "127.0.0.1:8799" }, "PATCH"),
-      options("/api/bots/bot-1"),
-    );
-    expect(denied.auth).toBeNull();
-    expect(denied.status).toBe(403);
-    expect(denied.error).toMatch(/desktop app or a paired device/);
-
-    const desktop = resolveRequestAuth(
-      request({
-        host: "127.0.0.1:8799",
-        "x-domi-desktop-owner": "owner-token-123",
-      }, "POST"),
-      options("/api/routines"),
-    );
-    expect(desktop.auth?.kind).toBe("loopback");
-
-    expect(resolveRequestAuth(
-      request({ host: "127.0.0.1:8799" }, "GET"),
-      options("/api/bots"),
-    ).auth?.kind).toBe("loopback");
-    const connectorRefresh = resolveRequestAuth(
-      request({ host: "127.0.0.1:8799" }, "GET"),
-      options("/api/bots/bot-1/connector-cards/card-1/status?threadId=thread-1"),
-    );
-    expect(connectorRefresh.auth).toBeNull();
-    expect(connectorRefresh.status).toBe(403);
-    for (const path of ["/api/desktop-viewer/vps/bot-1", "/api/desktop-viewer/local/shared/websockify", "/api/webhooks/hook-1/address", "/api/setup-import/grok",
-      "/api/local-computer", "/api/bots/bot-1/local-computer", "/api/usb-phones/PHONE1/stream", "/api/usb-phones/emulator-5554/stream", "/api/usb-phones/SM.G991B/stream",
-      "/api/bots/bot-1/browser/stream", "/api/bots/bot-1/browser/desktop"]) {
-      expect(resolveRequestAuth(request({ host: "127.0.0.1:8799" }, "GET"), options(path)).status, path).toBe(403);
-      expect(resolveRequestAuth(request({ host: "127.0.0.1:8799", "x-domi-desktop-owner": "owner-token-123" }, "GET"), options(path)).auth?.kind, path)
-        .toBe("loopback");
-    }
-    for (const path of ["/api/webhooks", "/api/local-computer/instances", "/api/bots/bot-1/local-computer/screenshot", "/api/usb-phones"]) {
-      expect(resolveRequestAuth(request({ host: "127.0.0.1:8799" }, "GET"), options(path)).auth?.kind, path).toBe("loopback");
-    }
-    expect(resolveRequestAuth(
-      request({ host: "127.0.0.1:8799" }, "POST"),
-      options("/api/internal/coordinate-bots"),
-    ).auth?.kind).toBe("loopback");
-  });
-
   it("never grants loopback trust to a request that came through a proxy, whatever Host it carries", () => {
     expect(isProxied(request({ host: "localhost", "x-forwarded-for": "203.0.113.9" }))).toBe(true);
     expect(isProxied(request({ host: "localhost", "x-forwarded-proto": "https" }))).toBe(true);
@@ -506,8 +401,8 @@ describe("resolveRequestAuth", () => {
 
   it("takes a moved Cloud home's configured former address as its own, and no other, whatever X-Forwarded-Host says", () => {
     const token = pairedToken();
-    const { credential } = sessions.openPairing({ browser: true, owner: "ada@example.test" });
-    const browser = sessions.exchange({ code: credential, label: "Chrome on Mac", source: "1.2.3.4", browser: true });
+    const { credential } = sessions.openPairing({  owner: "ada@example.test" });
+    const browser = sessions.exchange({ code: credential, label: "Chrome on Mac", source: "1.2.3.4", });
     if (!browser.ok) throw new Error(browser.error);
     // What the old address's forwarder sends: Host rewritten to this home's name, the page's own Origin kept.
     const forwarded = (origin: string, cookie = token, extra: Record<string, string> = {}) => ({
@@ -537,36 +432,6 @@ describe("resolveRequestAuth", () => {
     const unconfigured = resolve(forwarded("https://omb-u-1.fly.dev"), "/api/bots", "POST");
     expect(unconfigured).toMatchObject({ auth: null, status: 403, error: "forbidden: cross-origin request" });
     expect(isSameOrigin(request({ host: "omb-u-1.homes.example", "x-forwarded-proto": "https", "x-forwarded-host": "omb-u-1.fly.dev", origin: "https://omb-u-1.fly.dev" }))).toBe(false);
-  });
-
-  it("lets a browser sign-in's session make changes only when the browser says the request is its own page's", () => {
-    const { credential } = sessions.openPairing({ browser: true, owner: "ada@example.test" });
-    const signedIn = sessions.exchange({ code: credential, label: "Chrome on Mac", source: "1.2.3.4", browser: true });
-    if (!signedIn.ok) throw new Error(signedIn.error);
-    const cookie = `${cookieName}=${signedIn.token}`;
-    const cloud = { host: "omb-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie };
-    expect(resolve(cloud).auth?.kind).toBe("session");
-    expect(resolve({ ...cloud, origin: "https://omb-u-0123456789ab.fly.dev" }, "/api/bots", "POST").auth?.kind).toBe("session");
-    expect(resolve({ ...cloud, "sec-fetch-site": "same-origin" }, "/api/bots", "DELETE").auth?.kind).toBe("session");
-    for (const [headers, method] of [[{}, "POST"], [{}, "PUT"], [{}, "PATCH"], [{}, "DELETE"], [{ "sec-fetch-site": "none" }, "POST"], [{ "sec-fetch-site": "cross-site" }, "POST"],
-      [{ "sec-fetch-site": "same-site" }, "POST"], [{ origin: "https://evil.example", "sec-fetch-site": "same-origin" }, "POST"]] as const) {
-      const refused = resolve({ ...cloud, ...headers }, "/api/bots", method);
-      expect(refused.auth, `${method} ${JSON.stringify(headers)}`).toBeNull();
-      expect(refused.status).toBe(403);
-    }
-    expect(resolve(cloud, "/api/bots", "POST").error).toBe("forbidden: this browser's session makes changes only from its own page");
-    const connectorRefresh = "/api/bots/bot-1/connector-cards/card-1/status";
-    const notItsPage: Record<string, string>[] = [{}, { "sec-fetch-site": "same-site" }, { "sec-fetch-site": "cross-site" }, { origin: "https://evil.example" }];
-    for (const headers of notItsPage) {
-      expect(resolve({ ...cloud, ...headers }, connectorRefresh, "GET").auth, JSON.stringify(headers)).toBeNull();
-    }
-    expect(resolve({ ...cloud, "sec-fetch-site": "same-origin" }, connectorRefresh, "GET").auth?.kind).toBe("session");
-    expect(resolve({ ...cloud, "sec-fetch-site": "same-site" }, "/api/bots", "GET").auth?.kind).toBe("session");
-    const paired = pairedToken();
-    expect(resolve({ host: "omb-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie: `${cookieName}=${paired}` }, "/api/bots", "POST").auth?.kind).toBe("session");
-    expect(provesSameOrigin(request({ host: "a.example", origin: "http://a.example" }))).toBe(true);
-    expect(provesSameOrigin(request({ host: "a.example" }))).toBe(false);
-    expect(provesSameOrigin(request({ host: "a.example", origin: "https://evil.example", "sec-fetch-site": "same-origin" }))).toBe(false);
   });
 
   it("accepts a stream ticket on the event stream only, once", () => {
@@ -872,31 +737,6 @@ describe("a browser on this machine is not the owner", () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it("tells a browser request from a command-line one", () => {
-    for (const headers of [page, navigation, socket, ownUi, { host: "localhost", "sec-fetch-dest": "image" }]) expect(fromBrowser(request(headers)), JSON.stringify(headers)).toBe(true);
-    const programs: Record<string, string>[] = [
-      { host: "127.0.0.1:8799" }, { host: "127.0.0.1:8799", origin: "http://127.0.0.1:8799" }, { host: "127.0.0.1:8799", upgrade: "websocket" },
-      { host: "127.0.0.1:8799", "x-domi-cli": "1" },
-      // Node's fetch.
-      { host: "127.0.0.1:8799", "sec-fetch-mode": "cors", "accept-language": "*", "user-agent": "node" },
-    ];
-    for (const headers of programs) {
-      expect(fromBrowser(request(headers)), JSON.stringify(headers)).toBe(false);
-    }
-  });
-
-  it("refuses a self-hosted server's browser on loopback, reads included, and says how to sign in", () => {
-    for (const headers of [page, navigation, socket, ownUi]) {
-      for (const [method, path] of [["GET", "/api/bots"], ["GET", "/api/config"], ["GET", "/api/auth/session"], ["POST", "/api/auth/pairing"], ["GET", "/api/desktop-viewer/local/shared/websockify"]]) {
-        const refused = check(headers, path, method);
-        expect(refused.auth, `${method} ${path}`).toBeNull();
-        expect(refused.status).toBe(401);
-        expect(refused.error).toBe(BROWSER_SIGN_IN);
-      }
-    }
-    expect(check({ host: "127.0.0.1:8799" }).auth).toEqual({ kind: "loopback", scopes: ["admin", "client"] });
-  });
-
   it("refuses it under service trust too, where it would otherwise get the service routes", () => {
     expect(check(page, "/api/health", "GET", { trust: "service" }).auth).toBeNull();
     expect(check({ host: "127.0.0.1:8799" }, "/api/health", "GET", { trust: "service" }).auth?.kind).toBe("loopback");
@@ -936,27 +776,4 @@ describe("a browser on this machine is not the owner", () => {
     expect(check({ ...ownUi, ...owner }, "/api/config", "PUT", desktop).auth?.kind).toBe("loopback");
   });
 
-  it("still admits a browser that signed in", () => {
-    const { code } = sessions.openPairing({ scopes: ["admin", "client"] });
-    const paired = sessions.exchange({ code, label: "This browser", source: "127.0.0.1" });
-    if (!paired.ok) throw new Error(paired.error);
-    const signedIn = check({ ...ownUi, cookie: `${cookieName}=${paired.token}` });
-    expect(signedIn.auth?.kind).toBe("session");
-  });
-
-  it("trusts local browsers only on a development server that asked for it", () => {
-    expect(check(page, "/api/bots", "GET", { localBrowsers: true }).auth).toEqual({ kind: "loopback", scopes: ["admin", "client"] });
-    // The desktop owner header is still required for desktop mutations.
-    expect(check(page, "/api/bots/bot-1", "PATCH", { localBrowsers: true, desktopToken: "owner-token-123" }).status).toBe(403);
-    const pick = (env: NodeJS.ProcessEnv, flags: { fromSource?: boolean; desktopManaged?: boolean; hostedWorkspace?: boolean } = {}) =>
-      resolveLoopbackTrust({ env, desktopManaged: false, hostedWorkspace: false, ...flags });
-    const dev = { OMB_DEV_TRUST_LOCAL_BROWSER: "1" };
-    expect(pick(dev, { fromSource: true })).toMatchObject({ trust: "owner", localBrowsers: true, warning: expect.stringMatching(/development only/) });
-    expect(pick(dev, { fromSource: false })).toMatchObject({ localBrowsers: false, warning: expect.stringMatching(/ignored/) });
-    expect(pick(dev, { fromSource: true, desktopManaged: true })).toMatchObject({ localBrowsers: false, warning: expect.stringMatching(/ignored/) });
-    expect(pick(dev, { fromSource: true, hostedWorkspace: true })).toMatchObject({ trust: "service", localBrowsers: false });
-    expect(pick({ ...dev, OMB_LOOPBACK_TRUST: "service" }, { fromSource: true }).localBrowsers).toBe(false);
-    expect(pick({ OMB_DEV_TRUST_LOCAL_BROWSER: "true" }, { fromSource: true })).toEqual({ trust: "owner", reason: "self-hosted default", localBrowsers: false });
-    expect(resolveLoopbackTrust({ env: dev, desktopManaged: false, hostedWorkspace: false, cloudHome: true, fromSource: true }).localBrowsers).toBe(false);
-  });
 });

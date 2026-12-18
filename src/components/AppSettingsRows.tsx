@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { api, type ConfigStatus } from "@/state/store";
-import { builtInBrowserEnabled, showToolCallsEnabled, skillAuthoringEnabled } from "@/lib/feature-flags";
+import { showToolCallsEnabled, skillAuthoringEnabled } from "@/lib/feature-flags";
 import { localeChoices } from "@/locales";
 import { t } from "@/lib/i18n";
 import { withTourReset } from "@/lib/guided-tour";
 import { completionPatch } from "@/lib/onboarding";
-import { BrowserProfilesManager } from "./BrowserProfilesManager";
 import { MoreText, SettingRow, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
 import { LearnedSkillsSettings } from "./ShareLearnedSkillsSettings";
 import { effortLabel } from "./ModelPicker";
@@ -344,12 +343,4 @@ export function ExperimentalFeaturesRow() {
       </SettingsRows>
     </SettingsGroup>
   );
-}
-
-export function BrowserProfilesRow() {
-  const state = useStoreSelector((s) => ({ config: s.config }), sameFields);
-  const profiles = state.config?.browserProfiles ?? [];
-  if (!builtInBrowserEnabled(state.config) && profiles.length === 0) return null;
-  // The manager draws its own section, with Add as the section's action.
-  return <BrowserProfilesManager />;
 }

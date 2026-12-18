@@ -27,7 +27,6 @@ export function overviewRoutineText(routine: OverviewRoutineLine | undefined, lo
 
 const EXACT: Record<string, LocaleKey> = {
   "Works in its private workspace.": "botOverview.line.privateWorkspace",
-  "Has the built-in browser.": "botOverview.line.browser",
   "Has no connected apps.": "botOverview.line.noApps",
   "Won't act on a schedule.": "botOverview.line.noSchedule",
   "Can talk to the other bot.": "botOverview.line.talksToOne",
@@ -47,7 +46,6 @@ const PREFERENCE: Record<string, LocaleKey> = {
   "cloud computer": "botOverview.preference.cloud",
   "Local VM": "botOverview.preference.vm",
   "this computer": "botOverview.preference.local",
-  "browser only": "botOverview.preference.browser",
 };
 
 /** Only the unnamed department, which the server marks with "" in `managedSections`, gets its label; every name is data. */

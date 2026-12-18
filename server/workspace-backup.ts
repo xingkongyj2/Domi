@@ -1,7 +1,7 @@
 // Encrypted filesystem snapshot: quiesce writers before create/commit; restore runs before config/store load.
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, scrypt } from "node:crypto";
 import {
-  chmodSync, closeSync, constants, cpSync, createReadStream, createWriteStream, existsSync,
+  chmodSync, closeSync, constants, createReadStream, createWriteStream, existsSync,
   fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync,
   readSync, realpathSync, renameSync, rmSync, writeFileSync, writeSync,
 } from "node:fs";
@@ -65,8 +65,8 @@ const EXCLUDED = new Set([
 ]);
 const EXCLUSION_NOTES = [
   "Device pairing, server identity, live leases and runtime files (existing destination identities are preserved).",
-  "Saved credentials, provider and MCP connections, managed provider login homes and browser login profiles are not transferred. Destination connections are preserved; reconnect on a new device.",
-  "Downloaded tools and caches (they can be installed again), and recorded browser step screenshots (export them from a conversation to keep them).",
+  "Saved credentials, provider and MCP connections, managed provider login homes are not transferred. Destination connections are preserved; reconnect on a new device.",
+  "Downloaded tools and caches (they can be installed again),.",
   "Installed dependency folders (node_modules, Python virtual environments), Python bytecode caches, browser profile folders, symbolic links inside conversation work folders, and links in bot folders to nothing or to outside this backup; reinstall or recreate them in the project.",
   "External project folders, CLI login homes, browser session homes, OS keychains, companion devices and other servers.",
   "VM/container disk layers and remote cloud data; durable files inside this workspace are included.",
@@ -362,7 +362,7 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
         }
         if (stat.isSymbolicLink()) {
           let target: string;
-          // In a bot's folder, a link to nothing (a browser's SingletonLock) or to outside the data folder is left out and
+          // In a bot's folder, a link to nothing  or to outside the data folder is left out and
           // named in the backup's note; anywhere else it still stops the backup.
           const leave = path.startsWith("workspaces/");
           try { target = realpathSync(source); } catch { if (leave) { leftLinks.push(path); continue; } throw new Error(`Cannot back up dangling symbolic link: ${path}`); }
@@ -753,21 +753,6 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
   if (existsSync(oldConfig) || existsSync(newConfig)) {
     writeJson(newConfig, restoredWorkspaceConfig(existsSync(newConfig) ? privateJson(newConfig) : {}, existsSync(oldConfig) ? privateJson(oldConfig) : {}));
   }
-  const browserHomes = ["vm-home"];
-  const vmHomes = join(dataDir, "vm-homes");
-  if (entryExists(vmHomes)) {
-    if (!lstatSync(vmHomes).isDirectory()) throw new Error("Stop managed desktops and repair the VM home directory before restoring.");
-    for (const name of readdirSync(vmHomes)) if (validRelative(name)) browserHomes.push(`vm-homes/${name}`);
-  }
-  for (const home of browserHomes) {
-    const homePath = join(dataDir, home);
-    if (!entryExists(homePath)) continue;
-    if (!lstatSync(homePath).isDirectory()) throw new Error("Stop managed desktops and repair the VM home directory before restoring.");
-    const source = join(dataDir, home, ".browser-profiles");
-    if (!entryExists(source)) continue;
-    folder(join(prepared, home));
-    cpSync(source, join(prepared, home, ".browser-profiles"), { recursive: true, dereference: false, verbatimSymlinks: true, errorOnExist: true, force: false });
-  }
   changeJson("routines.json", (value) => {
     if (!record(value)) throw new Error("Invalid routine definitions in workspace backup.");
     if (Array.isArray(value.routines)) for (const routine of value.routines) if (record(routine)) {
@@ -808,7 +793,6 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
     if (Array.isArray(value.triggers)) for (const trigger of value.triggers) if (record(trigger)) trigger.enabled = false;
   });
   if (existsSync(join(prepared, "delegations.json"))) writeJson(join(prepared, "delegations.json"), {});
-  if (existsSync(join(prepared, "browser-cleanups.json"))) writeJson(join(prepared, "browser-cleanups.json"), []);
   for (const entry of manifest.entries) {
     if (/^messages-[^/]+\.json$/.test(entry.path)) changeJson(entry.path, (value) => {
       if (Array.isArray(value)) for (const message of value) paths.message(message);

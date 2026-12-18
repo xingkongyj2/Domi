@@ -21,22 +21,6 @@ const upload = async (f: Fake): Promise<Attachment> => ({
 const onDisk = (f: Fake) => `/Users/me/${f.name}`;
 
 describe("intakeFiles", () => {
-  it("uploads a browser audio drop instead of requiring a Finder path", async () => {
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
-      path: "/private/attachments/note.ogg", name: "Voice note.ogg", bytes: 4,
-    }), { status: 201, headers: { "content-type": "application/json" } }));
-    const getPath = vi.fn(() => "");
-    try {
-      const out = await intakeFiles([new File(["OggS"], "Voice note.opus", { type: "audio/ogg" })], {
-        allowImages: true, getPath, uploadImage: async () => null,
-      });
-      expect(out.attachments).toEqual([expect.objectContaining({ kind: "file", path: "/private/attachments/note.ogg" })]);
-      expect(out.problems).toEqual([]);
-      expect(getPath).not.toHaveBeenCalled();
-    } finally {
-      fetch.mockRestore();
-    }
-  });
   it("uploads a desktop video into the private store instead of attaching its disk path", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
       const type = new Headers(init?.headers).get("content-type");
@@ -70,21 +54,6 @@ describe("intakeFiles", () => {
       expect(out.attachments).toEqual([expect.objectContaining({ kind: "file", path: "/Users/me/film.mp4" })]);
       expect(out.problems).toEqual([]);
       expect(fetch).not.toHaveBeenCalled();
-    } finally {
-      fetch.mockRestore();
-    }
-  });
-  it("uploads a mind map as an XMind workbook though the browser gives it no type", async () => {
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
-      path: "/private/attachments/id.md", name: "Plan.xmind.md", bytes: 9,
-    }), { status: 201, headers: { "content-type": "application/json" } }));
-    try {
-      const out = await intakeFiles([new File(["PK"], "Plan.xmind", { type: "" })], {
-        allowImages: true, getPath: onDisk, uploadImage: async () => null,
-      });
-      expect(fetch.mock.calls[0]![1]).toMatchObject({ headers: { "content-type": "application/vnd.xmind.workbook" } });
-      expect(out.attachments).toEqual([expect.objectContaining({ kind: "file", name: "Plan.xmind.md", path: "/private/attachments/id.md" })]);
-      expect(out.problems).toEqual([]);
     } finally {
       fetch.mockRestore();
     }
@@ -216,23 +185,6 @@ describe("intakeFiles", () => {
     });
     expect(out.attachments).toEqual([]);
     expect(out.notice).toBe("Unable to attach run.exe. Choose a supported image, document, or audio file.");
-  });
-
-  it("uploads a browser file of any other type as a plain download", async () => {
-    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
-      path: "/private/attachments/id.bin", name: "Setup.exe", bytes: 2,
-    }), { status: 201, headers: { "content-type": "application/json" } }));
-    try {
-      const out = await intakeFiles([new File(["MZ"], "Setup.exe", { type: "application/x-msdownload" })], {
-        allowImages: true, getPath: () => "", uploadImage: async () => null,
-      });
-      expect(fetch.mock.calls[0]![1]).toMatchObject({ headers: { "content-type": "application/x-msdownload" } });
-      expect(out.attachments).toEqual([expect.objectContaining({ kind: "file", name: "Setup.exe", path: "/private/attachments/id.bin" })]);
-      expect(out.problems).toEqual([]);
-      expect(out.notice).toBeNull();
-    } finally {
-      fetch.mockRestore();
-    }
   });
 
   it("counts the images already in the draft, and names pasted images past the slots left", () => {

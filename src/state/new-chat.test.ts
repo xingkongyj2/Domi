@@ -398,7 +398,7 @@ describe("a new conversation opens blank and is made by its first send", () => {
       messageId: "m-signin",
       url: "https://mail.qq.com",
       site: "mail.qq.com",
-      place: "browser",
+      place: "cloud",
       expand: true,
       threadId: "b",
     }));

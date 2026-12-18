@@ -4,7 +4,6 @@ const savedLoginResumePrompt = (site: string) => `Domi sign-in update: the perso
 import type { ComputerHelpRef } from "../../shared/wire.ts";
 import type { HandoffView } from "../coordinator.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
-import type { Surface } from "../surface.ts";
 
 export interface SignInSettleDeps {
   store: Pick<Store, "activePath" | "bot" | "patchMessage">;
@@ -16,7 +15,6 @@ export interface SignInSettleDeps {
   parkedDirect(threadId: string): HandoffView | undefined;
   /** Ends the card's plea for help and returns the computers it held. */
   settleHelp(messageId: string): string[];
-  handBackBrowser(bot: BotRecord, threadId: string): void;
   releaseComputer(key: string): void;
   /** The control key a person's hold on this conversation's computer sits on. */
   computerKey(bot: BotRecord, threadId: string): string;
@@ -37,13 +35,12 @@ export function signInChatPrompt(site: string, line: string, instruction?: strin
 export function createSignInSettle(deps: SignInSettleDeps) {
   const { store } = deps;
 
-  /** The person is through with the place the card lent them: its plea goes, and the browser or computer goes back to the
+  /** The person is through with the place the card lent them: its plea goes, and the computer goes back to the
    * bot. A computer several bots share goes back only when the person pressed Done or Cancel and no other card waits for it.
    * Their Done also hands back where the conversation works now, which a repin since the card may have moved. */
-  const handPlaceBack = (bot: BotRecord, threadId: string, messageId: string, place: Surface, byPerson: boolean): void => {
+  const handPlaceBack = (bot: BotRecord, threadId: string, messageId: string, byPerson: boolean): void => {
     const pleaded = deps.settleHelp(messageId);
-    if (place === "browser") deps.handBackBrowser(bot, threadId);
-    else for (const key of new Set([...pleaded, ...(byPerson || !pleaded.length ? [deps.computerKey(bot, threadId)] : [])])) {
+    for (const key of new Set([...pleaded, ...(byPerson || !pleaded.length ? [deps.computerKey(bot, threadId)] : [])])) {
       if (!deps.sharedKey(key) || (byPerson && !deps.pleas(key).length)) deps.releaseComputer(key);
     }
   };
@@ -60,7 +57,7 @@ export function createSignInSettle(deps: SignInSettleDeps) {
       return { status: 409, body: { ...userError(settled === "done" ? "serverError.signIn.alreadyDone" : settled === "expired" ? "serverError.signIn.expired" : "serverError.signIn.alreadyCancelled") } };
     }
     if (settled && card.resumed) return { status: 200, body: { [outcome]: true, resumed: true } };
-    if (!settled) handPlaceBack(bot, threadId, message.id, card.place, true);
+    if (!settled) handPlaceBack(bot, threadId, message.id, true);
     const savedLogin = saved?.site ?? card.savedLogin;
     const note = settled ? card.note : handoffNote(rawNote) ?? card.note;
     const resumed = deps.answerCardNode(threadId, message.id, savedLogin ? savedLoginResumePrompt(savedLogin) : signInCardResumePrompt({ ...card, note }, outcome));
@@ -76,7 +73,7 @@ export function createSignInSettle(deps: SignInSettleDeps) {
     const message = deps.signInMessage(botId, threadId, messageId);
     const card = message?.signIn;
     if (!bot || !message || !card || card.stopped || !signInWaits(card)) return false;
-    handPlaceBack(bot, threadId, message.id, card.place, false);
+    handPlaceBack(bot, threadId, message.id, false);
     const resumed = deps.answerCardNode(threadId, message.id, signInCardResumePrompt(card, "expired"));
     store.patchMessage(threadId, message.id, { signIn: { ...card, expired: true, ...(resumed ? { resumed: true, error: undefined } : {}) } });
     return true;
@@ -88,7 +85,7 @@ export function createSignInSettle(deps: SignInSettleDeps) {
     for (const message of store.activePath(threadId)) {
       const card = message.signIn;
       if (message.kind !== "signin" || !card || card.stopped || !signInWaits(card) || (only && !only.includes(message.id))) continue;
-      handPlaceBack(bot, threadId, message.id, card.place, false);
+      handPlaceBack(bot, threadId, message.id, false);
       store.patchMessage(threadId, message.id, { signIn: { ...card, answeredInChat: true, error: undefined } });
       settled.push({ id: message.id, site: card.site, ...(isHandoff(card) ? { instruction: card.instruction } : {}) });
     }
@@ -127,7 +124,7 @@ export function createSignInSettle(deps: SignInSettleDeps) {
       const site = card.site.toLowerCase();
       const used = path.slice(index + 1).some((row) => row.kind === "activity" && row.tool?.ok === true && (row.tool.input ?? "").toLowerCase().includes(site));
       if (!used) return;
-      handPlaceBack(bot, threadId, message.id, card.place, false);
+      handPlaceBack(bot, threadId, message.id, false);
       store.patchMessage(threadId, message.id, { signIn: { ...card, done: true, resumed: true, error: undefined } });
     });
   };

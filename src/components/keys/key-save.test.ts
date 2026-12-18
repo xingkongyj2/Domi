@@ -23,12 +23,6 @@ describe("saving an AI provider key", () => {
     expect(fixture.api).not.toHaveBeenCalled();
   });
 
-  it.each(SLOTS)("uses the server's config for %s with no desktop store, as a Cloud page or a browser has none", async (id) => {
-    vi.stubGlobal("window", {});
-    await saveKey(keyEntry(id).target!, "fixture-key", false);
-    expect(fixture.api).toHaveBeenCalledExactlyOnceWith("/api/config", { method: "PUT", body: JSON.stringify(keyEntry(id).target!.patch("fixture-key", false)) });
-  });
-
   it("sends a provider key to the host's server from a desktop paired to it, but not a key the host keeps encrypted", async () => {
     const setCredential = vi.fn().mockResolvedValue({});
     vi.stubGlobal("window", { ogb: { setCredential, remoteClient: { active: true } } });

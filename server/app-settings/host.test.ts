@@ -568,18 +568,6 @@ describe("every other setting applies at once with Undo, Full access or not", ()
     expect(fx.windowValues.size).toBe(0);
   });
 
-  it("a browser profile is added naming whose browser it uses, never removed by a bot, and Undo takes the new one away", async () => {
-    const fx = fixture();
-    (fx.cfg as { browserProfiles?: unknown }).browserProfiles = [{ id: "work", name: "Work" }];
-    expect((await fx.set("desktops.browserProfiles", JSON.stringify([]))).body.error).toMatch(/^Removing the browser profile "Work" deletes its saved logins/);
-    expect(fx.cards()).toEqual([]);
-    await fx.set("desktops.browserProfiles", JSON.stringify([{ id: "work", name: "Work" }, { name: "Mine", browser: "chrome" }]));
-    expect(fx.cards()[0]!.card.subtitle).toBe("Browser profiles: add the profile \"Mine\" on your own running Chrome, with its logins");
-    expect(fx.saved).toEqual([{ browserProfiles: [{ id: "work", name: "Work" }, { id: expect.stringMatching(/^profile-[0-9a-f]{32}$/), name: "Mine", browser: "chrome" }], expectedBrowserProfiles: [{ id: "work", name: "Work" }] }]);
-    expect(await fx.undo()).toEqual({ claimed: true, state: "undone" });
-    expect(fx.saved.at(-1)).toMatchObject({ browserProfiles: [{ id: "work", name: "Work" }] });
-  });
-
   it("other bot settings name each change, and Undo restores each field as the bot ran on it", async () => {
     const fx = fixture();
     await fx.set("bots.settings", JSON.stringify({ botId: "kiwi", memoryEnabled: false, computer: "local" }));
@@ -618,16 +606,6 @@ describe("every other setting applies at once with Undo, Full access or not", ()
     expect((await fx.set("bots.tools", JSON.stringify({ botId: "kiwi" }))).status).toBe(400);
   });
 
-  it("the browser proxy takes only a socks5 address, reads as set or not set, and Undo clears it", async () => {
-    const fx = fixture();
-    expect((await fx.set("desktops.browserProxy", "http://proxy.example:8080")).status).toBe(400);
-    const result = await fx.set("desktops.browserProxy", "socks5://proxy.example:1080");
-    expect(result.body.text).toMatch(/^Done: Send bots' browsers to public sites through the SOCKS5 proxy you named\. Browser proxy now: set\./);
-    expect(JSON.stringify(fx.messages)).not.toContain("proxy.example");
-    expect(await fx.undo()).toEqual({ claimed: true, state: "undone" });
-    expect(fx.saved).toEqual([{ browserEngine: { egress: { proxy: "socks5://proxy.example:1080" } } }, { browserEngine: { egress: { proxy: "" } } }]);
-  });
-
   it("a bot's library skills are set from the full list, and Undo gives back the earlier list", async () => {
     const fx = fixture();
     await fx.set("bots.skills", JSON.stringify({ botId: "clive", skills: [] }));
@@ -650,7 +628,7 @@ describe("bulk bot settings (botIds)", () => {
         browser: i % 2 === 1, modelSelection: { instanceId: "claude", model: "sonnet" },
       } as unknown as BotRecord);
     }
-    const result = await fx.set("bots.settings", JSON.stringify({ botIds: "all", browser: true }));
+    const result = await fx.set("bots.settings", JSON.stringify({ botIds: "all", }));
     expect(result.status).toBe(200);
     expect(result.body.text).toContain("Built-in browser on for 12 bots");
     expect(fx.botPatches).toHaveLength(12);
@@ -725,7 +703,7 @@ describe("bulk bot settings (botIds)", () => {
 
   it("refuses unknown explicit botIds, empty all-targets, or total effect refusals without spending budget", async () => {
     const fx = fixture();
-    expect(await fx.set("bots.settings", JSON.stringify({ botIds: ["kiwi", "ghost"], browser: false }))).toMatchObject({
+    expect(await fx.set("bots.settings", JSON.stringify({ botIds: ["kiwi", "ghost"], }))).toMatchObject({
       status: 409,
       body: { error: "No bot has the id ghost. Use list_bots for the ids." },
     });

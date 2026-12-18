@@ -3,7 +3,7 @@
 #
 # Build the renderer + the self-contained server bundle, then ship only those
 # artifacts on a slim Node runtime. The runtime stage holds what changes
-# rarely (Chrome's libraries, agent-browser and its Chrome), and each image
+# rarely, and each image
 # adds its engine CLIs before the app files, which change with every commit:
 # a code-only change rebuilds only the small app layers, so a pull downloads
 # only those. The server keeps binding 127.0.0.1 inside the container (the
@@ -20,16 +20,14 @@
 # ...) and Domi's own state (~/.domi) persist across container
 # restarts.
 #
-# The bots' browsers, engines and shells leave exited processes for an init to
-# collect (docs/browser-packaging.md, "Process hygiene"). The server image
+# Engines and shells leave exited processes for an init to collect. The server image
 # brings its own, tini, as its entrypoint: a container platform runs an image
 # with no `--init`, and Node as PID 1 waits only for its own children, so the
 # rest stay as zombies until the container's pids limit refuses every spawn.
 # The compose files' `init: true` on top of it is harmless. The Cloud home
 # image has the same entrypoint: a host that starts it with a plain
 # `docker run` gives it no init, and under Fly's own init tini collects as a
-# subreaper. Chrome keeps its shared memory out of a small /dev/shm by itself
-# (server/browser/chrome/shm.ts).
+# subreaper.
 
 FROM caddy:2.10.2 AS edge
 # Official Caddy carries a privileged-port file capability. The Cloud home's
@@ -75,60 +73,15 @@ RUN arch=x64 && if [ "$TARGETARCH" = arm64 ]; then arch=arm64; fi \
   && mv "dist-native/duckdb/linux-$arch" dist-native/duckdb/target && chmod -R go-w dist-native/duckdb
 
 FROM node:24-bookworm-slim AS runtime
-# Install Chrome's Bookworm libraries directly: agent-browser --with-deps
-# invokes sudo even as root, and this image deliberately does not ship sudo.
 # git + openssh-client: agent CLIs shell out to git, and the VPS desktop reaches
 # servers over ssh; curl backs the healthcheck. tini is
 # the server image's init, and what its launcher falls back to as PID 1.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl git openssh-client tini \
-    libxcb-shm0 libx11-xcb1 libx11-6 libxcb1 libxext6 libxrandr2 \
-    libxcomposite1 libxcursor1 libxdamage1 libxfixes3 libxi6 libgtk-3-0 \
-    libpangocairo-1.0-0 libpango-1.0-0 libatk1.0-0 libcairo-gobject2 \
-    libcairo2 libgdk-pixbuf-2.0-0 libxrender1 libasound2 libfreetype6 \
-    libfontconfig1 libdbus-1-3 libnss3 libnss3-tools libnspr4 \
-    libatk-bridge2.0-0 libdrm2 libxkbcommon0 libatspi2.0-0 libcups2 \
-    libxshmfence1 libgbm1 fonts-noto-color-emoji fonts-noto-cjk fonts-freefont-ttf \
   && rm -rf /var/lib/apt/lists/* \
   && useradd --create-home --home-dir /data --shell /bin/bash maus
-# The bots' browser (docs/plans/browser-engine.md): the pinned agent-browser
-# and a Chrome for Testing with its libraries, so a server bot can browse.
-# Pin here and in server/browser-engine-release.ts together.
-ARG AGENT_BROWSER_VERSION=0.39.0
-# `agent-browser install` fetches Chrome for Testing's last-known-good Stable;
-# the publish job passes that version so a Chrome release rebuilds this layer.
-ARG CHROME_CACHE_TAG=""
-# Chrome for Testing has no Linux ARM64 build, so an arm64 image takes
-# Debian's Chromium instead, linked at the same path; the publish job passes
-# its newest bookworm version so a Debian security update rebuilds it too.
-# A browser on a private display reads Chrome's lock-down policy from a folder
-# its own mount namespace covers (server/browser/desktop/policy.ts); Debian's
-# Chromium makes no /etc/chromium/policies, so the image does.
-ARG CHROMIUM_CACHE_TAG=""
-ARG TARGETARCH
-# The global link must be the native binary for this platform (agent-browser's
-# postinstall points it there); the other platforms' binaries are never run.
-RUN echo "agent-browser ${AGENT_BROWSER_VERSION}, Chrome for Testing ${CHROME_CACHE_TAG:-Stable}, Debian Chromium ${CHROMIUM_CACHE_TAG:-latest}" \
-  && npm install -g --cache /tmp/npm-cache agent-browser@${AGENT_BROWSER_VERSION} \
-  && if [ "$TARGETARCH" = arm64 ]; then \
-       apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/* \
-       && mkdir -p /opt/domi-browser /etc/chromium/policies && ln -s /usr/lib/chromium/chromium /opt/domi-browser/chrome; \
-     else HOME=/opt/domi-browser agent-browser install \
-       && ln -s /opt/domi-browser/.agent-browser/browsers/chrome-*/chrome /opt/domi-browser/chrome; \
-     fi \
-  && native="$(readlink -f "$(command -v agent-browser)")" \
-  && case "$native" in */agent-browser/bin/agent-browser-linux-*) ;; *) echo "agent-browser is not a native binary: $native" >&2; exit 1;; esac \
-  && [ "$(head -c 4 "$native")" = "$(printf '\177ELF')" ] \
-  && for binary in "${native%/*}"/agent-browser-*; do [ "$binary" = "$native" ] || rm "$binary"; done \
-  && agent-browser --version \
-  && rm -rf /tmp/npm-cache /tmp/node-compile-cache
-# Keep the baked-in browser outside both root's private home and /data,
-# which may be an existing mounted volume. Session state still lives in HOME,
-# which each image sets after its last build step, so no build step writes
-# into what a fresh volume starts with.
 #  OMB_DUCKDB_DIR: the DuckDB binding tree the server requires (no node_modules here).
-ENV AGENT_BROWSER_EXECUTABLE_PATH=/opt/domi-browser/chrome \
-    OMB_DUCKDB_DIR=/app/duckdb \
+ENV OMB_DUCKDB_DIR=/app/duckdb \
     OMB_DATA_DIR=/data/.domi \
     OMB_STATIC_DIR=/app/dist \
     OMB_PORT=8799 \
@@ -140,25 +93,21 @@ FROM runtime AS cloud-home
 # Tools bots reach for in their shell on a My Cloud: Python, pdftotext and
 # unzip (about 28 MB unpacked), and the bot box (server/bot-box): bubblewrap
 # runs every bot turn in its own namespaces, socat bridges a box's loopback
-# ports to the server's gates. Their own layer, so the Chrome layers beneath
-# stay cached. pnpm, so a bot's shell can install what its project asks for.
-# Xvnc (TigerVNC, run unmodified as its own process), for browserEngine.cloudDisplay: the bots' Chrome shows its window
-# on a private display that the browser panel shows as a remote desktop (server/browser/desktop). It only runs while a
-# browser does, and that Chrome alone starts under bubblewrap with Chrome's lock-down policy in its policy folders.
+# ports to the server's gates. pnpm lets bots install project dependencies.
 # uv and uvx, so a connector someone runs with uvx comes along when they move here
 # (server/cloud-connections.ts) as an npx one does: about 32 MB, on every user's
 # PATH and out of the volume. What it downloads lives in the volume's cache.
 ARG UV_VERSION=0.13.4
 ARG TARGETARCH
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends python3 poppler-utils unzip bubblewrap socat tigervnc-standalone-server \
+  && apt-get install -y --no-install-recommends python3 poppler-utils unzip bubblewrap socat \
   && rm -rf /var/lib/apt/lists/* \
   && HOME=/tmp/omb-build-home npm install -g pnpm@10.33.0 \
   && uv_arch=x86_64 && if [ "$TARGETARCH" = arm64 ]; then uv_arch=aarch64; fi \
   && mkdir -p /tmp/uv-install \
   && curl -fsSL "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-${uv_arch}-unknown-linux-gnu.tar.gz" | tar -xz -C /tmp/uv-install --strip-components=1 \
   && install -m 0755 /tmp/uv-install/uv /tmp/uv-install/uvx /usr/local/bin/ \
-  && bwrap --version && socat -V | head -1 && test -x /usr/bin/Xvnc && { Xvnc -version 2>&1 | head -1; } && HOME=/tmp/omb-build-home pnpm --version && uv --version | grep -qF "uv ${UV_VERSION}" \
+  && bwrap --version && socat -V | head -1 && HOME=/tmp/omb-build-home pnpm --version && uv --version | grep -qF "uv ${UV_VERSION}" \
   && rm -rf /tmp/omb-build-home /tmp/uv-install /tmp/node-compile-cache
 # Caddy and Grok are pinned, so they sit beneath the engines, which change
 # more often.

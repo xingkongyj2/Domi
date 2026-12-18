@@ -36,7 +36,7 @@ describe("startsWithoutCloudComputer", () => {
 
   it("is true only for a box-backed bot with no team computer when the Cloud offers computers", () => {
     expect(startsWithoutCloudComputer({}, { cloudOn: true, teamComputer: false })).toBe(true);
-    expect(startsWithoutCloudComputer({ computer: "browser" }, { cloudOn: true, teamComputer: false })).toBe(true);
+    expect(startsWithoutCloudComputer({ computer: "cloud" }, { cloudOn: true, teamComputer: false })).toBe(true);
     expect(startsWithoutCloudComputer({}, { cloudOn: false, teamComputer: false })).toBe(false);
     expect(startsWithoutCloudComputer({}, { cloudOn: true, teamComputer: true })).toBe(false);
     expect(startsWithoutCloudComputer({ cloudBackend: "vps" }, { cloudOn: true, teamComputer: false })).toBe(false);

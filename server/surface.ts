@@ -16,19 +16,17 @@ export type ComputerWant = "cloud" | "local" | "off" | undefined;
 
 export interface MountedSurfaces {
   computer: Surface | null;
-  browser: boolean;
 }
 
 export interface SurfacePlan {
   computer: ComputerWant;
-  browser: boolean;
   pinned: Surface | null;
   note: string;
   /** A bot opened this thread, so no person watches its Screen panel: a missing place is reported to that bot. */
   botOpened?: true;
 }
 
-const SURFACES: ReadonlySet<string> = new Set(["cloud", "local", "browser"]);
+const SURFACES: ReadonlySet<string> = new Set(["cloud", "local"]);
 
 export function parseSurface(value: unknown): Surface | undefined {
   return typeof value === "string" && SURFACES.has(value) ? (value as Surface) : undefined;
@@ -39,51 +37,26 @@ export function surfaceOfComputerKind(kind: "box" | "vps" | "local" | null): Sur
   return kind;
 }
 
-const NO_BROWSER_NOTE =
-  " This bot is set to work in the built-in browser, but the built-in browser is switched off in App Settings, so you have no browser and no computer this turn — say so instead of guessing.";
-
 const OFF_NOTE =
-  " This bot's \"Works on\" setting is Off, so no computer and no built-in browser are mounted this turn: you cannot open a page, click, or type on any screen. If the user asks for something that needs one, tell them Works on is Off in this bot's settings — never claim you are opening a browser you do not have.";
+  " This bot's \"Works on\" setting is Off, so no computer is mounted this turn: you cannot open a page, click, or type on any screen. If the user asks for something that needs one, tell them Works on is Off in this bot's settings — never claim you are opening a browser you do not have.";
 
 export function computerSkippedNote(cause: string): string {
   const why = cause.trim().replace(/[\s.]+$/, "");
   return ` This turn answers a Team incidents report and your computer could not be prepared for it (${why}), so no computer is mounted: you cannot open, click or check anything on it this turn. Act through your teammates, or tell the person what only they can fix — never claim to have checked that computer yourself.`;
 }
 
-/** One computer per turn, with the built-in browser beside it whenever the browser is on, so one task can use a website
- * and a desktop app at once. A person's pin beats the bot's default (only Off overrides it), an Auto pin yields to a Works on change, and a pin the turn cannot honour is reported, never swapped. */
 export function resolveSurface(input: {
   destination: Destination;
   pinnedSurface?: Surface | null;
-  browserOn: boolean;
   botOpened?: boolean;
 }): SurfacePlan {
-  const plan = placeOf(input);
-  return input.botOpened ? { ...plan, botOpened: true } : plan;
-}
-
-function placeOf(input: { destination: Destination; pinnedSurface?: Surface | null; browserOn: boolean }): SurfacePlan {
-  const { destination, browserOn } = input;
-  if (destination === "off") {
-    return { computer: "off", browser: false, pinned: null, note: OFF_NOTE };
-  }
-  const pin = input.pinnedSurface ?? null;
-  if (pin === "browser") {
-    if (browserOn) return { computer: "off", browser: true, pinned: "browser", note: "" };
-    // A missing browser is not permission to act on the host instead.
-    return { computer: "off", browser: false, pinned: pin,
-      note: " This conversation is pinned to the built-in browser, but its tools are unavailable this turn. No computer is mounted instead. Do not claim to have used it; a different place must be selected before acting there." };
-  }
-  if (pin) return { computer: pin, browser: browserOn, pinned: pin, note: "" };
-  if (destination === "browser") {
-    return browserOn
-      ? { computer: "off", browser: true, pinned: null, note: "" }
-      : { computer: "off", browser: false, pinned: null, note: NO_BROWSER_NOTE };
-  }
-  if (destination !== undefined) {
-    return { computer: destination, browser: browserOn, pinned: null, note: "" };
-  }
-  return { computer: undefined, browser: browserOn, pinned: null, note: "" };
+  const pinned = input.destination === "off" ? null : input.pinnedSurface ?? null;
+  return {
+    computer: pinned ?? input.destination,
+    pinned,
+    note: input.destination === "off" ? OFF_NOTE : "",
+    ...(input.botOpened ? { botOpened: true } : {}),
+  };
 }
 
 /** On Auto, work handed over by another bot runs on the receiving bot's own cloud computer when it has one (asleep or awake): the handoff cannot pick a place itself. Auto still never creates one; Works on, a pin, a person's turn and a consult keep their usual place. */
@@ -105,22 +78,6 @@ export function ownCloudStateWithin(status: Promise<{ box?: { state?: string | n
     status.then((result) => ({ state: result.box?.state, unavailable: false }), () => unavailable),
     new Promise<typeof unavailable>((resolve) => { timer = setTimeout(() => resolve(unavailable), ms); }),
   ]).finally(() => clearTimeout(timer));
-}
-
-/** Opens the built-in browser for a turn. Beside a computer it is extra: a browser that fails to open is left out and
- * the turn goes on with the computer alone, never failed. Where the browser is the only place, its failure stands. */
-export async function openBrowserBeside<T>(open: () => Promise<T | null>, computer: Surface | null, skipped: (error: unknown) => void): Promise<T | null> {
-  try {
-    return await open();
-  } catch (error) {
-    if (!computer) throw error;
-    skipped(error);
-    return null;
-  }
-}
-
-export function browserIsThePlace(plan: SurfacePlan): boolean {
-  return plan.computer === "off" && plan.browser;
 }
 
 /** The conversation's pin as a person chose it: a pin a turn made on its own (auto) is none. */
@@ -166,8 +123,6 @@ export function surfaceLabel(surface: Surface): string {
       return "the cloud computer";
     case "local":
       return "this computer";
-    case "browser":
-      return "the built-in browser";
   }
 }
 
@@ -175,19 +130,13 @@ export function surfaceLabel(surface: Surface): string {
 const WEB_WORK_ORDER = "For web work such as finding, booking or looking something up, use, in this order:";
 const YOUR_COMPUTER_LAST =
   " Use their own browser or screen only when the task needs their own signed-in session and nothing else works. Before your first action on it in a request, Domi asks them once whether you may, at every approval level except Full access: do not ask in chat yourself, and if they say no, finish another way. " + PLAIN_WORDS;
-const YOUR_COMPUTER_BESIDE_BROWSER =
-  ` This computer is the person's own: their screen, their apps and the browsers they are signed in to. ${WEB_WORK_ORDER} a connected app that does it, your built-in browser, a cloud computer if select_computer offers one. Whenever the user asks to open a browser or visit a website, always open it in the built-in browser (agent_browser_open) by default — never launch the user's own system browser (Chrome, Safari, Edge, Arc or Firefox) via desktop tools or shell commands unless they explicitly ask to use their own browser.${YOUR_COMPUTER_LAST}`;
 const YOUR_COMPUTER_ALONE =
-  ` Everything you do on screen happens on this computer, which is the person's own: their screen, their apps and the browsers they are signed in to; there is no built-in browser of yours this turn. ${WEB_WORK_ORDER} a connected app that does it, web search and fetching pages, a cloud computer if select_computer offers one.${YOUR_COMPUTER_LAST} If you need the user to sign in, tell them it is on this computer.`;
+  ` Everything you do on screen happens on this computer, which is the person's own: their screen, their apps and the browsers they are signed in to. ${WEB_WORK_ORDER} a connected app that does it, web search and fetching pages, a cloud computer if select_computer offers one.${YOUR_COMPUTER_LAST} If you need the user to sign in, tell them it is on this computer.`;
 
 /** A connected app does a task more cheaply and surely than any screen, and one that is refused or broken is the person's
  * to fix: worked around on a screen, it stays broken and they never hear why. */
 const CONNECTED_APP_FIRST =
   " When a connected app can do the task, use it before any browser or screen. If that app is refused or fails, say so in one plain line with what fixes it (connecting it, or who can), and ask before doing the task on a screen instead.";
-
-/** Both surfaces stay mounted for the whole turn: a task that needs a website and a desktop app uses each for its part. */
-const BOTH_IN_ONE_TASK =
-  "Both stay available for the whole turn, so one task can use each for its own part (for example a website in the built-in browser and a desktop app or file on the computer) without asking anyone to switch; keep any one website on one surface for the whole task, and say in one short sentence which surface you move to.";
 
 const RESTATE_SENTENCE =
   " Before your first action on a screen or page in a task, say in one short sentence where you are working, using that same name.";
@@ -198,7 +147,7 @@ const ASK_TO_SWITCH = `explain the mismatch and ask the user to change where thi
 const REPORT_BACK = "tell the bot that gave you this job which place you need and end your turn, because no person watches this conversation";
 
 const SURFACE_AUTHORITY =
-  ` For browser and computer tasks, use Domi's mounted browser/computer tools first: inspect the target, perform the action, and verify its result before claiming success. Discover deferred tools by their server/name when needed. Do not substitute the provider's own desktop, a shell-launched browser, or another automation path for the selected Domi surface. Ordinary code and file tasks may still use their normal tools. Announcing an action is not performing it. A request naming another place does not move these tools: this computer is the user's host, the cloud computer is remote, and the built-in browser is a separate browser. If the requested place differs from the mounted one, ${ASK_TO_SWITCH}; never act on a different computer.`;
+  ` For computer tasks, use Domi's mounted computer tools first: inspect the target, perform the action, and verify its result before claiming success. Discover deferred tools by their server/name when needed. Do not substitute the provider's own desktop, a shell-launched browser, or another automation path for the selected Domi surface. Ordinary code and file tasks may still use their normal tools. Announcing an action is not performing it. A request naming another place does not move these tools: this computer is the user's host, and the cloud computer is remote. If the requested place differs from the mounted one, ${ASK_TO_SWITCH}; never act on a different computer.`;
 
 /** The one control that moves a bot onto this computer, in the app's own words (en.json chat.botScreen,
  * computer.simple.whereWorks, vm.dest.local). A bot left to guess sent the person to a "Settings → Computers" screen it made up. */
@@ -208,7 +157,7 @@ export function whereWorksControl(bot: string): string {
 
 /** Each place as the person's Screen panel names it. */
 const PLACE_NAMES: Record<Surface, string> = {
-  cloud: "its Cloud desktop", local: "This computer", browser: "the built-in Browser",
+  cloud: "its Cloud desktop", local: "This computer",
 };
 
 /** What a bot says and does when work needs this computer's own files but the turn works elsewhere. `canSelect`: this
@@ -271,8 +220,8 @@ const OWN_COMPUTER_WORDING: ReadonlyArray<readonly [RegExp | string, string]> = 
 
 /** A Cloud home has neither this computer nor a Local VM; each pair rewrites one phrase of the wording above. */
 const CLOUD_HOME_WORDING: ReadonlyArray<readonly [string, string]> = [
-  ["this computer is the user's host, the cloud computer is remote, and the built-in browser is a separate browser",
-    `the cloud computer is remote, the built-in browser is a separate browser, and ${UNREACHABLE_OWN}`],
+  ["this computer is the user's host, and the cloud computer is remote",
+    `the cloud computer is remote, and ${UNREACHABLE_OWN}`],
 ];
 
 /** On a Cloud home the person's own computer is never one of the places above: shared_computer reaches it, whatever
@@ -284,7 +233,7 @@ function ownComputerSentence(lent: ReadonlyArray<{ name: string; platform: LentP
 
 /** How to choose a computer on a turn that may: the same for every such turn, so it can sit in the cached half of the
  * system prompt (computerSelectionPrompt) while a turn says only that it may (SELECTION_HERE). */
-const SELECTION_RULES = " For a screen task, use select_computer with no arguments when you need to see the actual available targets, and pick the requested place from its result; if the user left the place open, use a suitable available target or surface auto instead of asking them to operate the menu. For opening a browser or website, prefer the built-in Browser (surface \"browser\") first rather than opening the user's own browser. Browser-only work can stay in Browser; when it needs desktop apps or capabilities the current Browser lacks, select an available cloud computer without asking the user to switch it manually. Choose before acting, and do not repeat completed actions if the task continues elsewhere. Domi can start an existing configured computer and highlight the selected target; if the right tools are already mounted, use them directly. On a pending switch, end this turn: the original request resumes automatically with the new tools, and then you must carry out the task. Ask for input only for a genuine blocker (missing setup, a required sign-in, an approval). If no suitable computer is running but its provider is configured, select_computer can provision one for this computer task; reuse existing resources first, and never provision just for ordinary chat or inspection.";
+const SELECTION_RULES = " For a screen task, use select_computer with no arguments when you need to see the actual available targets, and pick the requested place from its result; if the user left the place open, use a suitable available target or surface auto instead of asking them to operate the menu. Choose before acting, and do not repeat completed actions if the task continues elsewhere. Domi can start an existing configured computer and highlight the selected target; if the right tools are already mounted, use them directly. On a pending switch, end this turn: the original request resumes automatically with the new tools, and then you must carry out the task. Ask for input only for a genuine blocker (missing setup, a required sign-in, an approval). If no suitable computer is running but its provider is configured, select_computer can provision one for this computer task; reuse existing resources first, and never provision just for ordinary chat or inspection.";
 const SELECTION_HERE = " This turn you may choose where to work with select_computer, by your rules for choosing a computer.";
 
 /** The standing half of choosing a computer, for a bot whose turns may choose; SELECTION_HERE says which turns do. */
@@ -300,8 +249,6 @@ export function computerSelectionPrompt(opts: { cloudHome?: boolean } = {}): str
 export function surfacePrompt(
   mounted: MountedSurfaces,
   opts: { pinned?: Surface | null; note?: string; canSelect?: boolean; selectionRules?: boolean; cloudHome?: boolean; botOpened?: boolean;
-    /** Global external browser control mode is active: tools drive the person's own desktop browser, not the built-in Browser tab. */
-    externalBrowser?: boolean;
     ownComputer?: ReadonlyArray<{ name: string; platform: LentPlatform | null }>;
     lentToServer?: ReadonlyArray<{ name: string; platform: LentPlatform | null }>;
     /** The bot's Works on is Auto: no place of its own was chosen (Off refuses the lent screen, and a chosen place is the person's). */
@@ -312,41 +259,21 @@ export function surfacePrompt(
 ): string {
   const reportBack = opts.botOpened && !opts.canSelect;
   const computer = mounted.computer ? surfaceLabel(mounted.computer) : null;
-  const ext = opts.externalBrowser === true;
-  let text = "";
-  if (mounted.computer === "local" && !opts.cloudHome) {
-    text = mounted.browser
-      ? ext
-        ? ` Two surfaces are mounted this turn: the user's external desktop browser (via agent_browser_open, agent_browser_navigate, agent_browser_snapshot, agent_browser_click, agent_browser_fill and friends — NOT the built-in Browser tab) and this computer (the computer server's tools). Web tasks → the external browser. Desktop apps, files and shell → this computer tools. ${BOTH_IN_ONE_TASK} If you need the user to sign in, ask them to complete it directly in their external browser window (Chrome/Edge) or on this computer.${YOUR_COMPUTER_BESIDE_BROWSER}`
-        : ` Two surfaces are mounted this turn: the built-in browser (the browser server's agent_browser_open, agent_browser_navigate, agent_browser_snapshot, agent_browser_click, agent_browser_fill and friends) and this computer (the computer server's tools). Web tasks → the built-in browser. Desktop apps, files and shell → this computer tools. ${BOTH_IN_ONE_TASK} If you need the user to sign in, say which surface — the Browser tab or this computer.${YOUR_COMPUTER_BESIDE_BROWSER}`
-      : YOUR_COMPUTER_ALONE;
-  } else if (computer && mounted.browser) {
-    // The two browsers usually share no cookies: "Web tasks → the built-in browser" alone sent a bot whose site was
-    // signed in on the computer to a signed-out tab, where it asked the person to sign in again.
-    text = ext
-      ? ` Two surfaces are mounted this turn: the user's external desktop browser (via agent_browser_open, agent_browser_navigate, agent_browser_snapshot, agent_browser_click, agent_browser_fill and friends — NOT the built-in Browser tab) and ${computer} (the computer server's tools). Web tasks → the external browser (which carries the user's real sign-ins). Desktop apps, files and shell → ${computer} tools. ${BOTH_IN_ONE_TASK} If you need the user to sign in, ask them to do so directly in their external browser window or on ${computer}.`
-      : ` Two surfaces are mounted this turn: the built-in browser (the browser server's agent_browser_open, agent_browser_navigate, agent_browser_snapshot, agent_browser_click, agent_browser_fill and friends) and ${computer} (the computer server's tools). Web tasks → the built-in browser. Desktop apps, files and shell → ${computer} tools. ${BOTH_IN_ONE_TASK} If you need the user to sign in, say which surface — the Browser tab or ${computer}. The built-in browser and ${computer} may not share sign-ins. When you pick the surface for a new task and the user did not name a place, if you already saw its site signed in on ${computer} with the account it needs, pick ${computer} instead of the Browser tab, unless the task needs something already in the Browser tab, such as a cart; if the site turns out signed out on ${computer}, use the Browser tab when it is signed in there.`;
-  } else if (computer) {
-    text =
-      ` Everything you do on screen happens on ${computer}, web pages included, through its own browser; there is no separate built-in browser this turn. If you need the user to sign in, tell them it is on ${computer}.`;
-  } else if (mounted.browser) {
-    text = ext
-      ? " Everything you do on the web happens directly in the user's own EXTERNAL desktop browser (e.g. Chrome/Edge, carrying their existing logins and cookies) — NOT the built-in Browser tab of the Screen panel. There is no separate desktop computer this turn, though shell and file tools still work for ordinary code/file tasks. Never tell the user to open the built-in Browser tab in the Screen panel; if a sign-in or approval prompt is needed, ask them to complete it directly in their external browser window."
-      : " Everything you do on screen happens in the built-in browser tab; there is no desktop computer this turn, but your own shell and file tools still work for ordinary code and file tasks, if you have them. If you need the user to sign in, tell them it is in the Browser tab of the Screen panel.";
-  }
+  let text = mounted.computer === "local" && !opts.cloudHome
+    ? YOUR_COMPUTER_ALONE
+    : computer ? ` Everything you do on screen happens on ${computer}. If you need the user to sign in, tell them it is on ${computer}.` : "";
   if (text) text += RESTATE_SENTENCE + (opts.canSelect
     ? SURFACE_AUTHORITY.replace(ASK_TO_SWITCH, "inspect connected choices with select_computer and select the requested available place; on a pending result end this turn so Domi can reconnect the correct tools and continue the original request")
     : reportBack ? SURFACE_AUTHORITY.replace(ASK_TO_SWITCH, REPORT_BACK) : SURFACE_AUTHORITY);
   else if (!opts.note && !opts.canSelect) {
-    text = ` No computer or built-in browser tools are mounted this turn. You cannot open apps, click, or inspect a screen through Domi. If asked for screen work, ${reportBack ? REPORT_BACK : "explain this and ask the user to choose where this conversation works in the Screen panel"}; do not claim to have opened or checked it.`;
+    text = ` No computer tools are mounted this turn. You cannot open apps, click, or inspect a screen through Domi. If asked for screen work, ${reportBack ? REPORT_BACK : "explain this and ask the user to choose where this conversation works in the Screen panel"}; do not claim to have opened or checked it.`;
   }
   if (opts.pinned) {
     text += ` This conversation is pinned to ${surfaceLabel(opts.pinned)}; changing places requires ${opts.canSelect ? "select_computer or " : ""}the user's choice in ${PLACE_CONTROL}, not a different tool name.`;
   }
   if (opts.canSelect) text += opts.selectionRules === false ? SELECTION_HERE : SELECTION_RULES;
-  if (opts.canSelect && !computer && !mounted.browser) text += " No computer or browser tools are mounted yet; select_computer is the way to connect them before screen work, not a reason to claim you already performed it.";
-  if (computer || mounted.browser) text += CONNECTED_APP_FIRST;
-  if (computer || mounted.browser) text += " For online research, use the selected Domi browser when a search service is unavailable. A failed tool proves only that this attempt failed, not that every browser is unavailable. Inspect the current page after navigation; report a sign-in page, redirect or error as such. A completed model turn is not proof that the user's task succeeded.";
+  if (opts.canSelect && !computer) text += " No computer tools are mounted yet; select_computer is the way to connect them before screen work, not a reason to claim you already performed it.";
+  if (computer) text += CONNECTED_APP_FIRST;
   if (opts.cloudHome) for (const [desktop, cloudHome] of CLOUD_HOME_WORDING) text = text.replace(desktop, cloudHome);
   if (opts.cloudHome && opts.ownComputer) {
     // What this turn's places reach, never every screen: their own computer is reachable too, through shared_computer.

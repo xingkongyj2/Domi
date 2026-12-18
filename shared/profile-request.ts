@@ -11,10 +11,6 @@ export const PROFILE_REQUEST_FIELDS = ["name", "title", "description", "soul", "
 export type ProfileRequestField = (typeof PROFILE_REQUEST_FIELDS)[number];
 export type ProfileRequestChanges = Partial<Record<Exclude<ProfileRequestField, "notifications">, string>> &
   Partial<Record<"notifications", boolean>> & {
-    /** A Chief's change of another bot's browser profile: a profile id, "guest"
-     * (temporary browser) or "" (the bot's own browser). Kept out of
-     * PROFILE_REQUEST_FIELDS, so profile versions and rollback never write it. */
-    browserProfile?: string;
   };
 
 export interface ProfileRequestCardData {

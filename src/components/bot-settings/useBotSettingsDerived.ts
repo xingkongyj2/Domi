@@ -1,5 +1,4 @@
 import { useDesktopCapabilities } from "../DesktopCapabilities";
-import { browserAvailable, builtInBrowserEnabled } from "@/lib/feature-flags";
 import { stateForBot } from "@/lib/mascot";
 import { type Bot } from "@/state/store";
 import { approvalModeFor } from "../../../shared/approval-mode";
@@ -38,8 +37,6 @@ export type BotPatch = Partial<
     | "toolsOff"
     | "chiefOfStaff"
     | "managedSections"
-    | "browser"
-    | "recordBrowserSteps"
     | "mcpServers"
     | "modelSelection"
   >
@@ -50,7 +47,7 @@ export type BotPatch = Partial<
 };
 
 export function useBotSettingsDerived(bot: Bot) {
-  const state = useStoreSelector((s) => ({ config: s.config, instances: s.instances, routines: s.routines }), sameFields), dispatch = useStoreDispatch();
+  const state = useStoreSelector((s) => ({ instances: s.instances, routines: s.routines }), sameFields), dispatch = useStoreDispatch();
   const currentChief = useBotApartFromTurns((bots) => bots.find(
     (candidate) =>
       candidate.chiefOfStaff &&
@@ -63,12 +60,6 @@ export function useBotSettingsDerived(bot: Bot) {
   const approvalMode = approvalModeFor(bot);
   const trustedModesAvailable = Boolean(window.ogb?.approvals && capabilities.host.packaged);
   const canCoordinate = engine?.capabilities?.agentsMcp === true;
-  const canUseBrowser = engine?.capabilities?.browserMcp === true;
-  const desktopBrowser = browserAvailable(state.config);
-  const browserBlockedOnWindows = window.ogb?.platform === "win32" && !desktopBrowser;
-  const browserFeature = builtInBrowserEnabled(state.config);
-  const browserAllowed = bot.browser !== false;
-  const browserEnabled = browserFeature && browserAllowed;
   const sectionName = bot.section?.trim() || "General";
   const botRoutines = state.routines.filter((routine) => routine.botId === bot.id);
   const activeBotRoutines = botRoutines.filter((routine) => routine.enabled).length;
@@ -79,12 +70,6 @@ export function useBotSettingsDerived(bot: Bot) {
     approvalMode,
     trustedModesAvailable,
     canCoordinate,
-    canUseBrowser,
-    desktopBrowser,
-    browserBlockedOnWindows,
-    browserFeature,
-    browserAllowed,
-    browserEnabled,
     sectionName,
     currentChief,
     botRoutines,

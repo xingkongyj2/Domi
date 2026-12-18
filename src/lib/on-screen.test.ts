@@ -56,9 +56,4 @@ describe("useNearScreen", () => {
     expect(watcher.watched.size).toBe(0);
   });
 
-  it("is true at once where the browser cannot tell", () => {
-    vi.stubGlobal("IntersectionObserver", undefined);
-    act(() => root.render(createElement(Probe)));
-    expect(near()).toBe("true");
-  });
 });

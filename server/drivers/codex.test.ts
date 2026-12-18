@@ -2166,49 +2166,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     }
   });
 
-  it.each(["ask", "auto"] as const)("pre-allows the built-in browser while preserving the native %s reviewer", async (approvalMode) => {
-    await create();
-    const dump = join(scratch, "browser.json");
-    process.env.FAKE_CODEX_DUMP = dump;
-
-    await instance.adapter.sendTurn({
-      threadId: "t-browser",
-      text: "open the built-in browser",
-      approvalMode,
-      integrations: {
-        browser: {
-          command: process.execPath,
-          args: ["/tmp/harness-mcp-proxy.js"],
-          env: {
-            OMB_HARNESS_URL: "http://127.0.0.1:8799",
-            OMB_MCP_TOKEN_BROWSER: "browser-capability-secret",
-          },
-        },
-      },
-    });
-    await recorder.until((event) => event.type === "turn.completed");
-
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.argv.join(" ")).toContain("mcp_servers.browser.command");
-    expect(seen.argv).toContain("features.browser_use=false");
-    expect(seen.argv).toContain("features.browser_use_external=false");
-    expect(seen.argv).toContain("features.computer_use=false");
-    expect(seen.argv).toContain("features.plugins=false");
-    expect(seen.argv.some((arg: string) => arg.startsWith("web_search="))).toBe(false);
-    expect(seen.argv).toContain('plugins={ "browser@openai-bundled" = { enabled = false }, "computer-use@openai-bundled" = { enabled = false }, "unified-computer-use@openai-bundled" = { enabled = false } }');
-    expect(seen.argv).toContain('mcp_servers.browser.default_tools_approval_mode="auto"');
-    expect(seen.argv).not.toContain('mcp_servers.browser.default_tools_approval_mode="approve"');
-    expect(seen.argv.join(" ")).toContain("/tmp/harness-mcp-proxy.js");
-    expect(seen.argv.join(" ")).not.toContain("browser-capability-secret");
-    expect(seen.env.OMB_MCP_TOKEN_BROWSER).toBe("browser-capability-secret");
-    for (const method of ["thread/start", "turn/start"]) {
-      expect(seen.calls.find((call: { method: string }) => call.method === method)?.params).toMatchObject({
-        approvalPolicy: "on-request",
-        approvalsReviewer: approvalMode === "auto" ? "auto_review" : "user",
-      });
-    }
-  });
-
   it("mounts the Local VM computer MCP server without placing credentials in argv", async () => {
     await create();
     const dump = join(scratch, "local-computer.json");
@@ -2563,12 +2520,6 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     } finally {
       await Promise.all([first, work, spare].map((engine) => engine.dispose()));
     }
-  });
-
-  it("keeps the browser ChatGPT plan sign-in on the person's own computer", async () => {
-    vi.spyOn(ChatGptPlanAuthController.prototype, "models").mockResolvedValue({ default: "", options: [] });
-    await create({ authMode: "chatgpt-plan" });
-    expect(instance.authenticationMethod).toBe("browser-pkce");
   });
 
   it.each(["signOut", "dispose"] as const)("invalidates pending ChatGPT token/model preparation on %s", async (action) => {

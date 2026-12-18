@@ -93,6 +93,12 @@ function dragOnto(moving: string, onto: string, edge: "top" | "bottom") {
 }
 const saved = () => dispatch.mock.calls.map(([action]) => action).filter((action) => action.type === "botsOrdered");
 
+function pressReorder(id: string, key: string) {
+  const row = document.querySelector(`[data-sidebar-bot-row="${id}"]`)!;
+  const target = row.querySelector("button") ?? row;
+  flushSync(() => target.dispatchEvent(new KeyboardEvent("keydown", { key, altKey: true, bubbles: true, cancelable: true })));
+}
+
 for (const advanced of [false, true]) {
   describe(`dragging a bot in ${advanced ? "Advanced" : "Simple"} mode`, () => {
     beforeEach(() => { mode.advanced = advanced; });
@@ -114,12 +120,10 @@ for (const advanced of [false, true]) {
     it("moves a bot past a working one with Alt+arrow, as the rows show", () => {
       render([bot("alpha"), bot("bravo"), bot("delta", { busy: true })]);
       expect(order()).toEqual(["alpha", "bravo", "delta"]);
-      const press = (id: string, key: string) => flushSync(() => document.querySelector(`[data-sidebar-bot-row="${id}"]`)!
-        .dispatchEvent(new KeyboardEvent("keydown", { key, altKey: true, bubbles: true, cancelable: true })));
-      press("alpha", "ArrowUp");
+      pressReorder("alpha", "ArrowUp");
       expect(saved()).toEqual([]);
       expect(document.body.textContent).not.toContain("moved to position");
-      press("bravo", "ArrowDown");
+      pressReorder("bravo", "ArrowDown");
       expect(saved()).toEqual([{ type: "botsOrdered", botIds: ["alpha", "delta", "bravo"] }]);
       expect(document.body.textContent).toContain("Bravo moved to position 3 of 3");
     });
@@ -139,8 +143,7 @@ for (const advanced of [false, true]) {
       dragOnto("echo", "alpha", "top");
       expect(saved()).toEqual([{ type: "botsOrdered", botIds: ["echo", "alpha", "bravo", "charlie", "delta"] }]);
       dispatch.mockReset();
-      flushSync(() => document.querySelector('[data-sidebar-bot-row="alpha"]')!
-        .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", altKey: true, bubbles: true, cancelable: true })));
+      pressReorder("alpha", "ArrowDown");
       expect(saved()).toEqual([{ type: "botsOrdered", botIds: ["bravo", "alpha", "charlie", "delta", "echo"] }]);
       expect(document.body.textContent).toContain("Alpha moved to position 2 of 5");
     });

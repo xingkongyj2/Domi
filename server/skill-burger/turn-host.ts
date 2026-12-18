@@ -1,8 +1,7 @@
 // The server's own parts a Skill Burger run needs, gathered once at boot: the turn's folder, a capability of another kind
-// for the same turn (so an app step meets the connectors gate and a page the browser's), and the chat's event bus.
+// for the same turn (so an app step meets the connectors gate), and the chat's event bus.
 import { randomUUID } from "node:crypto";
 
-import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
 import type { BurgerTurn, StepEvent } from "./runs.ts";
 
 /** The calling turn, as the agents capability names it. */
@@ -13,8 +12,6 @@ export interface BurgerHostDeps {
   cwd(botId: string, threadId: string): string;
   /** A bearer of `kind` for the same turn. */
   mint(turn: CallingTurn, kind: "connectors" | "computer"): string;
-  /** The bot's browser for this turn, as the turn's browser tools would get it; null while it has none. */
-  browser(turn: CallingTurn): Promise<{ env?: Record<string, string | undefined> } | null>;
   /** The chat's event bus, with the engine of the turn that is running in the thread. */
   publish(threadId: string, event: Record<string, unknown>): void;
   mayEditBurgers(): boolean;
@@ -46,11 +43,6 @@ export function burgerTurn(host: BurgerHostDeps, turn: CallingTurn, authorizatio
       if (kind === "agents") {
         const bearer = authorization?.replace(/^Bearer\s+/i, "") ?? "";
         return bearer ? post(path, bearer, body, signal) : { ok: false, body: { error: "this run has no capability" } };
-      }
-      if (kind === "browser") {
-        const browser = await host.browser(turn).catch(() => null);
-        const token = browser?.env?.[harnessMcpTokenEnv("browser")];
-        return token ? post(path, token, body, signal) : { ok: false, body: { error: "this bot's browser isn't available" } };
       }
       return post(path, host.mint(turn, kind), body, signal);
     },

@@ -998,13 +998,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         mcpServers.phone = { ...turn.integrations.phone };
         allowed.push("mcp__phone");
       }
-      if (turn.integrations?.browser) {
-        // Behind tool search, the first browser action costs a ToolSearch model step.
-        mcpServers.browser = turn.preloadBrowserTools
-          ? { ...turn.integrations.browser, alwaysLoad: true }
-          : { ...turn.integrations.browser };
-        allowed.push("mcp__browser");
-      }
       for (const name of ["data", "device"] as const) {
         if (turn.integrations?.[name]) { mcpServers[name] = { ...turn.integrations[name] }; allowed.push(`mcp__${name}`); }
       }
@@ -1921,7 +1914,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           computerMcp: true,
           composioMcp: true, mcpToolsFoundByName: true,
           phoneMcp: true,
-          browserMcp: true,
           dataMcp: true, emailMcp: true, deviceMcp: true,
           images: true,
           nativeImageInput: true,

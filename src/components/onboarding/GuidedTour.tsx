@@ -13,7 +13,6 @@ const MASCOT: Record<TourStep["id"], MausState> = {
   "tour.composer": "happy",
   "tour.model": "curious",
   "tour.computer": "working",
-  "tour.computer-browser": "curious",
   "tour.tools": "curious",
   "tour.automations": "happy",
   "tour.automations-page": "drowsy",
@@ -168,7 +167,7 @@ export function GuidedTour() {
   }, [active, step, advance]);
 
   if (!active || !step) return null;
-  
+
   const { current, total } = stepNumber(step);
   const closing = step.id === "tour.done";
   const anchor = fallback === step.id && step.fallbackAnchor ? step.fallbackAnchor : step.anchor;

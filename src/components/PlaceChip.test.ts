@@ -23,7 +23,7 @@ vi.mock("@/state/store", async (importOriginal) => {
           driverKind: "grokAgent",
           displayName: "Grok",
           snapshot: { state: "available" },
-          capabilities: { computerMcp: fixture.computerMcp, browserMcp: true },
+          capabilities: { computerMcp: fixture.computerMcp, },
         } as InstanceInfo],
       },
       dispatch: vi.fn(),
@@ -108,7 +108,7 @@ describe("the menu's first row", () => {
   });
 
   it("keeps Auto checked for the place Auto picked, which is no pin of the person's", () => {
-    const { html, rows: menu } = rows({ bot: { ...bot, computer: undefined }, task: { surface: "browser", surfaceAuto: true } });
+    const { html, rows: menu } = rows({ bot: { ...bot, computer: undefined }, task: { surface: "cloud", surfaceAuto: true } });
     expect(menu[0]).toEqual({ checked: true, text: "Auto Picks the right place for each task" });
     expect(menu.filter((row) => row.checked)).toHaveLength(1);
     expect(html).toContain('aria-label="Where this conversation works: Browser"');
@@ -128,7 +128,7 @@ describe("the phone's place menu", () => {
     const onPin = vi.fn();
     let item: ReturnType<typeof usePlaceMenuItem> | undefined;
     function Probe() {
-      item = usePlaceMenuItem({ bot: { ...bot, computer: undefined }, task: { surface: "browser", surfaceAuto: true }, onPin });
+      item = usePlaceMenuItem({ bot: { ...bot, computer: undefined }, task: { surface: "cloud", surfaceAuto: true }, onPin });
       return null;
     }
     renderToStaticMarkup(createElement(Probe));

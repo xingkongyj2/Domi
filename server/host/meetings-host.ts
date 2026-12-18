@@ -4,7 +4,7 @@ import type { WidgetAction } from "../../shared/widget.ts";
 import { saveBotAttachment } from "../bot-attachment.ts";
 import { createAgentCard } from "../chat-widgets.ts";
 import type { AppConfig } from "../config.ts";
-import { createBotEngine, type MeetingComputer } from "../meetings/engine.ts";
+import { unavailableMeetingEngine, type MeetingComputer } from "../meetings/engine.ts";
 import { END_LINE, LEAVE_ACTION, liveCard } from "../meetings/cards.ts";
 import { createMeetings, type MeetingRecord } from "../meetings/manager.ts";
 import { createMeetingRoutes, type MeetingRouteContext, type MeetingRouteDeps } from "../meetings/routes.ts";
@@ -38,7 +38,7 @@ export type MeetingsHostRoutes = Omit<MeetingRouteDeps, "meetings" | "computerOw
 
 export function createMeetingsHost(deps: MeetingsHostDeps, routeDeps: () => MeetingsHostRoutes) {
   const { cfg, store } = deps;
-  const engine = createBotEngine();
+  const engine = unavailableMeetingEngine;
   const speaker = (record: MeetingRecord) => {
     const bot = store.bot(record.botId);
     return bot ? { id: bot.id, name: bot.name, color: bot.color } : null;

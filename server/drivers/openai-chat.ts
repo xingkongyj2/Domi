@@ -32,8 +32,6 @@ import { classifyError, computeBackoff, interruptibleDelay, RETRY_MAX_ATTEMPTS }
 import { plainFailure } from "./engine-errors.ts";
 import { noticeFailure } from "../chat-notices.ts";
 import { toolFailureNotice } from "./tool-failure.ts";
-import { isBrowserControlRefusalMessage } from "../../shared/browser-control-refusal.ts";
-import { compactBrowserContext } from "../browser/framework/context-fold.ts";
 import { refusesRequestSize, RequestTooLargeError, resendsAllowed, shareThatFits, sizeChange, smallerResend } from "./chat-size-limit.ts";
 import { requestTooLargeMessage } from "../../shared/request-too-large.ts";
 import { toolSchemaProfileFor } from "../tool-schema-profile.ts";
@@ -118,7 +116,7 @@ interface RuntimeOptions<Config> {
   retryScale?: number;
   tools?: boolean;
   computerUse?: boolean;
-  /** A text-only model keeps the computer and browser tools but never receives a screenshot or attachment. */
+  /** A text-only model keeps the computer tools but never receives a screenshot or attachment. */
   imageInput?: (model: string) => boolean; /** Bytes of video clips a turn may send as they are; unset sends frames. */ videoBytes?: number;
   /** Some models list `variants`; the picked one reaches `requestBody`. */ modelVariants?: boolean;
   /** False for a model its server says cannot call tools: its turns go without them instead of being refused. */ toolUse?: (model: string) => boolean;
@@ -482,7 +480,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
   const sendTurn = async (turn: SendTurnInput) => {
     if (!options.apiUrl || !options.apiKey) throw new Error(options.missingKeyError);
     if (active.has(turn.threadId)) throw new Error("a turn is already running on this thread");
-    if (options.computerUse && (turn.integrations?.localComputer || turn.integrations?.browser)) assertImageTransport(options.apiUrl);
+    if (options.computerUse && (turn.integrations?.localComputer)) assertImageTransport(options.apiUrl);
     const turnId = newId();
     const abort = new AbortController();
     let messages: OpenAIChatMessage[] = [];
@@ -555,7 +553,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       let stopReason: string | null = null;
       let failure: string | undefined;
       let failureText: ReturnType<typeof runtimeErrorText>;
-      let toolFailed = false, spoke = false, unfloored = 0, blockedAfterReply = false, browserControlHeld = false; // unfloored: failed calls the safety floor did not block after the bot spoke
+      let toolFailed = false, spoke = false, unfloored = 0, blockedAfterReply = false; // unfloored: failed calls the safety floor did not block after the bot spoke
       let correctiveRounds = 0;
       const cutReplies = { count: 0 };
       const answer = new ContinuedReply((text) => emit({ ...base(turn.threadId, turnId), type: "item.completed", itemType: "assistant_text", text }));
@@ -601,7 +599,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           // Servers still starting join between rounds, never once the tools were dropped (none left while ask_user is allowed).
           const joined = !questionAllowed || tools.definitions.length ? await joinLateChatTools(tools, [ASK_USER_TOOL_DEFINITION]) : undefined;
           for (const message of joined ?? []) emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message: safeText(message) });
-          const outgoingMessages = compactBrowserContext(messages);
+          const outgoingMessages = messages;
           native("out", options.nativeLog.outgoing(turn, outgoingMessages, model, tools.definitions));
           let attempt = 0;
           let resends = 0;
@@ -728,13 +726,13 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             }
             if (toolFailed) {
               // A person's "no" is never answered with another attempt; a failure may first get the configured corrective rounds.
-              if (!denials.length && !browserControlHeld && correctiveRounds < Math.max(turn.toolErrorCorrectiveRounds ?? 0, options.localModel ? LOCAL_CORRECTIVE_ROUNDS : 0)) {
+              if (!denials.length && correctiveRounds < Math.max(turn.toolErrorCorrectiveRounds ?? 0, options.localModel ? LOCAL_CORRECTIVE_ROUNDS : 0)) {
                 correctiveRounds += 1;
                 messages.push({ role: "user", content: CORRECTIVE_ROUND });
                 continue;
               }
               stopReason = "tool_error"; blockedAfterReply = failedCalls.length > 0 && unfloored === 0;
-              const notice = toolFailureNotice(failedCalls, denials.filter((name) => name !== ASK_USER_TOOL), { browserHeld: browserControlHeld });
+              const notice = toolFailureNotice(failedCalls, denials.filter((name) => name !== ASK_USER_TOOL));
               throw new ChatProtocolError(notice.message, notice.text);
             }
             if (options.nudgeAnnouncedAction && tools.definitions.length && announcesAction(completion.text)) {
@@ -774,7 +772,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           // A failure stays pending only until the bot runs tools again: one that went on to use more tools has read the error
           // and reacted (a wrong guess, a bad query, then the right call), so its turn is not failed for it, on any model. The
           // failed step still shows as failed; a failure in the last calls before the answer, or a person's no, still ends it.
-          if (!denials.length) { toolFailed = false; failedCalls.length = 0; unfloored = 0; browserControlHeld = false; }
+          if (!denials.length) { toolFailed = false; failedCalls.length = 0; unfloored = 0; }
           const screenshotParts: ChatContentPart[] = [];
           for (const call of completion.toolCalls) {
             abort.signal.throwIfAborted();
@@ -854,10 +852,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             if (!result.ok) {
               toolFailed = true;
               failedCalls.push(title);
-              if (isBrowserControlRefusalMessage(text)) browserControlHeld = true;
               if (!flooredAfterReply) unfloored += 1;
-            } else if (title.startsWith("browser_")) {
-              browserControlHeld = false;
             }
             messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify({ ok: result.ok, result: repeatNote ? `${text}\n\n${repeatNote}` : text }) });
             screenshotParts.push(...chatToolImages(call.id, result.images));
@@ -932,7 +927,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     adapter: {
       provider: options.driverKind,
       capabilities: { ...(options.computerUse ? { computerMcp: options.tools !== false, localComputerMcp: options.tools !== false,
-        browserMcp: options.tools !== false, nativeImageInput: true, images: true, ...(options.videoBytes ? { nativeVideoBytes: options.videoBytes } : {}) } : {}),
+        nativeImageInput: true, images: true, ...(options.videoBytes ? { nativeVideoBytes: options.videoBytes } : {}) } : {}),
         ...(options.modelVariants ? { modelVariants: true } : {}), sessionModelSwitch: "in-session", customMcp: options.tools !== false, agentsMcp: options.tools !== false, composioMcp: options.tools !== false,
         dataMcp: options.tools !== false,
         emailMcp: options.tools !== false,

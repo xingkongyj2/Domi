@@ -349,21 +349,6 @@ describe("the Google sign-in's state", () => {
     }
   }, 60_000);
 
-  it("still succeeds when the redirect is pasted after the browser already delivered it", async () => {
-    const closes = String(readFileSync(FAKE_SIGNIN)).replace("if (pending !== null) reply(pending, {});", "callback.close(); setTimeout(() => reply(pending, {}), 1_500);");
-    const { controller, flow, signedIn, profile } = await signIn("state-browser-first", closes);
-    try {
-      const redirect = `${new URL(flow.authorizationUrl!).searchParams.get("redirect_uri")!}?state=fixture&code=browser`;
-      expect((await fetch(redirect, { headers: { connection: "close" } })).status).toBe(200);
-      await expect(controller.complete(flow.flowId!, redirect)).rejects.toThrow("Could not deliver the sign-in response.");
-      await vi.waitFor(async () => expect((await controller.get(flow.flowId!)).phase).toBe("succeeded"), { timeout: 10_000 });
-      expect(signedIn).toHaveBeenCalledOnce();
-      expect(await antigravityProfileAuthenticated(profile)).toBe(true);
-    } finally {
-      controller.cancel();
-    }
-  }, 60_000);
-
   it.each([
     ["SUBSCRIPTION_REQUIRED: code 4/0Aprivate", "Google requires an eligible Antigravity subscription for this account."],
     ["access_denied", "Google sign-in was not approved. Start sign-in again."],
@@ -391,18 +376,6 @@ describe("the Google sign-in's state", () => {
     }
   }, 60_000);
 
-  it("is readable through the status call by the browser that started it, as a callback-url sign-in", async () => {
-    ensureDirs();
-    const fake = fakeRuntime(runtimeSource(ASKS_FOR_SIGN_IN));
-    const instance = await create("antigravity-status", fake.executable);
-    expect(instance.authenticationMethod).toBe("callback-url");
-    const sessions = new ProviderAuthSessions();
-    const started = await sessions.start(instance, "browser-1");
-    expect(await sessions.status(instance.instanceId, "browser-1", started.flowId!)).toMatchObject({ phase: "waiting" });
-    await expect(sessions.status(instance.instanceId, "browser-2", started.flowId!)).rejects.toMatchObject({ status: 404 });
-    await sessions.cancel(instance.instanceId, "browser-1", started.flowId!);
-    expect(await sessions.status(instance.instanceId, "browser-1", started.flowId!)).toMatchObject({ phase: "cancelled" });
-  }, 60_000);
 });
 
 describe("the runtime's launch environment", () => {

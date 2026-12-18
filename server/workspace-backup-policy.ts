@@ -5,7 +5,7 @@ import { parseStoredConfig } from "./config.ts";
 // Connection sections stay on the destination whole: a restored URL must never redirect an API key kept from that device.
 const PORTABLE_CONFIG_KEYS = [
   "profile", "language", "rooms", "threads",
-  "features", "browserProfiles",
+  "features",
 ] as const;
 
 export function portableWorkspaceConfig(value: unknown): Record<string, unknown> {
@@ -93,7 +93,7 @@ export function installedDependencyFolder(source: string, name: string, stat: St
 }
 
 /** A Chromium browser's own profile folder (it holds "Local State"), as a bot's project may keep one: its sign-ins and
- * cookies stay on the computer they were made on, as the app's own browser profiles do, and its caches are large. */
+ * cookies stay on the computer they were made on, and its caches are large. */
 export function browserProfileFolder(source: string, stat: Stats): boolean {
   if (!stat.isDirectory()) return false;
   try { return lstatSync(join(source, "Local State")).isFile(); } catch { return false; }

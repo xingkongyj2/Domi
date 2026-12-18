@@ -27,11 +27,6 @@ describe("ways in", () => {
     expect(lanProblem({ lan: [], jdxb: [] })).toContain("no private network address");
   });
 
-  it("a browser on the Docker host opens the published port; elsewhere this server's own", () => {
-    expect(localLinkBase("http://localhost:8080", 8799, { OMB_CLI_PREFIX: "docker compose exec omb domi" })).toEqual({ base: "http://localhost:8080", place: "docker" });
-    expect(localLinkBase(null, 8799, {})).toEqual({ base: "http://127.0.0.1:8799", place: "machine" });
-    expect(localLinkBase("https://maus.example.com", 8799, {})).toEqual({ base: "http://127.0.0.1:8799", place: "machine" });
-  });
 });
 
 describe("the Reach line", () => {

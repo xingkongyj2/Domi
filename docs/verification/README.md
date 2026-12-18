@@ -61,7 +61,6 @@ Use only mapped, tested commands:
 - [Exact command allowlist UI and saved rules](command-allowlist.md)
 - [The safety floor: a never-list no grant can allow](safety-floor.md)
 - [Waiting for an occupied desktop](computer-wait.md)
-- [Chat UI, driven headlessly](chat-ui.md)
 - [Computer panel focus hand-off](computer-panel-focus.md)
 - [Taking control of a bot's computer](take-control.md)
 - [Saved steps: repeating a computer task without AI](saved-steps.md)
@@ -90,7 +89,6 @@ Use only mapped, tested commands:
 - [Grok steering a running turn](grok-steering.md)
 - [Claude coordination and turn-scoped tools](claude-tool-lifecycle.md)
 - [Codex bot instructions](codex-instructions.md)
-- [Codex browser routing and native search](codex-browser-routing.md)
 - [Codex helper event isolation](codex-helpers.md)
 - [Qwen model route selection](qwen-models.md)
 - [Kimi subscription and Platform model selection](kimi-models.md)
@@ -115,13 +113,7 @@ Use only mapped, tested commands:
 - [Spend cap and sell prices](spend-cap.md)
 - [Enterprise layer loading and license expiry](enterprise-license.md)
 
-`control-omb ui` ([Chat UI, driven headlessly](chat-ui.md)) drives the real
-renderer in a headless Chrome by accessible name, so composer sends, transcript
-rows, tool chips and server feature flags are provable from the command line.
-Other renderer-only behavior—Settings, sidebar drag-and-drop, the VM modal, the
-built-in browser panel, and updater UI—is still not proven by the harness. Use
-the relevant Electron/package smoke test and state that limitation. Add a map
-entry only after the shared control surface can really drive it.
+Use the Electron smoke tests for renderer verification in disposable profiles.
 
 The [switchable local environments recipe](local-environments.md) verifies
 creating, switching between and recovering named local environments by hand on
@@ -204,14 +196,6 @@ against an isolated server for image decoding, loading, and recovery UI checks.
 
 The [VPS recovery fixtures](vps-recovery.md) reproduce preview/startup contention
 and Docker-over-SSH timeout cleanup without contacting a real server.
-
-The [live browser fixture](browser-live.md) mounts the real Browser panel with
-an explicitly selected native engine and Chrome in a disposable home, covering
-watching, takeover, input, and profile switching.
-
-The [page health and recorded browser steps check](browser-steps.md) drives the
-real engine against a fixture page with failing requests and page errors, and
-reads the recorded steps back through the server.
 
 The [Local VM resume fixture](local-vm-resume.md) checks idle stop, restart
 recovery, guarded resume and the stopped-to-ready Computer panel flow.

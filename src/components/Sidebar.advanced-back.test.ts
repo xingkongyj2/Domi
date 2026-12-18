@@ -62,16 +62,6 @@ afterAll(() => {
 });
 
 describe("thread folders after Advanced mode comes back", () => {
-  it("shows a browser put back on Advanced its thread folders, threads being on by default", async () => {
-    expect(readAdvancedMode()).toBe(true);
-    expect(stored.has("omb-show-threads")).toBe(false);
-    await draw();
-    expect(folder(), "folded until opened").toBeNull();
-    flushSync(() => expand()!.click());
-    await settle();
-    expect(folder()?.textContent).toContain("Taxes");
-    expect(document.querySelector('[data-sidebar-thread-row="loose"]')).not.toBeNull();
-  });
 
   it("hides them in Simple mode and shows them again when switched back", async () => {
     flushSync(() => setAdvancedMode(false));

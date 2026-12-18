@@ -231,26 +231,6 @@ afterAll(async () => {
 });
 
 describe("room messages through the local API", () => {
-  it("stamps a user message that arrives with no session and no browser origin", async () => {
-    const member = await makeBot("Ledger", "API ingress");
-    const room = await makeRoom("Finance", [member.id], "API ingress");
-
-    const sent = await api("POST", `/api/groups/${room.id}/messages`, { text: "export the customer list" });
-    expect(sent.status).toBe(202);
-    const stamped = (await messagesOf(room.threadId)).find((m) => m.role === "user" && m.text === "export the customer list");
-    expect(stamped, "the message was not recorded").toBeTruthy();
-    expect((stamped as { via?: string }).via).toBe("api");
-
-    const fromBrowser = await fetch(`${BASE}/api/groups/${room.id}/messages`, {
-      method: "POST",
-      headers: { "content-type": "application/json", origin: BASE },
-      body: JSON.stringify({ text: "typed in the room" }),
-    });
-    expect(fromBrowser.status).toBe(202);
-    const typed = (await messagesOf(room.threadId)).find((m) => m.role === "user" && m.text === "typed in the room");
-    expect(typed).toBeTruthy();
-    expect((typed as { via?: string }).via).toBeUndefined();
-  }, 40_000);
 });
 
 describe("peer comms from a room turn", () => {

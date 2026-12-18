@@ -87,7 +87,7 @@ describe("where a new bot works", () => {
     const fx = fixture({ newBotComputer: () => "local" });
     expect((await fx.create({ name: "Ada", useDefaults: false, settings: { computer: "cloud" } })).computer).toBe("cloud");
     expect((await fx.create({ name: "Bea", useDefaults: false, settings: { computer: null } })).computer).toBeUndefined();
-    const saved = fixture({ newBotComputer: () => "local", cfg: { newBotDefaults: { profile: { computer: "browser" }, memory: {}, skills: [], routines: [] } } as Partial<AppConfig> });
+    const saved = fixture({ newBotComputer: () => "local", cfg: { newBotDefaults: { profile: { computer: "cloud" }, memory: {}, skills: [], routines: [] } } as Partial<AppConfig> });
     expect((await saved.create({ name: "Cy" })).computer).toBe("browser");
   });
 
@@ -119,16 +119,15 @@ describe("saving a new bot", () => {
     expect(new Store(() => sonnet).bot(bot.id)!.tasks).toEqual(fx.store.bot(bot.id)!.tasks!.map(({ busy: _busy, activity: _activity, ...task }) => expect.objectContaining(task)));
   });
 
-
   it("writes bots.json once, with the request's settings already in it", async () => {
     const fx = fixture({ newBotComputer: () => "local" });
     await fx.create({ name: "Warm" });
     const write = vi.spyOn(OwnedFile.prototype, "write");
     try {
-      const bot = await fx.create({ name: "Ada", useDefaults: false, settings: { soul: "Be brief.", approvalMode: "auto", browser: false } });
+      const bot = await fx.create({ name: "Ada", useDefaults: false, settings: { soul: "Be brief.", approvalMode: "auto", } });
       const written = write.mock.results.flatMap((result, call) => result.value === true && (write.mock.contexts[call] as OwnedFile).path === BOTS_FILE ? [write.mock.calls[call]![0]] : []);
       expect(written).toHaveLength(1);
-      expect(JSON.parse(written[0]!)[0]).toMatchObject({ id: bot.id, name: "Ada", soul: "Be brief.", autoApprove: true, browser: false });
+      expect(JSON.parse(written[0]!)[0]).toMatchObject({ id: bot.id, name: "Ada", soul: "Be brief.", autoApprove: true, });
     } finally {
       write.mockRestore();
     }

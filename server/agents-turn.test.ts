@@ -107,7 +107,7 @@ describe("one conversation's agents tools", () => {
     const selects = async (conversation: AgentsConversation) => (await everyTurn(conversation))[0]!.wire.includes('"name":"select_computer"');
     expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "off" } })).toBe(false);
     expect(await selects({ ...CHAT, teamComputer: true })).toBe(false);
-    expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "browser" } })).toBe(true);
+    expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "cloud" } })).toBe(true);
   });
 });
 

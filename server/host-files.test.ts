@@ -22,9 +22,6 @@ describe("the bridge's switch", () => {
     expect(withHostFileTools(none)).toBe(none);
   });
 
-  it("lists the file tools to a chat bot beside the screen tools, the built-in browser too", () => {
-    for (const tool of HOST_FILE_TOOLS) expect(listsComputerTool(tool.name, true), tool.name).toBe(true);
-  });
 });
 
 describe("file tools on disk", () => {

@@ -58,7 +58,6 @@ jobs:
       - name: Package macOS arm64 + x64
         env:
           CI: "true"
-          OMB_DISABLE_CHROME_MIRROR: "1"
           MAC_CSC_LINK: ${{ secrets.CSC_LINK }}
           MAC_CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         shell: bash
@@ -120,7 +119,6 @@ jobs:
       - name: Package Windows x64
         env:
           CI: "true"
-          OMB_DISABLE_CHROME_MIRROR: "1"
         run: pnpm package:win
 
       - name: Verify packaged Windows executable and installer icons

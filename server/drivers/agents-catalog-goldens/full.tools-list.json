@@ -303,10 +303,9 @@
               "auto",
               "cloud",
               "vm",
-              "local",
-              "browser"
+              "local"
             ],
-            "description": "auto = suitable configured computer, cloud = the bot's cloud computer or self-hosted VPS, vm = isolated Local VM, local = user's own desktop, browser = built-in browser. Omit to list."
+            "description": "auto = suitable configured computer, cloud = the bot's cloud computer or self-hosted VPS, vm = isolated Local VM, local = user's own desktop. Omit to list."
           }
         }
       }
@@ -1139,7 +1138,6 @@
           "target": {
             "type": "string",
             "enum": [
-              "browser",
               "computer"
             ]
           },
@@ -1152,27 +1150,6 @@
           "instruction",
           "kind"
         ]
-      }
-    },
-    {
-      "name": "fill_login",
-      "description": "Sign in with a login the person saved in Domi or in their connected 1Password. Call it on the login page open in your browser: Domi types the username, password and any one-time code itself (also one emailed to a connected mailbox), submits each step, and says where the page went; you never see them. A login fills on its own site, such as any page of example.com. With no saved login for the site, sign in another way the person allowed, or call request_sign_in.",
-      "inputSchema": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "username": {
-            "type": "string",
-            "description": "Which saved login to use when the site has more than one."
-          },
-          "email": {
-            "type": "string"
-          },
-          "submit": {
-            "type": "boolean",
-            "description": "false: fill only, you submit."
-          }
-        }
       }
     },
     {
@@ -2204,11 +2181,6 @@
           "speakReplies": {
             "type": "boolean",
             "description": "Speak replies aloud as they settle."
-          },
-          "browserProfile": {
-            "type": "string",
-            "maxLength": 100,
-            "description": "With for_bot_id, only when the person asked: an idle teammate's browser profile, an existing one's name or id; \"\" = its own browser."
           },
           "reason": {
             "type": "string",

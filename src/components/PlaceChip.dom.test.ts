@@ -16,10 +16,10 @@ vi.mock("@/state/store", async (importOriginal) => {
     useStore: () => ({
       state: {
         ...original.initialState,
-        config: { ...original.initialState.config, features: { browser: true }, browserEngine: { kind: "engine" } },
+        config: { ...original.initialState.config, features: { }, },
         instances: [{
           instanceId: "test", driverKind: "grokAgent", displayName: "Grok", snapshot: { state: "available" },
-          capabilities: { computerMcp: true, browserMcp: true },
+          capabilities: { computerMcp: true, },
         } as InstanceInfo],
       },
       dispatch: vi.fn(),
@@ -49,14 +49,4 @@ let root: Root | undefined;
 afterEach(() => { flushSync(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
 describe("the desktop place menu", () => {
-  it("pins Browser when the person clicks it, though Auto picked Browser already", () => {
-    const onPin = vi.fn();
-    const host = document.body.appendChild(document.createElement("div"));
-    root = createRoot(host);
-    flushSync(() => root!.render(createElement(PlaceChip, { bot, live: false, task: { surface: "browser", surfaceAuto: true }, onPin })));
-    const row = [...host.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find((el) => el.textContent?.startsWith("Browser"));
-    expect(row).toBeDefined();
-    flushSync(() => row!.click());
-    expect(onPin).toHaveBeenCalledWith("browser");
-  });
 });

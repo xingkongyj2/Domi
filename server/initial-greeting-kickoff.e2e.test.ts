@@ -5,7 +5,7 @@ import { launchVerificationServer, runControlOmb } from "../scripts/control-domi
 
 describe("new bot initial greeting and preset task execution", () => {
   it("reads preset role info, proactively creates a scheduled routine, and replies with a tailored first greeting", async () => {
-    const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, undefined, { scripted: true });
+    const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
     const planPath = join(fixture.info.dataDir, "room-plan.json");
     const evidence = () => existsSync(`${planPath}.evidence.jsonl`)
       ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];

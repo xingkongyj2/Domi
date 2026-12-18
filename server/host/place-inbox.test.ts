@@ -274,7 +274,7 @@ describe("the inbox of a place that is no team's", () => {
     const waits: Array<PersonWait & { threadId: string }> = [];
     const f = setup({ waiting: () => waits });
     const secret = { target: "custom", label: "Stripe key", description: "", placeholder: "", helpUrl: "", requestKey: "k" };
-    const signIn = { url: "https://shop.test", site: "shop.test", place: "browser" };
+    const signIn = { url: "https://shop.test", site: "shop.test", place: "cloud" };
     const connector = { label: "Gmail", description: "Read mail", resumeKey: "r1" };
     f.said.set("eli-pricing", [
       { id: "pw", at: 10, role: "bot", kind: "secret", secret } as never,

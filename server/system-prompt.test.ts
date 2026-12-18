@@ -1,42 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { soulSystemPrompt } from "./bot-folder.ts";
-import { BUILT_IN_BROWSER_SYSTEM_PROMPT } from "./browser-engine.ts";
-import {
-  longCommandsPrompt,
-  buildSystemPrompt,
-  CONVERSATIONAL_STYLE_PROMPT,
-  CLOUD_HOME_PLACE,
-  CLOUD_ENGINES_HERE,
-  CLOUD_PUSH_CODE_WORK,
-  CLOUD_REUSE_INSTALLS,
-  cloudHomePrompt,
-  userProfileSystemPrompt,
-  computerPrompt,
-  resolveComputerPromptKind,
-  mentionPrompt,
-  COMPOSIO_PROMPT,
-  composioSystemPrompt,
-  customMcpPrompt,
-  CREDENTIAL_PROMPT,
-  LEARN_PROMPT,
-  PROFILE_PROMPT,
-  TRIGGER_PROMPT,
-  WIDGET_PROMPT,
-  JUST_DO_IT_PROMPT,
-  ROUTINE_EXECUTION_PROMPT,
-  WEBHOOK_PROMPT,
-  AUTOMATION_REPLY_PROMPT,
-  SANDBOX_DESKTOP_INPUT,
-  SIGN_IN_PROMPT,
-  savedLoginsPrompt,
-  savedSecretsPrompt,
-  everyBotRulesPrompt,
-  heavyPrompt,
-  HEAVY_PROMPT_BYTES,
-  type ComputerPromptKind,
-  type PromptSection,
-} from "./system-prompt.ts";
+import { longCommandsPrompt, buildSystemPrompt, CONVERSATIONAL_STYLE_PROMPT, CLOUD_HOME_PLACE, CLOUD_ENGINES_HERE, CLOUD_PUSH_CODE_WORK, CLOUD_REUSE_INSTALLS, cloudHomePrompt, userProfileSystemPrompt, computerPrompt, resolveComputerPromptKind, mentionPrompt, COMPOSIO_PROMPT, composioSystemPrompt, customMcpPrompt, CREDENTIAL_PROMPT, LEARN_PROMPT, PROFILE_PROMPT, TRIGGER_PROMPT, WIDGET_PROMPT, JUST_DO_IT_PROMPT, ROUTINE_EXECUTION_PROMPT, WEBHOOK_PROMPT, AUTOMATION_REPLY_PROMPT, SANDBOX_DESKTOP_INPUT, SIGN_IN_PROMPT, savedSecretsPrompt, everyBotRulesPrompt, heavyPrompt, HEAVY_PROMPT_BYTES, type ComputerPromptKind, type PromptSection } from "./system-prompt.ts";
 import { loginPlace } from "../shared/logins.ts";
 import { PUBLISH_HABIT, REPLY_HABITS_PROMPT, replyHabitsPrompt } from "./reply-habits.ts";
 import { readFileSync } from "node:fs";
@@ -236,19 +201,6 @@ describe("computerPrompt", () => {
   });
   it("is empty with no computer", () => {
     expect(computerPrompt(null)).toBe("");
-  });
-
-  it("shares the authorized sign-in policy across every computer and browser surface", () => {
-    expect(computerPrompt("vm-private")).toContain("your own isolated Cua sandbox");
-    expect(computerPrompt("vm-shared")).toContain("a shared, isolated Cua sandbox");
-    expect(computerPrompt("box")).toContain("You control the assigned cloud computer");
-    expect(computerPrompt("vps")).toContain("self-hosted remote Linux computer");
-    expect(computerPrompt("local")).toContain("act on the user's computer");
-    for (const kind of ["vm-private", "vm-shared", "box", "vps", "local"] as const) {
-      expect(computerPrompt(kind).endsWith(SIGN_IN_PROMPT)).toBe(true);
-      expect(computerPrompt(kind).startsWith(" ")).toBe(true);
-    }
-    expect(BUILT_IN_BROWSER_SYSTEM_PROMPT.endsWith(SIGN_IN_PROMPT)).toBe(true);
   });
 
   it("allows authorized login without granting secret discovery or removing human handoff", () => {
@@ -457,7 +409,6 @@ describe("cloudHomePrompt", () => {
       const text = cloudHomePrompt(tools);
       expect(text).toMatch(/^ You run on the user's My Cloud, their always-on Domi in the cloud, not on their own computer\./);
       expect(text.startsWith(` You run on ${CLOUD_HOME_PLACE}.`)).toBe(true);
-      expect(text).toContain("Offer what works here: the built-in browser and their cloud computer, a desktop in the cloud. Call it their cloud computer, as the app does.");
       expect(text).not.toMatch(/\bOMB\b|\bBoat\b|\bbox\b/);
       expect(text).toContain("Never ask them to set up this computer or a Local VM; neither exists here.");
       expect(text).not.toMatch(/Computer panel|container runtime|configure/i);
@@ -688,4 +639,3 @@ describe("a heavy bot", () => {
     expect(heavyPrompt([section("memory", 1_000), section("soul", HEAVY_PROMPT_BYTES)])).toBe(false);
   });
 });
-

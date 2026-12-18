@@ -120,7 +120,7 @@ async function composioStub() {
 
 async function scenario(test: (f: any) => Promise<void>, options: { env?: Record<string, string>; fake?: Record<string, string>; scripted?: boolean } = {}) {
   const parentEnv: NodeJS.ProcessEnv = { ...process.env, ...options.fake };
-  const session = await launchVerificationServer(parentEnv, undefined, undefined, undefined, undefined, { scripted: options.scripted !== false });
+  const session = await launchVerificationServer(parentEnv, undefined, undefined, undefined, { scripted: options.scripted !== false });
   const url = session.info.url;
   const dataDir = session.info.dataDir;
   let server: ChildProcess = session.child;
@@ -322,7 +322,6 @@ it("T2b parks the root when multiple credentials are asked in one turn and resum
   const finalCards = (await f.messages(job)).filter((message: any) => message.kind === "secret");
   expect(finalCards.map((m: any) => m.secret?.resumed)).toEqual([true, true]);
 }), hostTimeout(60_000));
-
 
 it("T3 parks the root on connector cards and runs it again once when both connect", async () => {
   const composio = await composioStub();
@@ -567,8 +566,8 @@ const failedLines = async (f: any, threadId: string) => (await f.messages(thread
   .filter((message: any) => message.kind === "activity" && String(message.tool?.name ?? "").startsWith("error:"));
 
 const browserPlace = async (f: any) => {
-  expect((await f.api("PATCH", "/api/config", { features: { browser: true } })).status).toBe(200);
-  expect((await f.api("PATCH", `/api/bots/${f.clive.id}`, { computer: "browser" })).status).toBe(200);
+  expect((await f.api("PATCH", "/api/config", { features: { } })).status).toBe(200);
+  expect((await f.api("PATCH", `/api/bots/${f.clive.id}`, { computer: "cloud" })).status).toBe(200);
 };
 
 it("T8 Stop while parked on a credential card cancels the root and stops the card; a key provided afterwards is saved but starts nothing", () => scenario(async (f) => {

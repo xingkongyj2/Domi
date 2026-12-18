@@ -1701,7 +1701,6 @@ describe("Runtime: a settlement the store refused is retried, not lost", () => {
     expect(checkInvariants(w.store, w.runner.live())).toEqual([]);
   });
 
-
   it("never replays a refused settlement onto a node the user cancelled meanwhile", async () => {
     const w = world(() => "hold", { turnStallMs: 1_000, stallMs: 10_000 });
     const root = w.runtime.begin(beginReq());

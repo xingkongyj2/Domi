@@ -400,10 +400,6 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   // Where a login saved from the card would fill: the host of the bot's open page, which its live view shows anyway.
   { methods: ["GET"], path: /^\/api\/bots\/[\w-]+\/sign-in-cards\/[\w-]+\/save-login$/ },
   // A member reaches only the bots shown to them.
-  { methods: ["GET"], path: /^\/api\/bots\/[\w-]+\/browser\/live$/ },
-  { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/browser\/action$/ },
-  { methods: ["GET"], path: /^\/api\/bots\/[\w-]+\/browser\/(?:stream|download\/[\w-]+)$/ },
-  { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/browser\/upload$/ },
   // A bot's Data, read-only as a phone shows it: the sheet and tables, a page of a table or card (a catalog lookup, never
   // SQL), a chart card's picture. Running, changing and exporting stay an admin's (data/routes.ts).
   { methods: ["GET"], path: /^\/api\/bots\/[\w-]+\/data$/ },
@@ -648,8 +644,6 @@ function mutatingPublicRoute(method: string, path: string): boolean {
   if (path.startsWith("/api/desktop-viewer/")) return true;
   // Hand out a stored secret to a loopback reader: a webhook's address, a Local VM's viewer password.
   if (upper === "GET" && (/^\/api\/webhooks\/[\w-]+\/address$/.test(path) || /^\/api\/(?:bots\/[\w-]+\/)?local-computer$/.test(path))) return true;
-  // Drives a bot's browser: a WebSocket upgrade is a GET, but what it carries is input.
-  if (/^\/api\/bots\/[\w-]+\/browser\/(?:stream|desktop)$/.test(path)) return true;
   // Shows the bots' USB phone: a WebSocket upgrade is a GET that a local process could send without an Origin.
   if (/^\/api\/usb-phones\/[^/]+\/stream$/.test(path)) return true;
   if (["GET", "HEAD", "OPTIONS"].includes(upper)) return false;

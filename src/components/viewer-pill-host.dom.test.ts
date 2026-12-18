@@ -11,7 +11,7 @@ let hold: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   hold = vi.fn(async (input: { held: boolean }) => ({ held: input.held }));
-  (window as unknown as { ogb: unknown }).ogb = { browserPane: { show: vi.fn(), hold } };
+  (window as unknown as { ogb: unknown }).ogb = { };
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
 });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); delete (window as unknown as { ogb?: unknown }).ogb; vi.unstubAllGlobals(); });

@@ -247,14 +247,6 @@ describe("a bot's page", () => {
     expect(opened).not.toContain("Share");
   });
 
-  it("opens a link the person clicked through the desktop's browser", async () => {
-    await mount(row(htmlPayload()));
-    await handshake();
-    await engage();
-    await fromView({ jsonrpc: "2.0", id: "l1", method: "ui/open-link", params: { url: "https://example.com/a" } });
-    expect((window as unknown as { ogb: { openExternal: ReturnType<typeof vi.fn> } }).ogb.openExternal).toHaveBeenCalledWith("https://example.com/a");
-  });
-
   it("update_html mounts the new page at the same height, after the old one is asked to go", async () => {
     await mount(row(htmlPayload()));
     await handshake();

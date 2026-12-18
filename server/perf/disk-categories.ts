@@ -22,7 +22,6 @@ export const STORAGE_CATEGORIES = {
   other: "work",
   // Chrome rebuilds its own caches; temporary profiles are made per use (browser/chrome/profile.ts profileDir).
   browser_cache: "rebuildable",
-  // tools/chrome: browser/chrome/install.ts; tools/agent-browser: browser-engine.ts; ~/.cache/ms-playwright: Playwright.
   browser_engines: "rebuildable",
   // tools/npm and its siblings: engine-install.ts and engine-npm-update.ts install them again on first use.
   engine_clis: "rebuildable",
@@ -77,10 +76,8 @@ const DATA_FOLDERS: Readonly<Record<string, StorageCategory>> = {
   "engine-homes": "engine_state", "pi-sessions": "engine_state",
   // host/team-files.ts (container-computer.ts's vm-home and vm-homes are placed in dataPlacement).
   "team-files": "bot_files",
-  // attachments.ts, attachment-originals.ts, box-uploads (attachments.ts), host/browser.ts, tool-results
-  // (mcp-gate-config.ts), meetings/manager.ts, evidence (browser-evidence.ts: the browser steps' screenshots a
-  // conversation still shows).
-  attachments: "attachments", "attachment-originals": "attachments", "box-uploads": "attachments", "browser-uploads": "attachments",
+  // attachments.ts, attachment-originals.ts, box-uploads (attachments.ts), tool-results
+  attachments: "attachments", "attachment-originals": "attachments", "box-uploads": "attachments",
   "tool-results": "attachments", meetings: "attachments", evidence: "attachments",
   // cloud-sync-store.ts: what a desktop lent this Cloud.
   sync: "synced",
@@ -92,7 +89,6 @@ const DATA_FOLDERS: Readonly<Record<string, StorageCategory>> = {
   // tunnel.ts prepares cloudflared in dist-native again when it is missing.
   scrcpy: "engine_clis", app: "engine_clis", "dist-native": "engine_clis",
   // excludedWorkspaceAuthPath (workspace-backup-policy.ts): login profiles of older browser engines.
-  "chrome-profile": "browser_profiles", ".agent-browser": "browser_profiles",
   "duckdb-extensions": "caches", cache: "caches",
   // cloud-send-files.ts and the MCP configs; tunnel.ts TUNNEL_RUNTIME_DIR.
   tmp: "temp", ".tmp": "temp", "tunnel-runtime": "temp",
@@ -100,7 +96,6 @@ const DATA_FOLDERS: Readonly<Record<string, StorageCategory>> = {
 
 /** `tools/<name>` in the data folder (engine-roots.ts, browser/chrome/install.ts, browser-engine.ts ENGINE_DIR). */
 const TOOL_FOLDERS: Readonly<Record<string, StorageCategory>> = {
-  chrome: "browser_engines", "agent-browser": "browser_engines",
   npm: "engine_clis", standalone: "engine_clis", "antigravity-acp": "engine_clis",
 };
 
@@ -174,8 +169,6 @@ function dataPlacement(segments: readonly string[], directory: boolean): Placeme
   // excludedWorkspaceAuthPath: a container computer's browser logins.
   if ((first === "vm-home" && second === ".browser-profiles") || (first === "vm-homes" && third === ".browser-profiles")) return at("browser_profiles");
   if (first === "vm-home" || first === "vm-homes") return { category: "bot_files", final: segments.length >= (first === "vm-home" ? 2 : 3) };
-  // browser-engine.ts browserProfilesRoot: agent-browser's own profiles.
-  if (first === "agent-browser-profiles") return segments.length < 2 ? at("browser_profiles", false) : profilePlacement(segments.slice(2));
   if (first === "tools") {
     if (second === undefined) return at("engine_clis", false);
     // engine-npm-update.ts and engine-standalone.ts stage an update beside the copy it replaces.
@@ -284,8 +277,6 @@ function homePlacement(segments: readonly string[], directory: boolean): Placeme
     if (third === "opencode") return at("engine_state");
     return at("other");
   }
-  // browser-engine.ts browserSessionsDirectory: agent-browser's saved sessions (sign-ins); its own browsers under it.
-  if (first === ".agent-browser") return second === undefined ? at("browser_profiles", false) : at(second === "browsers" ? "browser_engines" : "browser_profiles");
   // The Grok installer puts its binary in ~/.grok/bin (Dockerfile); the rest of ~/.grok is its sign-in and sessions.
   if (first === ".grok") return second === undefined ? at("engine_state", false) : at(second === "bin" ? "engine_clis" : "engine_state");
   for (const cache of HOME_PACKAGE_CACHES) {

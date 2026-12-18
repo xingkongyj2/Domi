@@ -138,21 +138,6 @@ describe("the Settings window", () => {
       expect(render("backups")).toMatch(/data-settings-page-open="transfer"/);
     });
 
-    it("shows on My Cloud in a browser, to a team's admin, and not at all to a team's member", () => {
-      vi.stubGlobal("window", {});
-      fixture.config = { cloudHome: true };
-      expect(render("transfer")).toContain("Move from Grok Bot");
-      fixture.config = { cloudHome: true, team: { name: "Acme" } };
-      expect(navPages(render("overview"))).toContain("transfer");
-      expect(render("transfer")).toContain("Move from Grok Bot");
-      fixture.admin = false;
-      expect(navPages(render("overview"))).not.toContain("transfer");
-      const member = render("import");
-      expect(member).toMatch(/data-settings-page-open="overview"/);
-      expect(member).not.toContain("Move from Grok Bot");
-      expect(member).not.toContain("data-backup-export");
-    });
-
     it("leaves no import, export or backup row on Overview or Data", () => {
       for (const page of ["overview", "data"] as const) {
         const html = render(page);
@@ -213,17 +198,6 @@ describe("the Settings window", () => {
     expect(render("app")).toMatch(/Logs and diagnostics[\s\S]*data-settings-reason/);
     cloudPage(true);
     expect(render("general")).not.toContain('data-settings-inert=""');
-  });
-
-  it("in a browser: This browser, saved in this browser, with no startup or window rows", () => {
-    vi.stubGlobal("window", {});
-    fixture.advanced = true;
-    fixture.config = { cloudHome: true };
-    const general = render("general");
-    expect(general).toContain("This browser");
-    expect(general).toContain("Saved in this browser");
-    expect(general).not.toContain("Open at login");
-    expect(render("appearance")).not.toContain("Window frame");
   });
 
   it("offers a team's member no AI page (an old link lands on Overview and says so), and shows People to admins only", () => {

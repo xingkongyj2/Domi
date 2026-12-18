@@ -95,7 +95,7 @@ describe("a bot's cards answer in its own colour", () => {
 
     const signIn: Message = {
       id: "signin-1", role: "bot", kind: "signin", at: 1, text: "",
-      signIn: { url: "https://example.com/login", site: "example.com", place: "browser" } as Message["signIn"],
+      signIn: { url: "https://example.com/login", site: "example.com", place: "cloud" } as Message["signIn"],
     };
     const signInHtml = renderToStaticMarkup(createElement(SignInRequestCard, { botId: "scout", botName: "Scout", color: "green", threadId: "t", message: signIn }));
     expectOwn(button(signInHtml, t("signIn.done")), "green");

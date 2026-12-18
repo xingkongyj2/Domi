@@ -672,21 +672,6 @@ describe("a bot's link to a page it published", () => {
     }
   }
 
-  it("in the desktop app, opens like the card's Open: in the bot's browser panel, never as a message", async () => {
-    const openExternal = vi.fn(async () => {});
-    window.ogb = { platform: "darwin", openExternal } as unknown as typeof window.ogb;
-    const dispatch = vi.fn();
-    try {
-      const state = { ...initialState, selectedId: "pepper", bots: [{ id: "pepper" }], config: { features: { browser: true }, browserEngine: { kind: "engine" } } };
-      const click = await clickPage({ state, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} } as never);
-      expect(click.defaultPrevented).toBe(true);
-      expect(dispatch.mock.calls).toEqual([[{ type: "toggleComputer", open: true }]]);
-      expect(openExternal).not.toHaveBeenCalled();
-    } finally {
-      delete window.ogb;
-    }
-  });
-
   it("elsewhere, opens it outside the chat, as any web link", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     try {
@@ -994,16 +979,6 @@ describe("ChatMarkdown attachments", () => {
       }
     });
 
-    it("shows the path in a browser, which has no desktop bridge", () => {
-      expect(render(true, filePath, null)).toContain(`>${filePath}</code>`);
-    });
-
-    it("keeps the link usable in a browser, where nothing probes it", () => {
-      const html = render(false, filePath, null);
-      expect(html).not.toContain("animate-spin");
-      expect(html).not.toContain('disabled=""');
-    });
-
     describe("a backticked folder path with a space", () => {
       const folder = "D:\\Claude Works\\v3\\";
       const text = `The videos are in \`${folder}\``;
@@ -1014,17 +989,6 @@ describe("ChatMarkdown attachments", () => {
           save: vi.fn(async () => undefined),
         });
       };
-
-      it("shows the real path in a browser, not the link's %20 spelling", () => {
-        const save = outsideSave();
-        try {
-          const html = renderToStaticMarkup(createElement(ChatMarkdown, { text, message: { threadId: "thread-1", messageId: "message-1" } }));
-          expect(html).toContain(`>${folder}</code>`);
-          expect(html).not.toContain("%20");
-        } finally {
-          save.mockRestore();
-        }
-      });
 
       it("keeps a # or an escape in a file:// link's already-decoded path", () => {
         const save = outsideSave();

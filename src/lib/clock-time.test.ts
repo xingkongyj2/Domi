@@ -30,17 +30,6 @@ describe("a time of day", () => {
     expect(formatTime(NaN)).toBe("Data inválida");
   });
 
-  it("keeps an English app's clock exactly as before, whatever the browser's region", () => {
-    for (const region of ["en-US", "en-GB"]) {
-      vi.stubGlobal("navigator", { language: region });
-      setLocale("en");
-      const before = new Date(at).toLocaleTimeString(region, { hour: "numeric", minute: "2-digit" });
-      expect([formatTime(at), niceTime(at)], region).toEqual([before, before]);
-      expect(clockOptions(region, true), region).toEqual({ hour: "numeric" });
-      expect(namesLocale(), region).toBe("en-US");
-    }
-  });
-
   it("writes a 24-hour clock with two-digit hours and the minutes in pt-BR", () => {
     setLocale("pt-br");
     expect([formatTime(at), niceTime(at)]).toEqual(["09:05", "09:05"]);

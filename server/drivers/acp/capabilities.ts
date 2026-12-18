@@ -8,7 +8,6 @@ export function acpCapabilities(support: AcpSupport): ProviderAdapter["capabilit
     customMcp: true,
     computerMcp: true,
     composioMcp: true,
-    browserMcp: true,
     dataMcp: true, emailMcp: true, deviceMcp: true,
     images: support.images !== false,
     nativeImageInput: support.images === true,

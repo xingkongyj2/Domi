@@ -4,7 +4,7 @@
 // English mirrors src/locales/en.json `place.*` exactly (a test holds them
 // together): the server has no i18n.
 
-export type Place = "cloud" | "local" | "browser";
+export type Place = "cloud" | "local";
 
 /** Every state a place can be in. cc-* is the cloud computer. */
 export const PLACE_STATES = [
@@ -12,7 +12,6 @@ export const PLACE_STATES = [
   "cc-cannot", "cc-tools-off", "cc-sign-in", "cc-new", "cc-starting", "cc-waking", "cc-on", "cc-asleep",
   "cc-no-hours", "cc-at-once", "cc-unavailable", "cc-ended", "cc-no-start", "cc-clearing", "cc-provider",
   "cc-on-my-cloud", "cc-needs-key", "vps",
-  "browser", "browser-off", "browser-cannot",
   "local", "local-unavailable", "vm", "vm-cannot", "place-failed",
   "off",
 ] as const;
@@ -27,7 +26,7 @@ export type PlaceSource = "works-on" | "pin" | "auto-pin" | "routine" | "room";
  * stored row, one sentence a phone can read. */
 export const PLACE_ACTIONS = [
   "choose-model", "open-tools", "sign-in", "start", "wake", "watch", "see-plan", "manage-computers",
-  "try-again", "open-my-cloud", "add-boat-key", "turn-on-browser", "open-team-map", "open-vm-settings",
+  "try-again", "open-my-cloud", "add-boat-key", "open-team-map", "open-vm-settings",
   "clear-pin", "change-routine", "open-computer-panel",
 ] as const;
 export type PlaceActionId = (typeof PLACE_ACTIONS)[number];
@@ -92,15 +91,11 @@ export interface PlaceFacts {
     model?: string;
     /** It can use computer tools. */
     computer: boolean;
-    /** It can use the built-in browser. */
-    browser: boolean;
     /** Not waiting on a sign-in. */
     signedIn: boolean;
   };
   /** The bot's tool selection includes the computer. */
   toolsAllowComputer: boolean;
-  /** The built-in browser is switched on for this installation and bot. */
-  browserOn: boolean;
   role: "admin" | "user";
   mode?: "simple" | "advanced";
   /** The cloud computer as last seen; unknown reads as not made yet. */
@@ -116,9 +111,9 @@ export interface PlaceFacts {
 /** The English catalog, mirrored by en.json. */
 export const PLACE_EN = {
   "place.view.auto.short": "Chooses for you",
-  "place.view.auto.lineMyCloud": "Uses the built-in browser. In a chat, it starts its cloud desktop by itself when a task needs desktop apps.",
-  "place.view.auto.lineDesktop": "Uses the built-in browser, a private desktop on this computer, or this computer's screen, whichever the task needs.",
-  "place.view.auto.lineLinux": "Uses the built-in browser, or a running private desktop when a task needs one.",
+  "place.view.auto.lineMyCloud": "Uses its cloud desktop when a task needs desktop apps.",
+  "place.view.auto.lineDesktop": "Chooses an available desktop for the task.",
+  "place.view.auto.lineLinux": "Uses a running private desktop when a task needs one.",
   "place.view.autoTeam.short": "Shared",
   "place.view.autoTeam.line": "Uses {computer}, the cloud desktop this department shares.",
   "place.view.ccCannot.short": "Not with this model",
@@ -162,12 +157,6 @@ export const PLACE_EN = {
   "place.view.ccNeedsKey.line": "Paste one API key from Alibaba Cloud Agent Sandbox Express or PPIO to give bots isolated cloud desktops.",
   "place.view.vps.short": "Your own machine",
   "place.view.vps.line": "Uses your own Linux machine, connected over SSH.",
-  "place.view.browser.short": "Only websites",
-  "place.view.browser.line": "Only websites, in the built-in browser. No desktop apps or files.",
-  "place.view.browserOff.short": "Switched off",
-  "place.view.browserOff.line": "The bot's own browser is switched off, so it can't open web pages.",
-  "place.view.browserCannot.short": "Not with this model",
-  "place.view.browserCannot.line": "{model} can't use the built-in browser.",
   "place.view.local.short": "Your files and apps",
   "place.view.local.line": "{bot} can use your files and apps here.",
   "place.view.localUnavailable.short": "Can't use it yet",
@@ -191,7 +180,6 @@ export const PLACE_EN = {
   "place.action.tryAgain": "Try again",
   "place.action.openMyCloud": "Open the Cloud",
   "place.action.addBoatKey": "Connect cloud desktop",
-  "place.action.turnOnBrowser": "Turn on the browser",
   "place.action.openTeamMap": "Open Team map",
   "place.action.openVmSettings": "Private desktop settings",
   "place.action.clearPin": "Clear this conversation's place",
@@ -214,13 +202,12 @@ export const PLACE_WORDS: Record<PlaceActionId, string> = {
   wake: "Wake it from the Screen panel.",
   watch: "Watch it from the Screen panel.",
   "see-plan": "See your plan on the Plan page.",
-  "manage-computers": "Manage your cloud desktops in Settings → Desktops & browser → Desktops.",
+  "manage-computers": "Manage your cloud desktops in Settings → Desktops → Desktops.",
   "try-again": "Try again.",
   "open-my-cloud": "Open My Cloud from the menu at the top of the sidebar.",
   "add-boat-key": "Connect your cloud desktop API key (Aliyun Agent Sandbox or PPIO) in Settings → AI → Other services.",
-  "turn-on-browser": "Turn on the built-in browser in the Screen panel.",
   "open-team-map": "Open Team map to manage it.",
-  "open-vm-settings": "Check it in Settings → Desktops & browser → Desktops.",
+  "open-vm-settings": "Check it in Settings → Desktops → Desktops.",
   "clear-pin": "Clear this conversation's place in the composer to continue.",
   "change-routine": "Change where this routine runs.",
   "open-computer-panel": "Check it in the Screen panel.",
@@ -258,9 +245,6 @@ const STATE: Record<PlaceState, { key: string; action: PlaceActionId | null }> =
   "cc-on-my-cloud": { key: "ccOnMyCloud", action: "open-my-cloud" },
   "cc-needs-key": { key: "ccNeedsKey", action: "add-boat-key" },
   vps: { key: "vps", action: null },
-  browser: { key: "browser", action: null },
-  "browser-off": { key: "browserOff", action: "turn-on-browser" },
-  "browser-cannot": { key: "browserCannot", action: "choose-model" },
   local: { key: "local", action: null },
   "local-unavailable": { key: "localUnavailable", action: null },
   vm: { key: "vm", action: "open-vm-settings" },
@@ -277,7 +261,7 @@ const PASSING: ReadonlySet<PlaceState> = new Set(["cc-unavailable", "cc-no-start
  * them, so the line ends "Ask an Admin to change it." instead. */
 const ADMIN_ONLY: ReadonlySet<PlaceActionId> = new Set([
   "choose-model", "open-tools", "sign-in", "see-plan", "manage-computers", "open-my-cloud",
-  "add-boat-key", "turn-on-browser", "open-team-map", "open-vm-settings", "change-routine",
+  "add-boat-key", "open-team-map", "open-vm-settings", "change-routine",
 ]);
 /** Starting or waking a computer early: a User's own message does it, so
  * there is nothing to ask anyone for. */
@@ -295,7 +279,6 @@ const ACTION_KEY: Record<PlaceActionId, PlaceKey> = {
   "try-again": "place.action.tryAgain",
   "open-my-cloud": "place.action.openMyCloud",
   "add-boat-key": "place.action.addBoatKey",
-  "turn-on-browser": "place.action.turnOnBrowser",
   "open-team-map": "place.action.openTeamMap",
   "open-vm-settings": "place.action.openVmSettings",
   "clear-pin": "place.action.clearPin",
@@ -311,10 +294,6 @@ export function placeState(facts: PlaceFacts): { state: PlaceState; params: Plac
     return facts.teamComputer
       ? { state: "auto-team", params: { bot, computer: facts.teamComputer } }
       : { state: "auto", params: { bot } };
-  }
-  if (facts.place === "browser") {
-    if (!facts.engine.browser) return { state: "browser-cannot", params: { bot, model } };
-    return facts.browserOn ? { state: "browser", params: { bot } } : { state: "browser-off", params: { bot } };
   }
   if (facts.place === "local") {
     return facts.local?.ready === false

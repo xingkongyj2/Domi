@@ -24,8 +24,7 @@ export interface HandoffCardFields {
 }
 
 /** Where the login has to happen: the place the asking turn worked in.
- * The built-in browser keeps its own sign-ins, apart from any computer's
- * browser, so a login made anywhere else would not reach the bot. */
+ */
 export type SignInPlace = Surface;
 
 /** The site as a page address and the host shown on the card. A bare

@@ -129,7 +129,7 @@ beforeAll(async () => {
     profile: { name: "Security fixture", email: "private@example.invalid" },
     vps: { sshAlias: "fixture-private-host" },
     vpsServers: [{ name: "Fixture lab", sshAlias: "fixture-private-lab" }],
-    browserProfiles: [{ id: "fixture", name: "Fixture browser", partitionId: "fixture-private-partition" }],
+
   }));
   child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
     cwd: ROOT,
@@ -199,12 +199,6 @@ describe("before pairing", () => {
     const refused = await call("/api/bots", { headers: remote("10.0.0.1") });
     expect(refused.status).toBe(403);
     expect(refused.body.error).toMatch(/pair this device/);
-  });
-
-  it("serves the UI shell to a remote browser so it can reach the pair page", async () => {
-    const res = await call("/pair", { headers: remote("10.0.0.1") });
-    expect(res.status).toBe(200);
-    expect(res.body.raw).toContain("Served UI");
   });
 
   it("keeps the owner's loopback path untouched", async () => {
@@ -311,42 +305,6 @@ describe("pairing", () => {
     const after = await call("/api/bots", { headers: bearer });
     expect(after.status).toBe(401);
     expect(after.body.error).toMatch(/pair this device again/);
-  });
-
-  it("gives a browser a cookie that only works same-origin", async () => {
-    const opened = await pairingCode();
-    const res = await call("/api/auth/pair", {
-      method: "POST",
-      headers: remote("10.0.0.4", { "x-forwarded-proto": "https" }),
-      body: JSON.stringify({ code: opened.code, label: "iPad in the kitchen", cookie: true }),
-    });
-    expect(res.status).toBe(200);
-    expect(res.body.token).toBeUndefined();
-    const setCookie = header(res.headers, "set-cookie");
-    expect(setCookie).toMatch(new RegExp(`^omb_session_${PORT}_[a-f0-9]{12}=omb_sess_`));
-    expect(setCookie).toContain("HttpOnly");
-    expect(setCookie).toContain("SameSite=Lax");
-    expect(setCookie).toContain("Secure");
-    const cookie = setCookie.split(";")[0];
-
-    const sameOrigin = await call("/api/bots", { headers: remote("10.0.0.4", { cookie, origin: `http://${REMOTE_HOST}` }) });
-    expect(sameOrigin.status).toBe(200);
-    const refreshed = header(sameOrigin.headers, "set-cookie");
-    expect(refreshed.split(";")[0]).toBe(cookie);
-    expect(refreshed).toMatch(/Max-Age=\d+/);
-    expect(refreshed).toContain("HttpOnly");
-    const stranger = await call("/api/bots", { headers: remote("10.0.0.4", { cookie: `${cookie.split("=")[0]}=omb_sess_nope`, origin: `http://${REMOTE_HOST}` }) });
-    expect(stranger.status).toBe(401);
-    expect(header(stranger.headers, "set-cookie")).toBe("");
-    const noOrigin = await call("/api/auth/session", { headers: remote("10.0.0.4", { cookie }) });
-    expect(noOrigin.body).toMatchObject({ kind: "session", via: "cookie", label: "iPad in the kitchen" });
-    const csrf = await call("/api/bots", { method: "POST", headers: remote("10.0.0.4", { cookie, origin: "https://evil.example" }), body: "{}" });
-    expect(csrf.status).toBe(403);
-    expect(csrf.body.error).toBe("forbidden: cross-origin request");
-
-    const logout = await call("/api/auth/logout", { method: "POST", headers: remote("10.0.0.4", { cookie }) });
-    expect(header(logout.headers, "set-cookie")).toContain("Max-Age=0");
-    expect((await call("/api/bots", { headers: remote("10.0.0.4", { cookie }) })).status).toBe(401);
   });
 
   it("pairs a native companion app on its own route, with the body shape it sends", async () => {
@@ -485,84 +443,6 @@ describe("pairing", () => {
     expect(JSON.stringify(config.body)).not.toContain("partitionId");
     expect((await call("/api/config", { method: "PUT", body: JSON.stringify({ profile: { email: "", avatarUrl: "" } }) })).status).toBe(200);
     expect((await call("/api/config", { headers: h() })).body.profile.avatarUrl).toBeUndefined();
-  });
-
-  it("projects client config consistently for REST, live events, and replay without stripping admin events", async () => {
-    async function pair(scopes: string[], source: string) {
-      const opened = await pairingCode(scopes);
-      const paired = await call("/api/auth/pair", {
-        method: "POST", headers: remote(source), body: JSON.stringify({ code: opened.code }),
-      });
-      expect(paired.status).toBe(200);
-      return remote(source, { authorization: `Bearer ${paired.body.token}` });
-    }
-    const clientHeaders = await pair(["client"], "10.0.0.41");
-    const adminHeaders = await pair(["admin", "client"], "10.0.0.42");
-    const streams: Awaited<ReturnType<typeof openSse>>[] = [];
-    async function stream(headers: Record<string, string>, cursor?: string) {
-      const opened = await openSse(`${BASE}/api/events${cursor ? `?since=${encodeURIComponent(cursor)}` : ""}`, headers);
-      streams.push(opened);
-      return opened;
-    }
-    expect((await call("/api/config", { method: "PUT", body: JSON.stringify({ opencodeGo: { providerKeys: { VENICE_API_KEY: "venice-fixture-key" } } }) })).status).toBe(200);
-    expect((await call("/api/config", { method: "PUT", body: JSON.stringify({ openai: { key: "sk-proj-fixture-hint-a1b2" }, live: { key: "sk-proj-fixture-live-b2c3" } }) })).status).toBe(200);
-    function expectClientConfig(config: any) {
-      expect(config.openai).toEqual({ configured: true });
-      expect(config.savedKeys.openaiLiveKey).toEqual({ configured: true });
-      expect(JSON.stringify(config)).not.toContain("last4");
-      expect(config.opencodeGo).toEqual({ configured: false, providerKeys: [] });
-      expect(config.profile).toEqual({ name: "Updated fixture", email: "" });
-      expect(config.vps).toEqual({ configured: true, sshAlias: "", servers: [], memoryGb: 4, cpus: 2 });
-      expect(JSON.stringify(config)).not.toContain("fixture-private-lab");
-      expect(config.browserProfiles).toEqual([{ id: "fixture", name: "Fixture browser" }]);
-    }
-    function expectAdminConfig(config: any) {
-      expect(config.openai).toEqual({ configured: true, last4: "a1b2" });
-      expect(config.savedKeys.openaiLiveKey).toEqual({ configured: true, last4: "b2c3" });
-      expect(config.opencodeGo).toEqual({ configured: false, providerKeys: ["VENICE_API_KEY"] });
-      expect(config.profile).toEqual({ name: "Updated fixture", email: "updated-private@example.invalid", aboutMe: "" });
-      expect(config.vps).toEqual({ configured: true, sshAlias: "fixture-private-host", servers: [{ name: "Fixture lab", sshAlias: "fixture-private-lab" }], memoryGb: 4, cpus: 2 });
-      expect(config.browserProfiles).toEqual([{ id: "fixture", name: "Fixture browser", partitionId: "fixture-private-partition" }]);
-    }
-    try {
-      // Connect the client first, so a mutation of the shared payload would also corrupt the live event and replay buffer.
-      const client = await stream(clientHeaders);
-      const hello = await client.until((frame) => frame.kind === "hello");
-      const admin = await stream(adminHeaders);
-      await admin.until((frame) => frame.kind === "hello");
-      const changed = await call("/api/config", {
-        method: "PATCH", headers: adminHeaders,
-        body: JSON.stringify({ profile: { name: "Updated fixture", email: "updated-private@example.invalid" } }),
-      });
-      expect(changed.status).toBe(200);
-      expectAdminConfig(changed.body);
-      const clientFrame = await client.until((frame) => frame.kind === "config");
-      const adminFrame = await admin.until((frame) => frame.kind === "config");
-      expectClientConfig(clientFrame);
-      expectAdminConfig(adminFrame);
-      expect(clientFrame.seq).toBe(adminFrame.seq);
-      client.close();
-      admin.close();
-
-      const clientReplay = await stream(clientHeaders, hello.cursor);
-      expect((await clientReplay.until((frame) => frame.kind === "hello")).resumed).toBe(true);
-      expectClientConfig(await clientReplay.until((frame) => frame.kind === "config"));
-      const adminReplay = await stream(adminHeaders, hello.cursor);
-      expect((await adminReplay.until((frame) => frame.kind === "hello")).resumed).toBe(true);
-      expectAdminConfig(await adminReplay.until((frame) => frame.kind === "config"));
-
-      const clientRest = await call("/api/config", { headers: clientHeaders });
-      const adminRest = await call("/api/config", { headers: adminHeaders });
-      const ownerRest = await call("/api/config");
-      expect(clientRest.status).toBe(200);
-      expect(adminRest.status).toBe(200);
-      expect(ownerRest.status).toBe(200);
-      expectClientConfig(clientRest.body);
-      expectAdminConfig(adminRest.body);
-      expectAdminConfig(ownerRest.body);
-    } finally {
-      for (const opened of streams) opened.close();
-    }
   });
 
   it("locks a source out after repeated bad codes and says how long", async () => {

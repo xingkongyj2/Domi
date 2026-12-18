@@ -6,7 +6,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { TOOL_LIST as BROWSER_TOOLS } from "../browser/tools.ts";
 import { CLOUD_COMPUTER_TOOLS } from "../cloud-computer-tools.ts";
 import { DATA_TOOLS } from "../data/tools.ts";
 import { PHONE_TOOLS } from "../phones/tools.ts";
@@ -86,57 +85,10 @@ describe("a native Antigravity CLI session's own tools", () => {
 
   // The guard that would have caught the bug: these lists as they were sent lose coordinate_bots, and a tool that pushes
   // the default Chief's session past what shortening can absorb fails here before it reaches anyone.
-  it("a default Chief of Staff with browser and data loses tools to the CLI unfitted, and keeps every one fitted", () => {
-    const lists = [agentsList(CHIEF), catalog(BROWSER_TOOLS), catalog(DATA_TOOLS)];
-    expect(cliDrops(lists.flat(), CLI_DROP_FLOOR)).toContain("coordinate_bots");
-    const session = shown(lists);
-    expect(session.fits).toBe(true);
-    expect(cliDrops(session.lists.flatMap((list) => list.tools), CLI_DROP_FLOOR)).toEqual([]);
-    // Every tool description of 500 characters or less still whole: shorter means the lists grew; look before lowering.
-    expect(session.lists[0]!.level.tools).toBeGreaterThanOrEqual(500);
-  });
 
-  it("even with every own server and the fullest Chief, the CLI's largest-first drop never takes a protected tool", () => {
-    const lists = [agentsList(FULLEST), catalog(BROWSER_TOOLS), catalog(DATA_TOOLS), catalog(CLOUD_COMPUTER_TOOLS), catalog(PHONE_TOOLS)];
-    const tools = shown(lists).lists.flatMap((list) => list.tools);
-    expect(tools.map((tool) => tool.name)).toEqual(lists.flat().map((tool) => tool.name));
-    expect(cliDrops(tools, CLI_DROP_FLOOR).filter((name) => PROTECTED_TOOLS.includes(name))).toEqual([]);
-  });
-
-  it("matches the golden: a default Chief of Staff's agents, browser and data as the CLI is shown them, words aside", () => {
-    const lists = [agentsList(CHIEF), catalog(BROWSER_TOOLS), catalog(DATA_TOOLS)];
-    const { shares } = sessionToolShares(lists, ANTIGRAVITY_CLI_TOOL_BUDGET);
-    // The agents list as its endpoint serves it under its share, the others as theirs fit their catalogs.
-    const served = [agentsList({ ...CHIEF, [TOOL_SCHEMA_PROFILE_ENV]: toolListShareProfile(shares[0]!) }),
-      fitToolListToShare(lists[1]!, shares[1]!).tools, fitToolListToShare(lists[2]!, shares[2]!).tools];
-    // Every description shown is the start of the tool's own, cut at a sentence or a word.
-    served.forEach((tools, index) => tools.forEach((tool, at) => {
-      const original = lists[index]![at]!;
-      expect(tool.name).toBe(original.name);
-      const kept = (tool.description ?? "").replace(/…$/, "");
-      expect(original.description?.startsWith(kept), tool.name).toBe(true);
-      for (const text of descriptionsIn(tool.inputSchema)) expect(descriptionsIn(original.inputSchema).some((whole) => whole.startsWith(text.replace(/…$/, ""))), tool.name).toBe(true);
-    }));
-    // Pinned: each tool's name and schema, descriptions left out, so rewording a description never touches it.
-    const pinned = Object.fromEntries(["agents", "browser", "data"].map((server, index) =>
-      [server, served[index]!.map((tool) => ({ name: tool.name, inputSchema: withoutDescriptions(tool.inputSchema) }))]));
-    const text = `${JSON.stringify(pinned, null, 2)}\n`;
-    if (UPDATE) writeFileSync(GOLDEN, text);
-    expect(text, "The native Antigravity CLI's tool schemas changed. If on purpose, regenerate the golden with "
-      + "UPDATE_AGENTS_CATALOG_GOLDENS=1 ./node_modules/.bin/vitest run server/drivers/own-mcp-session-budget.test.ts and review its diff.")
-      .toBe(readFileSync(GOLDEN, "utf8").replace(/\r\n/g, "\n"));
-  });
 });
 
 describe("sharing out a session's budget", () => {
-  it("gives each list what it comes to at one cut for all, plus its part of what is left, within the budget", () => {
-    const lists = [agentsList(CHIEF), catalog(BROWSER_TOOLS), catalog(DATA_TOOLS)];
-    const { shares, bytes, fits } = sessionToolShares(lists, ANTIGRAVITY_CLI_TOOL_BUDGET);
-    expect(fits).toBe(true);
-    expect(bytes).toBeLessThanOrEqual(ANTIGRAVITY_CLI_TOOL_BUDGET);
-    expect(shares.reduce((sum, share) => sum + share, 0)).toBeLessThanOrEqual(ANTIGRAVITY_CLI_TOOL_BUDGET);
-    expect(shares.every((share, index) => fitToolListToShare(lists[index]!, share).fits)).toBe(true);
-  });
 
   it("gives lists that fit whole more than they need, and splits a budget they cannot fit by size", () => {
     const small = [{ name: "a", description: "x".repeat(100) }, { name: "b", description: "y".repeat(300) }];
@@ -146,15 +98,6 @@ describe("sharing out a session's budget", () => {
     expect(shares[1]! / shares[0]!).toBeCloseTo(definitionListBytes(small.slice(1)) / definitionListBytes(small.slice(0, 1)), 1);
     const over = sessionToolShares([agentsList(FULLEST)], 10_000);
     expect(over).toMatchObject({ fits: false, shares: [10_000] });
-  });
-
-  it("sets Domi's own servers' shares in OMB_TOOL_SCHEMA_PROFILE, any earlier profile replaced, and leaves the person's servers alone", () => {
-    const servers = [agentsServer({ ...CHIEF, [TOOL_SCHEMA_PROFILE_ENV]: "gemini" }), harnessServer("browser"), harnessServer("data"), notes];
-    const shared = withSessionToolShares(servers, ANTIGRAVITY_CLI_TOOL_BUDGET);
-    expect(shared[3]).toBe(notes);
-    const shares = shared.slice(0, 3).map((server) => toolListShare(envOf(server)[TOOL_SCHEMA_PROFILE_ENV]));
-    expect(shares).toEqual(sessionToolShares([agentsList(CHIEF), catalog(BROWSER_TOOLS), catalog(DATA_TOOLS)], ANTIGRAVITY_CLI_TOOL_BUDGET).shares);
-    expect(shared.slice(0, 3).map((server) => ("env" in server ? server.env.filter(({ name }) => name === TOOL_SCHEMA_PROFILE_ENV).length : 0))).toEqual([1, 1, 1]);
   });
 
   it("logs one line when the session cannot fit, by how much, and which servers it did not count", () => {
@@ -178,22 +121,6 @@ describe("which sessions share a budget", () => {
     expect(acpSessionMcpServers(servers, "stdio", oldRuntime, takesUrls, antigravityCliToolBudget)).toBe(servers);
   });
 
-  it("reaches each own server by URL: the agents share in its settings header, each harness server's in its own header", () => {
-    const sent = acpSessionMcpServers(servers, "advertised", nativeCli, takesUrls, antigravityCliToolBudget);
-    const header = (server: AcpMcpServer, name: string) => ("headers" in server ? server.headers.find((entry) => entry.name === name)?.value : undefined);
-    const agentsSettings = JSON.parse(Buffer.from(header(sent[0]!, AGENTS_ENV_HEADER)!, "base64url").toString("utf8")) as Record<string, string>;
-    // The person's server, not relayed by Domi, is counted at a reserve and sent as it is.
-    const expected = sessionToolShares([agentsList(CHIEF), catalog(BROWSER_TOOLS), catalog(DATA_TOOLS), UNKNOWN_LIST_RESERVE], ANTIGRAVITY_CLI_TOOL_BUDGET).shares;
-    expect(toolListShare(agentsSettings[TOOL_SCHEMA_PROFILE_ENV])).toBe(expected[0]);
-    expect([header(sent[1]!, TOOL_SHARE_HEADER), header(sent[2]!, TOOL_SHARE_HEADER)].map(toolListShare)).toEqual(expected.slice(1, 3));
-    expect(sent[3]).toBe(notes);
-  });
-
-  it("reaches each own server as a stdio proxy too, with OMB_OWN_MCP_HTTP=0", () => {
-    const sent = acpSessionMcpServers(servers, "stdio", nativeCli, takesUrls, antigravityCliToolBudget);
-    expect(sent.slice(0, 3).map((server) => toolListShare(envOf(server)[TOOL_SCHEMA_PROFILE_ENV]))).toEqual(
-      sessionToolShares([agentsList(CHIEF), catalog(BROWSER_TOOLS), catalog(DATA_TOOLS), UNKNOWN_LIST_RESERVE], ANTIGRAVITY_CLI_TOOL_BUDGET).shares.slice(0, 3));
-  });
 });
 
 describe("on Antigravity, beside the Gemini engines' schema profile", () => {
@@ -203,7 +130,7 @@ describe("on Antigravity, beside the Gemini engines' schema profile", () => {
     threadId: "t1", text: "x",
     integrations: {
       agents: { command: process.execPath, args: [SPAWNED_PROXIES.agents], env: { OMB_HARNESS_URL: HARNESS, OMB_COMMS_TOKEN: "comms", OMB_BOT_ID: "b1", OMB_THREAD_ID: "t1", ...CHIEF } },
-      browser: { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "browser"], env: { OMB_HARNESS_URL: HARNESS, OMB_MCP_TOKEN_BROWSER: "browser-capability" } },
+
       data: { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "data"], env: { OMB_HARNESS_URL: HARNESS, OMB_MCP_TOKEN_DATA: "data-capability" } },
       custom: { notes: { command: "npx", args: ["-y", "notes-mcp"], env: {} } },
     },
@@ -217,31 +144,6 @@ describe("on Antigravity, beside the Gemini engines' schema profile", () => {
     expect((built[3] as { args: string[] }).args[0]).toBe(SPAWNED_PROXIES.mcpGate);
   });
 
-  it("the native CLI: one trim of Domi's own servers, the session's shares in place of gemini, and the person's gate given the rest", () => {
-    const logged: string[] = [];
-    const sent = acpSessionMcpServers(built, "advertised", nativeCli, () => true, antigravityCliToolBudget);
-    // The gate has no record yet: it is set aside what the own lists leave at their shortest.
-    const own = [agentsList(CHIEF), catalog(BROWSER_TOOLS), catalog(DATA_TOOLS)];
-    const reserve = ANTIGRAVITY_CLI_TOOL_BUDGET - own.reduce((sum, tools) => sum + toolListFloorBytes(tools), 0);
-    const shares = sessionToolShares([...own, reserve], ANTIGRAVITY_CLI_TOOL_BUDGET).shares;
-    const agentsSettings = settingsOf(sent[0]!);
-    expect(toolListShare(agentsSettings[TOOL_SCHEMA_PROFILE_ENV])).toBe(shares[0]);
-    expect([header(sent[1]!, TOOL_SHARE_HEADER), header(sent[2]!, TOOL_SHARE_HEADER)].map(toolListShare)).toEqual(shares.slice(1, 3));
-    expect(JSON.stringify(sent.slice(0, 3))).not.toContain("gemini");
-    const gate = envOf(sent[3]!);
-    expect(Number(gate[TOOL_LIST_SHARE_ENV])).toBe(shares[3]);
-    expect(gate[TOOL_SCHEMA_PROFILE_ENV]).toBe("gemini");
-    expect({ ...sent[3]!, env: (sent[3] as { env: unknown[] }).env.slice(0, -2) }).toEqual(built[3]);
-    // The agents endpoint under that share serves exactly the session's fit: gemini's own list budget does not run on top.
-    const env = { ...agentsSettings, OMB_HARNESS_URL: HARNESS, OMB_COMMS_TOKEN: "comms" };
-    const served = agentsToolList(env).listed as ListedTool[];
-    expect(toolSchemaProfileFromEnv(env)).toBeUndefined();
-    expect(fitToolListForBudget(served, toolSchemaProfileFromEnv(env), (line) => logged.push(line))).toEqual(served);
-    expect(logged).toEqual([]);
-    expect(definitionListBytes(served)).toBeLessThanOrEqual(shares[0]!);
-    expect(served.map((tool) => tool.name)).toEqual(agentsList(CHIEF).map((tool) => tool.name));
-  });
-
   it("the pinned runtime: every server keeps the gemini profile, and the agents list is gemini's fit alone", () => {
     const sent = acpSessionMcpServers(built, "advertised", oldRuntime, () => false, antigravityCliToolBudget);
     expect(sent).toBe(built);
@@ -250,4 +152,3 @@ describe("on Antigravity, beside the Gemini engines' schema profile", () => {
     expect(toolSchemaProfileFromEnv(env)?.id).toBe("gemini");
   });
 });
-

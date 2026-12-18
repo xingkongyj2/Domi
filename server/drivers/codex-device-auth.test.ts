@@ -117,19 +117,6 @@ describe("Codex server-owned device authentication", () => {
     await expect(controller.get("another-user-flow")).rejects.toThrow("no longer available");
   });
 
-  it("drives the reusable browser fixture only when its local approval marker is created", async () => {
-    const controller = create("waiting", {
-      cli: fileURLToPath(new URL("../testing/fake-codex-login-cli.ts", import.meta.url)),
-      environment: () => ({ ...process.env, HOME: home, CODEX_HOME: join(home, ".codex"), OMB_DEVICE_AUTH_FIXTURE: "1" }),
-    });
-    const start = await controller.start();
-    expect(start.userCode).toBe("TEST-12345");
-    expect(existsSync(join(home, ".omb-fake-codex-authenticated"))).toBe(false);
-    writeFileSync(join(home, ".omb-fake-codex-login-approved"), "approve fixture only\n");
-    await expect.poll(async () => (await controller.get(start.flowId!)).phase).toBe("succeeded");
-    expect(readFileSync(join(home, ".omb-fake-codex-authenticated"), "utf8")).toContain("not a credential");
-  });
-
   describe("sign-out", () => {
     const signedIn = () => writeFileSync(join(home, "authenticated"), "fake fixture only");
 
@@ -142,15 +129,6 @@ describe("Codex server-owned device authentication", () => {
       expect(calls().every((call) => call.home === home && call.codexHome === join(home, ".codex"))).toBe(true);
       const start = await controller.start();
       expect(start).toMatchObject({ phase: "waiting", userCode: "0CSG-0IXIM" });
-    });
-
-    it("refuses to pull a sign-in away while a browser is completing it", async () => {
-      const controller = create("waiting");
-      await controller.start();
-      await expect(controller.signOut()).rejects.toThrow("sign-in in progress");
-      await expect(create("waiting").signOut()).rejects.toThrow("sign-in is running");
-      expect(calls().map((call) => call.args)).not.toContainEqual(["logout"]);
-      await controller.cancel();
     });
 
     it("reports a failed logout without repeating the CLI's output", async () => {

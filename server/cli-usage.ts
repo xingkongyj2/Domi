@@ -60,7 +60,6 @@ export const USAGE = `domi (多米) — your team of AI bots, ready in a few ste
                     [--sentinel]   (the health scan below, every two minutes, instead of the server)
   domi sentinel [--data-dir DIR] [--out DIR] [--once] [--json]   (read-only health scan; see --help)
   domi config backups | restore NAME    (dated copies of the settings file; see --help)
-  domi browser install [--with-deps] | status
   domi fleet init --domain HOST [--operator USER] | create NAME --admin EMAIL [--member EMAIL] [--brand FILE]
                     [--anthropic-key-file FILE] [--cap USD] [--license-key KEY] [--memory 1G]
                   | list | users NAME add|remove EMAIL [--chat-only] | suspend NAME | resume NAME
@@ -80,12 +79,6 @@ service keep the server running across reboots: writes a systemd unit
         (Linux) or a launchd agent (macOS) for the same serve options and
         prints the commands that install it. Run from npx, it first
         installs a copy of this version next to your data for the service.
-browser install: the bots' browser engine (agent-browser, pinned) into the
-        data dir, and Chrome for Testing into the user's browser cache.
-        --with-deps also installs
-        the Linux libraries Chrome needs (run as root once). Then run
-        browser install as the user running serve, from that user's home.
-        status: what the current user and data directory have.
 fleet   many client workspaces on one Linux server, each its own account,
         service, data folder, brand, sign-in list and keys at NAME.HOST
         behind the system Caddy. Plans are printed unless run as root;

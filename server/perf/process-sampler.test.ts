@@ -10,20 +10,6 @@ const statLine = (pid: number, comm: string, ppid: number, utime: number, stime:
   `${pid} (${comm}) S ${ppid} ${pid} ${pid} 0 -1 4194304 100 0 0 0 ${utime} ${stime} ${cutime} ${cstime} 20 0 1 0 5555 1000000 ${rssPages} 18446744073709551615`;
 
 describe("process buckets, from the executable's name and parent only", () => {
-  it("names the server, engines, browsers, a cloud computer, MCP servers, builds and a bot's commands", () => {
-    const rows = [
-      row(1, 0, "tini"), row(SERVER, 1, "node"), row(200, SERVER, "claude"), row(201, 200, "node"), row(202, 200, "bash"), row(203, 202, "python3"),
-      row(204, 202, "pnpm"), row(205, 204, "node"), row(300, SERVER, "chrome"), row(301, 300, "chrome"), row(302, 1, "headless_shell"),
-      row(400, 1, "xvfb"), row(401, SERVER, "uvx"), row(500, 1, "sshd"), row(600, SERVER, "codex"),
-    ];
-    const buckets = classifyProcesses(rows, SERVER, false);
-    expect(Object.fromEntries(buckets)).toEqual({
-      1: "other", 100: "server", 200: "engine:claudeAgent", 201: "mcp", 202: "commands", 203: "commands", 204: "build", 205: "build",
-      300: "browser", 301: "browser", 302: "browser", 400: "computer", 401: "mcp", 500: "other", 600: "engine:codex",
-    });
-    const tree = classifyProcesses(rows, SERVER, true);
-    expect([...tree.keys()].sort((a, b) => a - b)).toEqual([100, 200, 201, 202, 203, 204, 205, 300, 301, 401, 600]);
-  });
 
   it("never takes a bucket from an object's prototype", () => {
     const rows = ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"].map((name, index) => row(200 + index, 1, name));
@@ -102,20 +88,6 @@ describe("the sampler", () => {
     expect(JSON.stringify(report)).not.toMatch(/make|claude"|node/);
   });
 
-  it("counts CPU of a server child that came and went between samples, and browsers by instance", async () => {
-    let lists: ProcessList[] = [];
-    let clock = 0;
-    const sampler = createProcessSampler({ list: () => lists.shift() ?? null, intervalMs: 60_000, scope: "tree", serverPid: SERVER, now: () => clock, monotonic: () => clock });
-    lists = [{ rows: [row(SERVER, 1, "node"), row(210, SERVER, "bash", 1_000)], reapedMs: 0, totalMs: null }];
-    await sampler.sampleNow();
-    clock += 60_000;
-    lists = [{ rows: [row(SERVER, 1, "node"), row(300, SERVER, "chrome"), row(301, 300, "chrome"), row(302, SERVER, "chromium")], reapedMs: 9_000, totalMs: null }];
-    await sampler.sampleNow();
-    const report = sampler.report();
-    expect(report.buckets.find((bucket) => bucket.bucket === "commands")).toMatchObject({ cpu60mS: 8 });
-    expect(report.browsers).toBe(2);
-    expect(report.unseen60mS).toBeNull();
-  });
 });
 
 describe("a late sampler timer", () => {

@@ -140,17 +140,6 @@ describe("an Advanced setting found from Simple", () => {
     expect(fx.setAdvancedMode).not.toHaveBeenCalled();
   });
 
-  it("opens an old link to Activity at the top of Data in the desktop app, where only a browser has Activity", async () => {
-    vi.stubGlobal("ogb", { platform: "darwin" });
-    fx.section = "activity";
-    flushSync(() => root.render(createElement(SettingsModal)));
-    await vi.waitFor(() => expect(body().getAttribute("data-settings-page-body")).toBe("data"));
-    expect(body().querySelector('[data-settings-block="storage"]')).not.toBeNull();
-    expect(body().querySelector('[data-settings-block="activity"]')).toBeNull();
-    expect(header().textContent).toContain("Advanced setting");
-    expect(fx.setAdvancedMode).not.toHaveBeenCalled();
-  });
-
   it("finds no Repeat computer tasks without AI where the server can't repeat saved steps, so no mark sits over an empty section", async () => {
     flushSync(() => root.render(createElement(SettingsModal)));
     search("repeat");

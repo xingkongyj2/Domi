@@ -13,7 +13,7 @@ const models = (process.env.OMB_VERIFY_MODELS ?? "gpt-5.6-luna").split(",").map(
 if (!models.length) throw new Error("Choose at least one acceptance model.");
 if (!cli || !auth || !output) throw new Error("Supply explicit CLI, sign-in and output. Uses real model quota.");
 mkdirSync(output, { recursive: true });
-const fixture = await launchVerificationServer({}, undefined, undefined, undefined, undefined, undefined, ["codex"]);
+const fixture = await launchVerificationServer({}, undefined, undefined, undefined, undefined, ["codex"]);
 const api = fixtureApi(fixture.info.url);
 const report: any = { fixture: fixture.info, cases: [] };
 const save = () => writeFileSync(join(output, "acceptance.json"), JSON.stringify(report, null, 2));
@@ -30,7 +30,7 @@ try {
       name: `Search test ${model}`, description: "A helpful assistant.",
       modelSelection: { instanceId: "codex", model },
     });
-    const prompt = "Check the current official OpenAI documentation: is the built-in browser available in Codex CLI? After searching, open the source URL in a separate call, read it, and cite that exact URL in your answer.";
+    const prompt = "Check the current official OpenAI documentation: which web search modes does Codex CLI support? After searching, open the source URL in a separate call, read it, and cite that exact URL in your answer.";
     const entry: any = { model, prompt, botId: bot.id };
     report.cases.push(entry); save();
     entry.sent = await runControlOmb(["send", "--bot", bot.id, "--text", prompt, "--url", fixture.info.url]);

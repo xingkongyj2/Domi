@@ -1,13 +1,11 @@
 // The box's way to the internet: an HTTP proxy (CONNECT for TLS, absolute-URI for plain HTTP) on a unix socket that a
-// loopback port inside the box is bridged to. Like the browser's SOCKS gate (server/browser/egress/gate.ts) it resolves
-// names itself and connects only to public addresses, so a bot's shell reaches neither this server's loopback routes,
-// the local network, the cloud metadata service nor Fly's private network, whatever name it uses.
+// loopback port inside the box is bridged to. It resolves destinations and permits only public addresses.
 import { createServer, request as httpRequest, type ClientRequest, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { connect, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 
-import { resolveTarget, type ResolvedAddress } from "../browser/egress/gate.ts";
-import { refusalFor, type EgressRules } from "../browser/egress/policy.ts";
+import { resolveTarget, type ResolvedAddress } from "../resolve-target.ts";
+import { addressClass, ownAddresses } from "../../electron/egress-addresses.mjs";
 import { guardedHandler } from "./broker-headers.ts";
 
 export interface EgressGateOptions {
@@ -24,16 +22,17 @@ export interface BoxEgressGate {
   close(): Promise<void>;
 }
 
-/** The box's rules: nothing on this machine, nothing private, nothing reserved; only the public internet. */
-export const BOX_EGRESS_RULES: EgressRules = {
-  host: "cloud",
-  ownPort: () => true,
-  botPort: async () => false,
-  localNetwork: false,
-  allowed: () => false,
-};
-
-export const boxRefusal = (target: { host: string; port: number }, addresses: readonly ResolvedAddress[]) => refusalFor(target, addresses, BOX_EGRESS_RULES);
+export async function boxRefusal(_target: { host: string; port: number }, addresses: readonly ResolvedAddress[]): Promise<string | null> {
+  const own = ownAddresses();
+  for (const { address } of addresses) {
+    const kind = addressClass(address, own);
+    if (kind === "public") continue;
+    if (kind === "private") return "local-network";
+    if (kind === "loopback" || kind === "this-machine") return "omb";
+    return kind;
+  }
+  return null;
+}
 
 const HOP_BY_HOP = new Set(["proxy-connection", "proxy-authorization", "connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade"]);
 

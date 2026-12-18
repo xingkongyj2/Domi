@@ -209,8 +209,8 @@ const TOOL_DEFINITIONS = [
     description:
       "Choose where this conversation does computer work. Call with no arguments to inspect actual available choices and the current place. For a task needing computer interaction, select the requested place, or auto to choose a suitable configured computer without asking the user to use menus. Domi reuses an existing computer first; with a configured provider it can start or provision one when needed. Do not provision for ordinary chat or just to inspect availability. A pending result means end this turn immediately: Domi updates the conversation selector and resumes the original request with that computer's real tools. Do not use the old tools after requesting a switch, repeat the task, or claim the action is done. This cannot change permissions, override Off, or switch a teammate/routine/channel.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
-      surface: { type: "string", enum: ["auto", "cloud", "local", "browser"],
-        description: "auto = suitable configured computer, cloud = the bot's cloud computer or self-hosted VPS, local = user's own desktop, browser = built-in browser. Omit to list." },
+      surface: { type: "string", enum: ["auto", "cloud", "local"],
+        description: "auto = suitable configured computer, cloud = the bot's cloud computer or self-hosted VPS, local = user's own desktop. Omit to list." },
     } },
   },
   {
@@ -461,24 +461,10 @@ const TOOL_DEFINITIONS = [
       properties: {
         instruction: { type: "string", minLength: 1, maxLength: 300, description: "One specific sentence, such as: Sign in to GitHub on the open page." },
         kind: { type: "string", enum: ["sign_in", "captcha", "payment", "approval", "other"] },
-        target: { type: "string", enum: ["browser", "computer"] },
+        target: { type: "string", enum: ["computer"] },
         site: { type: "string", maxLength: 2048, description: "Address or domain, if not the open page." },
       },
       required: ["instruction", "kind"],
-    },
-  },
-  {
-    name: "fill_login",
-    description:
-      "Sign in with a login the person saved in Domi. Call it on the login page open in your browser: Domi types the username, password and any one-time code itself (also one emailed to a connected mailbox), submits each step, and says where the page went; you never see them. A login fills on its own site, such as any page of example.com. With no saved login for the site, sign in another way the person allowed, or call request_sign_in.",
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      properties: {
-        username: { type: "string", description: "Which saved login to use when the site has more than one." },
-        email: { type: "string" },
-        submit: { type: "boolean", description: "false: fill only, you submit." },
-      },
     },
   },
   ...HELPER_TOOL_DEFINITIONS, WHAT_CHANGED_TOOL_DEFINITION, ...IMAGE_TOOL_DEFINITIONS, ...MEETING_TOOL_DEFINITIONS, ...SHARE_TOOL_DEFINITIONS,
@@ -625,7 +611,6 @@ const TOOL_DEFINITIONS = [
         soul: { type: "string", description: "The whole new SOUL.md, at most 24000 bytes." },
         cwd: { type: "string", maxLength: 1024, description: "An existing absolute folder for your tools; \"\" = your private workspace." },
         notifications: { type: "boolean", description: "Completion and attention alerts on the host and paired clients." },
-        browserProfile: { type: "string", maxLength: 100, description: "With for_bot_id, only when the person asked: an idle teammate's browser profile, an existing one's name or id; \"\" = its own browser." },
         reason: { type: "string", minLength: 1, maxLength: 500, description: "One sentence the person sees: why." },
         for_bot_id: { type: "string", description: "Chief of Staff only: another bot in your section; omit for yourself." },
       },
@@ -772,14 +757,14 @@ const CHIEF_ONLY_TOOL_NAMES = new Set([
   "create_bot", "list_team_setup", "list_team_library", "propose_team_setup", "propose_bot_deletion", "manage_room", "retry_thread",
 ]);
 const CHIEF_TARGET_TOOL_NAMES = new Set(["propose_profile", "propose_model", "reset_cloud_computer"]);
-const CHIEF_TARGET_FIELDS = new Set(["for_bot_id", "browserProfile"]);
+const CHIEF_TARGET_FIELDS = new Set(["for_bot_id"]);
 const WATCHER_TOOL_NAMES = new Set(["create_options_card"]);
 
 /** Refused in a room's thread (routes/waits.ts), and list_waits, since a room holds no wait. */
 const ROOM_REFUSED_TOOL_NAMES = new Set([...WAIT_TOOL_NAMES, ...CHECK_BACK_TOOL_NAMES, "burst", "rename_thread", "set_main_thread"]);
 const CLOUD_HOME_SURFACE = {
-  type: "string", enum: ["auto", "cloud", "browser"],
-  description: "auto = suitable configured computer, cloud = the bot's cloud computer, browser = built-in browser. Omit to list. This server runs in the cloud: the user's own computer is not a place here.",
+  type: "string", enum: ["auto", "cloud"],
+  description: "auto = suitable configured computer, cloud = the bot's cloud computer. Omit to list. This server runs in the cloud: the user's own computer is not a place here.",
 };
 
 export function availableTools(profile: CatalogProfile) {

@@ -267,7 +267,7 @@ describe("finding what another AI tool already set up on this computer", () => {
   it("accepts a trailing comma, gives a name Domi keeps for itself an mcp- prefix, and calls a different server by a taken name a conflict", () => {
     const home = fixtureHome();
     put(home, ".cursor/mcp.json", '{ "mcpServers": { "notion": { "url": "https://mcp.notion.com/mcp", }, }, }');
-    put(home, ".gemini/settings.json", JSON.stringify({ mcpServers: { browser: { command: "my-browser-tool" }, github: { command: "docker", args: ["run", "github-mcp"] } } }));
+    put(home, ".gemini/settings.json", JSON.stringify({ mcpServers: {  github: { command: "docker", args: ["run", "github-mcp"] } } }));
     const { machine } = machineFor(home);
     const github = { command: "npx", args: ["-y", "@modelcontextprotocol/server-github"], env: {}, enabled: true };
     const { host, servers } = hostFor({ servers: { github } });
@@ -748,4 +748,3 @@ describe("Hermes Agent and OpenClaw on this computer", () => {
     expect(detectSetup(machine, hostFor().host).tools.map((tool) => tool.source)).toEqual(["hermes", "hermes"]);
   });
 });
-

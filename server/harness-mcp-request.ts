@@ -1,4 +1,4 @@
-// One MCP request to Domi's own browser, computer, data, Email or phone tools, made with a turn's capability: the
+// One MCP request to Domi's own computer, data, Email or phone tools, made with a turn's capability: the
 // stdio proxy an engine starts and the HTTP endpoint an engine reaches both answer through it.
 import { DATA_INSTRUCTIONS } from "./data/instructions.ts";
 import { HARNESS_PROXY_TIMEOUT_MS, HARNESS_PROXY_TIMEOUTS_MS } from "./harness-budget.ts";
@@ -9,19 +9,18 @@ import { withoutResultImages } from "./mcp-text-only.ts";
 export const MAX_INPUT_BYTES = 1_048_576;
 export const MAX_OUTPUT_BYTES = 16_777_216;
 export type RpcId = string | number | null;
-export type HarnessMcpKind = "browser" | "computer" | "data" | "device";
+export type HarnessMcpKind = "computer" | "data" | "device";
 
-const NAMES: Record<HarnessMcpKind, string> = { browser: "Browser", computer: "Cloud computer", data: "Data", device: "Phone" };
+const NAMES: Record<HarnessMcpKind, string> = { computer: "Cloud computer", data: "Data", device: "Phone" };
 const INSTRUCTIONS: Partial<Record<HarnessMcpKind, string>> = { data: DATA_INSTRUCTIONS };
 const RECOVERY: Record<HarnessMcpKind, string> = {
-  browser: " This failure does not establish that all browsers are unavailable. Keep the requested account; do not bypass a permission refusal or human takeover, and do not repeat an uncertain action without checking its result.",
   computer: " Do not repeat an action whose result is uncertain.",
   data: " The tables already loaded are unchanged; check with data_describe or SHOW TABLES before repeating a load, and do not repeat a statement whose result is uncertain.",
   device: " Do not repeat an action whose result is uncertain.",
 };
 
 export function parseHarnessMcpKind(value: unknown): HarnessMcpKind | null {
-  return value === "browser" || value === "computer" || value === "data" || value === "device" ? value : null;
+  return value === "computer" || value === "data" || value === "device" ? value : null;
 }
 
 /** Node's fetch (undici) rejects with the socket error as its `cause`: refused before anything was sent, reset or closed after. */
@@ -106,4 +105,3 @@ export async function harnessMcpRequest(
     return failure(id, message.method, unansweredText(error, name, HARNESS_PROXY_TIMEOUTS_MS[connection.kind] ?? HARNESS_PROXY_TIMEOUT_MS) + RECOVERY[connection.kind]);
   }
 }
-

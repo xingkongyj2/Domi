@@ -20,39 +20,6 @@ declare global {
     windowFullScreen?: boolean;
   };
 
-  interface BrowserCookieSource {
-    id: string;
-    name: string;
-    engine: "chromium" | "firefox" | "safari";
-    profiles: Array<{ id: string; name: string }>;
-  }
-
-  type BrowserCookieImportResult =
-    | { ok: true; site: string; imported: number; sessionOnly: number; skipped: Partial<Record<string, number>> }
-    | { ok: false; reason: string };
-
-  interface BrowserPaneBounds {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  }
-
-  interface BrowserSurfaceState {
-    botId: string;
-    open: boolean;
-    url: string;
-    title: string;
-    loading: boolean;
-    canGoBack: boolean;
-    canGoForward?: boolean;
-    visible: boolean;
-    partition?: string | null;
-    profile?: string | null;
-    mode?: "compact" | "expanded" | null;
-    code?: "renderer-gone" | "profile-deleted" | "evicted";
-  }
-
   /** Whether the desktop is holding this computer awake for routines. */
   interface DesktopRoutineWake {
     keepAwake: boolean;
@@ -135,37 +102,6 @@ declare global {
       };
       onOpenAppSettings?(cb: (section?: import("../state/store").SettingsPageId) => void): () => void;
       setUnreadCount?(count: number): void;
-      browserPane?: {
-        show(input: {
-          botId: string;
-          threadId: string | null;
-          profile: string | null;
-          bounds: BrowserPaneBounds | null;
-          visible: boolean;
-          zoom?: number;
-          borderRadius?: number;
-          captureSnapshot?: boolean;
-          interactive?: boolean;
-          overlay?: {
-            active: boolean;
-            blockInput?: boolean;
-            showParticles?: boolean;
-            showBanner?: boolean;
-            variant?: "ai" | "user";
-            title?: string;
-            subtitle?: string;
-            stopLabel?: string;
-            stopDisabled?: boolean;
-          } | null;
-        }): Promise<{ shown: boolean; snapshot?: string }>;
-        hold(input: { botId: string; threadId: string | null; held: boolean }): Promise<{ held: boolean }>;
-        onOverlayStop?(cb: () => void): () => void;
-      };
-      browserCookies?: {
-        sources(): Promise<BrowserCookieSource[]>;
-        offer(input: { botId: string; threadId: string | null; site: string }): Promise<{ offered: boolean; reason?: string }>;
-        import(input: { botId: string; threadId: string | null; site: string; source: string; profile: string }): Promise<BrowserCookieImportResult>;
-      };
       pickFolder?(current?: string): Promise<string | null>;
       saveFile?(filePath: string): Promise<string | null>;
       openHtmlInBrowser?(source: string, name: string): Promise<unknown>;

@@ -5,7 +5,6 @@ import type { ComputerHelpRef } from "../../shared/wire";
 import { isHandoff, signInOutcome } from "../../shared/sign-in-request";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { handoffResourceThread } from "@/lib/handoff";
 import { answerSignIn, signInHostIsHere } from "@/lib/sign-in";
 import { UiCopyText } from "@/lib/ui-copy-zh";
 import { closeInbox, currentInboxPanel } from "@/state/inbox";
@@ -14,7 +13,6 @@ import { ASK_SECONDARY_BUTTON, askPrimary, ASK_QUIET_BUTTON, AskCard, AskSettled
 import { HandoffCard } from "./HandoffCard";
 
 const WHERE = {
-  browser: "signIn.where.browser",
   vm: "signIn.where.vm",
   cloud: "signIn.where.cloud",
   local: "signIn.where.local",
@@ -33,11 +31,16 @@ type CardProps = {
 
 /** A bot's handoff (its own instruction) or a site sign-in. */
 export function SignInRequestCard(props: CardProps) {
-  return isHandoff(props.message.signIn) ? <HandoffCard {...props} /> : <SiteSignInCard {...props} />;
+  const card = props.message.signIn;
+  if (!card) return null;
+  if (card.place !== "cloud" && card.place !== "local") {
+    return <AskSettledLine ariaLabel={t("signIn.title")}>{card.instruction ?? card.site}</AskSettledLine>;
+  }
+  return isHandoff(card) ? <HandoffCard {...props} /> : <SiteSignInCard {...props} />;
 }
 
 export function SiteSignInCard({ botId, botName, color, threadId, message, stays = true }: CardProps) {
-  const { state, dispatch } = useStore();
+  const { dispatch } = useStore();
   const card = message.signIn!;
   const [pending, setPending] = useState<"done" | "cancel" | null>(null);
   const [explained, setExplained] = useState(false);
@@ -110,7 +113,7 @@ export function SiteSignInCard({ botId, botName, color, threadId, message, stays
     else {
       if (currentInboxPanel().open) closeInbox();
       dispatch({ type: "openSignIn", botId, messageId: message.id, url: card.url, site: card.site, place: card.place,
-        threadId: handoffResourceThread(state.bots.find((bot) => bot.id === botId), threadId, card) });
+        threadId });
     }
   };
   return (

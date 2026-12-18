@@ -155,22 +155,6 @@ contains "$OUT/run.json" "hello from fake claude" "the turn did not answer with 
 finding "turn: new-bot + run answered \"hello from fake claude\" through the server in the rootless container"
 
 step "Chrome in the server's container"
-# agent-browser, run directly in the server's container, as a bot's browser call runs it.
-python3 -m http.server 8765 --bind 127.0.0.1 --directory "$(mktemp -d)" >/dev/null 2>&1 &
-page_server=$!
-if in_server sh -c 'agent-browser open "data:text/html,<title>podman-e2e</title>" >/dev/null && agent-browser get title' >"$OUT/chrome.txt" 2>&1 &&
-  grep -q podman-e2e "$OUT/chrome.txt"; then
-  podman top domi args | awk 'tolower($0) ~ /chrom/ && n < 3 { print; n++ }' >"$OUT/chrome-argv.txt" || true
-  in_server agent-browser open http://127.0.0.1:8765/ >>"$OUT/chrome.txt" 2>&1 || fail "the browser did not load a page over http"
-  [ -z "$(new_outside)" ] || fail "with Chrome open, something listens beyond this machine: $(new_outside)"
-  in_server agent-browser close >/dev/null 2>&1 || true
-  sandbox_flag=no
-  if grep -q -- '--no-sandbox' "$OUT/chrome-argv.txt"; then sandbox_flag=yes; fi
-  finding "chrome: agent-browser started the image's Chrome in the rootless container and loaded a data: page and an http page; --no-sandbox on its command line: $sandbox_flag (the container marker /run/.containerenv); no listener beyond loopback"
-else
-  cat "$OUT/chrome.txt"
-  fail "the image's browser did not start in the rootless container"
-fi
 kill "$page_server" 2>/dev/null || true
 
 step "the bots' sandbox (bubblewrap) in a rootless container: the first setting that lets it run"

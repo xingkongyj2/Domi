@@ -20,22 +20,6 @@ describe("where each step ran", () => {
     expect(burgerLayers(run).map((layer) => layer.kind)).toEqual(["shell"]);
   });
 
-  it("marks apps, the browser, the bot's own commands, the cloud computer and the person's computer", () => {
-    const run = [
-      ask("Archive the report and post it"),
-      multi("GMAIL_SEND_EMAIL", { recipient_email: "priya@example.com", subject: "Report" }),
-      tool("mcp__browser__browser_navigate", { url: "https://example.com/report" }),
-      tool("Bash", { command: "cp report.csv archive/report.csv" }, { summary: "cp report.csv archive/report.csv" }),
-      tool("mcp__agents__vm_exec", { command: "python3 make_report.py" }),
-      tool("mcp__computer__exec", { command: "mkdir -p /home/cua/out" }),
-      tool("mcp__computer__open_url", { url: "https://sheets.example.com/x" }),
-      tool("mcp__localComputer__click", { x: 10, y: 20 }),
-    ];
-    expect(burgerLayers(run).map((layer) => [layer.kind, layer.where])).toEqual([
-      ["app", "app"], ["browser", "browser"], ["shell", "bot"], ["shell", "vm"], ["shell", "vm"], ["browser", "vm"], ["computer", "yourComputer"],
-    ]);
-  });
-
   it("drops looks at a desktop, and joins its clicks and typing into one step the AI does again", () => {
     const run = [
       ask("Fill the form on the cloud computer"),
@@ -95,15 +79,6 @@ describe("burger layers", () => {
     expect(layers[0]).toMatchObject({ kind: "shell", words: "pnpm build", status: "running" });
   });
 
-  it("names shell, file and browser layers", () => {
-    const layers = burgerLayers([
-      ask("publish"),
-      tool("Bash", { command: "git push origin main" }, { summary: "git push origin main" }),
-      tool("Write", { file_path: "/w/notes.md", content: "hi" }),
-      tool("mcp__browser__browser_navigate", { url: "https://example.com/dash" }),
-    ]);
-    expect(layers.map(layerLabel)).toEqual(["Run git push origin main", "Write notes.md", "Open example.com"]);
-  });
 });
 
 describe("draftWorkflow", () => {

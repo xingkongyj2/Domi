@@ -29,14 +29,14 @@ const TOP_BAR_ICON_BUTTON =
 function NavHistoryButtons() {
   const { canGoBack, canGoForward, goBack, goForward } = useNavigationHistoryControls();
   return (
-    <div role="group" aria-label={t("browser.panel.navigation")} className="flex shrink-0 items-center gap-0.5">
+    <div role="group" aria-label={t("chat.navigation")} className="flex shrink-0 items-center gap-0.5">
       <button
         type="button"
         data-nav-back=""
         disabled={!canGoBack}
         onClick={goBack}
-        aria-label={t("browser.panel.back")}
-        title={t("browser.panel.back")}
+        aria-label={t("chat.navigationBack")}
+        title={t("chat.navigationBack")}
         className={TOP_BAR_ICON_BUTTON}
       >
         <ArrowLeft size={15} aria-hidden="true" className="rtl:-scale-x-100" />
@@ -46,8 +46,8 @@ function NavHistoryButtons() {
         data-nav-forward=""
         disabled={!canGoForward}
         onClick={goForward}
-        aria-label={t("browser.panel.forward")}
-        title={t("browser.panel.forward")}
+        aria-label={t("chat.navigationForward")}
+        title={t("chat.navigationForward")}
         className={TOP_BAR_ICON_BUTTON}
       >
         <ArrowRight size={15} aria-hidden="true" className="rtl:-scale-x-100" />

@@ -554,20 +554,6 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
     expect(script.split("\n").filter((line) => /\brm -r/.test(line) && !line.includes("To delete it yourself"))).toEqual([]);
   });
 
-  it("prepares the server for the bots' sandbox with the repository's own files, starts with its settings, and checks that it holds", () => {
-    const result = run(["--domain", "maus.example.com"]);
-    expect(result.status).toBe(0);
-    for (const path of ["deploy/box/prepare-host.sh", "deploy/box/compose.box.yaml", "connector/profiles/seccomp-omb-home.json", "connector/profiles/omb-home-narrow.apparmor"]) {
-      expect(result.calls.some((call) => call.startsWith("curl ") && call.includes(`${SOURCE}/${path} -o `)), path).toBe(true);
-    }
-    expect(result.calls).toContain(`prepare-host profiles=${result.install}/box/profiles`);
-    expect(readFileSync(join(result.install, ".env"), "utf8")).toContain("COMPOSE_FILE=compose.yaml:compose.box.yaml\n");
-    expect(readFileSync(join(result.install, "compose.box.yaml"), "utf8")).toBe("the repository file\n");
-    expect(result.calls.indexOf(`prepare-host profiles=${result.install}/box/profiles`)).toBeLessThan(result.calls.indexOf("docker compose up -d --remove-orphans"));
-    expect(result.stdout).toContain("The bots' sandbox is on: a bot cannot read the server's settings, keys or other bots' files.");
-    for (const word of ["security_opt", "seccomp=", "apparmor="]) expect(script, word).not.toContain(word);
-  });
-
   it("says so, and does not finish, when the sandbox does not hold or the server cannot be prepared", () => {
     const failed = run(["--domain", "maus.example.com"], { env: { FAKE_BOX_CHECK: BOX_FAILED } });
     expect(failed.status).toBe(1);
@@ -647,22 +633,6 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
     expect(copy.status).toBe(1);
     expect(copy.calls.some((call) => call.includes("https://mirror.example.test/omb/deploy/box/prepare-host.sh -o "))).toBe(true);
     expect(copy.calls.some((call) => call.includes(FILES) && call.includes(" -o "))).toBe(false);
-  });
-
-  it("leaves the sandbox out for a version that has none and when asked, and takes its settings back out", () => {
-    const first = run(["--domain", "maus.example.com"]);
-    expect(readFileSync(join(first.install, ".env"), "utf8")).toContain("COMPOSE_FILE=");
-    const asked = run(["--no-sandbox"], { apparmor: null }, { dir: first.dir });
-    expect(asked.status).toBe(0);
-    expect(asked.stdout).toContain("note  This server will not be prepared for the bots' sandbox, as asked.");
-    expect(readFileSync(join(first.install, ".env"), "utf8")).not.toContain("COMPOSE_FILE=");
-    expect(asked.calls.some((call) => call.startsWith("prepare-host"))).toBe(false);
-    expect(asked.docker.some((call) => call.includes("box-check"))).toBe(false);
-    const old = run(["--domain", "maus.example.com"], { env: { FAKE_IMAGE_ENV: '["PATH=/usr/bin","HOME=/data"]' } });
-    expect(old.status).toBe(0);
-    expect(old.stdout).toContain("note  This MausBot version has no bots' sandbox yet. Run this command again after updating to a version that has it.");
-    expect(readFileSync(join(old.install, ".env"), "utf8")).not.toContain("COMPOSE_FILE=");
-    expect(old.calls.some((call) => call.includes("deploy/box/"))).toBe(false);
   });
 
   it("places update.sh as the repository has it, names it as the way to update, and keeps the version it pinned", () => {

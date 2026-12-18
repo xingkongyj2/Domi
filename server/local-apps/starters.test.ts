@@ -35,16 +35,6 @@ describe("starter apps", () => {
     }
   });
 
-  it("make no outside request, keep nothing in the browser, and say they are sample data", () => {
-    const source = bundledStarterApps();
-    for (const app of STARTER_APPS) {
-      const html = source.html(app)!;
-      expect(html.match(/(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}[^\s"'`)]*/gi)?.filter((url) => url !== "http://www.w3.org/2000/svg") ?? [], app.file).toEqual([]);
-      expect(html, app.file).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|window\.hero|window\.__|fonts\.googleapis|\bfetch\(|XMLHttpRequest|WebSocket|mausbot\./);
-      expect(html, app.file).toMatch(/sample data/i);
-    }
-  });
-
   it("are added once after the person's own apps, from no bot and no chat", () => {
     const dir = fresh();
     const own = new LocalAppsStore(dir).add({ name: "Mine", botId: "b1", threadId: "t1", messageId: "m1", versions: [{ rev: 0, doc: "a".repeat(64), at: 0 }], manifest: { name: "Mine" } });

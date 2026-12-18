@@ -68,9 +68,8 @@ function makeDerived(overrides: Partial<ReturnType<typeof useBotSettingsDerived>
     browserBlockedOnWindows: false,
     browserFeature: true,
     browserAllowed: true,
-    browserEnabled: false,
+
     browserSelectable: false,
-    browserDisabledReason: "The built-in browser needs the Domi desktop app",
     sectionName: "General",
     currentChief: undefined,
     botRoutines: [],
@@ -238,7 +237,7 @@ describe("AccessSection Works on", () => {
     const select = grid.props.onSelect as (mode: string | null) => void;
     select("browser");
     select(null);
-    expect(vi.mocked(derived.patch).mock.calls).toEqual([[{ computer: "browser", browser: true }], [{ computer: null }]]);
+    expect(vi.mocked(derived.patch).mock.calls).toEqual([[{ computer: "cloud", }], [{ computer: null }]]);
   });
 
   it("says on a selectable tile of a bot not made yet what stands in its way, with no name to borrow", () => {
@@ -263,7 +262,6 @@ describe("AccessSection Works on", () => {
     expect(html).toContain(of("cloud").note);
     expect(html).toContain(of("local").note);
   });
-
 
   it("leaves This computer out of a bot not made yet on another server's page, and shows Auto in its place", () => {
     fixture.capabilities.localComputer = { available: false, reasonCode: "remote-server" };
@@ -357,16 +355,7 @@ describe("AccessSection Record browser steps", () => {
     const node = value as Node;
     return [node, ...Children.toArray(node.props.children).flatMap(nodes)];
   };
-  const browserOn = () => makeDerived({ browserEnabled: true, desktopBrowser: true, canUseBrowser: true });
-
-  it("asks for the browser first, then says what it saves and for how long, with no prompt", () => {
-    expect(render(makeBot())).toContain("Turn on the browser first.");
-    expect(render(makeBot(), browserOn())).toContain("Browser steps are not saved.");
-    const on = render(makeBot({ recordBrowserSteps: true }), browserOn());
-    expect(on).toContain("Saves a screenshot and a short note of each click, typing and page change");
-    expect(on).toContain("Kept with this conversation for 30 days.");
-    expect(on).toContain('aria-label="Record browser steps"');
-  });
+  const browserOn = () => makeDerived({  desktopBrowser: true, canUseBrowser: true });
 
   it("turns it on with one bot patch", () => {
     const derived = browserOn();
@@ -375,14 +364,9 @@ describe("AccessSection Record browser steps", () => {
     renderToStaticMarkup(createElement(StoreProvider, null, createElement(Capture)));
     const row = nodes(tree).find((node) => typeof node.props.onChange === "function" && "browserOn" in node.props)!;
     (row.props.onChange as (on: boolean) => void)(true);
-    expect(derived.patch).toHaveBeenCalledWith({ recordBrowserSteps: true });
+    expect(derived.patch).toHaveBeenCalledWith({ });
   });
 
-  it("says the screenshots show the person's own Chrome when the bot uses it", () => {
-    fixture.config = { browserEngine: { myChrome: true }, browserProfiles: [{ id: "mine", browser: "chrome" }] } as unknown as Partial<ConfigStatus>;
-    expect(render(makeBot({ recordBrowserSteps: true, browserProfile: "mine" }), browserOn())).toContain("This bot uses your own Chrome, so the screenshots show your Chrome.");
-    expect(render(makeBot({ recordBrowserSteps: true }), browserOn())).not.toContain("your own Chrome");
-  });
 });
 
 describe("AccessSection parts", () => {

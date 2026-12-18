@@ -1,10 +1,7 @@
 // Domi's own servers in one session's MCP tool budget: the least cut that brings every sized list under the
 // budget together is found when the session's servers are sent, and each own server gets what its list comes to at that
 // cut plus its part of what is left, as its OMB_TOOL_SCHEMA_PROFILE. Each server then fits the list it really serves into
-// that share: a browser engine listing more than the estimate here only cuts its own. The agents list is sized exactly;
-// the others by the catalogs their endpoints serve (email and phone show fewer when the bot may use fewer, and
-// agent-browser's own list replaces the browser catalog).
-import { TOOL_LIST as BROWSER_TOOLS } from "../browser/tools.ts";
+// that share. The agents list is sized exactly; the others use their endpoint catalogs.
 import { DATA_TOOLS } from "../data/tools.ts";
 import type { HarnessMcpKind } from "../harness-mcp-request.ts";
 import { TOOL_SCHEMA_PROFILE_ENV } from "../tool-schema-profile.ts";
@@ -17,7 +14,7 @@ import { ownMcpOverHttp, type AcpMcpServer } from "./turn-mcp.ts";
 type OwnKind = "agents" | HarnessMcpKind;
 
 const CATALOGS: Record<HarnessMcpKind, readonly ListedTool[]> = {
-  browser: BROWSER_TOOLS, data: DATA_TOOLS as readonly ListedTool[], computer: [],
+  data: DATA_TOOLS as readonly ListedTool[], computer: [],
   device: [],
 };
 

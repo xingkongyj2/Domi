@@ -2,7 +2,6 @@
 // went through, so a replay is never allowed more than the bot was: a command on the bot's own computer runs in its bot
 // box (spawnCli as "bot"); one on its cloud computer goes through that computer's own route; an app action goes through
 // the connectors gate (grants, read or write scope, team rules) with a capability for this turn; a page opens in the
-// bot's own browser through its route; a file is written only inside the conversation's folder.
 import { closeSync, constants, lstatSync, mkdirSync, openSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 
@@ -69,7 +68,7 @@ export interface ExecutorContext {
   cwd: string;
   /** Posts a JSON body to one of the server's internal routes as this turn, with a capability of `kind`; with no body,
    * a GET. */
-  internal(kind: "agents" | "connectors" | "computer" | "browser", path: string, body: unknown, signal: AbortSignal): Promise<{ ok: boolean; body: Record<string, unknown>; status?: number }>;
+  internal(kind: "agents" | "connectors" | "computer", path: string, body: unknown, signal: AbortSignal): Promise<{ ok: boolean; body: Record<string, unknown>; status?: number }>;
   /** The apps this bot is connected to, or null when that can't be told. */
   connected?: () => Promise<readonly string[] | null>;
   /** The shell a command runs in on this computer. */
@@ -201,9 +200,9 @@ export function createExecutors(context: ExecutorContext): StepExecutors {
       return { ok: false, error: "Connected apps are not available." };
     },
     async browser(input) {
-      const cloud = input.where === "vm";
-      const answer = await context.internal(cloud ? "computer" : "browser", cloud ? "/api/internal/computer/mcp" : "/api/internal/browser/mcp", { jsonrpc: "2.0", id: rpcId(), method: "tools/call", params: { name: cloud ? "open_url" : "agent_browser_open", arguments: { url: input.url } } }, input.signal);
-      return answer.ok ? callText(answer.body) : { ok: false, error: String(answer.body.error ?? (cloud ? "the cloud computer isn't available" : "the browser isn't available")) };
+      if (input.where !== "vm") return { ok: false, error: "This saved step needs a browser Skill." };
+      const answer = await context.internal("computer", "/api/internal/computer/mcp", { jsonrpc: "2.0", id: rpcId(), method: "tools/call", params: { name: "open_url", arguments: { url: input.url } } }, input.signal);
+      return answer.ok ? callText(answer.body) : { ok: false, error: String(answer.body.error ?? "the cloud computer isn't available") };
     },
     async file(input) {
       return writeInside(context.cwd, input.path, input.content);

@@ -26,7 +26,6 @@ export interface SuggestionFacts {
   otherJobs: readonly string[];
   /** The app's language as an English name ("Spanish", "Brazilian Portuguese"). */
   language: string;
-  canBrowse: boolean;
 }
 
 /** The facts before the apps are known, with the app's language as a code for the checks on the reply. */
@@ -77,7 +76,6 @@ export function setupSuggestionPrompt(facts: SuggestionFacts): string {
     "- Research: look things up on the web and sum up what it finds",
     "- Keep watch: check on something on a schedule, then report or remind",
     "- Email, calendar and messages: sort, draft, reply and plan",
-    ...(facts.canBrowse ? ["- Errands on websites: compare, fill in forms and book"] : []),
     "- Documents and data: write documents, fill in spreadsheets, make reports",
     ...(apps.length ? ["It can also work inside the apps the person has connected."] : []),
     "",
@@ -364,7 +362,7 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
 /** What a bot's card is written from, as this place may send it. On a shared place, never the profile's About me or
  * other people's bots: the card can reach other members. Never names the server picked, the profile's name, email
  * addresses or anything the person wrote in a chat. */
-export function suggestionBasis(bot: BotRecord, place: { bots: readonly BotRecord[]; shared: boolean; aboutMe?: string; languageCode: string; canBrowse: boolean }): SuggestionBasis {
+export function suggestionBasis(bot: BotRecord, place: { bots: readonly BotRecord[]; shared: boolean; aboutMe?: string; languageCode: string }): SuggestionBasis {
   let language = "English";
   try { language = new Intl.DisplayNames(["en"], { type: "language" }).of(place.languageCode) ?? "English"; } catch { language = "English"; }
   const aboutMe = place.shared ? undefined : aboutMeExcerpt(place.aboutMe, redactSecretsInText);
@@ -376,11 +374,11 @@ export function suggestionBasis(bot: BotRecord, place: { bots: readonly BotRecor
     otherJobs: place.shared ? [] : place.bots
       .filter((other) => other.id !== bot.id && !other.hidden && !other.defaultBot && !other.chiefOfStaff)
       .map((other) => other.title?.trim() || other.description?.split("\n")[0]?.trim() || "").filter(Boolean),
-    language, languageCode: place.languageCode, canBrowse: place.canBrowse,
+    language, languageCode: place.languageCode,
   };
 }
 
-type EngineCapabilities = Partial<Pick<ProviderAdapter["capabilities"], "agentsMcp" | "browserMcp" | "composioMcp">>;
+type EngineCapabilities = Partial<Pick<ProviderAdapter["capabilities"], "agentsMcp" | "composioMcp">>;
 
 /** The server's side of the card's writer, read as each bot is made. */
 export interface SetupSuggestionsHost extends Pick<SetupSuggestionsDeps, "withinBudget" | "writer" | "log"> {
@@ -391,8 +389,6 @@ export interface SetupSuggestionsHost extends Pick<SetupSuggestionsDeps, "within
   /** The app's language code ("en", "pt-BR"). */
   languageCode(): string;
   engine(bot: BotRecord): EngineCapabilities | undefined;
-  /** The built-in browser is on here. */
-  browserOn(): boolean;
   /** The connected-apps broker: set up or not, the connection it uses, and what is connected. */
   apps: { configured(): boolean; mode(): string; connected(): Promise<Record<string, { connected: boolean }>> };
 }
@@ -404,8 +400,7 @@ export function setupSuggestionsFor(host: SetupSuggestionsHost) {
     canSetUp: (bot) => host.engine(bot)?.agentsMcp === true,
     withinBudget: host.withinBudget,
     writer: host.writer,
-    facts: (bot) => suggestionBasis(bot, { bots: host.store.bots, shared: host.shared(), aboutMe: host.config().profile?.aboutMe,
-      languageCode: host.languageCode(), canBrowse: host.engine(bot)?.browserMcp === true && host.browserOn() && bot.browser !== false }),
+    facts: (bot) => suggestionBasis(bot, { bots: host.store.bots, shared: host.shared(), aboutMe: host.config().profile?.aboutMe, languageCode: host.languageCode() }),
     apps: () => null,
     ...(host.log ? { log: host.log } : {}),
   });

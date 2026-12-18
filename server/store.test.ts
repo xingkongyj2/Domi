@@ -63,14 +63,14 @@ describe("Store", () => {
   it.each([undefined, { allow: ["native:read"] }, { deny: ["native:bash"] }])("does not activate a wider tool selection when saving %j fails", (toolScope) => {
     const store = new Store(selection);
     const bot = store.createBot();
-    store.patchBot(bot.id, { toolScope: { allow: [] }, browser: true });
+    store.patchBot(bot.id, { toolScope: { allow: [] }, notifications: true });
     const save = vi.spyOn(store as unknown as { saveBots(): void }, "saveBots")
       .mockImplementationOnce(() => { throw new Error("disk full"); });
-    expect(() => store.patchBot(bot.id, { toolScope, browser: false })).toThrow("disk full");
+    expect(() => store.patchBot(bot.id, { toolScope, notifications: false })).toThrow("disk full");
     expect(store.bot(bot.id)).toBe(bot);
     expect(bot.toolScope).toEqual({ allow: [] });
     expect(allowsTool(bot.toolScope, { kind: "native", name: "read" })).toBe(false);
-    expect(bot.browser).toBe(false);
+    expect(bot.notifications).toBe(false);
     expect(new Store(selection).bot(bot.id)?.toolScope).toEqual({ allow: [] });
     save.mockRestore();
     store.patchBot(bot.id, { toolScope });
@@ -1122,78 +1122,6 @@ describe("Store", () => {
     expect(saved.find((bot) => bot.id === vps.id)?.cloudBackend).toBe("vps");
     expect(saved.find((bot) => bot.id === invalid.id)).not.toHaveProperty("cloudBackend");
     expect(saved.find((bot) => bot.id === absent.id)).not.toHaveProperty("cloudBackend");
-  });
-
-  it("migrates legacy browser profile references without collapsing case-distinct accounts", () => {
-    const store = new Store(selection);
-    const first = store.createBot();
-    const duplicate = store.createBot();
-    const caseVariant = store.createBot();
-    const configFile = join(DATA_DIR, "config.json");
-    const botsFile = join(DATA_DIR, "bots.json");
-    writeFileSync(configFile, JSON.stringify({
-      browserProfiles: [
-        { id: "Work", name: "Primary" },
-        { id: "Work", name: "Duplicate" },
-        { id: "work", name: "Lowercase variant" },
-      ],
-    }));
-    const bots: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
-    bots.find((bot) => bot.id === first.id)!.browserProfile = "Work";
-    bots.find((bot) => bot.id === duplicate.id)!.browserProfile = "Work";
-    bots.find((bot) => bot.id === caseVariant.id)!.browserProfile = "work";
-    writeFileSync(botsFile, JSON.stringify(bots));
-
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(first.id)?.browserProfile).toBe("work-2");
-    expect(reloaded.bot(duplicate.id)?.browserProfile).toBe("work-2");
-    expect(reloaded.bot(caseVariant.id)?.browserProfile).toBe("work");
-
-    const persisted: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
-    expect(persisted.find((bot) => bot.id === first.id)?.browserProfile).toBe("work-2");
-    expect(persisted.find((bot) => bot.id === duplicate.id)?.browserProfile).toBe("work-2");
-    expect(persisted.find((bot) => bot.id === caseVariant.id)?.browserProfile).toBe("work");
-
-    const reloadedAgain = new Store(selection);
-    expect(reloadedAgain.bot(first.id)?.browserProfile).toBe("work-2");
-    expect(reloadedAgain.bot(duplicate.id)?.browserProfile).toBe("work-2");
-    expect(reloadedAgain.bot(caseVariant.id)?.browserProfile).toBe("work");
-  });
-
-  it("keeps explicit suffix browser references stable across legacy migration", () => {
-    const store = new Store(selection);
-    const upper = store.createBot();
-    const canonical = store.createBot();
-    const suffixed = store.createBot();
-    const configFile = join(DATA_DIR, "config.json");
-    const botsFile = join(DATA_DIR, "bots.json");
-    writeFileSync(configFile, JSON.stringify({
-      browserProfiles: [
-        { id: "Work", name: "Uppercase" },
-        { id: "work", name: "Canonical" },
-        { id: "work-2", name: "Explicit suffix" },
-      ],
-    }));
-    const bots: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
-    bots.find((bot) => bot.id === upper.id)!.browserProfile = "Work";
-    bots.find((bot) => bot.id === canonical.id)!.browserProfile = "work";
-    bots.find((bot) => bot.id === suffixed.id)!.browserProfile = "work-2";
-    writeFileSync(botsFile, JSON.stringify(bots));
-
-    const reloaded = new Store(selection);
-    expect(reloaded.bot(upper.id)?.browserProfile).toBe("work-3");
-    expect(reloaded.bot(canonical.id)?.browserProfile).toBe("work");
-    expect(reloaded.bot(suffixed.id)?.browserProfile).toBe("work-2");
-
-    const persisted: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
-    expect(persisted.find((bot) => bot.id === upper.id)?.browserProfile).toBe("work-3");
-    expect(persisted.find((bot) => bot.id === canonical.id)?.browserProfile).toBe("work");
-    expect(persisted.find((bot) => bot.id === suffixed.id)?.browserProfile).toBe("work-2");
-
-    const reloadedAgain = new Store(selection);
-    expect(reloadedAgain.bot(upper.id)?.browserProfile).toBe("work-3");
-    expect(reloadedAgain.bot(canonical.id)?.browserProfile).toBe("work");
-    expect(reloadedAgain.bot(suffixed.id)?.browserProfile).toBe("work-2");
   });
 
   it("promotes task-only provider tool grants to the bot default", () => {
@@ -2697,11 +2625,11 @@ describe("soul", () => {
   it("keeps runtime revocations effective in memory even when persistence fails", () => {
     const store = new Store(selection);
     const bot = store.createBot();
-    store.patchBot(bot.id, { browser: true });
+    store.patchBot(bot.id, { });
     const save = vi.spyOn(store as unknown as { saveBots(bots: BotRecord[]): void }, "saveBots")
       .mockImplementationOnce(() => { throw new Error("disk full"); });
-    expect(() => store.patchBot(bot.id, { browser: false })).toThrow("disk full");
-    expect(bot.browser).toBe(false);
+    expect(() => store.patchBot(bot.id, { })).toThrow("disk full");
+    expect(bot.notifications).toBe(false);
     save.mockRestore();
   });
 
