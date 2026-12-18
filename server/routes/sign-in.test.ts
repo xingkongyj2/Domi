@@ -16,7 +16,7 @@ function context(path: string, method = "POST", body: unknown = {}): RouteContex
 }
 
 describe("internal sign-in route", () => {
-  const result = { messageId: "card-1", site: "example.com", place: "browser" as const };
+  const result = { messageId: "card-1", site: "example.com", place: "cloud" as const };
 
   it("awaits the guarded reader before dispatching only the ask's own fields", async () => {
     let release!: (body: { site: string; reason: string }) => void;

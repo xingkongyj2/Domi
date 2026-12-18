@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CACHE_TAG, CACHE_TAG_FILE, TOOL_CACHES, toolCacheRoot } from "../bot-box/tool-caches.ts";
+import { CACHE_TAG, CACHE_TAG_FILE, toolCacheRoot } from "../bot-box/tool-caches.ts";
 import type { StorageReport } from "../perf/disk-usage.ts";
 import { requiredScope } from "../request-auth.ts";
 import { CACHES_CLEAR_PATH, CACHES_PATH, createCachesRoutes } from "../routes/caches.ts";
@@ -16,7 +16,7 @@ import { rootsInUse } from "./in-use.ts";
 import { GIB, capBytes, cacheSweepOn, parseSize } from "./limits.ts";
 import { CACHE_SWEEP_STATE, CacheSweepOff, createCacheSweeper, parseState, type CacheSweeperDeps } from "./sweeper.ts";
 import { anchoredSupported } from "./tree.ts";
-import { TOOL_UNITS, expectedRoots } from "./units.ts";
+import { expectedRoots } from "./units.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });

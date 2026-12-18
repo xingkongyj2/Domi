@@ -106,11 +106,6 @@ function delayedCall(
   }));
 }
 
-const header = (headers: Record<string, string | string[] | undefined>, name: string): string => {
-  const v = headers[name];
-  return Array.isArray(v) ? v.join("\n") : (v ?? "");
-};
-
 async function pairingCode(scopes?: string[]): Promise<{ code: string; credential: string; url: string | null; inviteUrl: string | null; serverName: string; hint: string | null }> {
   const opened = await call("/api/auth/pairing", { method: "POST", body: JSON.stringify(scopes ? { scopes } : {}) });
   expect(opened.status).toBe(200);

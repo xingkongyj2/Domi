@@ -81,7 +81,7 @@ describe("saving config and the engines' status", () => {
       sharedMembership: () => false,
       lendingEnabled: () => true,
       providerConfigs: () => ({}),
-      vpsIdleMs: () => (deps.cfg.vpsIdle?.timeoutMinutes ?? 480) * 60_000,
+      vpsIdleMs: () => ((deps.cfg as { vpsIdle?: { timeoutMinutes?: number } }).vpsIdle?.timeoutMinutes ?? 480) * 60_000,
       vpsIdles: new Map([["server", { setIdleMs: (ms: number) => vpsDeadlines.push(ms) }]]),
       vpsServerSwitched: (bot: { id: string }) => { switchedBots.push(bot.id); },
       providerConfigBusy: busy(),

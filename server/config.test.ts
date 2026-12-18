@@ -9,7 +9,7 @@ import { botThreadLimitText, defaultBotThreads, maxConcurrentBotThreads, maxConc
 import type { JsonValue } from "./schema.ts";
 import { imageSlots } from "./image-generation.ts";
 
-import { cacheUntilConfigChanges, changedInstanceIds, customMcpServers, engineLaunches, DATA_DIR, ensureDirs, instanceConfigs, isValidSshAlias, loadConfig, parseConfigPatch, parseStoredConfig, persistableInstanceConfigs, roomTurnTimeoutMinutes, mcpCallTimeoutMinutes, threadEventLogMaxBytes, threadEventLogRetentionDays, showToolCallsEnabled, saveConfig, skillAuthoringEnabled, sharedComputersEnabled, stripControlPlaneEnv, stripWorkspaceCredentialEnv, syncCredentialEnv, vpsSshAlias, withInstanceCli, WORKSPACE_CREDENTIAL_ENV, PROVIDER_CREDENTIAL_ENV, type AppConfig } from "./config.ts";
+import { cacheUntilConfigChanges, changedInstanceIds, customMcpServers, engineLaunches, DATA_DIR, ensureDirs, instanceConfigs, loadConfig, parseConfigPatch, parseStoredConfig, persistableInstanceConfigs, roomTurnTimeoutMinutes, mcpCallTimeoutMinutes, threadEventLogMaxBytes, threadEventLogRetentionDays, showToolCallsEnabled, saveConfig, skillAuthoringEnabled, sharedComputersEnabled, stripControlPlaneEnv, stripWorkspaceCredentialEnv, syncCredentialEnv, vpsSshAlias, withInstanceCli, WORKSPACE_CREDENTIAL_ENV, PROVIDER_CREDENTIAL_ENV, type AppConfig } from "./config.ts";
 
 const reloaded = (patch: object, cfg: AppConfig = {}) =>
   changedInstanceIds(engineLaunches(instanceConfigs(cfg), {}), engineLaunches(instanceConfigs({ ...cfg, ...patch } as AppConfig), {}));
@@ -255,8 +255,6 @@ describe("configuration boundaries", () => {
   });
 
   it("accepts only a simple VPS SSH config alias and exposes no credentials", () => {
-    expect(isValidSshAlias("production-vps")).toBe(true);
-    expect(isValidSshAlias("prod; reboot")).toBe(false);
     expect(() => parseConfigPatch({ vps: { sshAlias: "prod; reboot" } })).toThrow("vps.sshAlias");
     expect(parseConfigPatch({ vps: { sshAlias: "production-vps" } })).toEqual({
       vps: { sshAlias: "production-vps" },

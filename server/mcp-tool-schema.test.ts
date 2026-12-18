@@ -44,8 +44,6 @@ const BROWSER_PREPARE_0_22_1 = {
   type: "object",
 };
 
-const ROOT_COMBINATORS = ["anyOf", "oneOf", "allOf", "not"];
-
 describe("providerSafeInputSchema", () => {
 
   it("returns an already provider-safe schema unchanged", () => {

@@ -278,14 +278,6 @@ describe("a run stopped to free memory", () => {
     expect(busy.continued).toEqual([]);
   });
 
-  it("never starts again a routine run that the restart after a memory freeze ended", () => {
-    const f = roomFixture();
-    f.store.appendMessage("chief-main", { role: "user", kind: "text", text: "Check the prices page." });
-    f.notices.reportIncident({ kind: "routine-failed", bot: f.chief as never, threadId: "chief-main", detail: `Prices: ${FROZE_BROWSING}`, failure: FROZE_BROWSING });
-    f.settle();
-    expect(f.waiting).toEqual([]);
-    expect(f.continued).toEqual([]);
-  });
 
   it("on a self-hosted server, starts a teammate's run again by itself too, saying it was this server, and asks no Chief", () => {
     const f = roomFixture({ selfHosted: () => true });

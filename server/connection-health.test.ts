@@ -73,8 +73,8 @@ describe("what a call shows", () => {
   });
   it("reads Test's answer", () => {
     expect([
-      probeOutcome({ ok: true, tools: [] }), probeOutcome({ ok: false, error: "x", auth: "required" }), probeOutcome({ ok: false, error: "x", reason: "keys" }),
-      probeOutcome({ ok: false, error: "x", reason: "unreachable" }), probeOutcome({ ok: false, error: "x" }),
+      probeOutcome({ ok: true }), probeOutcome({ ok: false, auth: "required" }), probeOutcome({ ok: false, reason: "keys" }),
+      probeOutcome({ ok: false, reason: "unreachable" }), probeOutcome({ ok: false }),
     ]).toEqual([{ ok: true }, { ok: false, error: "sign-in" }, { ok: false, error: "refused" }, { ok: false, error: "cant-connect" }, { ok: false, error: "bad-answer" }]);
   });
 });

@@ -60,7 +60,6 @@ let createBotExtra: Record<string, unknown> = {};
 let lastCreateRoomBody: unknown = null;
 let lastManageRoomBody: unknown = null;
 let lastCredentialBody: any = null;
-let lastSignInBody: any = null;
 let lastFillBody: any = null;
 let fillAnswer: { ok: boolean; text: string } = { ok: true, text: "Filled the username and the password for alice on example.com." };
 let lastRoutineQuery = "";
@@ -346,7 +345,6 @@ beforeAll(async () => {
       let data = "";
       req.on("data", (c) => (data += c));
       req.on("end", () => {
-        lastSignInBody = JSON.parse(data);
         res.writeHead(201, { "content-type": "application/json" });
         res.end(JSON.stringify({ messageId: "msg-sign-in", site: "example.com", place: "cloud" }));
       });

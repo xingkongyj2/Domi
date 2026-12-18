@@ -57,9 +57,6 @@ describe("pinSource", () => {
 });
 
 describe("chosenPin", () => {
-  // The browser's tools are loaded up front where the browser is the chosen place: decided on that alone, the turn that
-  // pinned the browser on its own hands the next turn the browser exactly as it was handed itself.
-
   it("leaves out a pin a turn made on its own, and keeps the person's", () => {
     expect(chosenPin(undefined)).toBeUndefined();
     expect(chosenPin({ surface: "cloud", surfaceSource: "auto" })).toBeNull();
@@ -96,28 +93,26 @@ describe("resolveSurface", () => {
   });
 
   it("a conversation pin wins over the bot's default, whatever that default is", () => {
-    expect(resolveSurface({ destination: "cloud", pinnedSurface: "cloud", }))
-      .toEqual({ computer: "off",  pinned: "browser", note: "" });
-    for (const destination of ["local", undefined] as const) {
+    for (const destination of ["cloud", "local", undefined] as const) {
       for (const pin of ["cloud", "local"] as const) {
         expect(resolveSurface({ destination, pinnedSurface: pin, }))
           .toEqual({ computer: pin,  pinned: pin, note: "" });
       }
     }
+    expect(resolveSurface({ destination: "cloud", pinnedSurface: "cloud" }))
+      .toEqual({ computer: "cloud", pinned: "cloud", note: "" });
   });
 
 });
 
 describe("surfacePrompt", () => {
 
-  it("starts a new task on the computer where the bot already saw its site signed in, without a check that would start it", () => {
-    const text = surfacePrompt({ computer: "cloud", });
-    const label = "the cloud computer";
-    expect(text).toContain(`When you pick the surface for a new task and the user did not name a place, if you already saw its site signed in on ${label} with the account it needs, pick ${label} instead of the Browser tab, unless the task needs something already in the Browser tab, such as a cart; if the site turns out signed out on ${label}, use the Browser tab when it is signed in there.`);
-    expect(text).not.toMatch(/check whether the site is already signed in/);
-    expect(surfacePrompt({ computer: "cloud", })).not.toContain("share sign-ins");
-    expect(surfacePrompt({ computer: null, })).not.toContain("share sign-ins");
-    expect(surfacePrompt({ computer: "local", })).not.toContain("share sign-ins");
+  it("does not mention the removed built-in browser tab", () => {
+    for (const computer of ["cloud", "local", null] as const) {
+      const text = surfacePrompt({ computer });
+      expect(text).not.toContain("Browser tab");
+      expect(text).not.toContain("share sign-ins");
+    }
   });
 
   it("explains unavailable tools, and carries the pin line and the note", () => {

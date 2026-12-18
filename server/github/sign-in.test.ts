@@ -94,8 +94,8 @@ function fakeTools(): Fake {
   return { tools, children, calls, set, installs: () => installs };
 }
 
-function fakeVault(): GithubSignInDeps["vault"] & { saved: Map<string, { token: string; login: string }> } {
-  const saved = new Map<string, { token: string; login: string }>();
+function fakeVault(): GithubSignInDeps["vault"] & { saved: Map<string, { token: string; login: string | null }> } {
+  const saved = new Map<string, { token: string; login: string | null }>();
   return {
     saved,
     githubToken: (audience) => saved.get(audience) ?? null,

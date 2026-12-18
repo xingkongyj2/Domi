@@ -37,7 +37,7 @@ function world(parked?: Partial<HandoffView>, pleas = new Map<string, string[]>(
   return { settle: createSignInSettle(deps), add, rows: () => rows, answered, released, handedBack, handedBackKeys };
 }
 
-const card = (site = "notion.so") => ({ kind: "signin" as const, text: `Sign in to ${site}`, signIn: { url: `https://${site}`, site, place: "browser" as const } });
+const card = (site = "notion.so") => ({ kind: "signin" as const, text: `Sign in to ${site}`, signIn: { url: `https://${site}`, site, place: "cloud" as const } });
 
 describe("a sign-in the person answers in the chat", () => {
   it("carries work handed on along with the person's line, instead of leaving it parked", () => {
@@ -71,9 +71,9 @@ describe("a sign-in settled without the person pressing Done", () => {
   it("is done once the bot goes on with that site in the same turn, and keeps waiting otherwise", () => {
     const w = world();
     w.add(card());
-    w.add({ kind: "activity", tool: { name: "browser_open", ok: true, input: JSON.stringify({ url: "https://www.notion.so/workspace" }) } });
+    w.add({ kind: "activity", tool: { name: "open_page", ok: true, input: JSON.stringify({ url: "https://www.notion.so/workspace" }) } });
     w.add(card("github.com"));
-    w.add({ kind: "activity", tool: { name: "browser_open", ok: false, input: JSON.stringify({ url: "https://github.com/login" }) } });
+    w.add({ kind: "activity", tool: { name: "open_page", ok: false, input: JSON.stringify({ url: "https://github.com/login" }) } });
     w.settle.verified("dachs", "work", 0);
     expect(w.rows().filter((row) => row.signIn).map((row) => [row.signIn!.site, row.signIn!.done ?? false])).toEqual([["notion.so", true], ["github.com", false]]);
   });
@@ -89,7 +89,7 @@ describe("the computer a sign-in card lent the person", () => {
     if (path === "answered in chat") w.settle.answerInChat("dachs", "work", "Bin angemeldet");
     if (path === "answered elsewhere") w.settle.answeredElsewhere({ id: "as_1", threadId: "work", botId: "dachs", cards: ["m1"] } as HandoffView);
     if (path === "verified") {
-      w.add({ kind: "activity", tool: { name: "browser_open", ok: true, input: JSON.stringify({ url: "https://www.notion.so/workspace" }) } });
+      w.add({ kind: "activity", tool: { name: "open_page", ok: true, input: JSON.stringify({ url: "https://www.notion.so/workspace" }) } });
       w.settle.verified("dachs", "work", 0);
     }
     return w.handedBackKeys.includes(key);

@@ -26,7 +26,7 @@ import {
 } from "./mcp-directory.ts";
 import { parameterHeavyCatalog, whopLikeCatalog } from "./testing/whop-like-catalog.ts";
 
-const catalog = whopLikeCatalog(300);
+const catalog = whopLikeCatalog(300) as unknown as CatalogTool[];
 const text = (result: DirectoryResult) => result.content[0].text;
 const matches = async (directory: ToolDirectory, args: unknown) =>
   (JSON.parse(text(await directory.search(args))) as { matches: Array<{ name: string; description: string; input: string; readOnly?: true; destructive?: true }> }).matches;
@@ -159,7 +159,7 @@ describe("BM25 ranking", () => {
 });
 
 describe("ranking a catalog that puts its meaning in parameters", () => {
-  const catalog = parameterHeavyCatalog();
+  const catalog = parameterHeavyCatalog() as unknown as CatalogTool[];
   const rank = async (query: string, limit = 8) => (await bm25Ranker(query, catalog, limit)).map((entry) => entry.name);
 
   it("finds a plain request's tool first", async () => {

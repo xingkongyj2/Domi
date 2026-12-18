@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { soulSystemPrompt } from "./bot-folder.ts";
 import { longCommandsPrompt, buildSystemPrompt, CONVERSATIONAL_STYLE_PROMPT, CLOUD_HOME_PLACE, CLOUD_ENGINES_HERE, CLOUD_PUSH_CODE_WORK, CLOUD_REUSE_INSTALLS, cloudHomePrompt, userProfileSystemPrompt, computerPrompt, resolveComputerPromptKind, mentionPrompt, COMPOSIO_PROMPT, composioSystemPrompt, customMcpPrompt, CREDENTIAL_PROMPT, LEARN_PROMPT, PROFILE_PROMPT, TRIGGER_PROMPT, WIDGET_PROMPT, JUST_DO_IT_PROMPT, ROUTINE_EXECUTION_PROMPT, WEBHOOK_PROMPT, AUTOMATION_REPLY_PROMPT, SANDBOX_DESKTOP_INPUT, SIGN_IN_PROMPT, savedSecretsPrompt, everyBotRulesPrompt, heavyPrompt, HEAVY_PROMPT_BYTES, type ComputerPromptKind, type PromptSection } from "./system-prompt.ts";
-import { loginPlace } from "../shared/logins.ts";
 import { PUBLISH_HABIT, REPLY_HABITS_PROMPT, replyHabitsPrompt } from "./reply-habits.ts";
 import { readFileSync } from "node:fs";
 
@@ -183,8 +182,7 @@ describe("computerPrompt", () => {
     const prompt = computerPrompt("local");
     expect(prompt).toContain("background delivery");
     expect(prompt).toContain("do not bring Domi");
-    expect(prompt).toContain("dedicated browser tools");
-    expect(prompt).toContain("keeping the user's intended browser profile/account");
+    expect(prompt).toContain("installed Skill backed by ego(lite)");
     expect(prompt).toContain("Do not silently retry a background refusal");
     expect(prompt).toContain("including through shell scripts, AppleScript/System Events");
     expect(prompt).toContain("If a background action unexpectedly changes focus");
@@ -214,7 +212,7 @@ describe("computerPrompt", () => {
     expect(SIGN_IN_PROMPT).toContain("call request_sign_in with one specific instruction and its kind, only when really blocked, for the smallest step");
     expect(SIGN_IN_PROMPT).toContain("When resumed, re-read the page to check it was done");
     expect(SIGN_IN_PROMPT).toContain("never to send you the password or code");
-    for (const prompt of [computerPrompt("local"), BUILT_IN_BROWSER_SYSTEM_PROMPT]) {
+    for (const prompt of [computerPrompt("local")]) {
       expect(prompt).not.toContain("At a sign-in, password");
       expect(prompt).not.toMatch(/never type (?:their|the user's) (?:password|credentials)/i);
     }
@@ -232,7 +230,7 @@ describe("computerPrompt", () => {
     // An inbox code no longer sends the person in; only a code the bot cannot read does.
     expect(SIGN_IN_PROMPT).not.toMatch(/\bMFA\b/u);
     expect(SIGN_IN_PROMPT.indexOf("type the code into that site yourself")).toBeLessThan(SIGN_IN_PROMPT.indexOf("call request_sign_in"));
-    for (const prompt of [computerPrompt("local"), computerPrompt("box"), BUILT_IN_BROWSER_SYSTEM_PROMPT]) expect(prompt).toContain("type the code into that site yourself");
+    for (const prompt of [computerPrompt("local"), computerPrompt("box")]) expect(prompt).toContain("type the code into that site yourself");
   });
 
   it("prefers connected apps for Google and Microsoft data without refusing an asked-for Google or Microsoft sign-in", () => {
@@ -240,22 +238,6 @@ describe("computerPrompt", () => {
     expect(SIGN_IN_PROMPT).not.toContain("use connected apps, not a browser sign-in");
     expect(SIGN_IN_PROMPT).toContain("For Gmail, Calendar, Drive, Outlook or OneDrive data, use connected apps rather than a browser sign-in");
     expect(SIGN_IN_PROMPT).toContain("when the person asks you to sign in to a site that uses a Google or Microsoft account (such as a company single sign-on), sign in as for any other site, through that provider's own sign-in button and login page rather than a saved login for the site's own form");
-  });
-
-  it("prefers a saved login through fill_login, which submits the form, before asking the person", () => {
-    expect(SIGN_IN_PROMPT).toContain("When you have a saved login for the site, open its login page in your browser and call fill_login: Domi types the password and any one-time code itself and submits the form");
-    expect(SIGN_IN_PROMPT.indexOf("fill_login")).toBeLessThan(SIGN_IN_PROMPT.indexOf("call request_sign_in"));
-  });
-
-  it("names a bot's saved logins by site and username only, a login kept to its host by that host, and nothing when it has none", () => {
-    expect(savedLoginsPrompt([])).toBe("");
-    expect(savedLoginsPrompt([
-      { ...loginPlace("accounts.example.com"), username: "alice@example.com" },
-      { ...loginPlace("acme.okta.com", [], true), username: "ops" },
-      { ...loginPlace("localhost"), username: "" },
-    ])).toBe(" Your saved logins, for fill_login on these sites and their sign-in pages: example.com (alice@example.com), acme.okta.com (ops), localhost.");
-    const many = Array.from({ length: 45 }, (_, index) => ({ ...loginPlace(`site${index}.com`), username: "a" }));
-    expect(savedLoginsPrompt(many)).toMatch(/site39\.com \(a\) and 5 more\.$/u);
   });
 
   it("names the Vault's secrets a bot may use, once each, so it asks for them by name", () => {
@@ -634,7 +616,7 @@ describe("a heavy bot", () => {
     expect(heavyPrompt([section("memory", HEAVY_PROMPT_BYTES - 1)])).toBe(false);
     expect(heavyPrompt([section("memory", HEAVY_PROMPT_BYTES / 3), section("every-bot-rules", HEAVY_PROMPT_BYTES / 3), section("soul", HEAVY_PROMPT_BYTES / 3)])).toBe(true);
     // the app's own text is not the person's to trim
-    expect(heavyPrompt([section("memory", HEAVY_PROMPT_BYTES / 2), section("browser", HEAVY_PROMPT_BYTES)])).toBe(false);
+    expect(heavyPrompt([section("memory", HEAVY_PROMPT_BYTES / 2), section("other", HEAVY_PROMPT_BYTES)])).toBe(false);
     // a long Soul with little memory: tidying would not help
     expect(heavyPrompt([section("memory", 1_000), section("soul", HEAVY_PROMPT_BYTES)])).toBe(false);
   });

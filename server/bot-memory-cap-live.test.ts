@@ -41,7 +41,7 @@ const session = (sid: number) => linuxProcessList().rows.filter((row) => row.sid
 
 describe("the memory cap on real processes", () => {
   const owners = (big: ChildProcess, small: ChildProcess): FootprintOwner[] => [
-    { pid: big.pid!, botIds: ["bot_big"], kind: "engine", threads: ["t_big"] }, { pid: small.pid!, botIds: ["bot_small"], kind: "engine", threads: ["t_small"] },
+    { pid: big.pid!, botIds: ["bot_big"], threads: ["t_big"] }, { pid: small.pid!, botIds: ["bot_small"], threads: ["t_small"] },
   ];
 
   it.runIf(process.platform === "linux")("by default only writes the bot down: nothing is signalled", async () => {

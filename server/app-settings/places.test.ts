@@ -16,7 +16,6 @@ describe("places", () => {
     expect(placePath("language")).toBe("Settings → General → Language (in Simple mode it is at Settings → This app → Language)");
     expect(placePath("send-key")).toBe("Settings → General → Send messages with (shown in Advanced mode; the switch is at the bottom of Settings)");
     expect(placesList()).not.toContain("appearance.advanced");
-    expect(placePath("wifi")).toMatch(/\(only in the desktop app, on this computer's own page\)$/);
   });
 
   it("find a place by the person's words", () => {

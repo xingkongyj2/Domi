@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { classifyContinuable } from "../turn-continuation.ts";
-import { toolFailureMessage, toolFailureNotice } from "./tool-failure.ts";
+import { toolFailureMessage } from "./tool-failure.ts";
 
 const AFTER_FAILURE = "The bot's reply isn't proof the work was done; the failed step shows the error.";
 

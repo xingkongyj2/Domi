@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ProcessLimits } from "../process-limits.ts";
 import { classifyProcesses, type ProcessRow } from "./process-buckets.ts";
-import { perfHealth, perfLines, PERF_HEALTH_MAX_BYTES, type PerfSources } from "./perf-report.ts";
-import { createProcessHealth, processHealthLines, tally, trimmedProcessHealth, type ProcessHealth } from "./process-health.ts";
+import { perfHealth, perfLines, type PerfSources } from "./perf-report.ts";
+import { createProcessHealth, processHealthLines, tally } from "./process-health.ts";
 import { linuxProcessList, MAX_SAMPLED_PROCESSES } from "./process-sampler.ts";
 import { createTurnTimings } from "./turn-timings.ts";
 

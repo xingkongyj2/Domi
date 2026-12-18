@@ -2,9 +2,8 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { type MeetingComputer, type MeetingEngine, type MeetingEvent } from "./engine.ts";
+import { type MeetingEngine, type MeetingEvent } from "./engine.ts";
 import { createMeetings, LOCAL_OFFER, type MeetingDeps } from "./manager.ts";
-import { speechSource } from "./speech.ts";
 
 const MEET = "https://meet.google.com/abc-defg-hij";
 

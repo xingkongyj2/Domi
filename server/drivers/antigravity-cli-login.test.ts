@@ -17,7 +17,6 @@ import { ANTIGRAVITY_SSH_CONNECTION, prepareAntigravityProfile } from "./antigra
 import { antigravityCliAccessToken } from "./antigravity-account.ts";
 import { ANTIGRAVITY_LOGIN_REDIRECT, AntigravityCliLogin } from "./antigravity-native-login.ts";
 import type { AntigravityRuntime } from "./antigravity-runtime.ts";
-import { antigravitySignInError } from "./antigravity.ts";
 
 const WINDOWS = process.platform === "win32";
 const scratch: string[] = [];

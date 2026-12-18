@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import { handoffResumePrompt, HANDOFF_EXPIRY_MS, signInOutcome } from "../../shared/sign-in-request.ts";
 import type { ComputerHelpRef } from "../../shared/wire.ts";
 import type { BotRecord, Message } from "../store.ts";
-import { createHandoffRequests, handoffPlace, type HandoffRequestDeps } from "./handoff-requests.ts";
+import { createHandoffRequests, type HandoffRequestDeps } from "./handoff-requests.ts";
 import { createSignInSettle, type SignInSettleDeps } from "./sign-in-settle.ts";
 
 const BOT = { id: "dachs", name: "Dachs", color: "teal", } as unknown as BotRecord;
 
 /** One conversation's rows behind both halves: the request that makes the card and the settle that ends it. */
-function world(options: { place?: "browser" | "cloud" | null; page?: string | null; rows?: Message[]; start?: number; room?: boolean; resourceThread?: string } = {}) {
+function world(options: { place?: "cloud" | null; rows?: Message[]; start?: number; room?: boolean } = {}) {
   let rows: Message[] = options.rows ?? [];
   let ids = rows.length;
   let clock = options.start ?? 1_000_000;
@@ -34,17 +34,13 @@ function world(options: { place?: "browser" | "cloud" | null; page?: string | nu
   const deps: HandoffRequestDeps = {
     store: store as unknown as HandoffRequestDeps["store"],
     owner: () => (options.room ? { group: {} } : {}),
-    place: () => options.place === undefined ? "browser" : options.place,
-    computer: () => "cloud",
-
-    pageNow: async () => options.page === undefined ? "github.com" : options.page,
+    place: () => options.place === undefined ? "cloud" : options.place,
     cardText: (name, site) => `${name} asks you to sign in to ${site}`,
     supersede: (threadId, prior) => { store.patchMessage(threadId, prior.id, { signIn: { ...prior.signIn!, superseded: true } }); },
     requestHelp: (_bot, _threadId, _place, _reason, ref) => { helped.push(ref); },
     expire: (botId, threadId, messageId) => { settle.expire(botId, threadId, messageId); },
     threadsWithCards: () => ["work"],
     botOf: () => BOT.id,
-    resourceThread: () => options.resourceThread,
     now: () => clock,
     setTimer: (run, ms) => { const timer = { at: clock + ms, run, cancelled: false }; timers.push(timer); return { cancel: () => { timer.cancelled = true; } }; },
   };
@@ -56,10 +52,10 @@ function world(options: { place?: "browser" | "cloud" | null; page?: string | nu
   return { requests, settle, rows: () => rows, answered, helped, handedBack, advance };
 }
 
-const ask = { instruction: "Sign in to GitHub on the open page.", kind: "sign_in", target: "browser" };
+const ask = { instruction: "Sign in to GitHub on the open page.", kind: "sign_in", site: "github.com", target: "computer" };
 
 describe("a bot hands one step to the person", () => {
-  it("makes a pending card tied to the conversation, with the bot's page and a 30-minute expiry", async () => {
+  it("makes a pending card tied to the conversation, with the asked site and a 30-minute expiry", async () => {
     const w = world();
     const made = await w.requests.request(BOT, "work", ask);
     expect(made).toMatchObject({ messageId: "m1", site: "github.com", place: "cloud", instruction: ask.instruction, expiresAt: 1_000_000 + HANDOFF_EXPIRY_MS });
@@ -69,8 +65,8 @@ describe("a bot hands one step to the person", () => {
     expect(signInOutcome(w.rows()[0]!.signIn!)).toBeNull();
   });
 
-  it("works without a page: an empty site, and kind defaults to other", async () => {
-    const w = world({ page: null });
+  it("works without a site: an empty site, and kind defaults to other", async () => {
+    const w = world();
     await w.requests.request(BOT, "work", { instruction: "Approve the transfer in the bank's app." });
     expect(w.rows()[0]!.signIn).toMatchObject({ site: "", url: "", need: "other" });
   });
@@ -90,30 +86,11 @@ describe("a bot hands one step to the person", () => {
     expect(w.rows()[1]!.signIn!.expiresAt).toBeUndefined();
   });
 
-  it("names the bot's own conversation for the room, so the card streams and takes over there", async () => {
-    const w = world({ room: true, resourceThread: "lane-1" });
-    await w.requests.request(BOT, "work", ask);
-    expect(w.rows()[0]!.signIn).toMatchObject({ resourceThread: "lane-1" });
-  });
-
-  it("names no own conversation for a direct ask or a step on the computer", async () => {
-    const direct = world({ resourceThread: "lane-1" });
-    await direct.requests.request(BOT, "work", ask);
-    expect(direct.rows()[0]!.signIn).not.toHaveProperty("resourceThread");
-    const computer = world({ room: true, place: "cloud", resourceThread: "lane-1" });
-    await computer.requests.request(BOT, "work", { ...ask, target: "computer" });
-    expect(computer.rows()[0]!.signIn).toMatchObject({ place: "cloud" });
-    expect(computer.rows()[0]!.signIn).not.toHaveProperty("resourceThread");
-  });
-
   it("refuses a bad kind or target, and a computer when there is none", async () => {
     const w = world();
     await expect(w.requests.request(BOT, "work", { ...ask, kind: "pay" })).resolves.toMatchObject({ status: 400 });
     await expect(w.requests.request(BOT, "work", { ...ask, target: "phone" })).resolves.toMatchObject({ status: 400 });
-    expect(handoffPlace("computer", "browser", null, true)).toBeNull();
-    expect(handoffPlace("computer", "browser", "cloud", true)).toBe("cloud");
-    expect(handoffPlace("browser", "cloud", "cloud", false)).toBeNull();
-    expect(handoffPlace(undefined, "cloud", null, true)).toBe("cloud");
+    await expect(world({ place: null }).requests.request(BOT, "work", ask)).resolves.toMatchObject({ status: 409 });
   });
 
   it("Done resumes the bot with the person's note and a request to check the page", async () => {
@@ -182,7 +159,6 @@ describe("a bot hands one step to the person", () => {
   it("is not settled by a later step that merely mentions its site", async () => {
     const w = world();
     await w.requests.request(BOT, "work", ask);
-    const rows = w.rows();
     w.settle.verified("dachs", "work", 0);
     expect(signInOutcome(w.rows()[0]!.signIn!)).toBeNull();
   });

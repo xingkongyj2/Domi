@@ -70,9 +70,6 @@ const ALLOWED: Array<{ file: string; match?: string; why: string }> = [
   { file: "server/bot-box/detect.ts", match: "spawnSync(bwrap", why: "bubblewrap probe; box detection reports not-linux off Linux" },
   { file: "server/bot-box/self-check.ts", match: 'spawn("sleep"', why: "Linux box self-check" },
   { file: "server/bot-box/self-check.ts", match: "spawn(wrapped.command", why: "Linux box self-check" },
-  { file: "server/browser/desktop/policy.ts", match: "execFileSync(candidate", why: "bwrap sandbox policy probe, Linux" },
-  { file: "server/browser/desktop/displays.ts", match: "spawn(xvnc", why: "Xvnc per-display server, Linux desktops only" },
-  { file: "server/browser/desktop/displays.ts", match: "spawnProcess(file, args", why: "Xvnc per-display server, Linux desktops only" },
   { file: "server/caddy.ts", match: 'spawnSync("tar"', why: "ensureCaddy refuses win32 before any download; the tar extraction is POSIX-only" },
   { file: "server/cloud-clock-keeper.ts", match: "spawnSync(DATE", why: "/bin/date clock step, Linux cloud home" },
   { file: "server/cloud-home-start.ts", match: 'spawnSync("/usr/bin/flock"', why: "Linux cloud home" },
@@ -98,7 +95,6 @@ const ALLOWED: Array<{ file: string; match?: string; why: string }> = [
   { file: "server/proc-descendants.ts", match: "execFileSync(process.platform", why: "ps(1), POSIX" },
 
   // macOS-only.
-  { file: "server/browser/chrome/resolve.ts", match: 'spawnSync("osascript"', why: "macOS AppleScript probe" },
   { file: "server/engine-standalone.ts", match: 'execFile("/usr/bin/codesign"', why: "macOS code signing" },
   { file: "server/headless/saved-servers.ts", match: 'spawnSync("/usr/bin/security"', why: "macOS keychain" },
   { file: "server/tts/system-voices.ts", match: "execFileAsync(file, args, { timeout", why: "macOS `say` voices; systemVoicesAvailable gates darwin" },

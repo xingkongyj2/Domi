@@ -13,7 +13,6 @@ function baseFacts(overrides: Partial<OverviewFacts> = {}): OverviewFacts {
       cloudBackend: undefined,
       cwd: undefined,
       autoApprove: false,
-      browser: undefined,
       chiefOfStaff: undefined,
     },
     routines: [],
@@ -183,7 +182,6 @@ describe("buildBotOverview", () => {
       buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, computer }, ...(cloudHome === undefined ? {} : { cloudHome }) })).reaches[0];
     expect(reach("local", true)).toBe("Computer preference: this computer, which isn't available on My Cloud.");
     expect(reach("cloud", true)).toBe("Computer preference: cloud computer.");
-    expect(reach("browser", true)).toBe("Computer preference: browser only.");
     expect(reach(undefined, true)).toBe("Computer preference: Auto; availability is checked when a task starts.");
     for (const cloudHome of [undefined, false]) {
       expect(reach("local", cloudHome)).toBe("Computer preference: this computer.");

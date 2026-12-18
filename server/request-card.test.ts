@@ -13,13 +13,12 @@ const context = { permission: true, guestDriven: false };
 
 describe("runtime request-card projection", () => {
   it("keeps the native command, grant and held note without turning the display summary into a command", () => {
-    const command = { command: "ls memory", cwd: "/workspace", providerInstanceId: "fixture" };
     expect(runtimeRequestCardFields(event({ approvalScope: "local-computer", allowSession: true }), {
-      ...context, commandAllowlist: command, allowKey: "exact-tool", held: "Held note", heldCode: "approval.held.fixture",
+      ...context, allowKey: "exact-tool", held: "Held note", heldCode: "approval.held.fixture",
     })).toEqual({
       subtitle: "ls memory", options: ["Allow", "Deny"],
       requestId: "request", requestType: "permission", tool: "Bash", questionRequest: undefined,
-      commandAllowlist: command, allowKey: "exact-tool", allowSession: true,
+      allowKey: "exact-tool", allowSession: true,
       held: "Held note", heldCode: "approval.held.fixture", approvalScope: "local-computer",
     });
   });

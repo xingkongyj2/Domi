@@ -7,7 +7,7 @@ import type { AcpMcpServer } from "./turn-mcp.ts";
 
 const HARNESS = "http://127.0.0.1:8799";
 const agents = { command: process.execPath, args: [SPAWNED_PROXIES.agents], env: { OMB_HARNESS_URL: HARNESS, OMB_COMMS_TOKEN: "comms", OMB_BOT_ID: "b1", OMB_THREAD_ID: "t1", OMB_AGENTS_DEFER_TOOLS: "1", ELECTRON_RUN_AS_NODE: "1" } };
-const browser = { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "browser"], env: { OMB_HARNESS_URL: HARNESS, OMB_MCP_TOKEN_BROWSER: "browse", OMB_TOOL_LIMIT: "12" } };
+const data = { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "data"], env: { OMB_HARNESS_URL: HARNESS, OMB_MCP_TOKEN_DATA: "data", OMB_TOOL_LIMIT: "12" } };
 const ogb = { command: process.execPath, args: [SPAWNED_PROXIES.permission, "/tmp/perm.sock"], env: {}, alwaysLoad: true };
 const phone = { command: process.execPath, args: ["/app/phone-proxy.js"], env: { OMB_HARNESS_URL: HARNESS, OMB_PHONE_TOKEN: "p" } };
 const settings = (header: string) => JSON.parse(Buffer.from(header, "base64url").toString("utf8"));
@@ -47,21 +47,21 @@ describe("an engine set up to use a proxy", () => {
 
 describe("Claude's --mcp-config", () => {
   it("gets Domi's own proxies by URL with their capability, settings, tool limit and alwaysLoad; nothing else changes", () => {
-    const servers: Record<string, unknown> = { agents: { ...agents, alwaysLoad: true }, browser, ogb, phone, mine: { command: "npx", args: ["my-server"] } };
+    const servers: Record<string, unknown> = { agents: { ...agents, alwaysLoad: true }, data, ogb, phone, mine: { command: "npx", args: ["my-server"] } };
     expect(claudeOwnMcpOverHttp(servers, true)).toBe(true);
     expect(servers.agents).toEqual({ type: "http", url: `${HARNESS}/api/internal/mcp-http/agents`, alwaysLoad: true,
       headers: { authorization: "Bearer comms", "x-omb-agents-env": expect.any(String) } });
     expect(settings((servers.agents as { headers: Record<string, string> }).headers["x-omb-agents-env"]!)).toEqual({ OMB_BOT_ID: "b1", OMB_THREAD_ID: "t1", OMB_AGENTS_DEFER_TOOLS: "1" });
-    expect(servers.browser).toEqual({ type: "http", url: `${HARNESS}/api/internal/mcp-http/browser`, headers: { authorization: "Bearer browse", "x-omb-tool-limit": "12" } });
+    expect(servers.data).toEqual({ type: "http", url: `${HARNESS}/api/internal/mcp-http/data`, headers: { authorization: "Bearer data", "x-omb-tool-limit": "12" } });
     expect(servers.ogb).toBe(ogb);
     expect(servers.phone).toBe(phone);
     expect(servers.mine).toEqual({ command: "npx", args: ["my-server"] });
   });
 
   it("is left as it is with the setting off", () => {
-    const servers: Record<string, unknown> = { agents, browser };
+    const servers: Record<string, unknown> = { agents, data };
     expect(claudeOwnMcpOverHttp(servers, false)).toBe(false);
-    expect(servers).toEqual({ agents, browser });
+    expect(servers).toEqual({ agents, data });
     expect(claudeOwnMcpOverHttp({ phone }, true)).toBe(false);
   });
 });
@@ -110,10 +110,9 @@ describe("an ACP engine", () => {
   it("sends a session its own servers by URL only when that session's agent said it takes them, the person's as they were", () => {
     const pairs = (record: Record<string, string>) => Object.entries(record).map(([name, value]) => ({ name, value }));
     const harnessServer = (kind: string) => ({ name: kind, command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, kind],
-      env: pairs({ OMB_HARNESS_URL: HARNESS, [`OMB_MCP_TOKEN_${kind.toUpperCase()}`]: `${kind}-capability` }) });
+      env: pairs({ OMB_HARNESS_URL: HARNESS, [`OMB_MCP_TOKEN_${kind.toUpperCase()}`]: `${kind}-capability`, ...(kind === "computer" ? { OMB_TOOL_LIMIT: "12" } : {}) }) });
     const servers: AcpMcpServer[] = [
       { name: "agents", command: agents.command, args: agents.args, env: pairs(agents.env) },
-      { name: "browser", command: browser.command, args: browser.args, env: pairs(browser.env) },
       ...["computer", "data", "email", "device"].map(harnessServer),
       { name: "phone", command: phone.command, args: phone.args, env: pairs(phone.env) },
       { name: "ogb", command: ogb.command, args: ogb.args, env: [] },
@@ -137,14 +136,15 @@ describe("an ACP engine", () => {
     expect(acpSessionMcpServers(windows, "advertised", { agentCapabilities: {} }, () => true).map((server) => "type" in server ? server.url : server.command))
       .toEqual([`${HARNESS}/api/internal/mcp-http/agents`, `${HARNESS}/api/internal/mcp-http/data`]);
     expect(sent.map((server) => "type" in server ? `${server.name}:${server.url}` : server.name)).toEqual([
-      ...["agents", "browser", "computer", "data", "email", "device"].map((name) => `${name}:${HARNESS}/api/internal/mcp-http/${name}`),
+      ...["agents", "computer", "data", "email", "device"].map((name) => `${name}:${HARNESS}/api/internal/mcp-http/${name}`),
       "phone", "ogb", "notes"]);
-    expect(sent.slice(6)).toEqual(servers.slice(6));
+    expect(sent.slice(5)).toEqual(servers.slice(5));
     for (const kind of ["computer", "data", "email", "device"]) {
-      expect((sent.find((server) => server.name === kind) as Extract<AcpMcpServer, { type: "http" }>).headers).toEqual([{ name: "authorization", value: `Bearer ${kind}-capability` }]);
+      expect((sent.find((server) => server.name === kind) as Extract<AcpMcpServer, { type: "http" }>).headers)
+        .toContainEqual({ name: "authorization", value: `Bearer ${kind}-capability` });
     }
     const own = sent[1] as Extract<AcpMcpServer, { type: "http" }>;
-    expect(own.headers).toEqual([{ name: "authorization", value: "Bearer browse" }, { name: "x-omb-tool-limit", value: "12" }]);
+    expect(own.headers).toEqual([{ name: "authorization", value: "Bearer computer-capability" }, { name: "x-omb-tool-limit", value: "12" }]);
     const agentsHeaders = Object.fromEntries((sent[0] as Extract<AcpMcpServer, { type: "http" }>).headers.map(({ name, value }) => [name, value]));
     expect(agentsHeaders.authorization).toBe("Bearer comms");
     expect(settings(Object.values(agentsHeaders).find((value) => value !== "Bearer comms")!)).toMatchObject({ OMB_BOT_ID: "b1", OMB_THREAD_ID: "t1" });
