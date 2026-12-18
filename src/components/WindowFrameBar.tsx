@@ -1,4 +1,4 @@
-import { Settings } from "lucide-react";
+import { Settings, X } from "lucide-react";
 import { useEffect } from "react";
 
 import { sayFrameDrawn } from "@/lib/chrome-rail";
@@ -11,14 +11,15 @@ import { NotificationBell } from "./NotificationsPanel";
 
 export const FRAME_BAR_BUTTON = "flex size-[22px] shrink-0 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-ink/[0.07] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
-export function WindowFrameBar({ notifications = false, force = false }: { notifications?: boolean; force?: boolean }) {
+export function WindowFrameBar({ notifications = false, force = false, settingsOpen = false }: { notifications?: boolean; force?: boolean; settingsOpen?: boolean }) {
   const { capabilities } = useDesktopCapabilities();
   const { dispatch } = useStore();
   const frameable = windowFrameable(capabilities), framed = windowFramed(capabilities);
   useEffect(() => { if (frameable) sayFrameDrawn(framed); }, [frameable, framed]);
   if (!framed && !force) return null;
   const mac = capabilities.windowChrome === "mac-inset";
-  const { dragProps } = captionChrome(capabilities.windowChrome);
+  const { dragProps, noDragStyle } = captionChrome(capabilities.windowChrome);
+  const settingsLabel = t(settingsOpen ? "settings.close" : "sidebar.menu.settings");
   return (
     <div
       data-window-frame-bar
@@ -29,18 +30,19 @@ export function WindowFrameBar({ notifications = false, force = false }: { notif
       <div data-frame-bar-start className={cn("flex items-center gap-0.5", mac ? "pl-20" : "pl-2")}>
         <FrameBarPinnedPages />
       </div>
-      <div />
+      <div className={settingsOpen ? "truncate px-2 text-[13px] font-medium text-ink" : undefined}>{settingsOpen && t("settings.title")}</div>
       <div data-frame-bar-end className={cn("flex items-center justify-end gap-0.5", mac ? "pr-2" : "pr-[140px]")}>
         {notifications && <NotificationBell bar={FRAME_BAR_BUTTON} />}
         <button
           type="button"
           data-frame-settings
-          aria-label={t("sidebar.menu.settings")}
-          title={t("sidebar.menu.settings")}
-          onClick={() => dispatch({ type: "toggleAppSettings", open: true })}
+          aria-label={settingsLabel}
+          title={settingsLabel}
+          onClick={() => dispatch({ type: "toggleAppSettings", open: !settingsOpen })}
           className={FRAME_BAR_BUTTON}
+          style={settingsOpen ? noDragStyle : undefined}
         >
-          <Settings size={15} aria-hidden="true" />
+          {settingsOpen ? <X size={15} aria-hidden="true" /> : <Settings size={15} aria-hidden="true" />}
         </button>
       </div>
     </div>

@@ -404,6 +404,23 @@ describe("Settings opened on the phone pairing", () => {
   });
 });
 
+it("restores the workspace and its open panels after app settings", () => {
+  const workspace = {
+    selectedId: "bot-1",
+    settingsOpen: true,
+    settingsBotId: "bot-1",
+    computerOpen: true,
+    inspectorOpen: true,
+    activityOpen: true,
+    notificationsOpen: true,
+    notificationsPinned: false,
+  };
+  const opened = reducer({ ...initialState, ...workspace }, { type: "toggleAppSettings", open: true });
+  const navigated = reducer(opened, { type: "toggleAppSettings", open: true, section: "appearance" });
+  expect(navigated).toMatchObject({ ...workspace, appSettingsOpen: true, appSettingsSection: "appearance" });
+  expect(reducer(navigated, { type: "toggleAppSettings", open: false })).toMatchObject({ ...workspace, appSettingsOpen: false });
+});
+
 describe("trusted approval-mode persistence", () => {
   const announcement = (approvalMode: Bot["approvalMode"] = "ask") => ({
     id: "bot-1",
@@ -3216,14 +3233,13 @@ describe("notifications feed", () => {
     }
   });
 
-  it("unpinned, the same four still close it exactly as before (regression guard)", () => {
+  it("unpinned, opening Computer, Inspector or Activity closes the feed", () => {
     const open = reducer(initialState, { type: "toggleNotifications", open: true });
     expect(open.notificationsPinned).toBe(false);
     for (const action of [
       { type: "toggleComputer", open: true } as const,
       { type: "toggleInspector", open: true } as const,
       { type: "toggleActivity", open: true } as const,
-      { type: "toggleAppSettings", open: true } as const,
     ]) {
       expect(reducer(open, action).notificationsOpen).toBe(false);
     }

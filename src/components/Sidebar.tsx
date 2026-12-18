@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch } from "react";
+import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch } from "react";
 import { createPortal } from "react-dom";
 import { Archive, Check, ChevronRight, ClipboardCopy, Crown, FolderPlus, Loader2, MoreHorizontal, Pencil, Plus, Search, SquarePlus, TextQuote, Trash2, X } from "lucide-react";
 import { botPendingQueued, botRoutineRuns, sameBotRowProps, sameSidebarState, sidebarState } from "./sidebar-state"; import { useStoreDispatch, useStoreSelector } from "@/state/store-select"; import { useStoreRef } from "@/state/store-ref"; import { sameDrawnBots } from "@/lib/drawn-bots";
@@ -889,10 +889,14 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
   );
 }, sameBotRowProps);
 
-export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = false, topBar = false, searchOpen = false, inboxPage = false }: {
+export type SidebarNavigationSlot = { node: HTMLDivElement; compact: boolean };
+
+export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = false, topBar = false, searchOpen = false, inboxPage = false, covered = false, onNavigationSlot }: {
   open: boolean;
   onClose: () => void;
   besidePanel?: boolean; topBar?: boolean; searchOpen?: boolean; inboxPage?: boolean;
+  covered?: boolean;
+  onNavigationSlot?: (slot: SidebarNavigationSlot | null) => void;
 }) {
   useActiveLocale();
   const state = useStoreSelector(sidebarState, sameSidebarState), dispatch = useStoreDispatch();
@@ -964,13 +968,13 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   }, [phone, density]);
 
   useEffect(() => {
-    if (!open || confirm || deletingRoom) return;
+    if (covered || !open || confirm || deletingRoom) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [open, onClose, confirm, deletingRoom]);
+  }, [covered, open, onClose, confirm, deletingRoom]);
 
   const plusMenuRef = useRef<HTMLDivElement>(null);
   usePopoverDismiss(plusOpen, plusMenuRef, () => setPlusOpen(false));
@@ -1069,6 +1073,10 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   const selectedBot = state.activeView === "chat" ? state.bots.find((candidate) => candidate.id === state.selectedId) : undefined;
   const selectedGroup = state.activeView === "chat" ? state.groups.find((candidate) => candidate.id === state.selectedId) : undefined;
   const studioOpen = rail && !phone && !inboxPage && Boolean((selectedBot && !threadTabs) || selectedGroup);
+  const compactNavigation = density === "icons" && !studioOpen;
+  const navigationRef = useCallback((node: HTMLDivElement | null) => {
+    onNavigationSlot?.(node ? { node, compact: compactNavigation } : null);
+  }, [onNavigationSlot, compactNavigation]);
   const railBots = useMemo(() => {
     if (!rail) return [];
     const ordered = [...managerBots, ...(unsectionedChief ? [unsectionedChief] : []), ...unsectionedBots, ...sectionChiefs, ...sectionedBots];
@@ -1164,12 +1172,16 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
     </div>
   );
 
+  const resizeHandle = !phone && <SidebarResizeHandle sizing={sizing} sidebarRef={sidebarRef} avatars={density === "icons"}
+    avatarsWidth={studioOpen ? 316 : 56} onAvatars={(avatars) => setSidebarDensity(avatars ? "icons" : "comfortable")} style={windowNoDragStyle} />;
+
   return (
     <aside
-      ref={sidebarRef} data-look="sidebar" data-sidebar-root={!phone || open ? "" : undefined}
+      ref={sidebarRef} data-look="sidebar" data-sidebar-root={!covered && (!phone || open) ? "" : undefined}
       data-sidebar-mode={rail ? (studioOpen ? "studio" : "rail") : simpleDesk ? "focused" : undefined}
       tabIndex={-1}
-      aria-label={t("sidebar.aria")}
+      aria-label={t(onNavigationSlot ? "settings.title" : "sidebar.aria")}
+      inert={covered && !onNavigationSlot}
       data-native-view-overlay
       data-sidebar
       onClick={(event) => {
@@ -1190,8 +1202,16 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
         "max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-full max-md:bg-app",
         "max-md:transition-transform max-md:duration-200",
         open ? "max-md:translate-x-0" : "max-md:-translate-x-full",
+        covered && !onNavigationSlot && "hidden",
       )}
     >
+      {onNavigationSlot && (
+        <>
+          <div ref={navigationRef} className="contents" />
+          {resizeHandle}
+        </>
+      )}
+      <Activity mode={covered ? "hidden" : "visible"}>
       {rail ? (
         <>
           <SidebarStudioRail
@@ -1201,7 +1221,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
             onRoomMenu={setRoomMenu} plusControl={plusControl} archived={archivedEntry} windowDragStyle={windowDragStyle} windowNoDragStyle={windowNoDragStyle}
           />
           {studioOpen && <SidebarStudioPane bot={selectedBot} group={selectedGroup} drafting={state.newChat?.botId === selectedBot?.id} pendingQueued={state.pendingQueued} instances={state.instances} />}
-          {!phone && <SidebarResizeHandle sizing={sizing} sidebarRef={sidebarRef} avatars avatarsWidth={studioOpen ? 316 : 56} onAvatars={(avatars) => setSidebarDensity(avatars ? "icons" : "comfortable")} style={windowNoDragStyle} />}
+          {resizeHandle}
         </>
       ) : (
       <GlassScrollFrame className="flex-1" fade>
@@ -1299,8 +1319,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
       {simpleDesk && managerBots.length === 0 && <SidebarNoBots />}
       </GlassBar>
 
-      {!phone && <SidebarResizeHandle sizing={sizing} sidebarRef={sidebarRef} avatars={density === "icons"} avatarsWidth={56}
-        onAvatars={(avatars) => setSidebarDensity(avatars ? "icons" : "comfortable")} style={windowNoDragStyle} />}
+      {resizeHandle}
 
       <GlassScroller className={density === "icons" ? "px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "ps-3 pe-1 [scrollbar-gutter:stable]"}>
         <div className={cn("flex flex-col", simpleDesk || advanced ? "gap-0.5 pb-2 pt-1.5" : "gap-1 pb-2 pt-2")}>
@@ -1512,6 +1531,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
           </div>,
           document.body,
         )}
+      </Activity>
     </aside>
   );
 });

@@ -1,5 +1,5 @@
-import { SettingsWindow } from "./settings/SettingsWindow";
+import { SettingsWindow, type SettingsWindowProps } from "./settings/SettingsWindow";
 
-export function SettingsModal() {
-  return <SettingsWindow />;
+export function SettingsModal(props: SettingsWindowProps = {}) {
+  return <SettingsWindow {...props} />;
 }

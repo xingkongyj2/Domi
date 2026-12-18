@@ -94,6 +94,7 @@ import { ReplyBlocks } from "./ReplyBlocks";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { useComposerDockPad } from "@/lib/composer-dock";
 import { ChatBackdrop, GlassBar, GlassScrollFrame } from "./GlassScrollFrame";
+import { WorkspaceContent } from "./WorkspaceContent";
 import { PagePaneContext } from "./app/page-pane-context";
 import { useTranscriptViewport } from "@/hooks/use-transcript-viewport"; import { staysInView } from "../../shared/person-wait";
 import { useShowAfter } from "@/hooks/use-show-after"; import { TuanziLoader } from "./tuanzi";
@@ -859,7 +860,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
   const hideHeader = inTopBar;
   return (
     <ThreadLinkContext value={threadLink}>
-    <main data-look="chat" className="relative flex h-full min-w-0 flex-1 flex-col bg-app">
+    <WorkspaceContent>
       {!isHome && <ChatBackdrop />}
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
       <GlassBar edge="top" fade={!remoteClient && !isHome && !hideHeader} data-chathead-float={simpleHead && !topBar ? "" : undefined} className="z-[25]">
@@ -1155,7 +1156,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
       <TranscriptAnnouncer threadKey={transcriptKey} snapshot={announcement} />
       </GlassScrollFrame>
 
-    </main>
+    </WorkspaceContent>
     </ThreadLinkContext>
   );
 });

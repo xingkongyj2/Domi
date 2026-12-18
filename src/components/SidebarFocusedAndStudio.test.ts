@@ -306,8 +306,9 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
           expect(html).toContain('aria-label="Domi"');
           expect(html).toContain("<svg");
           expect(html).toContain('stroke="currentColor"');
-          expect(html).toContain(compact ? "size-[18px]" : "size-[21px]");
-          expect(html).toContain(compact ? "h-[15px]" : "h-[18px]");
+          expect(html).toContain(compact ? "size-5" : "size-[22px]");
+          expect(html).toContain(compact ? "h-5" : "h-6");
+          expect(html).toContain("-translate-y-0.5");
           expect(html).not.toContain("多米");
           expect(html).not.toContain("<img");
           expect(html).not.toContain("app-icon.svg");
@@ -322,7 +323,7 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
       expect(navTop.indexOf('data-sidebar-brand-icon=""')).toBeLessThan(navTop.indexOf('data-sidebar-brand-title=""'));
       expect(navTop).toContain('aria-label="Domi"');
       expect(navTop).toContain("pt-0");
-      expect(navTop).toContain("pb-1.5 pt-1");
+      expect(navTop).toContain("px-3 py-1");
       expect(navTop).toContain("搜索");
       expect(navTop).not.toContain("多米");
       expect(navTop).not.toContain("<img");

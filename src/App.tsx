@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { ChevronLeft, Menu } from "lucide-react";
 import { openBot, StoreProvider, useStore, type AppState } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -10,7 +10,7 @@ import { NewBotCreateHost } from "@/components/NewBotCreateModal";
 import { noEnginesDue, spotlightsQuiet, welcomeDue, type WelcomeViewer } from "@/lib/onboarding";
 import { profileOnboardingDue } from "@/lib/profile-onboarding";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
-import { Sidebar } from "@/components/Sidebar";
+import { Sidebar, type SidebarNavigationSlot } from "@/components/Sidebar";
 import { ChatView } from "@/components/ChatView";
 import { HandoffExchangeHost } from "@/components/HandoffExchange";
 import { useRoomFeed } from "@/components/room-feed/use-room-feed";
@@ -139,6 +139,7 @@ const ShellTopBar = memo(function ShellTopBar({
   inboxOpen,
   roomPanelOpen,
   notifications,
+  page,
 }: {
   botId: string | undefined;
   groupId: string | undefined;
@@ -146,6 +147,7 @@ const ShellTopBar = memo(function ShellTopBar({
   inboxOpen: boolean;
   roomPanelOpen: boolean;
   notifications: boolean;
+  page?: ComponentProps<typeof AppTopBar>["page"];
 }) {
   const { bot, newChat, group } = useStoreSelector((s) => ({
     bot: botId ? s.bots.find((b) => b.id === botId) : undefined,
@@ -165,6 +167,7 @@ const ShellTopBar = memo(function ShellTopBar({
       inboxOpen={inboxOpen}
       roomPanelOpen={roomPanelOpen}
       notifications={notifications}
+      page={page}
     />
   );
 });
@@ -335,7 +338,17 @@ function Shell() {
   const phoneLayout = useMediaQuery(PHONE_LAYOUT, false);
   const calendarFocus = shell.activeView === "routines" && shell.routinesFocusView === "calendar";
   const framed = windowFramed(capabilities);
-  const unifiedTopBar = !phoneLayout && !calendarFocus && !shell.appSettingsOpen && !remoteClient;
+  const unifiedTopBar = !phoneLayout && !calendarFocus && !remoteClient;
+  const forceFrameBar = capabilities.windowChrome === "win-caption" && !calendarFocus;
+  const settingsOpen = shell.appSettingsOpen;
+  const [settingsNavigation, setSettingsNavigation] = useState<SidebarNavigationSlot | null>(null);
+  const workspaceFocus = useRef<HTMLElement | null>(null);
+  const wasSettingsOpen = useRef(false);
+  const closeSettings = useCallback(() => dispatch({ type: "toggleAppSettings", open: false }), [dispatch]);
+  useLayoutEffect(() => {
+    if (!settingsOpen && wasSettingsOpen.current) workspaceFocus.current?.focus({ preventScroll: true });
+    wasSettingsOpen.current = settingsOpen;
+  }, [settingsOpen]);
   const inboxFullPage = unifiedTopBar && inboxPanel.open && inboxSupport !== "no";
   const appPreview = useAppPreview();
   const filePreview = useFilePreview();
@@ -384,6 +397,7 @@ function Shell() {
         dispatch({ type: "toggleShortcuts", open: true });
         return;
       }
+      if (current.appSettingsOpen && e.key !== ",") return;
 
       if (
         unifiedTopBar && !isMacPlatform() && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat
@@ -516,7 +530,9 @@ function Shell() {
   );
 
   return (
-    <div data-look="app" data-app-shell={unifiedTopBar ? "unified" : undefined} className={cn("relative flex h-full flex-col", framed && "bg-frame")} onClickCapture={drawerOpen ? noteDrawerAction : undefined} onKeyDownCapture={drawerOpen ? noteDrawerAction : undefined}>
+    <div data-look="app" data-app-shell={unifiedTopBar ? "unified" : undefined} className={cn("relative flex h-full flex-col", framed && "bg-frame")}
+      onFocusCapture={settingsOpen ? undefined : (event) => { workspaceFocus.current = event.target; }}
+      onClickCapture={drawerOpen && !settingsOpen ? noteDrawerAction : undefined} onKeyDownCapture={drawerOpen && !settingsOpen ? noteDrawerAction : undefined}>
       <ShellEffects
         sidebarInline={sidebarInline}
         remoteClient={remoteClient}
@@ -534,26 +550,27 @@ function Shell() {
           inboxOpen={inboxFullPage}
           roomPanelOpen={roomPanelOpen}
           notifications={notificationTray}
+          page={settingsOpen ? { title: t("settings.title"), closeLabel: t("settings.close"), onClose: closeSettings } : undefined}
         />
       ) : (
-        !shell.appSettingsOpen && <WindowFrameBar notifications={notificationTray} force={capabilities.windowChrome === "win-caption" && !calendarFocus} />
+        <WindowFrameBar notifications={notificationTray} force={forceFrameBar} settingsOpen={settingsOpen} />
       )}
       <PublishTemplateHost />
       <CliLoginCard />
       <SenderDetailsHost />
       <div className="relative z-[1] flex min-h-0 flex-1 overflow-x-clip">
-      {!calendarFocus && !shell.appSettingsOpen && <button
+      {!calendarFocus && <button
         type="button"
         ref={menuButtonRef}
         aria-label={t("app.openBotList")}
         aria-expanded={drawerOpen}
         onClick={openDrawer}
-        className="absolute left-3 top-3 z-30 rounded-md p-1.5 text-ink-secondary hover:bg-raised hover:text-ink max-md:flex max-md:size-9 max-md:items-center max-md:justify-center max-md:rounded-full max-md:border max-md:border-hairline max-md:bg-card max-md:p-0 max-md:text-ink md:hidden"
+        className={cn("absolute left-3 top-3 z-30 rounded-md p-1.5 text-ink-secondary hover:bg-raised hover:text-ink max-md:size-9 max-md:items-center max-md:justify-center max-md:rounded-full max-md:border max-md:border-hairline max-md:bg-card max-md:p-0 max-md:text-ink md:hidden", settingsOpen ? "hidden" : "max-md:flex")}
       >
         <Menu size={18} className="max-md:hidden" />
         <ChevronLeft size={20} aria-hidden="true" className="hidden max-md:block" />
       </button>}
-      {drawerOpen && !calendarFocus && !shell.appSettingsOpen && (
+      {drawerOpen && !calendarFocus && !settingsOpen && (
         <div
           aria-hidden
           onMouseDown={(e) => e.target === e.currentTarget && hideDrawer()}
@@ -563,18 +580,20 @@ function Shell() {
       <div data-window-card={framed ? "" : undefined}
         data-look={framed ? "window" : undefined} className={framed ? "relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-t-[12px] rounded-bl-[12px] bg-app" : "contents"}>
       <div className={framed ? "relative flex min-h-0 flex-1 overflow-x-clip" : "contents"}>
-      {!calendarFocus && !shell.appSettingsOpen && <Sidebar
+      {(!calendarFocus || settingsOpen) && <Sidebar
         besidePanel={sidebarBesidePanel}
         open={drawerOpen}
         onClose={closeDrawer}
         topBar={unifiedTopBar}
         searchOpen={paletteOpen}
         inboxPage={inboxFullPage}
+        covered={settingsOpen}
+        onNavigationSlot={settingsOpen && !phoneLayout ? setSettingsNavigation : undefined}
       />}
       <LiveConnectionStrip connected={shell.connected} hydrated={shell.hydrated} />
-      {!shell.configLoaded ? loadingMain : shell.appSettingsOpen ? (
-        <SettingsModal />
-      ) : inboxFullPage ? (
+      {settingsOpen && <SettingsModal navigation={settingsNavigation} topBar={unifiedTopBar || framed || forceFrameBar} />}
+      <Activity mode={settingsOpen ? "hidden" : "visible"}>
+      {!shell.configLoaded ? loadingMain : inboxFullPage ? (
         <InboxPanel fullPage />
       ) : shell.activeView === "web-panel" ? (
         <WebPanelPage />
@@ -616,6 +635,7 @@ function Shell() {
       {!inboxFullPage && inboxShown && <InboxPanel />}
       {notificationTray && shell.notificationsOpen && <NotificationsPanel />}
       {notificationTray && !framed && <NotificationRail />}
+      </Activity>
       </div>
       </div>
       {shell.shortcutsOpen && (

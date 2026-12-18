@@ -17,12 +17,13 @@ export function DomiMark({ className }: { className?: string }) {
       aria-hidden="true"
       fill="none"
       stroke="currentColor"
-      className={cn("shrink-0 text-ink", className)}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cn("shrink-0 text-[#12B76A]", className)}
     >
-      <circle cx="12" cy="12" r="9.2" strokeWidth={2.05} />
-      <circle cx="12.75" cy="11.25" r="5.8" strokeWidth={1.75} strokeOpacity={0.78} />
-      <circle cx="13.5" cy="10.5" r="2.9" strokeWidth={1.45} strokeOpacity={0.58} />
-      <circle cx="14.1" cy="9.9" r="1.1" fill="currentColor" stroke="none" />
+      <path d="M 10.6 21.0 C 10.6 16.4 11.0 13.5 11.7 11.0" strokeWidth={1.95} />
+      <path d="M 11.0 14.4 C 10.3 8.4 5.6 5.2 2.5 7.0 C 2.5 11.5 5.8 15.1 11.0 14.4 Z" strokeWidth={1.95} />
+      <path d="M 11.7 11.3 C 12.3 4.1 18.1 2.1 21.5 4.8 C 21.1 10.8 16.6 14.0 11.7 11.3 Z" fill="currentColor" stroke="none" />
     </svg>
   );
 }
@@ -31,21 +32,23 @@ export function DomiWordmark({ label = "Domi", className }: { label?: string; cl
   return (
     <svg
       data-sidebar-brand-title=""
-      viewBox="0 0 72 18"
+      viewBox="0 0 52 20"
       role="img"
       aria-label={label}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.05}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill="currentColor"
       className={cn("w-auto shrink-0 text-ink", className)}
     >
-      <path d="M 3 2 L 10 2 C 16.8 2 20 5 20 9 C 20 13 16.8 16 10 16 L 3 16 Z" />
-      <circle cx="29" cy="11" r="4.8" />
-      <path d="M 39 16 L 39 6 M 39 9 C 39 4.5 46 4.5 46 9 L 46 16 M 46 9 C 46 4.5 53 4.5 53 9 L 53 16" />
-      <path d="M 60 7 L 60 16" />
-      <circle cx="60" cy="3" r="1.05" fill="currentColor" stroke="none" />
+      <text
+        x="26"
+        y="16.2"
+        textAnchor="middle"
+        fontSize="19.5"
+        fontWeight="700"
+        letterSpacing="-0.025em"
+        style={{ fontFamily: '"Avenir Next", "Outfit Variable", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif' }}
+      >
+        {label}
+      </text>
     </svg>
   );
 }
@@ -53,17 +56,17 @@ export function DomiWordmark({ label = "Domi", className }: { label?: string; cl
 export function SidebarBrandHeader({ compact = false }: { compact?: boolean }) {
   const customBrand = brandStatus().source === "file";
   const name = productName("en");
-  const svgHeight = compact ? "h-[15px]" : "h-[18px]";
-  const iconSize = compact ? "size-[18px]" : "size-[21px]";
+  const wordmarkHeight = compact ? "h-5" : "h-6";
+  const iconSize = compact ? "size-5" : "size-[22px]";
   return (
     <div
       data-sidebar-brand=""
       className={cn(
-        "flex w-full min-w-0 items-center justify-center",
-        compact ? "gap-1.5 px-1.5" : "gap-2 px-3 pb-1.5 pt-1",
+        "flex w-full min-w-0 items-center justify-center gap-1.5",
+        compact ? "px-1.5" : "px-3 py-1",
       )}
     >
-      {!customBrand && <DomiMark className={iconSize} />}
+      {!customBrand && <DomiMark className={cn(iconSize, "-translate-y-0.5")} />}
       {customBrand ? (
         <span
           data-sidebar-brand-title=""
@@ -75,7 +78,7 @@ export function SidebarBrandHeader({ compact = false }: { compact?: boolean }) {
           {name}
         </span>
       ) : (
-        <DomiWordmark label={name} className={svgHeight} />
+        <DomiWordmark label={name} className={wordmarkHeight} />
       )}
     </div>
   );
@@ -101,6 +104,15 @@ export function shortcutPrefix(): string {
   return isMacPlatform() ? "⌘" : "Ctrl+";
 }
 
+export function SidebarNavHeader({ children }: { children: ReactNode }) {
+  return (
+    <div data-sidebar-nav-top="" className="flex flex-col gap-0.5 px-3 pb-0.5 pt-0">
+      <SidebarBrandHeader />
+      {children}
+    </div>
+  );
+}
+
 export function SidebarSimpleNavTop({
   searchOpen = false,
   createOpen = false,
@@ -115,8 +127,7 @@ export function SidebarSimpleNavTop({
   useActiveLocale();
   const mod = shortcutPrefix();
   return (
-    <div data-sidebar-nav-top="" className="flex flex-col gap-0.5 px-3 pb-0.5 pt-0">
-      <SidebarBrandHeader />
+    <SidebarNavHeader>
       <button
         type="button"
         data-sidebar-search-item=""
@@ -149,7 +160,7 @@ export function SidebarSimpleNavTop({
         <span className="min-w-0 flex-1 truncate">{t("sidebar.newAction")}</span>
         <kbd className={NAV_KBD}>{mod}N</kbd>
       </button>
-    </div>
+    </SidebarNavHeader>
   );
 }
 
@@ -206,10 +217,20 @@ export function SidebarSimpleSearchBar({
   query,
   onQuery,
   inputRef,
+  placeholder = t("sidebar.searchPlaceholder"),
+  label = t("sidebar.searchAria"),
+  clearLabel = t("sidebar.searchClose"),
+  onKeyDown,
+  inputData,
 }: {
   query: string;
   onQuery: (query: string) => void;
   inputRef?: Ref<HTMLInputElement>;
+  placeholder?: string;
+  label?: string;
+  clearLabel?: string;
+  onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
+  inputData?: { [attribute: `data-${string}`]: string };
 }) {
   useActiveLocale();
   return (
@@ -219,24 +240,25 @@ export function SidebarSimpleSearchBar({
     >
       <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
       <input
+        {...inputData}
         ref={inputRef}
         value={query}
         onChange={(event) => onQuery(event.target.value)}
-        onKeyDown={(event) => {
+        onKeyDown={onKeyDown ?? ((event) => {
           if (event.key !== "Escape") return;
           event.preventDefault();
           onQuery("");
-        }}
-        placeholder={t("sidebar.searchPlaceholder")}
-        aria-label={t("sidebar.searchAria")}
+        })}
+        placeholder={placeholder}
+        aria-label={label}
         className="min-w-0 flex-1 bg-transparent text-[12.5px] text-ink placeholder:text-ink-tertiary focus:outline-none"
       />
       {query && (
         <button
           type="button"
           onClick={() => onQuery("")}
-          aria-label={t("sidebar.searchClose")}
-          title={t("sidebar.searchClose")}
+          aria-label={clearLabel}
+          title={clearLabel}
           className="flex size-5 shrink-0 items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink"
         >
           <X size={13} aria-hidden="true" />

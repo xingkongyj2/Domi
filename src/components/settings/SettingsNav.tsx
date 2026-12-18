@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { ArrowUpRight, ChevronRight, Laptop, Search, X } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Laptop, Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
@@ -12,8 +12,9 @@ import { OWNERS, pageById, type SearchHit, type SettingsContext, type SettingsOw
 import { keySection, type KeyEntry } from "../keys/key-catalog";
 import { desktopAppVersion } from "@/lib/app-links";
 import { preloadSettingsPage } from "./pages/SettingsPageBody";
-
-export const NAV_ITEM = "relative flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-lg px-[9px] py-[7px] text-left text-[13px] leading-5 text-ink transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+import { GlassBar, GlassScrollFrame, GlassScroller } from "../GlassScrollFrame";
+import { SIDEBAR_NAV_HOVER, SidebarNavRow } from "../SidebarNavRow";
+import { SidebarNavHeader, SidebarSimpleSearchBar } from "../SidebarSimpleTop";
 
 /** A place's badge as its rail circle draws it; with no colour of its own (This computer) it is a
  * quiet filled tile with an edge, so it never vanishes on the sheet. */
@@ -62,34 +63,24 @@ export function pageLabel(page: SettingsPage, place: SettingsPlace, desktop: boo
   return t(page.labelKey);
 }
 
-function IdentityRow({ page, current, badge, name, onOpen, narrow }: {
-  page: SettingsPageId; current: boolean; badge: ReactNode; name: string; onOpen: () => void; narrow: boolean;
+function PageItem({ page, icon, label, current, onOpen, narrow, compact, identity = false }: {
+  page: SettingsPageId; icon: (active: boolean) => ReactNode; label: string; current: boolean;
+  onOpen: () => void; narrow: boolean; compact: boolean; identity?: boolean;
 }) {
   const warm = () => { void preloadSettingsPage(page).catch(() => {}); };
-  return (
-    <button type="button" data-settings-page={page} data-settings-section={page} data-settings-identity="" aria-current={current ? "page" : undefined} onPointerEnter={warm} onFocus={warm} onClick={onOpen}
-      className={cn("flex w-full shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-left", narrow ? "h-11" : "h-9", " transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
-        current ? "bg-menu-active" : "hover:bg-menu-hover")}>
-      <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[6px]">{badge}</span>
-      <span className="min-w-0 flex-1 truncate text-[14px] font-medium leading-[18px] text-ink">{name}</span>
-      {narrow && <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />}
-    </button>
-  );
-}
-
-function PageItem({ page, label, current, onOpen }: { page: SettingsPage; label: string; current: boolean; onOpen: () => void }) {
-  const Icon = page.icon;
-  const warm = () => { void preloadSettingsPage(page.id).catch(() => {}); };
-  return (
-    <button type="button" data-settings-page={page.id} data-settings-section={page.id} aria-current={current ? "page" : undefined} onPointerEnter={warm} onFocus={warm} onClick={onOpen}
-      className={cn(NAV_ITEM, current ? "bg-menu-active font-medium" : "hover:bg-menu-hover")}>
-      <span className="flex w-6 shrink-0 justify-center">{Icon && <Icon size={16} aria-hidden="true" className={current ? "text-ink" : "text-ink-secondary"} />}</span>
-      <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-hidden" title={label}>
-        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap [grid-area:1/1]">{label}</span>
-        <span aria-hidden="true" className="invisible h-0 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-medium [grid-area:1/1]">{label}</span>
-      </span>
-    </button>
-  );
+  return <SidebarNavRow
+    data-settings-page={page}
+    data-settings-section={page}
+    data-settings-identity={identity ? "" : undefined}
+    label={label}
+    icon={icon}
+    active={current}
+    iconsOnly={compact}
+    trailing={narrow && <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />}
+    onPointerEnter={warm}
+    onFocus={warm}
+    onClick={onOpen}
+  />;
 }
 
 export interface NavProps {
@@ -107,42 +98,34 @@ export interface NavProps {
   onKey: (entry: KeyEntry) => void;
   onClose: () => void;
   narrow: boolean;
-  inline?: boolean;
+  compact?: boolean;
+  onSearch?: () => void;
+  searchOnly?: boolean;
   /** the footer's Advanced mode switch */
   onAdvanced?: (on: boolean) => void;
 }
 
 export function SettingsSearchField({ query, onQuery, onClose, onFirst }: { query: string; onQuery: (query: string) => void; onClose: () => void; onFirst: () => void }) {
-  return (
-    <div data-settings-search-box="" className="flex h-8 shrink-0 items-center gap-2 rounded-full bg-ink/[0.045] pl-3 pr-2 text-ink-secondary transition-colors hover:bg-ink/[0.065] focus-within:bg-composer focus-within:shadow-(--shadow-float)">
-      <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
-      <input
-        data-settings-search
-        value={query}
-        onChange={(event) => onQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown") { event.preventDefault(); onFirst(); return; }
-          if (event.key !== "Escape") return;
-          event.stopPropagation();
-          if (query) onQuery("");
-          else onClose();
-        }}
-        placeholder={t("settings.searchAria")}
-        aria-label={t("settings.searchAria")}
-        className="h-full w-full min-w-0 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-tertiary"
-      />
-      {query && (
-        <button type="button" aria-label={t("settings.search.clear")} onClick={() => onQuery("")} className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink">
-          <X size={13} aria-hidden="true" />
-        </button>
-      )}
-    </div>
-  );
+  return <SidebarSimpleSearchBar
+    inputData={{ "data-settings-search": "" }}
+    query={query}
+    onQuery={onQuery}
+    placeholder={t("settings.searchAria")}
+    label={t("settings.searchAria")}
+    clearLabel={t("settings.search.clear")}
+    onKeyDown={(event) => {
+      if (event.key === "ArrowDown") { event.preventDefault(); onFirst(); }
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      if (query) onQuery("");
+      else onClose();
+    }}
+  />;
 }
 
 function moveFocus(event: ReactKeyboardEvent<HTMLElement>) {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-  const items = [...event.currentTarget.querySelectorAll<HTMLElement>("button[data-settings-page], button[data-settings-hit]")];
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>("button[data-settings-page], button[data-settings-hit], button[data-settings-key-result]")];
   const at = items.indexOf(document.activeElement as HTMLElement);
   if (at < 0 && event.key !== "Home" && event.key !== "End") return;
   event.preventDefault();
@@ -150,54 +133,56 @@ function moveFocus(event: ReactKeyboardEvent<HTMLElement>) {
   items[next]?.focus();
 }
 
-export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, onKey, onQuery, onOpen, onHit, onClose, narrow, inline = false, onAdvanced = setAdvancedMode }: NavProps) {
-  const listRef = useRef<HTMLDivElement>(null);
+export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, onKey, onQuery, onOpen, onHit, onClose, narrow, compact = false, onSearch, searchOnly = false, onAdvanced = setAdvancedMode }: NavProps) {
+  const navRef = useRef<HTMLElement>(null);
   const lines: Record<SettingsOwner, { badge: ReactNode; name: string; page: SettingsPageId }> = {
-    place: { badge: <PlaceBadge place={place} size={24} />, name: place.name, page: "overview" },
-    app: { badge: <AppIcon size={24} />, name: ctx.desktop ? t("settings.page.app") : t("settings.page.browser"), page: "app" },
+    place: { badge: <PlaceBadge place={place} size={20} />, name: place.name, page: "overview" },
+    app: { badge: <AppIcon size={20} />, name: ctx.desktop ? t("settings.page.app") : t("settings.page.browser"), page: "app" },
   };
-  const searching = query.trim() !== "";
+  const searchField = <SettingsSearchField query={query} onQuery={onQuery} onClose={onClose}
+    onFirst={() => navRef.current?.querySelector<HTMLElement>("button[data-settings-hit], button[data-settings-key-result], button[data-settings-page]")?.focus()} />;
   return (
-    <nav aria-label={t("settings.title")} className={cn("flex min-h-0 flex-col", narrow ? "flex-1" : inline ? "w-[280px] shrink-0 border-e border-edge bg-panel" : "glass-rail w-[220px] shrink-0 shadow-[inset_-0.5px_0_0_var(--settings-edge)]")}>
-      <div className={cn("shrink-0", narrow ? "px-4 pb-2" : "p-3 pb-0")}>
-        <SettingsSearchField query={query} onQuery={onQuery} onClose={onClose}
-          onFirst={() => listRef.current?.querySelector<HTMLElement>("button[data-settings-hit], button[data-settings-page]")?.focus()} />
-      </div>
-      <div ref={listRef} onKeyDown={moveFocus} className={cn("settings-scroll flex min-h-0 flex-1 flex-col overflow-y-auto", narrow ? "px-2 pb-4 pt-1" : "px-3 pb-3 pt-3")}>
-        {searching ? <SearchResults ctx={ctx} place={place} hits={hits} keyHits={keyHits} onKey={onKey} query={query} onHit={onHit} /> : OWNERS.map((owner, index) => {
-          const group = pages.filter((page) => (page.navGroup ?? page.owner) === owner && page.id !== lines[owner].page);
-          const identity = lines[owner];
-          return (
-            <div key={owner} role="group" aria-label={identity.name} data-settings-group={owner} className={cn("flex flex-col gap-0.5", index > 0 && "mt-0.5")}>
-              <IdentityRow page={identity.page} current={current === identity.page} badge={identity.badge} name={identity.name} narrow={narrow} onOpen={() => onOpen(identity.page)} />
-              <div className="mt-0.5 flex flex-col gap-0.5">
-                {group.map((page) => narrow ? (
-                  <button key={page.id} type="button" data-settings-page={page.id} data-settings-section={page.id} onClick={() => onOpen(page.id)}
-                    className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-[14px] leading-5 text-ink hover:bg-menu-hover">
-                    <span className="flex w-6 shrink-0 justify-center">{page.icon && <page.icon size={16} aria-hidden="true" className="text-ink-secondary" />}</span>
-                    <span className="min-w-0 flex-1 truncate">{t(page.labelKey)}</span>
-                    <ChevronRight size={14} aria-hidden="true" className="text-ink-tertiary rtl:-scale-x-100" />
-                  </button>
-                ) : (
-                  <PageItem key={page.id} page={page} label={t(page.labelKey)} current={current === page.id} onOpen={() => onOpen(page.id)} />
-                ))}
+    <nav ref={navRef} aria-label={t("settings.title")} className="flex min-h-0 min-w-0 flex-1 flex-col [--settings-edge:var(--color-hairline)]">
+      <GlassScrollFrame className="flex-1" fade>
+        <GlassBar edge="top" className="z-20">
+          {compact && onSearch ? (
+            <SidebarNavRow label={t("settings.searchAria")} iconsOnly icon={() => <Search size={16} aria-hidden="true" />} onClick={onSearch} />
+          ) : narrow || searchOnly ? <div className="px-3 py-2">{searchField}</div> : (
+            <SidebarNavHeader><div className="flex py-1">{searchField}</div></SidebarNavHeader>
+          )}
+        </GlassBar>
+        <GlassScroller onKeyDown={moveFocus} className={compact ? "px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "ps-3 pe-1 [scrollbar-gutter:stable]"}>
+          {query.trim() && !compact ? <SearchResults ctx={ctx} place={place} hits={hits} keyHits={keyHits} onKey={onKey} query={query} onHit={onHit} /> : !searchOnly && OWNERS.map((owner, index) => {
+            const identity = lines[owner];
+            const group = pages.filter((page) => (page.navGroup ?? page.owner) === owner && page.id !== identity.page);
+            return (
+              <div key={owner} role="group" aria-label={identity.name} data-settings-group={owner} className={cn("flex flex-col gap-0.5", index > 0 && "mt-0.5")}>
+                <PageItem page={identity.page} label={identity.name} icon={() => identity.badge} identity current={current === identity.page}
+                  narrow={narrow} compact={compact} onOpen={() => onOpen(identity.page)} />
+                <div className="mt-0.5 flex flex-col gap-0.5">
+                  {group.map(({ id, labelKey, icon: Icon }) => <PageItem key={id} page={id} label={t(labelKey)}
+                    icon={(active) => Icon && <Icon size={16} aria-hidden="true" className={active ? "text-ink" : "text-ink-secondary"} />}
+                    current={current === id} narrow={narrow} compact={compact} onOpen={() => onOpen(id)} />)}
+                </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
-      {!SIMPLE_ONLY && <AdvancedModeFooter narrow={narrow} onChange={onAdvanced} />}
+            );
+          })}
+        </GlassScroller>
+        {!SIMPLE_ONLY && !searchOnly && (
+          <GlassBar edge="bottom"><AdvancedModeFooter compact={compact} onChange={onAdvanced} /></GlassBar>
+        )}
+      </GlassScrollFrame>
     </nav>
   );
 }
 
-function AdvancedModeFooter({ narrow, onChange }: { narrow: boolean; onChange: (on: boolean) => void }) {
+function AdvancedModeFooter({ compact, onChange }: { compact: boolean; onChange: (on: boolean) => void }) {
   const advanced = useAdvancedMode();
   return (
     <div data-settings-block="advanced-mode" title={t("settings.advancedMode.tooltip")}
-      className={cn("flex h-12 shrink-0 items-center justify-between gap-3 shadow-[inset_0_0.5px_0_var(--settings-edge)]", narrow ? "px-4" : "px-5")}>
-      <span id="settings-advanced-mode" className="text-[13px] leading-5 text-ink">{t("settings.advancedMode.title")}</span>
-      <Switch checked={advanced} aria-labelledby="settings-advanced-mode" data-settings-advanced-switch="" onClick={() => onChange(!advanced)} />
+      className={cn("flex min-h-12 items-center gap-3", compact ? "justify-center" : "justify-between px-3")}>
+      <span id="settings-advanced-mode" className={compact ? "sr-only" : "text-[13px] leading-5 text-ink"}>{t("settings.advancedMode.title")}</span>
+      <Switch checked={advanced} compact={compact} aria-labelledby="settings-advanced-mode" data-settings-advanced-switch="" onClick={() => onChange(!advanced)} />
     </div>
   );
 }
@@ -219,7 +204,7 @@ function SearchResults({ ctx, place, hits, keyHits, onKey, query, onHit }: {
       {here.map((hit) => <HitRow key={`h:${hit.entry.id}`} ctx={ctx} place={place} hit={hit} query={query} onHit={onHit} />)}
       {keyHits.map((entry) => (
         <button key={`k:${entry.id}`} type="button" data-settings-key-result={entry.id} onClick={() => onKey(entry)}
-          className="flex w-full cursor-pointer flex-col rounded-lg px-2 py-1.5 text-left hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+          className={cn("flex w-full cursor-pointer flex-col rounded-xl px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", SIDEBAR_NAV_HOVER)}>
           <span className="truncate text-[13px] leading-5 text-ink">{highlight(t(entry.labelKey), query)}</span>
           <span className="truncate text-[12px] leading-4 text-ink-secondary">{[place.name, t("settings.group.ai"), t(keySection(entry).titleKey)].join(" › ")}</span>
         </button>
@@ -256,7 +241,7 @@ function HitRow({ ctx, place, hit, query, onHit }: { ctx: SettingsContext; place
   const tag = hit.advanced && !ctx.advanced;
   return (
     <button type="button" data-settings-hit={entry.id} onClick={() => onHit(hit)} title={full ? `${label} · ${full}` : label}
-      className="flex w-full cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+      className={cn("flex w-full cursor-pointer items-start gap-2 rounded-xl px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", SIDEBAR_NAV_HOVER)}>
       <span className="flex h-5 w-6 shrink-0 items-center justify-center text-ink-secondary">{Icon && <Icon size={16} aria-hidden="true" />}</span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span data-settings-hit-title="" className="line-clamp-2 text-[13px] leading-5 text-ink [overflow-wrap:anywhere]">{highlight(label, query)}</span>

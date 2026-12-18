@@ -1,8 +1,7 @@
 import { AppWindow, ChevronsUpDown, Globe, Rocket, Zap } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 
 import { automationsFrom, hasUnseenProblemRun } from "@/lib/automations";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { useWebPanels } from "@/lib/web-panel-preferences";
@@ -10,55 +9,8 @@ import { useSidebarToolsLayout, type SidebarDensity } from "@/lib/sidebar-prefer
 import { useStore } from "@/state/store";
 
 import { ToolsMarkIcon } from "./PlaceIcons";
+import { SidebarNavRow } from "./SidebarNavRow";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
-
-function NavRow({
-  id,
-  label,
-  icon,
-  active = false,
-  attention = false,
-  iconsOnly,
-  rail = false,
-  tourId,
-  onClick,
-}: {
-  id: string;
-  label: string;
-  icon: (active: boolean) => ReactNode;
-  active?: boolean;
-  attention?: boolean;
-  iconsOnly: boolean;
-  rail?: boolean;
-  tourId?: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      data-tour={tourId}
-      data-sidebar-nav={id}
-      onClick={onClick}
-      aria-label={iconsOnly ? label : undefined}
-      title={iconsOnly ? label : undefined}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "relative flex items-center rounded-xl transition-[background-color,box-shadow,color] duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
-        rail || iconsOnly ? "mx-auto size-9 shrink-0 justify-center" : "h-9 w-full gap-2.5 px-3 text-left",
-        active ? "bg-composer text-ink shadow-(--shadow-float)" : "text-ink/85 hover:bg-ink/[0.045] hover:text-ink",
-      )}
-    >
-      <span className="flex size-5 shrink-0 items-center justify-center">{icon(active)}</span>
-      {!iconsOnly && <span className="flex-1 truncate text-[13.5px] font-medium leading-5">{label}</span>}
-      {attention && (
-        <span
-          data-testid="routines-attention"
-          className={cn("size-2 shrink-0 rounded-full bg-danger", iconsOnly && "absolute right-1.5 top-1.5")}
-        />
-      )}
-    </button>
-  );
-}
 
 export function useAutomationsNeedYou(): boolean {
   const { state } = useStore();
@@ -89,7 +41,7 @@ export function SidebarFooterNav({
   const iconSize = 17;
   const tone = (active: boolean) => (active ? "text-ink" : "text-ink-secondary");
   const automationsNeedYou = useAutomationsNeedYou();
-  const automationsRow = <NavRow
+  const automationsRow = <SidebarNavRow
     id="automations"
     label={t("sidebar.nav.automations")}
     tourId="nav-automations"
@@ -105,7 +57,7 @@ export function SidebarFooterNav({
   const rows = (
     <>
       {automationsRow}
-      <NavRow
+      <SidebarNavRow
         id="published-apps"
         label={t("sidebar.nav.publishedApps")}
         iconsOnly={iconsOnly || toolbar}
@@ -114,7 +66,7 @@ export function SidebarFooterNav({
         onClick={() => dispatch({ type: "showPublishedApps" })}
       />
       {advanced && webPanels.map((panel) => (
-        <NavRow
+        <SidebarNavRow
           key={panel.id}
           id={`web-panel-${panel.id}`}
           label={panel.name}

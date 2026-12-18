@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Inbox, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Inbox, Users, X } from "lucide-react";
 import { useEffect, useMemo } from "react";
 
 import { sayFrameDrawn } from "@/lib/chrome-rail";
@@ -78,6 +78,7 @@ export function AppTopBar({
   inboxOpen = false,
   roomPanelOpen,
   notifications = false,
+  page,
 }: {
   bot?: Bot;
   group?: Group;
@@ -85,6 +86,7 @@ export function AppTopBar({
   inboxOpen?: boolean;
   roomPanelOpen: boolean;
   notifications?: boolean;
+  page?: { title: string; closeLabel: string; onClose: () => void };
 }) {
   useActiveLocale();
   const dispatch = useStoreDispatch();
@@ -141,7 +143,7 @@ export function AppTopBar({
   const liveSurface = taskBot ? liveScreenSurface(botMessages, liveTools, place) : null;
   const botThreadTitle = bot ? botConversationTitle(bot) : null;
   const groupThreadTitle = group ? groupConversationTitle(group) : null;
-  const showTopTabs = threadTabs && !inboxOpen && activeView === "chat" && Boolean(bot);
+  const showTopTabs = !page && threadTabs && !inboxOpen && activeView === "chat" && Boolean(bot);
 
   const activeWebPanel = activeView === "web-panel" && webPanelId
     ? webPanels.find((panel) => panel.id === webPanelId)
@@ -180,7 +182,7 @@ export function AppTopBar({
       >
         {!railOnly && (
           <div className={cn("flex items-center", split ? "gap-0.5" : "gap-1.5")} style={noDragStyle}>
-            <NavHistoryButtons />
+            {!page && <NavHistoryButtons />}
             {sidebarModeButton}
           </div>
         )}
@@ -198,7 +200,7 @@ export function AppTopBar({
       >
         {railOnly && (
           <div className={cn("flex shrink-0 items-center gap-1", showTopTabs ? "self-center" : "col-start-1 justify-self-start")} style={noDragStyle}>
-            <NavHistoryButtons />
+            {!page && <NavHistoryButtons />}
             {sidebarModeButton}
           </div>
         )}
@@ -206,7 +208,9 @@ export function AppTopBar({
           <HeaderThreadTabs bot={bot} />
         ) : (
         <div className="col-start-2 flex min-w-0 max-w-full items-center justify-self-center" style={noDragStyle}>
-          {inboxOpen ? (
+          {page ? (
+            <span data-top-bar-title="" className="truncate px-2 text-[13.5px] font-medium leading-5 text-ink">{page.title}</span>
+          ) : inboxOpen ? (
             <span data-top-bar-title="" className="flex min-w-0 items-center gap-2 px-2 text-[13.5px] font-medium leading-5 text-ink">
               <Inbox size={15} strokeWidth={2} aria-hidden="true" className="shrink-0 text-ink-secondary" />
               <span className="truncate">{t("inbox.panel.title")}</span>
@@ -299,8 +303,13 @@ export function AppTopBar({
         )}
 
         <div className={cn("flex shrink-0 items-center gap-1", showTopTabs ? "self-center" : "col-start-3 justify-self-end")} style={noDragStyle}>
+          {page && (
+            <button type="button" aria-label={page.closeLabel} title={page.closeLabel} onClick={page.onClose} className={TOP_BAR_ICON_BUTTON}>
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
           {notifications && <NotificationBell bar={TOP_BAR_ICON_BUTTON} />}
-          {!inboxOpen && activeView === "chat" && bot && (
+          {!page && !inboxOpen && activeView === "chat" && bot && (
             <button
               type="button"
               data-tour="computer"
@@ -326,7 +335,7 @@ export function AppTopBar({
               )}
             </button>
           )}
-          {!advanced && !inboxOpen && activeView === "chat" && group && !group.dm && (
+          {!page && !advanced && !inboxOpen && activeView === "chat" && group && !group.dm && (
             <button
               type="button"
               data-top-bar-panel=""
