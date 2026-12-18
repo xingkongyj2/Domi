@@ -5,7 +5,6 @@ import { stepKey } from "@/lib/sidebar-bot-drop";
 import { planRoomDrop, ROOM_ROW_DRAG_TYPE, roomDropPlace, stepRoom, type RoomDropPlace } from "@/lib/sidebar-room-drop";
 import { api, type Action, type Group } from "@/state/store";
 import { reorderIfMoved } from "../../shared/bot-order";
-import { useMayMoveBots } from "./bot-sections";
 import { BotDropLine, botRowDropClass } from "./SidebarBotDrag";
 
 const failure = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
@@ -63,11 +62,10 @@ export function useSidebarRoomDrag({ dispatch, announce, enabled, groups }: {
   enabled: boolean;
   groups: Group[];
 }) {
-  const mayMove = useMayMoveBots();
   const [dragging, setDragging] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ groupId: string; place: RoomDropPlace } | null>(null);
   const latest = useRef<{ enabled: boolean; lists: string[][]; groups: Group[] }>({ enabled: false, lists: [], groups: [] });
-  latest.current = { enabled: enabled && mayMove, lists: [], groups };
+  latest.current = { enabled, lists: [], groups };
   const actions = useRef({ dispatch, announce });
   actions.current = { dispatch, announce };
   const controller = useRef<{ row(groupId: string): RowHandlers; listOf(groupId: string): string[] | undefined } | null>(null);

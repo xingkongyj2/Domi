@@ -195,17 +195,6 @@ const bridge = {
     openChat: (link) => ipcRenderer.invoke("local-apps:open-chat", link),
   },
   setUnreadCount: (count) => ipcRenderer.send("desktop:unread-count", count),
-  desktopWorkspace: {
-    open: (input) => ipcRenderer.invoke("desktop-workspace:open", input),
-    layout: (items) => ipcRenderer.invoke("desktop-workspace:layout", items),
-    setInteractive: (contextId) => ipcRenderer.invoke("desktop-workspace:set-interactive", contextId),
-    close: (contextId) => ipcRenderer.invoke("desktop-workspace:close", contextId),
-    onState: (cb) => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("desktop-workspace:state", handler);
-      return () => ipcRenderer.removeListener("desktop-workspace:state", handler);
-    },
-  },
   browserPane: {
     show: (input) => ipcRenderer.invoke("browser-pane:show", input),
     hold: (input) => ipcRenderer.invoke("browser-pane:hold", input),

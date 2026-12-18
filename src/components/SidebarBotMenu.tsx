@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Archive, BellDot, Check, CheckCheck, ChevronRight, ClipboardCopy, Copy, Crown, FolderMinus, FolderOpen, FolderPlus, Loader2, MessagesSquare, MoreHorizontal, Pause, Pencil, Pin, PinOff, Play, SquarePen, Star, Trash2, Upload } from "lucide-react";
+import { Archive, BellDot, CheckCheck, ChevronRight, ClipboardCopy, Copy, Crown, FolderOpen, FolderPlus, Loader2, MessagesSquare, MoreHorizontal, Pause, Pencil, Pin, PinOff, Play, SquarePen, Star, Trash2, Upload } from "lucide-react";
 import { isBotHeld, isEveryBotPaused, isPausedHere, setEveryBotPaused, setPaused } from "@/lib/bot-pause";
 import { api, useStore, openBot, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
@@ -18,39 +18,33 @@ import { submenuPosition } from "./SidebarPopoverMenu";
 import { submenuIntent, type SubmenuIntent } from "@/lib/submenu-intent";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import type { MenuState } from "./Sidebar";
-import { departmentNames, moveBotsToSection, useMayMoveBots } from "./bot-sections";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { ShortcutHint } from "./ShortcutHint";
 import { isArchived } from "./SidebarThreadRow";
 import { usePublishChoices } from "./publish-template";
 
-type Flyout = "more" | "move" | "publish";
+type Flyout = "more" | "publish";
 
 export function BotContextMenu({
   menu,
   onClose,
   onArchive,
   onDelete,
-  onMoveToSection,
   onNewFolder,
   onNewTaskFolder,
   onRename,
-  onNewSection,
 }: {
   menu: MenuState | null;
   onClose: () => void;
   onArchive: (bot: Bot) => void;
   onDelete: (bot: Bot) => void;
-  onMoveToSection: (botId: string) => void;
   onNewFolder: (botId: string) => void;
   onNewTaskFolder: (botId: string) => void;
   onRename?: (botId: string) => void;
-  onNewSection?: (botId: string) => void;
 }) {
   const motion = useHeldMenuMotion(menu);
   const simpleMenu = !useAdvancedMode();
   const moreRef = useRef<HTMLButtonElement>(null);
-  const moveRef = useRef<HTMLButtonElement>(null);
   const publishRef = useRef<HTMLButtonElement>(null);
   const flyoutRef = useRef<HTMLDivElement>(null);
   const hoveredRow = useRef<Element | null>(null);
@@ -62,14 +56,13 @@ export function BotContextMenu({
     close: () => { setFlyout(null); setMoreEngaged(false); },
     submenuBox: () => flyoutRef.current?.getBoundingClientRect() ?? null,
   });
-  const flyoutRows = { more: moreRef, move: moveRef, publish: publishRef };
+  const flyoutRows = { more: moreRef, publish: publishRef };
   const flyoutRow = (key: Flyout | null) => (key ? flyoutRows[key].current : null);
   const rowFlyout = (row: Element | null): Flyout | null => (row && (Object.keys(flyoutRows) as Flyout[]).find((key) => flyoutRows[key].current === row)) || null;
   const more = moreIntent.current;
   const shown = motion.value;
   const { state, dispatch } = useStore();
   const showThreads = useShowThreads();
-  const mayMove = useMayMoveBots();
   const clearThreads = useDeleteAllThreads(simpleMenu);
   const publishChoices = usePublishChoices();
   const remoteClient = false;
@@ -227,7 +220,6 @@ export function BotContextMenu({
       type="button"
       role="menuitem"
       data-bot-menu-more={key === "more" ? "" : undefined}
-      data-bot-menu-move={key === "move" ? "" : undefined}
       data-bot-menu-publish={key === "publish" ? "" : undefined}
       aria-haspopup="menu"
       aria-expanded={flyout === key}
@@ -271,7 +263,7 @@ export function BotContextMenu({
       data-bot-menu-flyout={flyout}
       data-sidebar
       role="menu" data-look="menu"
-      aria-label={flyout === "more" ? t("sidebar.bot.more") : flyout === "move" ? t("sidebar.bot.moveToSection") : t("template.publish")}
+      aria-label={flyout === "more" ? t("sidebar.bot.more") : t("template.publish")}
       onPointerEnter={() => { more.enterSubmenu(); setMoreEngaged(true); }}
       onPointerLeave={() => setMoreEngaged(false)}
       onFocus={() => setMoreEngaged(true)}
@@ -297,18 +289,6 @@ export function BotContextMenu({
 
   if (simpleMenu) {
     const copyId = item(<ClipboardCopy size={16} className="text-ink-secondary" />, t("sidebar.copyConversationId"), () => { void copyText(bot.threadId); });
-    const current = bot.section?.trim() ?? "";
-    const departments = departmentNames(state);
-    const moveItems = [
-      ...departments.map((name) => item(
-        <span className="flex size-4 shrink-0 items-center justify-center">{name === current && <Check size={15} className="text-accent" />}</span>,
-        name, () => moveBotsToSection(dispatch, [bot.id], name), { disabled: name === current },
-      )),
-      ...(departments.length ? [divider("move-new")] : []),
-      ...(onNewSection ? [item(<FolderPlus size={16} className="text-ink-secondary" />, t("sidebar.section.newContext"), () => onNewSection(bot.id))] : []),
-      ...(current ? [item(<FolderMinus size={16} className="text-ink-secondary" />, t("sidebar.section.removeFromDepartment"), () => moveBotsToSection(dispatch, [bot.id], ""))] : []),
-    ];
-    const moveToSection = mayMove ? flyoutButton("move", moveRef, <FolderPlus size={16} className="text-ink-secondary" />, t("sidebar.bot.moveToSection")) : null;
     const rename = onRename && item(<SquarePen size={16} className="text-ink-secondary" />, t("sidebar.bot.rename"), () => onRename(bot.id));
     const editProfile = item(<Pencil size={16} className="text-ink-secondary" />, t("sidebar.bot.simple.editProfile"), () => {
       openForSettings();
@@ -365,13 +345,12 @@ export function BotContextMenu({
         style={{ top: shown.y, left: shown.x }}
         className={cn("fixed z-[60] max-h-[calc(100dvh-16px)] w-max min-w-[198px] max-w-[calc(100vw-16px)] overflow-y-auto overscroll-contain", MENU_SHEET, motion.className)} {...motion.exitProps}
       >
-        {remoteClient ? [moveToSection, ...threads, ...(rename ? [divider("rename"), rename] : []), divider("copy"), publishRow, copyId, moreRow] : [
+        {remoteClient ? [...threads, ...(rename ? [divider("rename"), rename] : []), divider("copy"), publishRow, copyId, moreRow] : [
           item(
             bot.pinned ? <PinOff size={16} className="text-ink-secondary" /> : <Pin size={16} className="text-ink-secondary" />,
             bot.pinned ? t("sidebar.bot.unpin") : t("sidebar.bot.pin"),
             () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } }),
           ),
-          moveToSection,
           readState,
           ...threads,
           ...(rename ? [divider("rename"), rename] : []),
@@ -384,7 +363,7 @@ export function BotContextMenu({
         {readError?.botId === bot.id && <p role="alert" className="px-2 py-1.5 text-[12px] text-danger">{readError.message}</p>}
       </div>,
       document.body,
-    )}{flyoutSheet({ more: moreItems, move: moveItems, publish: publishItems })}</>;
+    )}{flyoutSheet({ more: moreItems, publish: publishItems })}</>;
   }
 
   return <>{clearThreads.dialog}{createPortal(
@@ -408,10 +387,6 @@ export function BotContextMenu({
       {closedThreadRows(allThreadRows(bot)).length > 0 && item(<Trash2 size={16} />, t("task.deleteClosed"), () => clearThreads.ask(bot.id, "closed"), { danger: true })}
       {divider("threads")}
       {remoteClient ? [
-        mayMove && item(<FolderPlus size={16} className="text-ink-secondary" />, t("sidebar.bot.moveToSection"), () => {
-          onClose();
-          onMoveToSection(bot.id);
-        }),
         item(<Pencil size={16} className="text-ink-secondary" />, t("sidebar.bot.editProfile"), () => {
           openForSettings();
           if (!state.settingsOpen) dispatch({ type: "toggleSettings", open: true });
@@ -427,10 +402,6 @@ export function BotContextMenu({
           () => dispatch({ type: "updateBot", botId: bot.id, patch: { pinned: !bot.pinned } }),
         ),
         chiefItem(),
-        mayMove && item(<FolderPlus size={16} className="text-ink-secondary" />, t("sidebar.bot.moveToSection"), () => {
-          onClose();
-          onMoveToSection(bot.id);
-        }),
         item(<BellDot size={16} className="text-ink-secondary" />, t("sidebar.bot.markUnread"), () =>
           dispatch({ type: "markUnread", botId: bot.id }),
         ),

@@ -252,7 +252,6 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       onNewChat: () => {},
       onNewBot: () => {},
       onNewRoom: () => {},
-      onNewTeam: () => {},
       archived: { count: 3, open: () => {} },
     });
     const all = [...actions.primary, ...actions.secondary];

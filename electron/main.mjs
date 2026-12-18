@@ -64,7 +64,6 @@ import { CREDENTIAL_PATCH, credentialSaveError, serveCredentialSaves } from "./c
 const { desktopCapabilities, nativeDesktopActions } = capabilitiesModule;
 const nativeActions = nativeDesktopActions(process.platform);
 const require = createRequire(import.meta.url);
-const { createDesktopWorkspaceManager } = require("./desktop-workspace.cjs");
 const { createTrustedApprovalModeCoordinator } = require("./approval-trusted-mode.cjs");
 const { DESKTOP_MUTATION_HEADER, desktopServerHeaders } = require("./desktop-server-auth.cjs");
 const { MIN_BOUNDS, normalizeUnreadCount, resolveWindowState } = require("./window-state.cjs");
@@ -103,8 +102,6 @@ function resolvedWindowIcon() {
 let startupScreen = null;
 let desktopTray = null;
 let linuxTray = null;
-let desktopWorkspaceManager = null;
-let desktopWorkspaceOwner = null;
 
 function appWindows() {
   return BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && !isLocalAppWindow(win) && !browserPanes.ownsWindow(win));
@@ -562,53 +559,6 @@ async function startServerPackaged() {
 
 function rendererOrigin() {
   return new URL(app.isPackaged ? `http://127.0.0.1:${SERVER_PORT}` : DEV_URL).origin;
-}
-
-function ensureDesktopWorkspace(owner) {
-  if (!owner || owner.isDestroyed()) throw new Error("The Domi window is unavailable");
-  if (desktopWorkspaceManager) {
-    if (desktopWorkspaceOwner !== owner) {
-      throw new Error("The two-desktop view belongs to another app window");
-    }
-    return desktopWorkspaceManager;
-  }
-
-  desktopWorkspaceOwner = owner;
-  const manager = createDesktopWorkspaceManager({
-    owner,
-    createView: (options) => new WebContentsView(options),
-    partitionPrefix: `domi-desktop-workspace-${randomUUID()}`,
-    notify: (state) => {
-      if (!owner.isDestroyed() && !owner.webContents.isDestroyed()) {
-        owner.webContents.send("desktop-workspace:state", state);
-      }
-    },
-  });
-  desktopWorkspaceManager = manager;
-
-  owner.webContents.on("did-start-navigation", (_event, _url, isInPlace, isMainFrame) => {
-    if (isMainFrame && !isInPlace) manager.closeAll();
-  });
-  owner.webContents.on("render-process-gone", () => manager.closeAll());
-  owner.once("closed", () => {
-    manager.closeAll();
-    if (desktopWorkspaceManager === manager) {
-      desktopWorkspaceManager = null;
-      desktopWorkspaceOwner = null;
-    }
-  });
-  return manager;
-}
-
-function desktopWorkspaceForEvent(event, create = false) {
-  const owner = mainWindow;
-  if (!owner || owner.isDestroyed() || event.sender !== owner.webContents) {
-    throw new Error("The two-desktop view is available only to the main app window");
-  }
-  if (desktopWorkspaceManager && desktopWorkspaceOwner !== owner) {
-    throw new Error("The two-desktop view belongs to another app window");
-  }
-  return create ? ensureDesktopWorkspace(owner) : desktopWorkspaceManager;
 }
 
 ipcMain.on("desktop:unread-count", (event, value) => {
@@ -1344,14 +1294,6 @@ ipcMain.handle("desktop:open-external", localOnly("desktop:open-external", async
   return true;
 }));
 
-ipcMain.handle("desktop-workspace:open", localOnly("desktop-workspace:open", (event, input) =>
-  desktopWorkspaceForEvent(event, true).open(input),
-));
-ipcMain.handle("desktop-workspace:layout", localOnly("desktop-workspace:layout", (event, items) => {
-  const manager = desktopWorkspaceForEvent(event);
-  if (!manager) return false;
-  return manager.layout(items);
-}));
 ipcMain.handle("browser-pane:show", localOnly("browser-pane:show", (event, input) => {
   if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error("The browser pane belongs to the main app window");
   return browserPanes.show(input);
@@ -1379,17 +1321,6 @@ ipcMain.handle("browser-cookies:import", localOnly("browser-cookies:import", (ev
   fromAppWindow(event, mainWindow);
   return browserPanes.importCookies(input);
 }));
-ipcMain.handle("desktop-workspace:set-interactive", localOnly("desktop-workspace:set-interactive", (event, contextId) => {
-  const manager = desktopWorkspaceForEvent(event);
-  if (!manager) return contextId == null;
-  return manager.setInteractive(contextId);
-}));
-ipcMain.handle("desktop-workspace:close", localOnly("desktop-workspace:close", (event, contextId) => {
-  const manager = desktopWorkspaceForEvent(event);
-  if (!manager) return true;
-  return manager.close(contextId);
-}));
-
 let appPermissions = null;
 ipcMain.handle("perm:status", (event) => ({
   mic:
@@ -1420,7 +1351,6 @@ ipcMain.handle("desktop:reset-all-data", localOnly("desktop:reset-all-data", asy
         for (const win of BrowserWindow.getAllWindows()) {
           if (win !== mainWindow && !win.isDestroyed()) win.close();
         }
-        desktopWorkspaceManager?.closeAll();
         browserPanes.closeAll();
         routineWake.stop();
         try { alwaysOnHome.set(false); } catch {}

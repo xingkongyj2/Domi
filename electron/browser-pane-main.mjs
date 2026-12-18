@@ -5,7 +5,6 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
-import desktopWorkspace from "./desktop-workspace.cjs";
 import { paneBaseUserAgent, paneIdentityMode, paneRequestUserAgent, paneTabUserAgent } from "./browser-pane-identity.mjs";
 import { PANE_MESSAGE, PANE_PARTITION, PANE_TABS_PER_BROWSER, paneMessageToMain } from "./browser-pane-wire.mjs";
 import { RESTORE_PROMPT, takeDialogs } from "./browser-pane-dialogs.mjs";
@@ -14,7 +13,32 @@ import { createDialogGate } from "./browser-pane-under-dialog.mjs";
 import { captureUndrawn, captureVisible, normalizePaneCaptureParams, viewportFitsLayout, windowDraws } from "./browser-pane-capture.mjs";
 import { createBrowserPaneCookieStore } from "./browser-pane-cookie-store.mjs";
 
-const { normalizeDesktopWorkspaceBounds } = desktopWorkspace;
+function normalizePaneBounds(rawBounds, contentSize) {
+  if (Object.prototype.toString.call(rawBounds) !== "[object Object]") {
+    throw new Error("Browser pane bounds are invalid");
+  }
+  if (!Array.isArray(contentSize) || contentSize.length !== 2) {
+    throw new Error("The browser pane window size is unavailable");
+  }
+  const values = [rawBounds.x, rawBounds.y, rawBounds.width, rawBounds.height];
+  if (values.some((value) => !Number.isFinite(value))) {
+    throw new Error("Browser pane bounds are invalid");
+  }
+
+  const ownerWidth = Math.max(1, Math.floor(contentSize[0]));
+  const ownerHeight = Math.max(1, Math.floor(contentSize[1]));
+  let x = Math.round(rawBounds.x);
+  let y = Math.round(rawBounds.y);
+  let width = Math.round(rawBounds.width);
+  let height = Math.round(rawBounds.height);
+  if (width < 1 || height < 1) throw new Error("Browser pane bounds are empty");
+
+  x = Math.max(0, Math.min(x, ownerWidth - 1));
+  y = Math.max(0, Math.min(y, ownerHeight - 1));
+  width = Math.max(1, Math.min(width, ownerWidth - x));
+  height = Math.max(1, Math.min(height, ownerHeight - y));
+  return { x, y, width, height };
+}
 const PERSON_INPUT = new Set(["mouseDown", "keyDown", "rawKeyDown", "char", "mouseWheel", "gestureScrollBegin", "touchStart"]);
 const PING_MS = 250;
 const RESOLVE_MS = 5_000;
@@ -1425,7 +1449,7 @@ export function createBrowserPanes({ createView, createPopup = null, createParki
         }
         : input.bounds;
       const bounds = wanted
-        ? normalizeDesktopWorkspaceBounds(scaledInputBounds, win.getContentSize())
+        ? normalizePaneBounds(scaledInputBounds, win.getContentSize())
         : input.bounds === null ? null : panel.bounds;
       const zoom = Number.isFinite(input.zoom) && input.zoom > 0 ? Math.max(MIN_ZOOM_FACTOR, Math.min(MAX_ZOOM_FACTOR, input.zoom)) : 1;
       const borderRadius = Number.isFinite(input.borderRadius) && input.borderRadius >= 0 ? Math.min(32, Math.round(input.borderRadius * appZoom)) : 0;

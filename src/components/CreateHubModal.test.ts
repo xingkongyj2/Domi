@@ -46,7 +46,6 @@ function renderHub(overrides: Partial<Parameters<typeof SidebarCreateHub>[0]> = 
     onNewRoomTask: vi.fn(),
     onNewBot: vi.fn(),
     onNewRoom: vi.fn(),
-    onNewTeam: vi.fn(),
     onImport: vi.fn(),
     ...overrides,
   };
@@ -68,14 +67,12 @@ describe("CreateHubModal", () => {
       "new-conversation",
       "new-bot",
       "new-space",
-      "new-department",
       "import",
     ]);
     expect(items.map((el) => el.textContent?.trim())).toEqual([
       "与天枢对话",
       "新建助手",
       "新建工作空间",
-      "添加部门",
       "导入助手…",
     ]);
 
@@ -83,7 +80,6 @@ describe("CreateHubModal", () => {
       "svg.lucide.lucide-message-square-plus",
       "svg.lucide.lucide-sparkles",
       "svg.lucide.lucide-users",
-      "svg.lucide.lucide-folder-plus",
       "svg.lucide.lucide-import",
     ];
     items.forEach((item, index) => {
@@ -98,7 +94,7 @@ describe("CreateHubModal", () => {
     expect(dialog.textContent).not.toContain("小团子助手");
   });
 
-  it("renders cleanly in English and omits department/import for remote clients", () => {
+  it("renders cleanly in English and omits import for remote clients", () => {
     setLocale("en");
     renderHub({ plusBot: undefined, plusRoom: { id: "room-1", name: "Launch" }, remoteClient: true });
 

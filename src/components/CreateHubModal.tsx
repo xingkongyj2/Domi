@@ -9,7 +9,6 @@ import { closeInbox } from "@/state/inbox";
 import {
   CreateBotIcon,
   CreateConversationIcon,
-  CreateDepartmentIcon,
   CreateWorkspaceIcon,
   ImportBotIcon,
 } from "./CreateActionIcons";
@@ -203,7 +202,6 @@ export function buildCreateHubActions({
   onNewChat,
   onNewBot,
   onNewRoom,
-  onNewTeam,
   onImport,
   archived,
 }: {
@@ -211,7 +209,6 @@ export function buildCreateHubActions({
   onNewChat?: () => void;
   onNewBot: () => void;
   onNewRoom: () => void;
-  onNewTeam?: () => void;
   onImport?: () => void;
   archived?: { count: number; open: () => void };
 }): { primary: CreateHubAction[]; secondary: CreateHubAction[] } {
@@ -245,14 +242,6 @@ export function buildCreateHubActions({
       icon: <CreateWorkspaceIcon size={18} />,
       onSelect: onNewRoom,
     },
-    ...(onNewTeam
-      ? [{
-          key: "new-department",
-          title: t("sidebar.addDepartment"),
-          icon: <CreateDepartmentIcon size={18} />,
-          onSelect: onNewTeam,
-        }]
-      : []),
   ];
 
   const secondary: CreateHubAction[] = [
@@ -290,7 +279,6 @@ export function SidebarCreateHub({
   onNewRoomTask,
   onNewBot,
   onNewRoom,
-  onNewTeam,
   onImport,
   archived,
 }: {
@@ -305,7 +293,6 @@ export function SidebarCreateHub({
   onNewRoomTask: (groupId: string) => void;
   onNewBot: () => void;
   onNewRoom: () => void;
-  onNewTeam: () => void;
   onImport: () => void;
   archived?: { count: number; open: () => void };
 }) {
@@ -319,7 +306,6 @@ export function SidebarCreateHub({
         : undefined,
     onNewBot: () => { closeInbox(); onNewBot(); },
     onNewRoom: () => { closeInbox(); onNewRoom(); },
-    onNewTeam: remoteClient ? undefined : onNewTeam,
     onImport: remoteClient ? undefined : onImport,
     archived: remoteClient ? undefined : archived,
   });

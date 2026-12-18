@@ -31,7 +31,7 @@ declare global {
     | { ok: true; site: string; imported: number; sessionOnly: number; skipped: Partial<Record<string, number>> }
     | { ok: false; reason: string };
 
-  interface DesktopWorkspaceBounds {
+  interface BrowserPaneBounds {
     x: number;
     y: number;
     width: number;
@@ -140,7 +140,7 @@ declare global {
           botId: string;
           threadId: string | null;
           profile: string | null;
-          bounds: DesktopWorkspaceBounds | null;
+          bounds: BrowserPaneBounds | null;
           visible: boolean;
           zoom?: number;
           borderRadius?: number;

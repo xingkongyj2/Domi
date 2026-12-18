@@ -47,7 +47,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 import { initialState, reducer } from "@/state/store";
 import { BOTS_SECTION_ID, CHANNELS_SECTION_ID, PINNED_SECTION_ID, UNREAD_SECTION_ID, userSectionId } from "@/lib/sidebar-layout";
 import { SIDEBAR_COLLAPSED_SECTIONS_KEY, SIDEBAR_DENSITY_KEY, SIDEBAR_SECTION_ORDER_KEY, SIDEBAR_WIDTH_KEY, SIMPLE_SIDEBAR_SECTION_ORDER_KEY, SIMPLE_SIDEBAR_WIDTH_KEY, setSidebarDensity } from "@/lib/sidebar-preferences";
-import { Sidebar, TeamMenuItems } from "./Sidebar";
+import { Sidebar } from "./Sidebar";
 import type { BotRowDrag } from "./SidebarBotDrag";
 const drawSidebar = (Sidebar as unknown as { type: (props: import("react").ComponentProps<typeof Sidebar>) => import("react").ReactNode }).type;
 import { PinnedBotRoster } from "./PinnedCircleThreads";
@@ -189,14 +189,6 @@ describe("Simple-mode sidebar layout", () => {
     expect(footer(advanced.tree)).toBe(false);
   });
 
-  it("still offers Add bots under an empty team", () => {
-    fixture.state = { ...fixture.state, sections: ["Work", "Empty"] };
-    const { tree } = render();
-    expect(headers(tree).map((header) => header.props.name)).toEqual(["Group chats", "Work", "Empty"]);
-    expect(labelled(tree, "Add bots to Empty")).toBe(true);
-    expect(labelled(tree, "Add or remove bots in Work")).toBe(false);
-  });
-
   it("keeps Advanced's headings, trash button and order", () => {
     fixture.advanced = true;
     const { tree } = render();
@@ -209,37 +201,6 @@ describe("Simple-mode sidebar layout", () => {
     }
     expect(all[2]!.props.onDelete).toBeTypeOf("function");
     expect(labelled(tree, "Add or remove bots in Work")).toBe(true);
-  });
-
-  it("opens the team menu from the line's ⋯ button, under it, with every team action", () => {
-    const work = () => headers(render().tree).find((header) => header.props.name === "Work")!;
-    const button = { getBoundingClientRect: () => ({ right: 280, bottom: 300 }), focus: vi.fn(), isConnected: true } as unknown as HTMLButtonElement;
-    expect(work().props.menuOpen).toBe(false);
-    work().props.onMenu!(button);
-    const { tree } = render();
-    expect(work().props.menuOpen).toBe(true);
-    const menu = tree.find((node) => node.props.role === "menu")!;
-    expect(menu.props["aria-label"]).toBe("Work");
-    expect(menu.props.style).toEqual({ left: 24, top: 304 });
-    const items = tree.find((node) => node.type === TeamMenuItems)!.props as Parameters<typeof TeamMenuItems>[0];
-    for (const action of ["onAddBots", "onRename", "onShare", "onDelete"] as const) expect(items[action]).toBeTypeOf("function");
-  });
-
-  it("starts from the shared order for the departments, and a Simple move is saved for Simple only", () => {
-    // This device's own department order: a person who may not change the workspace's (an owner's departments follow
-    // the workspace's order instead; SidebarSections.test.ts).
-    fixture.owner = false;
-    fixture.state = { ...fixture.state, sections: ["Work", "Home"] };
-    const saved = [userSectionId("Home"), CHANNELS_SECTION_ID, BOTS_SECTION_ID, userSectionId("Work")];
-    fixture.storage.set(SIDEBAR_SECTION_ORDER_KEY, JSON.stringify(saved));
-    expect(sectionOrder(render().tree)).toEqual([BOTS_SECTION_ID, CHANNELS_SECTION_ID, userSectionId("Home"), userSectionId("Work")]);
-    const work = () => headers(render().tree).find((header) => header.props.name === "Work")!;
-    expect(work().props.reorderable).toBe(true);
-    work().props.onMove!(-1);
-    const moved = [BOTS_SECTION_ID, CHANNELS_SECTION_ID, userSectionId("Work"), userSectionId("Home")];
-    expect(JSON.parse(fixture.storage.get(SIMPLE_SIDEBAR_SECTION_ORDER_KEY)!)).toEqual(moved);
-    expect(JSON.parse(fixture.storage.get(SIDEBAR_SECTION_ORDER_KEY)!)).toEqual(saved);
-    expect(sectionOrder(render().tree)).toEqual(moved);
   });
 
   it("moves group chats above the bots, which then get their own heading, and leaves Advanced's order alone", () => {
