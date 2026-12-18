@@ -27,7 +27,7 @@ export function useFailedTurnFix(tool: NonNullable<Message["tool"]>, botId: stri
   const fix = settingFix(tool);
   if (fix === "spend-limit") {
     if (!advanced) return { action: null, control: line(t("chat.error.raiseSpendLimitAdvanced")) };
-    return { action: { label: t("chat.error.openSpending"), onClick: () => dispatch({ type: "toggleAppSettings", open: true, section: "usage" }) } };
+    return { action: { label: t("chat.error.openSpending"), onClick: () => dispatch({ type: "toggleAppSettings", open: true, section: "ai" }) } };
   }
   if (fix === "model" && bot && threadId && !phone) {
     return { control: <div data-failed-turn-fix="model" className="mt-1.5"><ModelPicker bot={bot} threadId={threadId} contained size="sm" label={<span className="text-[13px] text-ink-secondary">{t("chat.error.switchModel")}</span>} /></div> };
