@@ -1,0 +1,66 @@
+import { AppWindow, Crosshair } from "lucide-react";
+import type { Message } from "@/state/store";
+import { t } from "@/lib/i18n";
+import { BurstCard } from "./BurstCard";
+import { GoalRunRow } from "./GoalRunCard";
+import { HelperKeySuggestion } from "./HelperKeySuggestion";
+import { AppMessage, WidgetMessage } from "./lazy-screens";
+import { MessageBoundary } from "./MessageBoundary";
+import { SettingsCard } from "./SettingsCard";
+
+export function richRowKind(message: Message): Message["kind"] {
+  if (message.helperFollowup) return "options";
+  if (message.setupSuggestion || message.settingsCard || (message.kind === "goal.run" && message.goalRun) || (message.kind === "burst" && message.burst)) return "widget";
+  if (message.kind === "widget" && !message.widget) return "text";
+  if (message.kind === "app" && !message.app) return "text";
+  return message.kind;
+}
+
+export function RichMessageRow({ botId, botName, threadId, message, room }: { botId: string; botName: string; threadId?: string; message: Message; room?: boolean }) {
+  return (
+    <MessageBoundary fallbackText={message.text ?? ""}>
+      {message.settingsCard
+        ? <SettingsCard message={message} />
+        : message.setupSuggestion
+        ? <HelperKeySuggestion threadId={threadId} message={message} />
+        : message.kind === "burst" && message.burst
+          ? <div className="flex w-full justify-start"><BurstCard card={message.burst} /></div>
+        : message.kind === "goal.run"
+          ? <GoalRunRow botId={botId} threadId={threadId} message={message} />
+          : message.kind === "app"
+            ? <AppMessage botId={botId} botName={botName} threadId={threadId} message={message} room={room} />
+            : <WidgetMessage botId={botId} threadId={threadId} message={message} viewOnly={room} />}
+    </MessageBoundary>
+  );
+}
+
+export function RoomRichRow({ message, from, threadId }: { message: Message; from: NonNullable<Message["from"]>; threadId: string }) {
+  return (
+    <div className="flex w-full justify-start">
+      <RichMessageRow botId={from.botId} botName={from.name} threadId={threadId} message={message} room />
+    </div>
+  );
+}
+
+export function UserLineNote({ message }: { message: Message }) {
+  if (message.pointed?.length) {
+    const label = t("chat.preview.pointedAt", { parts: message.pointed.map((part) => part.label).join(", ") });
+    return (
+      <span data-pointed-note className="mt-1 flex min-w-0 items-center gap-1 text-[11px] text-ink-tertiary" title={label}>
+        <Crosshair aria-hidden="true" size={11} className="shrink-0" />
+        <bdi dir="auto" className="min-w-0 truncate">{label}</bdi>
+      </span>
+    );
+  }
+  if (message.fromApp?.title) {
+    const label = t("app.sentFrom", { title: message.fromApp.title });
+    return (
+      <span data-sent-from-app={message.fromApp.messageId} className="mt-1 flex items-center gap-1 text-[11px] text-ink-tertiary" title={label}>
+        <AppWindow aria-hidden="true" size={11} className="shrink-0" />
+        <bdi dir="auto" className="min-w-0 truncate">{label}</bdi>
+      </span>
+    );
+  }
+  if (message.via === "api") return <span data-via-bot-api className="mt-1 text-[11px] text-ink-tertiary" title={t("chat.viaBotApi")}>{t("chat.viaBotApi")}</span>;
+  return null;
+}

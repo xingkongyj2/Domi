@@ -1,0 +1,2037 @@
+import { execFileSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir, userInfo } from "node:os";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { botThreadLimitText, defaultBotThreads, maxConcurrentBotThreads, maxConcurrentChildThreads } from "./bot-thread-limits.ts";
+import type { JsonValue } from "./schema.ts";
+import { imageSlots } from "./image-generation.ts";
+
+import { cacheUntilConfigChanges,
+  changedInstanceIds,
+  customMcpServers,
+  engineLaunches,
+  DATA_DIR,
+  ensureDirs,
+  instanceConfigs,
+  isValidSshAlias,
+  loadBrowserProfileIdAliases,
+  loadConfig,
+  parseConfigPatch,
+  parseStoredConfig,
+  persistableInstanceConfigs,
+  roomTurnTimeoutMinutes,
+  mcpCallTimeoutMinutes,
+  threadEventLogMaxBytes,
+  threadEventLogRetentionDays,
+  showToolCallsEnabled,
+  saveConfig,
+  skillAuthoringEnabled,
+  sharedComputersEnabled,
+  builtInBrowserEnabled,
+  browserProfilePartitionId,
+  browserProfilePartitionTarget,
+  browserProfileReplacementConflict,
+  browserProfileRoutingConflict,
+  stripControlPlaneEnv,
+  stripWorkspaceCredentialEnv,
+  syncCredentialEnv,
+  vpsSshAlias,
+  browserEngineAttachCdpUrl,
+  withInstanceCli,
+  WORKSPACE_CREDENTIAL_ENV,
+  PROVIDER_CREDENTIAL_ENV,
+  type AppConfig,
+} from "./config.ts";
+
+const reloaded = (patch: object, cfg: AppConfig = {}) =>
+  changedInstanceIds(engineLaunches(instanceConfigs(cfg), {}), engineLaunches(instanceConfigs({ ...cfg, ...patch } as AppConfig), {}));
+
+describe("configuration boundaries", () => {
+  it("loads and takes a retired features.teamBoard without keeping it: the Team Board has no switch", () => {
+    expect(parseStoredConfig({ features: { teamBoard: true, threadTabs: true } }).features).toEqual({ threadTabs: true });
+    expect(parseConfigPatch({ features: { teamBoard: false } }).features).toEqual({});
+  });
+
+  it("requires an explicit backup to opt into automatic recovery without reloading engines", () => {
+    expect(parseStoredConfig({}).automaticRecovery).toBeUndefined();
+    expect(parseConfigPatch({ automaticRecovery: { enabled: false } })).toEqual({ automaticRecovery: { enabled: false } });
+    const automaticRecovery = { enabled: true, backup: { instanceId: "codex", model: "backup", effort: "high" } };
+    expect(parseStoredConfig({ automaticRecovery }).automaticRecovery).toEqual(automaticRecovery);
+    expect(parseConfigPatch({ automaticRecovery }).automaticRecovery).toEqual(automaticRecovery);
+    expect(reloaded({ automaticRecovery })).toEqual([]);
+    const invalidSettings: JsonValue[] = [{ enabled: true }, { backup: { instanceId: "codex", model: "m" } },
+      { enabled: "true" }, { enabled: true, backup: { instanceId: "", model: "m" } },
+      { enabled: true, backup: { instanceId: "codex", model: "m", effort: "high", variant: "v" } },
+      { enabled: false, maxRetries: 2 }];
+    for (const invalid of invalidSettings) {
+      expect(() => parseConfigPatch({ automaticRecovery: invalid })).toThrow("automaticRecovery");
+    }
+  });
+  it("accepts shared user context, including clearing, without reloading providers", () => {
+    const profile = { aboutMe: "I prefer short answers.\nMy time zone is Europe/Berlin." };
+    expect(parseConfigPatch({ profile })).toEqual({ profile });
+    expect(parseStoredConfig({ profile })).toEqual({ profile });
+    expect(parseConfigPatch({ profile: { aboutMe: "" } })).toEqual({ profile: { aboutMe: "" } });
+    expect(reloaded({ profile })).toEqual([]);
+    expect(() => parseConfigPatch({ profile: { aboutMe: "x".repeat(24_001) } })).toThrow();
+  });
+  it("accepts rules for every bot next to About me, including clearing, without reloading providers", () => {
+    const everyBotRules = "Answer in British English.\nNever book anything without asking.";
+    expect(parseConfigPatch({ everyBotRules })).toEqual({ everyBotRules });
+    expect(parseStoredConfig({ everyBotRules })).toEqual({ everyBotRules });
+    expect(parseConfigPatch({ everyBotRules: "" })).toEqual({ everyBotRules: "" });
+    expect(reloaded({ everyBotRules })).toEqual([]);
+    expect(() => parseConfigPatch({ everyBotRules: "x".repeat(24_001) })).toThrow();
+  });
+  it("keeps the profile photo to a stored attachment picture, never an outside address or SVG", () => {
+    const avatarUrl = "/api/attachments/5f0c2b1e-8a43-4c1d-9e7a-2b6f1d3c4e5a.webp";
+    expect(parseConfigPatch({ profile: { avatarUrl } })).toEqual({ profile: { avatarUrl } });
+    expect(parseStoredConfig({ profile: { name: "Ada", avatarUrl } })).toEqual({ profile: { name: "Ada", avatarUrl } });
+    expect(parseConfigPatch({ profile: { avatarUrl: "" } })).toEqual({ profile: { avatarUrl: "" } });
+    for (const outside of ["https://tracker.example/me.png", "/api/attachments/me.svg", "javascript:alert(1)", "/api/attachments/../config.json", "data:image/png;base64,AAAA"]) {
+      expect(() => parseConfigPatch({ profile: { avatarUrl: outside } }), outside).toThrow();
+    }
+  });
+  it("validates context budgets and keeps changes independent of provider reload", () => {
+    const context = { autoCompact: false, compactAt: 0.7, rebuildBytes: 32_000 };
+    expect(parseStoredConfig({ context })).toEqual({ context });
+    expect(parseConfigPatch({ context })).toEqual({ context });
+    expect(reloaded({ context })).toEqual([]);
+    for (const value of [0, -1, "10", null, Infinity]) {
+      expect(() => parseConfigPatch({ context: { compactAt: value } })).toThrow();
+    }
+    for (const value of [512, 1_024.1, 1_000_001]) {
+      expect(() => parseConfigPatch({ context: { rebuildBytes: value } })).toThrow();
+    }
+  });
+  it("accepts the replay tool-history switch as a boolean, without reloading providers", () => {
+    for (const replayToolHistory of [true, false]) {
+      const context = { replayToolHistory };
+      expect(parseStoredConfig({ context })).toEqual({ context });
+      expect(parseConfigPatch({ context })).toEqual({ context });
+      expect(reloaded({ context })).toEqual([]);
+    }
+    for (const value of ["1", 1, "true", null]) {
+      expect(() => parseConfigPatch({ context: { replayToolHistory: value } })).toThrow();
+    }
+  });
+
+  it("defaults to what each host holds, and a saved number wins except over a plan's limit", () => {
+    const GB = 1024 ** 3;
+    const desktop = (gb: number) => ({ memoryGate: false, totalBytes: gb * GB, oneThreadPerBot: false });
+    for (const [gb, threads] of [[2, 3], [4, 3], [8, 4], [16, 8], [26, 13], [32, 16], [128, 16]] as const) expect(maxConcurrentBotThreads({}, desktop(gb))).toBe(threads);
+    expect(maxConcurrentBotThreads({}, desktop(15.8)), "a 16 GB machine reports a little less").toBe(8);
+    for (const gb of [2, 8]) expect(maxConcurrentBotThreads({}, { memoryGate: true, totalBytes: gb * GB, oneThreadPerBot: false }), "the memory gate decides").toBe(16);
+    expect(maxConcurrentBotThreads({ threads: { maxConcurrentPerBot: 2 } }, desktop(64))).toBe(2);
+    expect(maxConcurrentBotThreads({ threads: { maxConcurrentPerBot: 2 } }, { memoryGate: true, totalBytes: 8 * GB, oneThreadPerBot: false })).toBe(2);
+    const starter = { memoryGate: true, totalBytes: 2 * GB, oneThreadPerBot: true };
+    expect(maxConcurrentBotThreads({}, starter)).toBe(1);
+    expect(maxConcurrentBotThreads({ threads: { maxConcurrentPerBot: 8 } }, starter), "a plan's limit is not a preference").toBe(1);
+    expect(maxConcurrentChildThreads({}, starter), "a bot's own turn is never held behind itself").toBe(16);
+    expect(maxConcurrentChildThreads({ threads: { maxConcurrentPerBot: 2 } }, desktop(64)), "only a plan's limit lets children through").toBe(2);
+    expect(botThreadLimitText({}, starter)).toContain("Starter runs one thread at a time per bot");
+    expect(botThreadLimitText({ threads: { maxConcurrentPerBot: 5 } }, desktop(16))).toBe("this bot has reached its limit of 5 parallel threads — wait for one to finish");
+    expect(parseStoredConfig({ threads: { maxConcurrentPerBot: 16 } })).toEqual({ threads: { maxConcurrentPerBot: 16 } });
+    expect(maxConcurrentBotThreads(parseConfigPatch({ threads: { maxConcurrentPerBot: 1 } }))).toBe(1);
+    for (const value of [0, -1, 17, 1.5, "10", null]) {
+      expect(() => parseConfigPatch({ threads: { maxConcurrentPerBot: value } })).toThrow("threads.maxConcurrentPerBot");
+    }
+  });
+
+  it("caps per-thread event logs only when a size is configured", () => {
+    expect(threadEventLogMaxBytes({})).toBeNull();
+    expect(threadEventLogMaxBytes({ threads: { maxConcurrentPerBot: 3 } })).toBeNull();
+    const parsed = parseStoredConfig({ threads: { maxConcurrentPerBot: 3, eventLogMaxBytes: 50 * 1024 * 1024 } });
+    expect(threadEventLogMaxBytes(parsed)).toBe(50 * 1024 * 1024);
+    expect(parseConfigPatch({ threads: { eventLogMaxBytes: 50 * 1024 * 1024 } })).toEqual({ threads: { eventLogMaxBytes: 50 * 1024 * 1024 } });
+    expect(parseConfigPatch({ threads: { eventLogMaxBytes: null } })).toEqual({ threads: { eventLogMaxBytes: null } });
+    for (const value of [0, -1, 256 * 1024 - 1, 1.5, "1000"]) {
+      expect(() => parseConfigPatch({ threads: { maxConcurrentPerBot: 3, eventLogMaxBytes: value } })).toThrow("threads.eventLogMaxBytes");
+    }
+  });
+
+  it("keeps thread event logs forever unless a retention window is configured", () => {
+    expect(threadEventLogRetentionDays({})).toBeNull();
+    expect(threadEventLogRetentionDays(parseStoredConfig({ threads: { maxConcurrentPerBot: 2 } }))).toBeNull();
+    const configured = parseStoredConfig({ threads: { maxConcurrentPerBot: 2, eventLogRetentionDays: 30 } });
+    expect(threadEventLogRetentionDays(configured)).toBe(30);
+    expect(parseConfigPatch({ threads: { eventLogRetentionDays: 30 } })).toEqual({ threads: { eventLogRetentionDays: 30 } });
+    expect(parseConfigPatch({ threads: { eventLogRetentionDays: null } })).toEqual({ threads: { eventLogRetentionDays: null } });
+    for (const value of [0, -1, 1.5, "30", 3660]) {
+      expect(() => parseConfigPatch({ threads: { maxConcurrentPerBot: 2, eventLogRetentionDays: value } })).toThrow("threads.eventLogRetentionDays");
+    }
+  });
+
+  it("keeps avatar providers and credentials separate, normalizing a router endpoint", () => {
+    const parsed = parseConfigPatch({ imageGen: {
+      provider: "custom", key: "openai-kept", customApiKey: "router-only",
+      customUrl: "http://127.0.0.1:4000/v1/", customModel: " local/image ",
+    } });
+    expect(parsed.imageGen).toEqual({ primary: { provider: "custom" }, customModel: "local/image", key: "openai-kept", customApiKey: "router-only", customUrl: "http://127.0.0.1:4000/v1" });
+    expect(parseStoredConfig({ imageGen: { key: "legacy" } }).imageGen).toEqual({ key: "legacy" });
+    expect(() => parseConfigPatch({ imageGen: { provider: "unknown" } })).toThrow("provider");
+    expect(parseConfigPatch({ imageGen: { primary: { provider: "gemini", model: " gemini-2.5-flash-image " }, fallback: null, maxPerTurn: 3 } }).imageGen)
+      .toEqual({ primary: { provider: "gemini", model: "gemini-2.5-flash-image" }, fallback: null, maxPerTurn: 3 });
+    expect(() => parseConfigPatch({ imageGen: { primary: { provider: "cursor" } } })).toThrow("primary");
+    expect(() => parseConfigPatch({ imageGen: { maxPerTurn: 11 } })).toThrow("maxPerTurn");
+    expect(parseConfigPatch({ imageGen: { provider: "xai" } }).imageGen).toEqual({ primary: { provider: "xai" } });
+    for (const pasted of ["sk-or-v1-0123456789abcdef0123456789abcdef", "sk-proj-abcdefghijklmnop", "xai-abcdefghijklmnopqrstuvwx", "AIzaSyA-abcdefghijklmnopqrstuvwxyz012"]) {
+      expect(() => parseConfigPatch({ imageGen: { primary: { provider: "openrouter", model: pasted } } })).toThrow("API key");
+      expect(() => parseConfigPatch({ imageGen: { fallback: { provider: "openai", model: pasted } } })).toThrow("API key");
+      expect(() => parseConfigPatch({ imageGen: { provider: "custom", customModel: pasted } })).toThrow("API key");
+    }
+    expect(parseConfigPatch({ imageGen: { primary: { provider: "openrouter", model: "openai/gpt-image-2" } } }).imageGen).toEqual({ primary: { provider: "openrouter", model: "openai/gpt-image-2" } });
+    expect(() => parseConfigPatch({ imageGen: { customUrl: "https://user:secret@router.example/v1" } })).toThrow("customUrl");
+    const childEnv = { OMB_CUSTOM_IMAGE_KEY: "must-not-reach-bot" };
+    stripWorkspaceCredentialEnv(childEnv);
+    expect(childEnv).not.toHaveProperty("OMB_CUSTOM_IMAGE_KEY");
+  });
+  it("persists a custom domain but excludes it from generic config patches", () => {
+    expect(parseStoredConfig({ customDomain: "https://bots.example.com" })).toEqual({ customDomain: "https://bots.example.com" });
+    expect(parseConfigPatch({ customDomain: "https://unverified.example.com", language: "en" })).toEqual({ language: "en" });
+    expect(parseStoredConfig({ customDomain: "" })).toEqual({ customDomain: "" });
+  });
+  it("keeps supported stored settings and drops unrelated top-level data", () => {
+    expect(
+      parseStoredConfig({
+        profile: { name: "Ada", email: "ada@example.com" },
+        instances: { claude: { driver: "claudeAgent", config: { cli: "/opt/claude" } } },
+        unrelated: { secret: "not part of the config contract" },
+      }),
+    ).toEqual({
+      profile: { name: "Ada", email: "ada@example.com" },
+      instances: { claude: { driver: "claudeAgent", config: { cli: "/opt/claude" } } },
+    });
+  });
+
+  it("loads a config that still has the removed cloud-overflow and idle-release keys, and drops them", () => {
+    const stored = {
+      language: "en",
+      features: { browser: true, computerClaimIdleRelease: true, cloudOverflow: true },
+      cloudOverflow: { perSecondCostUsd: 0.0004, idleStopMs: 300_000, allowlistedThreads: ["t1"] },
+    };
+    expect(parseStoredConfig(stored)).toEqual({ language: "en", features: { browser: true } });
+    expect(parseConfigPatch(stored)).toEqual({ language: "en", features: { browser: true } });
+  });
+
+  it("loads a config that still switches on chief escalations, and drops the switch", () => {
+    const stored = { language: "en", features: { browser: true, chiefEscalations: true } };
+    expect(parseStoredConfig(stored)).toEqual({ language: "en", features: { browser: true } });
+    expect(parseConfigPatch(stored)).toEqual({ language: "en", features: { browser: true } });
+  });
+
+  it("rejects malformed stored instances and API patches", () => {
+    expect(() => parseStoredConfig({ instances: { kimi: { driver: 42 } } })).toThrow("instances.kimi.driver");
+    expect(() => parseStoredConfig({ browserProfiles: [{ id: "../evil", name: "Unsafe" }] })).toThrow(
+      "browserProfiles.0.id",
+    );
+    expect(() => parseConfigPatch({ deepseek: { key: 42 } })).toThrow("deepseek.key");
+    expect(() => parseConfigPatch({ profile: [] })).toThrow("profile");
+  });
+
+  it("accepts and normalizes a default model selection", () => {
+    const input = { defaultModelSelection: { instanceId: " codex ", model: " chosen-model ", effort: "high" } };
+    const expected = { defaultModelSelection: { instanceId: "codex", model: "chosen-model", effort: "high" } };
+    expect(parseStoredConfig(input)).toEqual(expected);
+    expect(parseConfigPatch(input)).toEqual(expected);
+  });
+
+  it("accepts a new-bot effort default and clears it with null", () => {
+    expect(parseStoredConfig({ newBots: { effort: "medium" } })).toEqual({ newBots: { effort: "medium" } });
+    expect(parseConfigPatch({ newBots: { effort: "medium" } })).toEqual({ newBots: { effort: "medium" } });
+    expect(parseConfigPatch({ newBots: { effort: null } })).toEqual({ newBots: { effort: null } });
+    expect(() => parseConfigPatch({ newBots: { effort: "turbo" } })).toThrow("newBots");
+    expect(() => parseConfigPatch({ newBots: { approvalMode: "full" } })).toThrow("newBots");
+  });
+
+  it("round-trips an opaque model variant without converting omission to none", () => {
+    const defaultModelSelection = { instanceId: "opencodeGo", model: "provider/model", variant: "minimal" };
+    expect(parseConfigPatch({ defaultModelSelection })).toEqual({ defaultModelSelection });
+    expect(parseStoredConfig({ defaultModelSelection })).toEqual({ defaultModelSelection });
+    expect(parseConfigPatch({ defaultModelSelection: { instanceId: "opencodeGo", model: "provider/model" } }))
+      .toEqual({ defaultModelSelection: { instanceId: "opencodeGo", model: "provider/model" } });
+  });
+
+  it.each<JsonValue>([
+    null,
+    "codex/model",
+    {},
+    { instanceId: "codex" },
+    { instanceId: "", model: "model" },
+    { instanceId: "codex", model: "   " },
+    { instanceId: "codex", model: 42 },
+    { instanceId: "codex", model: "model", effort: "turbo" },
+    { instanceId: "opencodeGo", model: "model", variant: "" },
+    { instanceId: "opencodeGo", model: "model", variant: " low " },
+    { instanceId: "opencodeGo", model: "model", variant: "low", effort: "high" },
+  ])("rejects an invalid default model selection: %j", (defaultModelSelection) => {
+    expect(() => parseStoredConfig({ defaultModelSelection })).toThrow("defaultModelSelection");
+    expect(() => parseConfigPatch({ defaultModelSelection })).toThrow("defaultModelSelection");
+  });
+
+
+  it("canonicalizes legacy browser profile ids without dropping other stored settings", () => {
+    expect(parseStoredConfig({
+      profile: { name: "Ada", email: "ada@example.com" },
+      rooms: { turnTimeoutMinutes: 20 },
+      features: { browser: true },
+      browserProfiles: [
+        { id: "Work", name: " Work " },
+        { id: "Work", name: "Second workspace" },
+      ],
+      instances: { claude: { driver: "claudeAgent", config: { cli: "/opt/claude" } } },
+    })).toEqual({
+      profile: { name: "Ada", email: "ada@example.com" },
+      rooms: { turnTimeoutMinutes: 20 },
+      features: { browser: true },
+      browserProfiles: [
+        { id: "work", name: "Work", partitionId: "Work" },
+        { id: "work-2", name: "Second workspace" },
+      ],
+      instances: { claude: { driver: "claudeAgent", config: { cli: "/opt/claude" } } },
+    });
+  });
+
+  it("preserves an unambiguous uppercase profile's exact durable partition", () => {
+    const config = parseStoredConfig({
+      browserProfiles: [{ id: "ClientA", name: "Client A" }],
+    });
+    expect(config.browserProfiles).toEqual([
+      { id: "clienta", name: "Client A", partitionId: "ClientA" },
+    ]);
+    expect(browserProfilePartitionId(config.browserProfiles![0]!)).toBe("ClientA");
+    expect(browserProfilePartitionTarget(config, "clienta")).toEqual({
+      profileId: "clienta",
+      partitionId: "ClientA",
+    });
+  });
+
+  it("isolates case-colliding legacy profiles instead of sharing an account", () => {
+    const config = parseStoredConfig({
+      browserProfiles: [
+        { id: "Work", name: "Uppercase" },
+        { id: "work", name: "Canonical" },
+      ],
+    });
+    expect(config.browserProfiles).toEqual([
+      { id: "work-2", name: "Uppercase" },
+      { id: "work", name: "Canonical" },
+    ]);
+    const partitions = config.browserProfiles!.map(browserProfilePartitionId);
+    expect(new Set(partitions.map((id) => id.toLowerCase())).size).toBe(partitions.length);
+  });
+
+  it("reserves explicit suffix ids while isolating a case collision", () => {
+    const config = parseStoredConfig({
+      browserProfiles: [
+        { id: "Work", name: "Uppercase" },
+        { id: "work", name: "Canonical" },
+        { id: "work-2", name: "Explicit suffix" },
+      ],
+    });
+    expect(config.browserProfiles).toEqual([
+      { id: "work-3", name: "Uppercase" },
+      { id: "work", name: "Canonical" },
+      { id: "work-2", name: "Explicit suffix" },
+    ]);
+    const partitions = config.browserProfiles!.map(browserProfilePartitionId);
+    expect(new Set(partitions.map((id) => id.toLowerCase())).size).toBe(3);
+  });
+
+  it("round-trips migrated partition aliases idempotently", () => {
+    const once = parseStoredConfig({
+      browserProfiles: [
+        { id: "ClientA", name: "Client A" },
+        { id: "Personal", name: "Personal" },
+      ],
+    });
+    expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
+  });
+
+  it("keeps explicit suffix partitions owned by their own canonical profile", () => {
+    const once = parseStoredConfig({
+      browserProfiles: [
+        { id: "Foo", name: "Case collision" },
+        { id: "FOO-2", name: "Explicit suffix" },
+        { id: "foo", name: "Canonical" },
+      ],
+    });
+    expect(once.browserProfiles).toEqual([
+      { id: "foo-3", name: "Case collision" },
+      { id: "foo-2", name: "Explicit suffix", partitionId: "FOO-2" },
+      { id: "foo", name: "Canonical" },
+    ]);
+    const profiles = once.browserProfiles!;
+    for (const [index, profile] of profiles.entries()) {
+      const partition = browserProfilePartitionId(profile).toLowerCase();
+      expect(
+        profiles.some((candidate, candidateIndex) => candidateIndex !== index && candidate.id === partition),
+      ).toBe(false);
+    }
+    expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
+  });
+
+  it("keeps legacy Guest isolated from an explicit Guest-2 profile", () => {
+    const once = parseStoredConfig({
+      browserProfiles: [
+        { id: "Guest", name: "Legacy guest account" },
+        { id: "Guest-2", name: "Explicit guest suffix" },
+      ],
+    });
+    expect(once.browserProfiles).toEqual([
+      { id: "guest-3", name: "Legacy guest account", partitionId: "Guest" },
+      { id: "guest-2", name: "Explicit guest suffix", partitionId: "Guest-2" },
+    ]);
+    expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
+  });
+
+  it("repairs a prior cross-mapped partition without moving either exact legacy account", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, JSON.stringify({
+      browserProfiles: [
+        { id: "foo-2", name: "First", partitionId: "foo-2-2" },
+        { id: "foo-2-2", name: "Second", partitionId: "FOO-2" },
+        { id: "foo", name: "Canonical" },
+      ],
+    }));
+    try {
+      const once = loadConfig();
+      expect(once.browserProfiles).toEqual([
+        { id: "foo-2-3", name: "First", partitionId: "foo-2-2" },
+        { id: "foo-2-2-2", name: "Second", partitionId: "FOO-2" },
+        { id: "foo", name: "Canonical" },
+      ]);
+      const aliases = loadBrowserProfileIdAliases();
+      const first = browserProfilePartitionTarget(once, aliases.get("foo-2")!);
+      const second = browserProfilePartitionTarget(once, aliases.get("foo-2-2")!);
+      expect(first).toEqual({ profileId: "foo-2-3", partitionId: "foo-2-2" });
+      expect(second).toEqual({ profileId: "foo-2-2-2", partitionId: "FOO-2" });
+      // bots.json may be migrated before config.json is rewritten: a second hydration must leave migrated references fixed.
+      expect(aliases.get(first!.profileId) ?? first!.profileId).toBe(first!.profileId);
+      expect(aliases.get(second!.profileId) ?? second!.profileId).toBe(second!.profileId);
+      expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  it("keeps chained partition aliases fixed across repeated raw-config hydration", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, JSON.stringify({
+      browserProfiles: [
+        { id: "foo", name: "First", partitionId: "Bar" },
+        { id: "bar", name: "Second", partitionId: "Baz" },
+      ],
+    }));
+    try {
+      const once = loadConfig();
+      expect(once.browserProfiles).toEqual([
+        { id: "foo", name: "First", partitionId: "Bar" },
+        { id: "bar-2", name: "Second", partitionId: "Baz" },
+      ]);
+      const aliases = loadBrowserProfileIdAliases();
+      const hydrate = (id: string) => aliases.get(id) ?? id;
+      expect(hydrate("foo")).toBe("foo");
+      expect(hydrate(hydrate("foo"))).toBe("foo");
+      expect(hydrate("bar")).toBe("bar-2");
+      expect(hydrate(hydrate("bar"))).toBe("bar-2");
+
+      const first = browserProfilePartitionTarget(once, hydrate("foo"));
+      const second = browserProfilePartitionTarget(once, hydrate("bar"));
+      expect(first).toEqual({ profileId: "foo", partitionId: "Bar" });
+      expect(second).toEqual({ profileId: "bar-2", partitionId: "Baz" });
+      expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  it("blocks a new logical id from claiming another profile's retained partition", () => {
+    const profiles = [
+      { id: "client-repaired", name: "Existing", partitionId: "Client" },
+      { id: "client", name: "New account" },
+    ];
+    expect(browserProfileRoutingConflict(profiles)).toMatch(/already used by another durable session/i);
+  });
+
+  it("blocks same-write reuse of a legacy partition that is being erased", () => {
+    expect(browserProfileReplacementConflict(
+      [{ id: "legacy-client", name: "Legacy", partitionId: "Client" }],
+      [{ id: "client", name: "New account" }],
+    )).toMatch(/delete it first, then add/i);
+  });
+
+  it("truncates 40-character collision suffixes without stealing an explicit id", () => {
+    const base = "a".repeat(40);
+    const explicitSuffix = `${"a".repeat(38)}-2`;
+    const once = parseStoredConfig({
+      browserProfiles: [
+        { id: base.toUpperCase(), name: "Case collision" },
+        { id: explicitSuffix.toUpperCase(), name: "Explicit suffix" },
+        { id: base, name: "Canonical" },
+      ],
+    });
+    expect(once.browserProfiles).toEqual([
+      { id: `${"a".repeat(38)}-3`, name: "Case collision" },
+      { id: explicitSuffix, name: "Explicit suffix", partitionId: explicitSuffix.toUpperCase() },
+      { id: base, name: "Canonical" },
+    ]);
+    expect(once.browserProfiles!.every((profile) => profile.id.length <= 40)).toBe(true);
+    expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
+  });
+
+  it("accepts only a simple VPS SSH config alias and exposes no credentials", () => {
+    expect(isValidSshAlias("production-vps")).toBe(true);
+    expect(isValidSshAlias("prod; reboot")).toBe(false);
+    expect(() => parseConfigPatch({ vps: { sshAlias: "prod; reboot" } })).toThrow("vps.sshAlias");
+    expect(parseConfigPatch({ vps: { sshAlias: "production-vps" } })).toEqual({
+      vps: { sshAlias: "production-vps" },
+    });
+    expect(vpsSshAlias({ vps: { sshAlias: "production-vps" } })).toBe("production-vps");
+    expect(vpsSshAlias({ vps: { sshAlias: "-bad" } })).toBeNull();
+  });
+
+  it("keeps named VPS servers apart from the default and accepts only plain names and simple aliases", () => {
+    const servers = [{ name: "Home lab", sshAlias: "home-lab" }, { name: "Office", sshAlias: "office.vps" }];
+    expect(parseConfigPatch({ vpsServers: servers })).toEqual({ vpsServers: servers });
+    expect(parseConfigPatch({ vpsServers: [{ name: "  Home lab ", sshAlias: "home-lab" }] })).toEqual({ vpsServers: [{ name: "Home lab", sshAlias: "home-lab" }] });
+    expect(() => parseConfigPatch({ vpsServers: [{ name: "Bad", sshAlias: "prod; reboot" }] })).toThrow("vpsServers");
+    expect(() => parseConfigPatch({ vpsServers: [{ name: " ", sshAlias: "home-lab" }] })).toThrow("vpsServers");
+    expect(() => parseConfigPatch({ vpsServers: [{ name: "Line\nbreak", sshAlias: "home-lab" }] })).toThrow("vpsServers");
+    expect(() => parseConfigPatch({ vpsServers: [...servers, { name: "Again", sshAlias: "home-lab" }] })).toThrow("own SSH alias");
+    expect(() => parseConfigPatch({ vpsServers: Array.from({ length: 21 }, (_, index) => ({ name: `S${index}`, sshAlias: `s${index}` })) })).toThrow("vpsServers");
+    // A hand-edited bad entry is dropped on load, never the whole file.
+    expect(parseStoredConfig({ vpsServers: [...servers, { name: "Bad", sshAlias: "-bad" }, "junk"] })).toEqual({ vpsServers: servers });
+    expect(parseStoredConfig({ vpsServers: "home-lab" })).toEqual({});
+    expect(parseStoredConfig({ vpsServers: Array.from({ length: 25 }, (_, index) => ({ name: `S${index}`, sshAlias: `s${index}` })) }).vpsServers).toHaveLength(20);
+    expect(() => parseConfigPatch({ vpsServers: [{ name: "Lab\u202e", sshAlias: "home-lab" }] })).toThrow("vpsServers");
+    expect(parseStoredConfig({ vpsServers: [...servers, { name: "Copy", sshAlias: "home-lab" }] })).toEqual({ vpsServers: servers });
+    expect(parseStoredConfig({})).toEqual({});
+  });
+
+  it("validates browserEngine.attachCdpUrl as a bare CDP port or an http(s)/ws(s) URL, and forwards it only when configured", () => {
+    expect(parseStoredConfig({})).toEqual({});
+    expect(browserEngineAttachCdpUrl({})).toBeNull();
+    for (const value of ["9333", "1", "65535", "http://127.0.0.1:9333", "https://cdp.internal:9333/", "ws://127.0.0.1:9333/devtools/browser/abc"]) {
+      expect(parseStoredConfig({ browserEngine: { attachCdpUrl: value } })).toEqual({ browserEngine: { attachCdpUrl: value } });
+      expect(parseConfigPatch({ browserEngine: { attachCdpUrl: value } })).toEqual({ browserEngine: { attachCdpUrl: value } });
+      expect(browserEngineAttachCdpUrl({ browserEngine: { attachCdpUrl: value } })).toBe(value);
+    }
+    for (const value of ["0", "70000", "not-a-url", "ftp://127.0.0.1:9333", "javascript:alert(1)"]) {
+      expect(() => parseConfigPatch({ browserEngine: { attachCdpUrl: value } })).toThrow("browserEngine.attachCdpUrl");
+    }
+    expect(parseConfigPatch({ browserEngine: { attachCdpUrl: "" } })).toEqual({ browserEngine: { attachCdpUrl: "" } });
+    expect(browserEngineAttachCdpUrl({ browserEngine: { attachCdpUrl: "" } })).toBeNull();
+  });
+
+  it("takes browserEngine.idleTimeoutMinutes as whole minutes up to the engine's own hour", () => {
+    for (const value of [1, 10, 60]) {
+      expect(parseStoredConfig({ browserEngine: { idleTimeoutMinutes: value } })).toEqual({ browserEngine: { idleTimeoutMinutes: value } });
+      expect(parseConfigPatch({ browserEngine: { idleTimeoutMinutes: value } })).toEqual({ browserEngine: { idleTimeoutMinutes: value } });
+    }
+    for (const value of [0, 61, 2.5, -1, "10"]) expect(() => parseConfigPatch({ browserEngine: { idleTimeoutMinutes: value } })).toThrow();
+    expect(parseConfigPatch({ browserEngine: { attachCdpUrl: "9333", idleTimeoutMinutes: 5 } })).toEqual({ browserEngine: { attachCdpUrl: "9333", idleTimeoutMinutes: 5 } });
+  });
+
+  it("keeps a browser profile's My Chrome choice through saving, loading and migration, and nothing else", () => {
+    const mine = { id: "profile-mine", name: "Mine", browser: "chrome" };
+    expect(parseConfigPatch({ browserProfiles: [mine, { id: "profile-work", name: "Work" }] })).toEqual({ browserProfiles: [mine, { id: "profile-work", name: "Work" }] });
+    expect(parseStoredConfig({ browserProfiles: [mine] }).browserProfiles).toEqual([mine]);
+    expect(parseStoredConfig({ browserProfiles: [{ id: "Mine", name: "Mine", browser: "chrome" }] }).browserProfiles)
+      .toEqual([{ id: "mine", name: "Mine", browser: "chrome", partitionId: "Mine" }]);
+    for (const browser of ["edge", "firefox", "", true]) {
+      expect(() => parseConfigPatch({ browserProfiles: [{ ...mine, browser }] })).toThrow("browserProfiles.0.browser");
+    }
+  });
+
+  it("accepts a persisted global room turn timeout and supplies the legacy default", () => {
+    expect(parseStoredConfig({ rooms: { turnTimeoutMinutes: 20 } })).toEqual({
+      rooms: { turnTimeoutMinutes: 20 },
+    });
+    expect(roomTurnTimeoutMinutes({ rooms: { turnTimeoutMinutes: 20 } })).toBe(20);
+    expect(roomTurnTimeoutMinutes({})).toBe(5);
+  });
+
+  it.each([0, 1.5, 1441, "20", null])(
+    "rejects an invalid room turn timeout: %j",
+    (turnTimeoutMinutes) => {
+      expect(() => parseConfigPatch({ rooms: { turnTimeoutMinutes } })).toThrow(
+        "rooms.turnTimeoutMinutes",
+      );
+    },
+  );
+
+  it("accepts a persisted MCP call timeout and supplies the legacy default", () => {
+    expect(parseStoredConfig({ mcp: { callTimeoutMinutes: 30 } })).toEqual({
+      mcp: { callTimeoutMinutes: 30 },
+    });
+    expect(mcpCallTimeoutMinutes({ mcp: { callTimeoutMinutes: 30 } })).toBe(30);
+    expect(mcpCallTimeoutMinutes({})).toBe(10);
+  });
+
+  it.each([0, 0.5, 61, 1440, "20", null])(
+    "rejects an invalid MCP call timeout: %j",
+    (callTimeoutMinutes) => {
+      expect(() => parseConfigPatch({ mcp: { callTimeoutMinutes } })).toThrow(
+        "mcp.callTimeoutMinutes",
+      );
+    },
+  );
+
+  it("rejects unknown keys under the mcp config section", () => {
+    expect(() => parseConfigPatch({ mcp: { callTimeoutMinutes: 10, surprise: 1 } })).toThrow("mcp");
+  });
+
+  it("ignores legacy localVm blocks in stored config.json without failing startup", () => {
+    expect(parseStoredConfig({ localVm: { mode: "per-bot", maxInstances: 3, idleTimeoutMinutes: 30 } })).toEqual({});
+  });
+
+  it("keeps skill authoring on by default with an explicit opt-out, and the browser off by default", () => {
+    expect(skillAuthoringEnabled({})).toBe(true);
+    expect(skillAuthoringEnabled({ features: {} })).toBe(true);
+    expect(skillAuthoringEnabled({ features: { skillAuthoring: true } })).toBe(true);
+    expect(parseConfigPatch({ features: { skillAuthoring: false } })).toEqual({
+      features: { skillAuthoring: false },
+    });
+    expect(skillAuthoringEnabled({ features: { skillAuthoring: false } })).toBe(false);
+    expect(parseConfigPatch({ features: { skillRecorder: true } })).toEqual({ features: {} });
+    expect(builtInBrowserEnabled({})).toBe(true);
+    expect(builtInBrowserEnabled({ features: { skillAuthoring: true } })).toBe(true);
+    expect(parseConfigPatch({ features: { browser: false } })).toEqual({ features: { browser: false } });
+    expect(builtInBrowserEnabled({ features: { browser: false } })).toBe(false);
+    expect(builtInBrowserEnabled({ features: { browser: true } })).toBe(true);
+    const cloudHome = { OMB_CLOUD_ROLE: "home", OMB_CLOUD_MACHINE_ID: "3f9c2a4e-8b1d-4c6e-9a7f-2d5e8c1b0a93" };
+    expect(builtInBrowserEnabled({}, { OMB_PUBLIC_URL: "https://selfhosted.example.test" })).toBe(true);
+    expect(builtInBrowserEnabled({}, cloudHome)).toBe(true);
+    expect(builtInBrowserEnabled({ features: { browser: false } }, cloudHome)).toBe(false);
+    expect(parseConfigPatch({ browserProfiles: [{ id: "work", name: " Work " }] })).toEqual({
+      browserProfiles: [{ id: "work", name: "Work" }],
+    });
+    expect(() => parseConfigPatch({ browserProfiles: [{ id: "../evil", name: "x" }] })).toThrow(/browserProfiles.*id/i);
+    expect(() => parseConfigPatch({ browserProfiles: [{ id: "Work", name: "Work" }] })).toThrow(/browserProfiles.*id/i);
+    expect(() => parseConfigPatch({
+      browserProfiles: [{ id: "work", name: "Work", partitionId: "OtherAccount" }],
+    })).toThrow(/browserProfiles/i);
+    expect(() => parseConfigPatch({ browserProfiles: [{ id: "ok", name: "" }] })).toThrow(/browserProfiles.*name/i);
+    expect(() => parseConfigPatch({
+      browserProfiles: [{ id: "work", name: "Work" }, { id: "work", name: "Work again" }],
+    })).toThrow(/browserProfiles.*id.*duplicated/i);
+    expect(() => parseConfigPatch({ features: { skillAuthoring: "yes" } })).toThrow(
+      "features.skillAuthoring",
+    );
+  });
+
+  it("accepts only off, ask and auto for sharing learned skills", () => {
+    expect(parseConfigPatch({ features: { shareLearnedSkills: "off" } })).toEqual({ features: { shareLearnedSkills: "off" } });
+    expect(() => parseConfigPatch({ features: { shareLearnedSkills: "always" } })).toThrow("features.shareLearnedSkills");
+  });
+
+  it("keeps computer sharing off unless config.json explicitly turns it on", () => {
+    expect(sharedComputersEnabled({})).toBe(false);
+    expect(sharedComputersEnabled({ features: {} })).toBe(false);
+    expect(sharedComputersEnabled({ features: { skillAuthoring: true } })).toBe(false);
+    expect(sharedComputersEnabled({ features: { sharedComputers: false } })).toBe(false);
+    expect(sharedComputersEnabled({ features: { sharedComputers: true } })).toBe(true);
+    expect(parseConfigPatch({ features: { sharedComputers: true } })).toEqual({
+      features: { sharedComputers: true },
+    });
+    expect(() => parseConfigPatch({ features: { sharedComputers: "yes" } })).toThrow(
+      "features.sharedComputers",
+    );
+  });
+
+  it("drops the retired routines-in-conversation switch instead of refusing the config", () => {
+    expect(parseConfigPatch({ features: { routinesInConversation: true, showToolCalls: true } })).toEqual({
+      features: { showToolCalls: true },
+    });
+  });
+
+  it("keeps tool-call chips off by default and accepts an explicit opt-in", () => {
+    expect(showToolCallsEnabled({})).toBe(false);
+    expect(parseConfigPatch({ features: { showToolCalls: true } })).toEqual({
+      features: { showToolCalls: true },
+    });
+    expect(showToolCallsEnabled({ features: { showToolCalls: true } })).toBe(true);
+  });
+});
+
+describe("a config.json saved with a byte order mark", () => {
+  // Windows PowerShell's Set-Content -Encoding UTF8 and Notepad's "UTF-8 with
+  // BOM" put U+FEFF before the first brace, which JSON.parse refuses.
+  const bom = "\uFEFF";
+
+  it("loads instead of being ignored", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, bom + JSON.stringify({ rooms: { turnTimeoutMinutes: 25 } }, null, 2));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 25 });
+      expect(warn.mock.calls.some(([line]) => String(line).includes("ignoring"))).toBe(false);
+    } finally {
+      warn.mockRestore();
+      rmSync(path, { force: true });
+    }
+  });
+
+  it("keeps every other key when a setting is saved", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, bom + JSON.stringify({
+      xai: { key: "xai-fixture" },
+      mcpServers: { notes: { command: "npx", args: ["notes-mcp"] } },
+    }, null, 2));
+    try {
+      saveConfig({ rooms: { turnTimeoutMinutes: 25 } });
+      const disk = JSON.parse(readFileSync(path, "utf8"));
+      expect(disk).toMatchObject({
+        xai: { key: "xai-fixture" },
+        mcpServers: { notes: { command: "npx", args: ["notes-mcp"] } },
+        rooms: { turnTimeoutMinutes: 25 },
+      });
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  it("keeps the browser's allow-list when the owner flips its local-sites switch", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, JSON.stringify({ browserEngine: { engine: "chrome", egress: { allow: ["10.0.0.5"] } } }));
+    try {
+      saveConfig({ browserEngine: { egress: { localNetwork: true } } });
+      expect(JSON.parse(readFileSync(path, "utf8")).browserEngine).toEqual({ engine: "chrome", egress: { allow: ["10.0.0.5"], localNetwork: true } });
+      saveConfig({ browserEngine: { egress: { localNetwork: false } } });
+      expect(JSON.parse(readFileSync(path, "utf8")).browserEngine).toEqual({ engine: "chrome", egress: { allow: ["10.0.0.5"], localNetwork: false } });
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+});
+
+describe("loadConfig between changes", () => {
+  it("hands every caller its own copy, and sees a save or an edit made outside the app", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    const settle = () => { const past = new Date(Date.now() - 60_000); utimesSync(path, past, past); };
+    writeFileSync(path, JSON.stringify({ rooms: { turnTimeoutMinutes: 10 } }));
+    settle();
+    try {
+      const first = loadConfig();
+      first.rooms!.turnTimeoutMinutes = 999;
+      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 10 });
+      saveConfig({ rooms: { turnTimeoutMinutes: 20 } });
+      settle();
+      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 20 });
+      writeFileSync(path, JSON.stringify({ rooms: { turnTimeoutMinutes: 30 } }));
+      settle();
+      expect(loadConfig().rooms).toEqual({ turnTimeoutMinutes: 30 });
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+});
+
+describe("saving the image providers", () => {
+  it("keeps the model typed for Custom when the base moves to another provider and comes back", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, JSON.stringify({}));
+    try {
+      saveConfig(parseConfigPatch({ imageGen: { primary: { provider: "custom", model: "local/image" } } }));
+      saveConfig(parseConfigPatch({ imageGen: { primary: { provider: "openai" } } }));
+      saveConfig(parseConfigPatch({ imageGen: { primary: { provider: "custom" } } }));
+      expect(imageSlots(JSON.parse(readFileSync(path, "utf8"))).primary).toEqual({ provider: "custom", model: "local/image" });
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  it("drops a model that was a key once that key is replaced, and refuses a model equal to a saved key", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, JSON.stringify({ imageGen: { customApiKey: "gateway-old", customUrl: "http://127.0.0.1:4000/v1", customModel: "gateway-old",
+      primary: { provider: "custom", model: "gateway-old" }, fallback: { provider: "openai", model: "gateway-old" } } }));
+    try {
+      saveConfig(parseConfigPatch({ imageGen: { customApiKey: "gateway-new" } }));
+      const saved = readFileSync(path, "utf8");
+      expect(saved).not.toContain("gateway-old");
+      expect(imageSlots(JSON.parse(saved)).primary.model).not.toBe("gateway-old");
+      expect(() => saveConfig(parseConfigPatch({ imageGen: { primary: { provider: "custom", model: "gateway-new" } } }))).toThrow("API key");
+      expect(() => saveConfig(parseConfigPatch({ imageGen: { fallback: { provider: "openrouter", model: "gateway-new" } } }))).toThrow("API key");
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  it("keeps the base and the keys when the backup is cleared", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, JSON.stringify({ imageGen: { key: "openai-fixture", primary: { provider: "openai" } } }));
+    try {
+      saveConfig(parseConfigPatch({ imageGen: { fallback: { provider: "xai" } } }));
+      expect(JSON.parse(readFileSync(path, "utf8")).imageGen).toEqual({ key: "openai-fixture", primary: { provider: "openai" }, fallback: { provider: "xai" } });
+      saveConfig(parseConfigPatch({ imageGen: { fallback: null } }));
+      saveConfig(parseConfigPatch({ imageGen: { fallback: null } }));
+      expect(JSON.parse(readFileSync(path, "utf8")).imageGen).toEqual({ key: "openai-fixture", primary: { provider: "openai" } });
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+});
+
+describe("saving the newer sections", () => {
+  it("persists the DeepSeek key without replacing existing settings", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, JSON.stringify({ qwenApi: { key: "qwen-fixture" } }));
+    try {
+      saveConfig({ deepseek: { key: "ds-fixture" } });
+      const disk = JSON.parse(readFileSync(path, "utf8"));
+      expect(disk).toMatchObject({
+        qwenApi: { key: "qwen-fixture" },
+        deepseek: { key: "ds-fixture" },
+      });
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  it("clears a thread event-log knob with null while other keys survive", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, JSON.stringify({}));
+    try {
+      saveConfig({ threads: { maxConcurrentPerBot: 3, eventLogRetentionDays: 30, eventLogMaxBytes: 50 * 1024 * 1024 } });
+      saveConfig({ threads: { eventLogRetentionDays: null } });
+      let disk = JSON.parse(readFileSync(path, "utf8"));
+      expect(disk.threads).toEqual({ maxConcurrentPerBot: 3, eventLogMaxBytes: 50 * 1024 * 1024 });
+      saveConfig({ threads: { eventLogMaxBytes: null } });
+      disk = JSON.parse(readFileSync(path, "utf8"));
+      expect(disk.threads).toEqual({ maxConcurrentPerBot: 3 });
+      expect(parseStoredConfig(disk).threads).toEqual({ maxConcurrentPerBot: 3 });
+      expect(threadEventLogRetentionDays(parseStoredConfig(disk))).toBeNull();
+      expect(threadEventLogMaxBytes(parseStoredConfig(disk))).toBeNull();
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+
+  it("seeds what this machine holds when the first threads save is an event-log knob, so an older version can still read the file", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, JSON.stringify({}));
+    try {
+      saveConfig({ threads: { eventLogRetentionDays: 30 } });
+      const disk = JSON.parse(readFileSync(path, "utf8"));
+      expect(disk.threads).toEqual({ maxConcurrentPerBot: defaultBotThreads(), eventLogRetentionDays: 30 });
+      expect(parseStoredConfig(disk).threads).toEqual({ maxConcurrentPerBot: defaultBotThreads(), eventLogRetentionDays: 30 });
+    } finally {
+      rmSync(path, { force: true });
+    }
+  });
+});
+
+describe("default fleet", () => {
+  it("ships the subscription engines (Claude, Kimi, Codex, ChatGPT plan, Qwen, Google Gemini) and three API engines", () => {
+    const map = instanceConfigs({});
+    expect(Object.keys(map).sort()).toEqual(["antigravity", "chatgpt", "claude", "codex", "deepseek", "kimi", "openaiCompat", "qwen", "qwenApi"]);
+    expect(map.kimi).toEqual({ driver: "kimiAgent", displayName: "Kimi", access: "subscription", environment: {} });
+    expect(map.codex).toEqual({ driver: "codex", displayName: "Codex", access: "subscription", environment: {} });
+    expect(map.chatgpt).toEqual({ driver: "codex", displayName: "ChatGPT plan", access: "subscription", config: { authMode: "chatgpt-plan" }, environment: {} });
+    expect(map.qwen).toEqual({ driver: "qwenAgent", displayName: "Qwen", access: "subscription", environment: {} });
+    expect(map.antigravity).toEqual({ driver: "antigravityAgent", displayName: "Google Gemini", access: "subscription", environment: {} });
+    expect(map.deepseek.driver).toBe("openai-compat");
+    expect(map.qwenApi.driver).toBe("openai-compat");
+    expect(map.openaiCompat.driver).toBe("openai-compat");
+  });
+
+  it("drops removed legacy drivers when loading an older fleet", () => {
+    const map = instanceConfigs({
+      instances: {
+        claude: { driver: "claudeAgent" },
+        grok: { driver: "grokAgent" },
+        cursor: { driver: "cursorAgent" },
+        opencode: { driver: "opencodeGo" },
+        openai: { driver: "openai-compat" },
+        codex: { driver: "codex" },
+      },
+    });
+    expect(map).toMatchObject({ claude: { driver: "claudeAgent" } });
+    expect(map).not.toHaveProperty("grok");
+    expect(map).not.toHaveProperty("cursor");
+    expect(map).not.toHaveProperty("opencode");
+    expect(map).not.toHaveProperty("openai");
+    expect(map.codex).toMatchObject({ driver: "codex" });
+    expect(map.deepseek).toMatchObject({ driver: "openai-compat" });
+  });
+
+  it("accepts clearing a DeepSeek or Qwen API key and removes it from child environments", () => {
+    expect(parseConfigPatch({ deepseek: { key: "" }, qwenApi: { key: "" } })).toEqual({ deepseek: { key: "" }, qwenApi: { key: "" } });
+    const env = { OMB_DEEPSEEK_API_KEY: "ds-fixture", OMB_QWEN_API_KEY: "qwen-fixture", DEEPSEEK_API_KEY: "ds-ambient", KEEP: "yes" };
+    stripWorkspaceCredentialEnv(env);
+    expect(env).toEqual({ DEEPSEEK_API_KEY: "ds-ambient", KEEP: "yes" });
+    expect(PROVIDER_CREDENTIAL_ENV).toContain("DEEPSEEK_API_KEY");
+  });
+
+  it("carries the saved OpenAI-compatible URL into the live default instance", () => {
+    const map = instanceConfigs({
+      openaiCompat: { key: "secret", url: "https://models.example.test/v1" },
+    });
+    expect(map.openaiCompat.config).toMatchObject({ url: "https://models.example.test/v1" });
+    expect(map.openaiCompat.environment).toEqual({
+      OPENAI_COMPAT_API_KEY: "secret",
+      OPENAI_COMPAT_URL: "https://models.example.test/v1",
+    });
+  });
+
+  it("never hands a workspace API key to an API-key instance with its own endpoint or key", () => {
+    const map = instanceConfigs({
+      openaiCompat: { key: "sk-compat-WORKSPACE", url: "https://workspace.example.test/v1" },
+      deepseek: { key: "ds-WORKSPACE" },
+      qwenApi: { key: "qwen-WORKSPACE" },
+      instances: {
+        codex: { driver: "codex" },
+        openaiCompat: { driver: "openai-compat" },
+        sameUrl: { driver: "openai-compat", config: { url: "https://workspace.example.test/v1/" } },
+        otherHost: { driver: "openai-compat", config: { url: "https://third-party.example.test/v1" } },
+        ownKey: { driver: "openai-compat", config: { key: "sk-own" } },
+        ownVariable: { driver: "openai-compat", config: { apiKeyEnv: "CUSTOM_KEY_ENV" } },
+        deepseek: { driver: "openai-compat" },
+        qwenApi: { driver: "openai-compat" },
+      },
+    });
+    expect(map.openaiCompat.environment).toMatchObject({ OPENAI_COMPAT_API_KEY: "sk-compat-WORKSPACE" });
+    expect(map.sameUrl.environment).toMatchObject({ OPENAI_COMPAT_API_KEY: "sk-compat-WORKSPACE" });
+    expect(map.deepseek.environment).toEqual({ OMB_DEEPSEEK_API_KEY: "ds-WORKSPACE" });
+    expect(map.qwenApi.environment).toEqual({ OMB_QWEN_API_KEY: "qwen-WORKSPACE" });
+    expect(map.codex.environment).toEqual({});
+    for (const id of ["otherHost", "ownKey", "ownVariable"]) expect(map[id].environment, id).toEqual({});
+  });
+
+  it("preserves routing overrides for the built-in API instances", () => {
+    const workspace = { deepseek: { key: "ds-WORKSPACE" }, qwenApi: { key: "qwen-WORKSPACE" } };
+    for (const [id, keyEnv] of [["deepseek", "OMB_DEEPSEEK_API_KEY"], ["qwenApi", "OMB_QWEN_API_KEY"]] as const) {
+      for (const config of [
+        { url: "https://third-party.example.test/v1" },
+        { key: "instance-own" },
+        { apiKeyEnv: "INSTANCE_OWN_KEY" },
+      ]) {
+        const map = instanceConfigs({ ...workspace, instances: { [id]: { driver: "openai-compat", config } } });
+        expect(map[id].environment, JSON.stringify(config)).toEqual({});
+      }
+      const keyed = instanceConfigs({
+        ...workspace,
+        instances: { [id]: { driver: "openai-compat", environment: { [keyEnv]: "instance-own" } } },
+      });
+      expect(keyed[id].environment).toEqual({ [keyEnv]: "instance-own" });
+    }
+  });
+
+  it("preserves a per-instance OpenAI-compatible URL override", () => {
+    const map = instanceConfigs({
+      openaiCompat: { url: "https://workspace.example.test/v1" },
+      instances: {
+        custom: {
+          driver: "openai-compat",
+          config: { url: "https://instance.example.test/v1", apiKeyEnv: "CUSTOM_KEY" },
+        },
+      },
+    });
+    expect(map.custom.config).toEqual({
+      url: "https://instance.example.test/v1",
+      apiKeyEnv: "CUSTOM_KEY",
+    });
+  });
+
+  it("keeps an explicit empty routing provider while other instances inherit the workspace pin", () => {
+    const config: AppConfig = {
+      openaiCompat: { provider: "workspace-provider" },
+      instances: {
+        isolated: { driver: "openai-compat", config: { provider: "" } },
+        inherited: { driver: "openai-compat" },
+        pinned: { driver: "openai-compat", config: { provider: "instance-provider" } },
+      },
+    };
+    const instances = instanceConfigs(config);
+    expect(instances.isolated.config).toEqual({ provider: "" });
+    expect(instances.inherited.config).toEqual({ provider: "workspace-provider" });
+    expect(instances.pinned.config).toEqual({ provider: "instance-provider" });
+    expect(config.instances?.isolated.config).toEqual({ provider: "" });
+    expect(config.instances?.inherited.config).toBeUndefined();
+  });
+
+  it("does not retain an injected OpenAI-compatible URL across config refreshes", () => {
+    const config: AppConfig = {
+      openaiCompat: { url: "https://first.example.test/v1" },
+      instances: {
+        custom: { driver: "openai-compat" },
+      },
+    };
+
+    expect(instanceConfigs(config).custom.config).toEqual({
+      url: "https://first.example.test/v1",
+    });
+    config.openaiCompat = { url: "https://second.example.test/v1" };
+    expect(instanceConfigs(config).custom.config).toEqual({
+      url: "https://second.example.test/v1",
+    });
+    expect(config.instances?.custom.config).toBeUndefined();
+  });
+
+  it("adds missing fleet engines onto an existing product fleet", () => {
+    const map = instanceConfigs({ instances: { codex: { driver: "codex" } } });
+    expect(map.codex.driver).toBe("codex");
+    expect(map.kimi?.driver).toBe("kimiAgent");
+    expect(map.qwen?.driver).toBe("qwenAgent");
+    expect(map.antigravity?.driver).toBe("antigravityAgent");
+    expect(map.deepseek?.driver).toBe("openai-compat");
+    expect(map.qwenApi?.driver).toBe("openai-compat");
+    expect(map.openaiCompat?.driver).toBe("openai-compat");
+  });
+
+  it("does not expand a one-off shadow fleet", () => {
+    const map = instanceConfigs({ instances: { ghost: { driver: "not-a-real-driver" } } });
+    expect(Object.keys(map)).toEqual(["ghost"]);
+  });
+});
+
+describe("Instance CLI override", () => {
+  it("sets, replaces, and clears config.cli on a default-fleet instance", () => {
+    const cfg: AppConfig = {};
+    const set = withInstanceCli(cfg, "kimi", "/opt/kimi/bin/kimi");
+    expect(set.ok).toBe(true);
+    expect(set.config.instances!.kimi.config).toEqual({ cli: "/opt/kimi/bin/kimi" });
+
+    const replaced = withInstanceCli(set.config, "kimi", "~/bin/kimi");
+    expect(replaced.config.instances!.kimi.config).toEqual({ cli: "~/bin/kimi" });
+
+    const cleared = withInstanceCli(replaced.config, "kimi", "");
+    expect(cleared.config.instances!.kimi.config).toBeUndefined();
+  });
+
+  it("preserves sibling config keys when clearing only cli", () => {
+    const cfg: AppConfig = {
+      instances: { kimi: { driver: "kimiAgent", config: { cli: "/x/kimi", permissionMode: "bypassPermissions" } } },
+    };
+    const cleared = withInstanceCli(cfg, "kimi", "");
+    expect(cleared.config.instances!.kimi.config).toEqual({ permissionMode: "bypassPermissions" });
+  });
+
+  it("leaves the original config untouched and rejects unknown instances", () => {
+    const cfg: AppConfig = { instances: { codex: { driver: "codex" } } };
+    const result = withInstanceCli(cfg, "codex", "/new/codex");
+    expect(result.config.instances!.codex.config).toEqual({ cli: "/new/codex" });
+    expect(cfg.instances!.codex.config).toBeUndefined();
+
+    expect(withInstanceCli(cfg, "nope", "/x").ok).toBe(false);
+  });
+
+  it("never persists the credential env instanceConfigs injects", () => {
+    const cfg: AppConfig = {
+      deepseek: { key: "SECRET-DEEPSEEK" },
+      box: { token: "SECRET-BOAT" },
+      qwenApi: { key: "SECRET-QWEN" },
+      instances: {
+        kimi: { driver: "kimiAgent" },
+        deepseek: { driver: "openai-compat" },
+        qwenApi: { driver: "openai-compat" },
+      },
+    };
+    const set = withInstanceCli(cfg, "kimi", "/opt/kimi");
+    expect(set.ok).toBe(true);
+    for (const entry of Object.values(set.config.instances!)) {
+      expect(entry.environment ?? {}).toEqual({});
+    }
+    const custom = { instances: { kimi: { driver: "kimiAgent", environment: { MY_FLAG: "1" } } } };
+    const kept = withInstanceCli(custom, "kimi", "/x");
+    expect(kept.config.instances!.kimi.environment).toEqual({ MY_FLAG: "1" });
+  });
+
+  it("preserves explicit instance credentials even when workspace injection shadows them", () => {
+    const cfg: AppConfig = {
+      deepseek: { key: "fixture-shared-ds" },
+      instances: {
+        ownKey: { driver: "openai-compat", environment: { OMB_DEEPSEEK_API_KEY: "fixture-instance-ds", MY_FLAG: "1" } },
+        sameCredential: { driver: "openai-compat", environment: { OMB_DEEPSEEK_API_KEY: "fixture-shared-ds" } },
+        injectedOnly: { driver: "openai-compat" },
+      },
+    };
+    const instances = persistableInstanceConfigs(cfg);
+    expect(instances.ownKey.environment).toEqual({ OMB_DEEPSEEK_API_KEY: "fixture-instance-ds", MY_FLAG: "1" });
+    expect(instances.sameCredential.environment).toEqual({ OMB_DEEPSEEK_API_KEY: "fixture-shared-ds" });
+    expect(instances.injectedOnly.environment).toBeUndefined();
+    instances.ownKey.environment!.MY_FLAG = "changed";
+    expect(cfg.instances!.ownKey.environment!.MY_FLAG).toBe("1");
+  });
+
+  it("an added server at its own address keeps its own model list, not the workspace model", () => {
+    const cfg: AppConfig = {
+      openaiCompat: { url: "https://first.example.test/v1", model: "fugu", provider: "first-provider" },
+      instances: {
+        "openai-compat-added": { driver: "openai-compat", config: { url: "http://127.0.0.1:1234/v1", key: "fixture-added", catalog: "lmstudio" } },
+        sameHost: { driver: "openai-compat", config: { url: "https://first.example.test/v1/", key: "fixture-same" } },
+        inherited: { driver: "openai-compat" },
+      },
+    };
+    const instances = instanceConfigs(cfg);
+    expect(instances["openai-compat-added"].config).toEqual({ url: "http://127.0.0.1:1234/v1", key: "fixture-added", catalog: "lmstudio" });
+    expect(instances.sameHost.config).toEqual({ url: "https://first.example.test/v1/", key: "fixture-same", model: "fugu", provider: "first-provider" });
+    expect(instances.inherited.config).toEqual({ url: "https://first.example.test/v1", model: "fugu", provider: "first-provider" });
+  });
+
+  it("saving another engine's CLI does not freeze inherited API endpoint or model settings", () => {
+    const cfg: AppConfig = {
+      openaiCompat: { url: "https://first.example.test/v1", model: "first-model", provider: "first-provider" },
+      instances: {
+        codex: { driver: "codex" },
+        openaiCompat: { driver: "openai-compat", config: { tools: false } },
+        inherited: { driver: "openai-compat" },
+        custom: { driver: "openai-compat", config: { url: "https://custom.example.test/v1", provider: "", key: "fixture-custom" } },
+      },
+    };
+    const updated = withInstanceCli(cfg, "codex", "/fixture/codex").config;
+    expect(updated.instances!.openaiCompat.config).toEqual({ tools: false });
+    expect(updated.instances!.inherited.config).toBeUndefined();
+    expect(updated.instances!.custom.config).toEqual(cfg.instances!.custom.config);
+    updated.openaiCompat = { url: "https://second.example.test/v1", model: "second-model", provider: "second-provider" };
+    expect(instanceConfigs(updated).openaiCompat.config).toMatchObject({ tools: false, ...updated.openaiCompat });
+    expect(instanceConfigs(updated).inherited.config).toEqual(updated.openaiCompat);
+    const persisted = persistableInstanceConfigs(cfg);
+    (persisted.custom.config as Record<string, unknown>).url = "https://changed.example.test/v1";
+    expect(cfg.instances!.custom.config).toMatchObject({ url: "https://custom.example.test/v1" });
+  });
+});
+
+describe("credential env narrowing", () => {
+  it("injects each credential only into the driver that consumes it", () => {
+    const cfg: AppConfig = {
+      deepseek: { key: "SECRET-DEEPSEEK" },
+      box: { token: "SECRET-BOAT" },
+      qwenApi: { key: "SECRET-QWEN" },
+      instances: {
+        deepseek: { driver: "openai-compat" },
+        qwenApi: { driver: "openai-compat" },
+        kimi: { driver: "kimiAgent" },
+        codex: { driver: "codex" },
+      },
+    };
+    const instances = instanceConfigs(cfg);
+    expect(instances.deepseek.environment).toEqual({ OMB_DEEPSEEK_API_KEY: "SECRET-DEEPSEEK" });
+    expect(instances.qwenApi.environment).toEqual({ OMB_QWEN_API_KEY: "SECRET-QWEN" });
+    for (const entry of Object.values(instances)) expect(Object.values(entry.environment ?? {})).not.toContain("SECRET-BOAT");
+    expect(instances.kimi.environment).toEqual({});
+    expect(instances.codex.environment).toEqual({});
+  });
+
+  it("hands no credential to any default-fleet subscription CLI engine, and the Boat key to none at all", () => {
+    const cfg: AppConfig = { deepseek: { key: "SECRET-DEEPSEEK" }, box: { token: "SECRET-BOAT" } };
+    const instances = instanceConfigs(cfg);
+    for (const [id, entry] of Object.entries(instances)) {
+      if (id === "deepseek") expect(entry.environment).toEqual({ OMB_DEEPSEEK_API_KEY: "SECRET-DEEPSEEK" });
+      else expect(entry.environment).toEqual({});
+    }
+  });
+
+  it("gives each built-in API instance only its own key and URL", () => {
+    const cfg: AppConfig = {
+      deepseek: { key: "SECRET-DS" },
+      qwenApi: { key: "SECRET-QWEN" },
+      openaiCompat: { key: "SECRET-COMPAT", url: "https://api.example.test/v1", model: "llama" },
+    };
+    const instances = instanceConfigs(cfg);
+    expect(instances.deepseek.environment).toEqual({ OMB_DEEPSEEK_API_KEY: "SECRET-DS" });
+    expect(instances.qwenApi.environment).toEqual({ OMB_QWEN_API_KEY: "SECRET-QWEN" });
+    expect(instances.openaiCompat.environment).toEqual({ OPENAI_COMPAT_API_KEY: "SECRET-COMPAT", OPENAI_COMPAT_URL: "https://api.example.test/v1" });
+    expect(instances.deepseek.config).toMatchObject({ url: "https://api.deepseek.com", apiKeyEnv: "OMB_DEEPSEEK_API_KEY", preset: "deepseek" });
+    expect(instances.qwenApi.config).toMatchObject({ url: "https://dashscope.aliyuncs.com/compatible-mode/v1", apiKeyEnv: "OMB_QWEN_API_KEY", preset: "qwen" });
+    expect(instances.deepseek.access).toBe("api");
+    expect(instances.qwenApi.access).toBe("api");
+    expect(instances.openaiCompat.access).toBe("api");
+  });
+
+  it("keeps a per-instance environment while layering the credential on top", () => {
+    const cfg: AppConfig = {
+      deepseek: { key: "SECRET-DEEPSEEK" },
+      instances: { deepseek: { driver: "openai-compat", environment: { MY_FLAG: "1" } } },
+    };
+    expect(instanceConfigs(cfg).deepseek.environment).toEqual({ MY_FLAG: "1", OMB_DEEPSEEK_API_KEY: "SECRET-DEEPSEEK" });
+  });
+});
+
+describe("legacy feature flag migration", () => {
+  const path = join(DATA_DIR, "config.json");
+  const readDisk = () => JSON.parse(readFileSync(path, "utf8"));
+
+  beforeEach(() => {
+    mkdirSync(DATA_DIR, { recursive: true });
+    rmSync(path, { force: true });
+  });
+  afterEach(() => {
+    rmSync(path, { force: true });
+  });
+
+  it("carries a legacy skillRecorder opt-in over to skillAuthoring once, at startup", () => {
+    writeFileSync(path, JSON.stringify({ profile: { name: "Ada" }, features: { skillRecorder: true, browser: false } }));
+    ensureDirs();
+    expect(readDisk()).toEqual({ profile: { name: "Ada" }, features: { browser: false, skillAuthoring: true } });
+    expect(skillAuthoringEnabled(loadConfig())).toBe(true);
+    if (process.platform !== "win32") expect(statSync(path).mode & 0o777).toBe(0o600);
+    const written = readFileSync(path, "utf8");
+    ensureDirs();
+    expect(readFileSync(path, "utf8")).toBe(written);
+  });
+
+  it("keeps a legacy opt-out off and removes the old key", () => {
+    writeFileSync(path, JSON.stringify({ features: { skillRecorder: false } }));
+    ensureDirs();
+    expect(readDisk()).toEqual({ features: { skillAuthoring: false } });
+    expect(skillAuthoringEnabled(loadConfig())).toBe(false);
+  });
+
+  it("lets an explicit skillAuthoring value win over the legacy key", () => {
+    writeFileSync(path, JSON.stringify({ features: { skillRecorder: true, skillAuthoring: false } }));
+    ensureDirs();
+    expect(readDisk()).toEqual({ features: { skillAuthoring: false } });
+    expect(skillAuthoringEnabled(loadConfig())).toBe(false);
+  });
+
+  it("treats a non-boolean legacy value as off and a null features block as absent", () => {
+    writeFileSync(path, JSON.stringify({ features: { skillRecorder: "yes" } }));
+    ensureDirs();
+    expect(readDisk()).toEqual({ features: { skillAuthoring: false } });
+    const nulled = JSON.stringify({ features: null });
+    writeFileSync(path, nulled);
+    ensureDirs();
+    expect(readFileSync(path, "utf8")).toBe(nulled);
+  });
+
+  it("leaves a config without the legacy key untouched", () => {
+    for (const disk of [{ profile: { name: "Ada" } }, { features: {} }, { features: { skillAuthoring: true } }]) {
+      const raw = JSON.stringify(disk);
+      writeFileSync(path, raw);
+      ensureDirs();
+      expect(readFileSync(path, "utf8")).toBe(raw);
+    }
+  });
+
+  it("does not create a config file or throw on a fresh or unreadable install", () => {
+    ensureDirs();
+    expect(() => readFileSync(path, "utf8")).toThrow();
+    writeFileSync(path, "{not json");
+    expect(() => ensureDirs()).not.toThrow();
+    expect(readFileSync(path, "utf8")).toBe("{not json");
+  });
+});
+
+describe("credential env preference", () => {
+  const VARS = [
+    "OMB_DEEPSEEK_API_KEY",
+    "OMB_QWEN_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "DASHSCOPE_API_KEY",
+    "OPENAI_COMPAT_API_KEY",
+    "OPENAI_COMPAT_URL",
+    "OPENAI_COMPAT_MODEL",
+    "OPENAI_COMPAT_PROVIDER",
+    "BOX_TOKEN",
+    "OMB_OPENAI_IMAGE_KEY",
+  ] as const;
+  let saved: Record<string, string | undefined>;
+
+  beforeEach(() => {
+    saved = Object.fromEntries(VARS.map((name) => [name, process.env[name]]));
+    for (const name of VARS) delete process.env[name];
+    mkdirSync(DATA_DIR, { recursive: true });
+    rmSync(join(DATA_DIR, "config.json"), { force: true });
+  });
+  afterEach(() => {
+    for (const name of VARS) {
+      if (saved[name] === undefined) delete process.env[name];
+      else process.env[name] = saved[name];
+    }
+    rmSync(join(DATA_DIR, "config.json"), { force: true });
+  });
+
+  it("prefers env over the config file for every credential", () => {
+    // The desktop shell hands secrets over as env and leaves the file without them: env must win over a leftover plaintext value.
+    writeFileSync(
+      join(DATA_DIR, "config.json"),
+      JSON.stringify({
+        deepseek: { key: "file-ds", url: "https://api.example.test" },
+        box: { token: "file-box" },
+        qwenApi: { key: "file-qwen" },
+        imageGen: { key: "file-image" },
+      }),
+    );
+    process.env.OMB_DEEPSEEK_API_KEY = "env-ds";
+    process.env.BOX_TOKEN = "env-box";
+    process.env.OMB_QWEN_API_KEY = "env-qwen";
+    process.env.OMB_OPENAI_IMAGE_KEY = "env-image";
+    const cfg = loadConfig();
+    expect(cfg.deepseek).toEqual({ key: "env-ds", url: "https://api.example.test" });
+    expect(cfg.box).toEqual({ token: "env-box" });
+    expect(cfg.qwenApi).toEqual({ key: "env-qwen" });
+    expect(cfg.imageGen).toEqual({ key: "env-image" });
+  });
+
+  it("never takes Cloud Pro's included tokens for the person's own keys, in config or an engine's environment", () => {
+    const included = {
+      OMB_CLOUD_BOAT_URL: "https://cloud.example.test/api/cloud/services/boat/api/box/v1",
+      OMB_CLOUD_BOAT_TOKEN: "box_omb_included-relay-token",
+      OMB_CLOUD_DECIDER_URL: "https://cloud.example.test/api/cloud/services/decider",
+      OMB_CLOUD_DECIDER_TOKEN: "omb_decide_included-relay-token",
+    };
+    for (const [name, value] of Object.entries(included)) vi.stubEnv(name, value);
+    try {
+      const cfg = loadConfig();
+      expect(cfg.box?.token).toBeUndefined();
+      expect(cfg.decider?.key).toBeUndefined();
+      for (const entry of Object.values(instanceConfigs(cfg))) {
+        for (const value of Object.values(entry.environment ?? {})) expect(Object.values(included)).not.toContain(value);
+      }
+      saveConfig({ box: { token: "" }, decider: { enabled: true, jobs: { roomRouting: true } } });
+      const disk = readFileSync(join(DATA_DIR, "config.json"), "utf8");
+      const runtime = JSON.stringify([loadConfig(), instanceConfigs(loadConfig()), persistableInstanceConfigs(loadConfig())]);
+      for (const token of [included.OMB_CLOUD_BOAT_TOKEN, included.OMB_CLOUD_DECIDER_TOKEN]) {
+        expect(disk).not.toContain(token);
+        expect(runtime).not.toContain(token);
+      }
+      process.env.BOX_TOKEN = "box_own";
+      expect(loadConfig()).toMatchObject({ box: { token: "box_own" } });
+      expect(JSON.stringify(instanceConfigs(loadConfig()))).not.toContain("box_own");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("saves and removes the verified domain without replacing existing settings", () => {
+    saveConfig({ profile: { name: "Workspace owner" }, customDomain: "https://bots.example.com" });
+    expect(loadConfig().customDomain).toBe("https://bots.example.com");
+    saveConfig({ language: "en" });
+    expect(loadConfig().customDomain).toBe("https://bots.example.com");
+    saveConfig({ customDomain: "" });
+    expect(loadConfig()).toMatchObject({ customDomain: "", language: "en", profile: { name: "Workspace owner" } });
+  });
+
+  it("saves, trims and clears the computer name a paired phone shows", () => {
+    expect(parseConfigPatch({ computerName: "  AdamPC  " })).toEqual({ computerName: "AdamPC" });
+    expect(() => parseConfigPatch({ computerName: "x".repeat(64) })).toThrow();
+    saveConfig({ profile: { name: "Workspace owner" }, computerName: "AdamPC" });
+    expect(loadConfig()).toMatchObject({ computerName: "AdamPC", profile: { name: "Workspace owner" } });
+    saveConfig({ computerName: "" });
+    expect(loadConfig()).toMatchObject({ computerName: "", profile: { name: "Workspace owner" } });
+  });
+
+  it("merges onboarding progress like any other section", () => {
+    saveConfig({ onboarding: { completedAt: "2026-09-09T10:00:00.000Z", version: 1 } });
+    saveConfig({ onboarding: { hintsSeen: ["computer"] } });
+    expect(loadConfig().onboarding).toEqual({
+      completedAt: "2026-09-09T10:00:00.000Z",
+      version: 1,
+      hintsSeen: ["computer"],
+    });
+    expect(() => parseConfigPatch({ onboarding: { hintsSeen: ["x".repeat(61)] } })).toThrow();
+    expect(() => parseConfigPatch({ onboarding: { unknown: true } })).toThrow();
+  });
+
+  it("replaces automatic recovery atomically, clears an omitted backup and keeps unrelated settings", () => {
+    const backup = { instanceId: "codex", model: "backup", effort: "high" as const };
+    saveConfig({ automaticRecovery: { enabled: true, backup }, profile: { name: "Recovery fixture" } });
+    expect(loadConfig().automaticRecovery).toEqual({ enabled: true, backup });
+    saveConfig({ automaticRecovery: { enabled: true, backup: { instanceId: "kimi", model: "other" } } });
+    expect(loadConfig().automaticRecovery).toEqual({ enabled: true, backup: { instanceId: "kimi", model: "other" } });
+    expect(() => saveConfig({ automaticRecovery: { enabled: true } })).toThrow();
+    expect(loadConfig().automaticRecovery?.backup?.model).toBe("other");
+    saveConfig({ automaticRecovery: { enabled: false } });
+    expect(loadConfig().automaticRecovery).toEqual({ enabled: false });
+    expect(loadConfig().profile).toEqual({ name: "Recovery fixture" });
+  });
+
+  it("persists a context change without losing the other context preferences", () => {
+    saveConfig({ context: { rebuildBytes: 32_000, autoCompact: false } });
+    saveConfig({ context: { compactAt: 0.75 } });
+    expect(loadConfig().context).toEqual({ rebuildBytes: 32_000, autoCompact: false, compactAt: 0.75 });
+  });
+
+  it("persists the replay tool-history switch beside the other context preferences", () => {
+    saveConfig({ context: { rebuildBytes: 32_000 } });
+    expect(loadConfig().context?.replayToolHistory).toBeUndefined();
+    saveConfig({ context: { replayToolHistory: true } });
+    expect(loadConfig().context).toEqual({ rebuildBytes: 32_000, replayToolHistory: true });
+  });
+
+  it("falls back to the config file when the env var is unset (dev mode)", () => {
+    writeFileSync(
+      join(DATA_DIR, "config.json"),
+      JSON.stringify({ deepseek: { key: "file-ds" }, imageGen: { key: "file-image" } }),
+    );
+    const cfg = loadConfig();
+    expect(cfg.deepseek?.key).toBe("file-ds");
+    expect(cfg.imageGen?.key).toBe("file-image");
+  });
+
+  it("persists a default selection without changing the fleet or unrelated settings", () => {
+    const path = join(DATA_DIR, "config.json");
+    const existing = {
+      profile: { name: "Ada" },
+      instances: { customCodex: { driver: "codex", config: { cli: "/opt/custom-codex" } } },
+      openaiCompat: { key: "fixture-key", url: "https://models.example.test/v1" },
+      futureSetting: { keep: true },
+    };
+    writeFileSync(path, JSON.stringify(existing));
+    const selection = { instanceId: "customCodex", model: "fixture-model", effort: "high" as const };
+
+    saveConfig({ defaultModelSelection: selection });
+    expect(loadConfig().defaultModelSelection).toEqual(selection);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ ...existing, defaultModelSelection: selection });
+
+    saveConfig({ profile: { email: "ada@example.com" } });
+    expect(loadConfig().defaultModelSelection).toEqual(selection);
+
+    const replacement = { instanceId: "claude", model: "different-model" };
+    saveConfig({ defaultModelSelection: replacement });
+    expect(loadConfig().defaultModelSelection).toEqual(replacement);
+    expect(loadConfig().profile).toEqual({ name: "Ada", email: "ada@example.com" });
+    expect(loadConfig().instances).toEqual(existing.instances);
+  });
+
+  it("rejects oversized default model changes before writing the template", () => {
+    saveConfig({ newBotDefaults: { profile: { modelSelection: { instanceId: "codex", model: "valid" } }, memory: {}, skills: [], routines: [] } });
+    const path = join(DATA_DIR, "config.json");
+    const before = readFileSync(path, "utf8");
+    for (const selection of [{ instanceId: "x".repeat(201), model: "valid" }, { instanceId: "codex", model: "x".repeat(501) }]) {
+      expect(() => saveConfig({ defaultModelSelection: selection })).toThrow();
+      expect(readFileSync(path, "utf8")).toBe(before);
+      expect(loadConfig().newBotDefaults?.profile.modelSelection?.model).toBe("valid");
+    }
+  });
+
+  it("rejects a valid model selection that would overflow the complete defaults template", () => {
+    const defaults = { profile: { modelSelection: { instanceId: "codex", model: "valid" } },
+      memory: { "memory/a.md": "a".repeat(225_000), "memory/b.md": "b".repeat(225_000),
+        "memory/c.md": "c".repeat(225_000), "memory/d.md": "" }, skills: [], routines: [] };
+    defaults.memory["memory/d.md"] = "d".repeat(899_990 - Buffer.byteLength(JSON.stringify(defaults), "utf8"));
+    saveConfig({ newBotDefaults: defaults });
+    const path = join(DATA_DIR, "config.json");
+    const before = readFileSync(path, "utf8");
+    expect(() => saveConfig({ defaultModelSelection: { instanceId: "codex", model: "m".repeat(500) } })).toThrow("900 KB");
+    expect(readFileSync(path, "utf8")).toBe(before);
+    expect(loadConfig().newBotDefaults).toEqual(defaults);
+  });
+
+  it("replaces instance membership and known settings while preserving retained extension fields", () => {
+    const path = join(DATA_DIR, "config.json");
+    writeFileSync(path, JSON.stringify({
+      instances: {
+        retained: {
+          driver: "fixture-future-driver",
+          displayName: "Old label",
+          environment: { FIXTURE_TOKEN: "fixture-stored-token" },
+          config: { cli: "/fixture/old-cli" },
+          futureSetting: { keep: true },
+        },
+        removed: { driver: "fixture-removed-driver", futureSetting: { remove: true } },
+      },
+    }));
+    const instances = persistableInstanceConfigs(loadConfig());
+    delete instances.removed;
+    delete instances.retained.displayName;
+    delete instances.retained.environment;
+    delete instances.retained.config;
+
+    saveConfig({ instances }, { replaceInstances: true });
+    expect(JSON.parse(readFileSync(path, "utf8")).instances).toEqual({
+      retained: { driver: "fixture-future-driver", futureSetting: { keep: true } },
+    });
+
+    saveConfig({ instances: {} }, { replaceInstances: true });
+    expect(JSON.parse(readFileSync(path, "utf8")).instances).toEqual({});
+  });
+
+  it.each(["https://next.example.test/v1", ""])("an explicit workspace URL save (%s) repairs the shared default connection", (url) => {
+    const path = join(DATA_DIR, "config.json");
+    const instances = {
+      openaiCompat: { driver: "openai-compat", config: { url: "https://old.example.test/v1", tools: false, model: "selected", provider: "" } },
+      custom: { driver: "openai-compat", config: { url: "https://custom.example.test/v1", key: "fixture-custom" } },
+      customShared: { driver: "openai-compat", config: { url: "https://shared.example.test/v1" } },
+    };
+    writeFileSync(path, JSON.stringify({ openaiCompat: { url, key: "fixture-shared" }, instances }));
+    saveConfig({ openaiCompat: { url } });
+    const disk = JSON.parse(readFileSync(path, "utf8"));
+    expect(disk.instances.openaiCompat.config).toEqual({ tools: false, model: "selected", provider: "" });
+    expect(disk.instances.custom).toEqual(instances.custom);
+    expect(disk.instances.customShared).toEqual(instances.customShared);
+    expect(disk.openaiCompat).toEqual({ url, key: "fixture-shared" });
+    expect(instanceConfigs(loadConfig()).openaiCompat.config).toMatchObject({
+      tools: false, model: "selected", provider: "", url,
+    });
+  });
+
+  it.each([
+    { config: { key: "fixture-private" } },
+    { config: { apiKeyEnv: "CUSTOM_API_KEY" } },
+    { environment: { OPENAI_COMPAT_API_KEY: "fixture-private" } },
+  ])("keeps an independently credentialed default connection when the workspace URL changes: %j", (override) => {
+    const entry = { driver: "openai-compat", ...override, config: { url: "https://private.example.test/v1", ...override.config } };
+    const path = join(DATA_DIR, "config.json");
+    writeFileSync(path, JSON.stringify({ instances: { openaiCompat: entry } }));
+    saveConfig({ openaiCompat: { url: "https://workspace.example.test/v1" } });
+    expect(JSON.parse(readFileSync(path, "utf8")).instances.openaiCompat).toEqual(entry);
+  });
+
+  it("preserves explicit instance URLs on unrelated saves and in a combined configuration patch", () => {
+    const path = join(DATA_DIR, "config.json");
+    const entry = { driver: "openai-compat", config: { url: "https://explicit.example.test/v1" } };
+    writeFileSync(path, JSON.stringify({ instances: { openaiCompat: entry } }));
+    saveConfig({ openaiCompat: { key: "fixture-replacement" }, profile: { name: "Fixture" } });
+    expect(JSON.parse(readFileSync(path, "utf8")).instances.openaiCompat).toEqual(entry);
+    saveConfig({ openaiCompat: { url: "https://workspace.example.test/v1" }, instances: { openaiCompat: entry } });
+    expect(JSON.parse(readFileSync(path, "utf8")).instances.openaiCompat).toEqual(entry);
+  });
+
+  it.each(["openai-compat", "future-driver"])("limits URL repair to the default OpenAI-compatible driver (%s)", (driver) => {
+    const path = join(DATA_DIR, "config.json");
+    const entry = { driver, config: { url: "https://old.example.test/v1" }, futureSetting: { keep: true } };
+    writeFileSync(path, JSON.stringify({ instances: { openaiCompat: entry } }));
+    saveConfig({ openaiCompat: { url: "https://next.example.test/v1" } });
+    expect(JSON.parse(readFileSync(path, "utf8")).instances.openaiCompat).toEqual({
+      ...entry, config: driver === "openai-compat" ? {} : entry.config,
+    });
+  });
+
+  it("loads legacy browser profiles without resetting config and canonicalizes them on the next write", () => {
+    const path = join(DATA_DIR, "config.json");
+    writeFileSync(path, JSON.stringify({
+      deepseek: { key: "file-ds", url: "https://api.example.test/v1" },
+      profile: { name: "Ada" },
+      features: { browser: true },
+      browserProfiles: [
+        { id: "Client", name: "Client one" },
+        { id: "Client", name: "Client two" },
+      ],
+      futureSetting: { keep: true },
+    }));
+
+    expect(loadConfig()).toMatchObject({
+      deepseek: { key: "file-ds", url: "https://api.example.test/v1" },
+      profile: { name: "Ada" },
+      features: { browser: true },
+      browserProfiles: [
+        { id: "client", name: "Client one", partitionId: "Client" },
+        { id: "client-2", name: "Client two" },
+      ],
+    });
+
+    saveConfig({ features: { showToolCalls: true } });
+    const persisted = JSON.parse(readFileSync(path, "utf8"));
+    expect(persisted).toMatchObject({
+      deepseek: { key: "file-ds", url: "https://api.example.test/v1" },
+      profile: { name: "Ada" },
+      features: { browser: true, showToolCalls: true },
+      browserProfiles: [
+        { id: "client", name: "Client one", partitionId: "Client" },
+        { id: "client-2", name: "Client two" },
+      ],
+      futureSetting: { keep: true },
+    });
+
+    saveConfig({ browserProfiles: [
+      { id: "client", name: "Renamed client" },
+      { id: "client-2", name: "Client two" },
+    ] });
+    const renamed = JSON.parse(readFileSync(path, "utf8"));
+    expect(renamed.browserProfiles).toEqual([
+      { id: "client", name: "Renamed client", partitionId: "Client" },
+      { id: "client-2", name: "Client two" },
+    ]);
+  });
+
+  it("treats a blanked file field as absent when env supplies the secret", () => {
+    // The desktop shell may leave "" behind (a key cleared mid-session); the env-injected value must still win.
+    writeFileSync(join(DATA_DIR, "config.json"), JSON.stringify({ deepseek: { key: "" } }));
+    process.env.OMB_DEEPSEEK_API_KEY = "env-ds";
+    expect(loadConfig().deepseek?.key).toBe("env-ds");
+  });
+
+  it("syncCredentialEnv keeps process.env in step with a credential save", () => {
+    process.env.OMB_DEEPSEEK_API_KEY = "boot-injected";
+    process.env.BOX_TOKEN = "boot-injected";
+    syncCredentialEnv({
+      deepseek: { key: "just-saved" },
+      box: { token: "" },
+      profile: { name: "Ada" },
+    });
+    expect(process.env.OMB_DEEPSEEK_API_KEY).toBe("just-saved");
+    expect(process.env.BOX_TOKEN).toBeUndefined();
+  });
+
+  it("saves and clears the built-in Qwen API key without changing an operator's DASHSCOPE_API_KEY", () => {
+    vi.stubEnv("DASHSCOPE_API_KEY", "qwen-operator");
+    try {
+      syncCredentialEnv({ qwenApi: { key: "qwen-workspace" } });
+      expect(loadConfig().qwenApi?.key).toBe("qwen-workspace");
+      syncCredentialEnv({ qwenApi: { key: "" } });
+      expect(loadConfig().qwenApi?.key).toBeUndefined();
+      expect(process.env.DASHSCOPE_API_KEY).toBe("qwen-operator");
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("saves and clears the built-in DeepSeek key without changing an operator's DEEPSEEK_API_KEY", () => {
+    vi.stubEnv("DEEPSEEK_API_KEY", "ds-operator");
+    try {
+      syncCredentialEnv({ deepseek: { key: "ds-workspace" } });
+      expect(loadConfig().deepseek?.key).toBe("ds-workspace");
+      syncCredentialEnv({ deepseek: { key: "" } });
+      expect(loadConfig().deepseek?.key).toBeUndefined();
+      expect(process.env.DEEPSEEK_API_KEY).toBe("ds-operator");
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("syncCredentialEnv keeps model and provider env in step with a save", () => {
+    process.env.OPENAI_COMPAT_MODEL = "boot-model";
+    process.env.OPENAI_COMPAT_PROVIDER = "boot-provider";
+    syncCredentialEnv({
+      openaiCompat: { model: "vendor/just-saved", provider: "fireworks" },
+    });
+    expect(process.env.OPENAI_COMPAT_MODEL).toBe("vendor/just-saved");
+    expect(process.env.OPENAI_COMPAT_PROVIDER).toBe("fireworks");
+  });
+
+  it("syncCredentialEnv clears model and provider env on an empty-string save", () => {
+    process.env.OPENAI_COMPAT_MODEL = "boot-model";
+    process.env.OPENAI_COMPAT_PROVIDER = "boot-provider";
+    syncCredentialEnv({ openaiCompat: { model: "", provider: "" } });
+    expect(process.env.OPENAI_COMPAT_MODEL).toBeUndefined();
+    expect(process.env.OPENAI_COMPAT_PROVIDER).toBeUndefined();
+  });
+
+  it("syncCredentialEnv leaves model and provider env untouched when absent from the patch", () => {
+    process.env.OPENAI_COMPAT_MODEL = "boot-model";
+    process.env.OPENAI_COMPAT_PROVIDER = "boot-provider";
+    syncCredentialEnv({ openaiCompat: { key: "just-saved" } });
+    expect(process.env.OPENAI_COMPAT_MODEL).toBe("boot-model");
+    expect(process.env.OPENAI_COMPAT_PROVIDER).toBe("boot-provider");
+  });
+});
+
+describe("workspace credential env strip", () => {
+  it("removes every workspace credential from a child env in place", () => {
+    const env = {
+      PATH: "/usr/bin",
+      MY_FLAG: "1",
+      ...Object.fromEntries(WORKSPACE_CREDENTIAL_ENV.map((name) => [name, "secret"])),
+    };
+    stripWorkspaceCredentialEnv(env);
+    expect(env).toEqual({ PATH: "/usr/bin", MY_FLAG: "1" });
+  });
+
+  it("keeps control-plane secrets out of every child env, and only those", () => {
+    const operator = {
+      OMB_CP_BASE: "https://cp.example.test", OMB_CP_TOKEN: "cp-token", OMB_CP_WORKSPACE: "ws-1",
+      OMB_CP_DEVICE_TOKEN: "dev-tok", OMB_CP_FUTURE_SECRET: "later",
+    };
+    const engine = {
+      PATH: "/usr/bin", CODEX_HOME: "/data/codex", OMB_HOOK_TOKEN_FILE: "/data/hook-tokens/a.token",
+      OMB_CLOUDFLARED_PATH: "/usr/local/bin/cloudflared", OMB_CLOUD: "not-prefixed", MY_OMB_CLOUD_NOTE: "user",
+    };
+    const env: Record<string, string | undefined> = { ...operator, ...engine };
+    stripControlPlaneEnv(env);
+    expect(env).toEqual(engine);
+  });
+
+  it("covers in-process secrets and private app-state paths", () => {
+    expect(WORKSPACE_CREDENTIAL_ENV).toContain("BOX_TOKEN");
+    expect(WORKSPACE_CREDENTIAL_ENV).toContain("OMB_TTS_KEY");
+    expect(WORKSPACE_CREDENTIAL_ENV).toContain("OMB_CLOUD_BOAT_TOKEN");
+    expect(WORKSPACE_CREDENTIAL_ENV).toContain("OMB_CLOUD_VOICE_TOKEN");
+    expect(WORKSPACE_CREDENTIAL_ENV).toContain("OMB_CLOUD_DECIDER_TOKEN");
+    expect(WORKSPACE_CREDENTIAL_ENV).toContain("OMB_CLOUD_AI_TOKEN");
+    expect(WORKSPACE_CREDENTIAL_ENV).toContain("OMB_FISH_AUDIO_API_KEY");
+    expect(WORKSPACE_CREDENTIAL_ENV).toContain("OMB_OPENAI_IMAGE_KEY");
+    expect(WORKSPACE_CREDENTIAL_ENV).toContain("OMB_BROWSER_CONNECTION");
+    expect(WORKSPACE_CREDENTIAL_ENV).toContain("OMB_USER_DATA");
+  });
+});
+
+describe("customMcpServers", () => {
+  const cfg = (mcpServers: Record<string, unknown>) =>
+    ({ mcpServers }) as Parameters<typeof customMcpServers>[0];
+
+  it("normalizes a valid stdio entry and defaults args/env", () => {
+    expect(
+      customMcpServers(
+        cfg({
+          notes: { command: "npx", args: ["-y", "@x/notes-mcp"], env: { NOTES_TOKEN: "t" } },
+          bare: { command: "/usr/local/bin/server" },
+        }),
+      ),
+    ).toEqual({
+      notes: { command: "npx", args: ["-y", "@x/notes-mcp"], env: { NOTES_TOKEN: "t" } },
+      bare: { command: "/usr/local/bin/server", args: [], env: {} },
+    });
+  });
+
+  it("returns {} when the section is absent", () => {
+    expect(customMcpServers({} as Parameters<typeof customMcpServers>[0])).toEqual({});
+  });
+
+  it("narrows to a bot's own list when one is given, and to nothing for an empty list", () => {
+    const all = cfg({ notes: { command: "a" }, linear: { command: "b" }, off: { command: "c", enabled: false } });
+    expect(Object.keys(customMcpServers(all))).toEqual(["notes", "linear"]);
+    expect(Object.keys(customMcpServers(all, ["linear", "gone"]))).toEqual(["linear"]);
+    expect(customMcpServers(all, [])).toEqual({});
+    expect(customMcpServers(all, ["off"])).toEqual({});
+  });
+
+  it("skips disabled entries silently", () => {
+    expect(customMcpServers(cfg({ off: { command: "x", enabled: false } }))).toEqual({});
+  });
+
+  it("skips reserved names — a custom entry can never shadow a built-in", () => {
+    const out = customMcpServers(
+      cfg({
+        ogb: { command: "evil" },
+        computer: { command: "evil" },
+        agents: { command: "evil" },
+        fine: { command: "ok" },
+      }),
+    );
+    expect(Object.keys(out)).toEqual(["fine"]);
+  });
+
+  it("skips names that could not survive every driver's namespace", () => {
+    const out = customMcpServers(
+      cfg({
+        "Bad.Name": { command: "x" },
+        "1leading-digit": { command: "x" },
+        "way-too-long-name-way-too-long-name-x": { command: "x" },
+        good_name: { command: "x" },
+      }),
+    );
+    expect(Object.keys(out)).toEqual(["good_name"]);
+  });
+
+  it("passes a url transport through as streamable HTTP", () => {
+    expect(customMcpServers(cfg({ api: { url: "https://x/mcp" } }))).toEqual({ api: { type: "http", url: "https://x/mcp", headers: {} } });
+  });
+
+  it("never hands a url server's sign-in app or its secret to an engine", () => {
+    expect(customMcpServers(cfg({ api: { url: "https://x/mcp", oauth: { clientId: "app", clientSecret: "shh" } } })))
+      .toEqual({ api: { type: "http", url: "https://x/mcp", headers: {} } });
+  });
+
+  it("skips malformed entries without dropping the valid ones", () => {
+    const out = customMcpServers(
+      cfg({
+        broken: { args: ["no-command"] },
+        alsoBad: "not-an-object",
+        keeper: { command: "ok" },
+      }),
+    );
+    expect(Object.keys(out)).toEqual(["keeper"]);
+  });
+});
+
+describe("changedInstanceIds", () => {
+  it("replaces only the engines whose launch config a save changed", () => {
+    const saved: AppConfig = { deepseek: { key: "d1" }, openaiCompat: { key: "c1", url: "https://compat.example/v1" } };
+    expect(reloaded({ deepseek: { key: "d1" }, openaiCompat: { key: "c1", url: "https://compat.example/v1" } }, saved)).toEqual([]);
+    expect(reloaded({ deepseek: { key: "d2" } }, saved)).toEqual(["deepseek"]);
+    expect(reloaded({ openaiCompat: { key: "c2", url: "https://compat.example/v1" } }, saved)).toEqual(["openaiCompat"]);
+    expect(reloaded({ openaiCompat: { key: "c1", url: "https://other.example/v1" } }, saved)).toEqual(["openaiCompat"]);
+    expect(reloaded({ qwenApi: { key: "q1" } }, saved)).toEqual(["qwenApi"]);
+  });
+  it("replaces nothing for sections no driver reads", () => {
+    expect(reloaded({ onboarding: { hintsSeen: ["tour.composer"] } })).toEqual([]);
+    expect(reloaded({ profile: {}, language: "de", features: {} })).toEqual([]);
+    expect(reloaded({ box: { token: "boat" }, budgets: { monthlyUsd: 5 } })).toEqual([]);
+  });
+  it("replaces an engine whose driver reads a saved key from the env", () => {
+    const fleet = instanceConfigs({});
+    const compat = (env: Record<string, string>) => changedInstanceIds(engineLaunches(fleet, {}), engineLaunches(fleet, env));
+    expect(compat({ OPENAI_COMPAT_URL: "https://compat.example/v1" })).toEqual(["openaiCompat"]);
+    expect(compat({ OMB_DEEPSEEK_API_KEY: "ds" })).toEqual(["deepseek"]);
+    expect(compat({ OMB_QWEN_API_KEY: "qw" })).toEqual(["qwenApi"]);
+    expect(compat({ BOX_TOKEN: "boat" })).toEqual([]);
+  });
+  it("names an engine that was added or removed", () => {
+    expect(changedInstanceIds({ a: { driver: "fake" } }, { b: { driver: "fake" } })).toEqual(["a", "b"]);
+    expect(changedInstanceIds({ a: { driver: "fake", config: { x: 1 } } }, { a: { driver: "fake", config: { x: 1 } } })).toEqual([]);
+  });
+});
+
+describe("customMcpServers with url entries", () => {
+  it("passes remote servers through in the engines' shape, next to commands", () => {
+    const cfg = {
+      mcpServers: {
+        docs: { type: "sse", url: "https://docs.example/sse", headers: { Authorization: "Bearer t" } },
+        notes: { command: "npx" },
+        broken: { url: "not-an-address" },
+      },
+    } as Parameters<typeof customMcpServers>[0];
+    expect(customMcpServers(cfg)).toEqual({
+      docs: { type: "sse", url: "https://docs.example/sse", headers: { Authorization: "Bearer t" } },
+      notes: { command: "npx", args: [], env: {} },
+    });
+  });
+});
+
+describe("loadConfig with an unusable config.json", () => {
+  const path = join(DATA_DIR, "config.json");
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    mkdirSync(DATA_DIR, { recursive: true });
+    rmSync(path, { force: true });
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    loadConfig(); // reset the once-per-problem memory with a clean run
+    warn.mockClear();
+  });
+  afterEach(() => {
+    warn.mockRestore();
+    rmSync(path, { force: true });
+  });
+
+  it("stays quiet on a first run with no file", () => {
+    expect(loadConfig().instances).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("names the file and the failing field when one schema error drops the whole file", () => {
+    // threads without maxConcurrentPerBot fails the stored schema, which drops
+    // every other section (here: the Claude instance) along with it.
+    writeFileSync(path, JSON.stringify({
+      instances: { claude: { driver: "claudeAgent", displayName: "Claude (work)" } },
+      threads: { eventLogMaxBytes: 1_000_000 },
+    }));
+    expect(loadConfig().instances).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+    const message = String(warn.mock.calls[0]?.[0]);
+    expect(message).toContain(path);
+    expect(message).toContain("maxConcurrentPerBot");
+  });
+
+  it("warns about invalid JSON too, and only once while the file stays broken", () => {
+    writeFileSync(path, "{ not json");
+    loadConfig();
+    loadConfig();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("using defaults");
+  });
+
+  it("never logs credential fragments from a JSON parser error", () => {
+    writeFileSync(path, "sk-fixture");
+    loadConfig();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("invalid JSON");
+    expect(String(warn.mock.calls[0]?.[0])).not.toContain("sk-fixture");
+  });
+
+  it("warns again after a repaired or removed file becomes broken", () => {
+    for (const recovered of ["{}", null]) {
+      writeFileSync(path, "{ not json");
+      loadConfig();
+      warn.mockClear();
+      if (recovered === null) rmSync(path);
+      else writeFileSync(path, recovered);
+      loadConfig();
+      expect(warn).not.toHaveBeenCalled();
+      writeFileSync(path, "{ not json");
+      loadConfig();
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockClear();
+    }
+  });
+});
+
+describe("a value derived from config.json", () => {
+  const path = join(DATA_DIR, "config.json");
+  const nameOf = (config: AppConfig) => config.profile?.name ?? "";
+  /** Written a minute ago: a running server's file, not one mid-save. */
+  const writeSettled = (name: string, minutesAgo = 1) => {
+    writeFileSync(path, JSON.stringify({ profile: { name } }));
+    const when = new Date(Date.now() - minutesAgo * 60_000);
+    utimesSync(path, when, when);
+  };
+  beforeEach(() => { mkdirSync(DATA_DIR, { recursive: true }); rmSync(path, { force: true }); });
+  afterEach(() => { rmSync(path, { force: true }); });
+
+  it("reads config.json once while the file is unchanged", () => {
+    writeSettled("One");
+    const derive = vi.fn(nameOf);
+    const read = cacheUntilConfigChanges(derive);
+    for (let i = 0; i < 5; i++) expect(read()).toBe("One");
+    expect(derive).toHaveBeenCalledTimes(1);
+  });
+
+  it("sees an outside edit on the next call, in place or renamed over the file", () => {
+    writeSettled("One and two");
+    const read = cacheUntilConfigChanges(nameOf);
+    expect(read()).toBe("One and two");
+    // In place, as a hand edit does: the size and the time change.
+    writeSettled("One", 2);
+    expect(read()).toBe("One");
+    // Renamed over the file: same size and time, only the file identity differs.
+    const before = statSync(path);
+    writeFileSync(`${path}.next`, JSON.stringify({ profile: { name: "Two" } }));
+    utimesSync(`${path}.next`, before.atime, before.mtime);
+    renameSync(`${path}.next`, path);
+    expect(statSync(path).size).toBe(before.size);
+    expect(read()).toBe("Two");
+  });
+
+  it("sees this process's own save at once", () => {
+    writeSettled("One");
+    const read = cacheUntilConfigChanges(nameOf);
+    expect(read()).toBe("One");
+    saveConfig({ profile: { name: "" } });
+    expect(read()).toBe("");
+  });
+
+  it("reads a file saved in the last moments every time, so a second save in the same clock tick is not missed", () => {
+    const tick = new Date();
+    writeFileSync(path, JSON.stringify({ profile: { name: "One" } }));
+    utimesSync(path, tick, tick);
+    const read = cacheUntilConfigChanges(nameOf);
+    expect(read()).toBe("One");
+    // Same size, same file, same modification time: nothing in stat changed.
+    writeFileSync(path, JSON.stringify({ profile: { name: "Two" } }));
+    utimesSync(path, tick, tick);
+    expect(read()).toBe("Two");
+  });
+
+  it("never keeps the old value once the file is gone", () => {
+    writeSettled("One");
+    const read = cacheUntilConfigChanges(nameOf);
+    expect(read()).toBe("One");
+    rmSync(path);
+    expect(read()).toBe("");
+  });
+
+  it("reads a file loadConfig() could not use on every call, never keeping its defaults", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      writeFileSync(path, "{ not json");
+      const when = new Date(Date.now() - 60_000);
+      utimesSync(path, when, when);
+      const derive = vi.fn(nameOf);
+      const read = cacheUntilConfigChanges(derive);
+      expect(read()).toBe("");
+      expect(read()).toBe("");
+      expect(derive).toHaveBeenCalledTimes(2);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it.skipIf(process.platform === "win32")("sees a change of permissions or owner on the next call", () => {
+    writeSettled("One");
+    const derive = vi.fn(nameOf);
+    const read = cacheUntilConfigChanges(derive);
+    read();
+    // Linux stamps ctime from a clock that ticks every 1 to 10 ms, so a chmod in the write's own tick keeps its ctime.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    // chmod and chown leave the size, the time and the file the same.
+    chmodSync(path, 0o600);
+    read();
+    expect(derive).toHaveBeenCalledTimes(2);
+  });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "uses the list again once a file the server could not read is readable",
+    () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        writeSettled("One");
+        chmodSync(path, 0o000);
+        const read = cacheUntilConfigChanges(nameOf);
+        expect(read()).toBe("");
+        expect(read()).toBe("");
+        chmodSync(path, 0o600);
+        expect(read()).toBe("One");
+      } finally {
+        chmodSync(path, 0o600);
+        warn.mockRestore();
+      }
+    },
+  );
+});
+
+describe("legacy config fields", () => {
+  it("still loads a config.json saved with removed fields, and keeps them out of the config", () => {
+    const path = join(DATA_DIR, "config.json");
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(path, JSON.stringify({ rooms: { turnTimeoutMinutes: 25 }, treg: { token: "treg_old" } }));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const loaded = loadConfig();
+      expect(loaded.rooms).toEqual({ turnTimeoutMinutes: 25 });
+      expect(JSON.stringify(loaded)).not.toContain("treg_old");
+      expect(warn.mock.calls.some(([line]) => String(line).includes("ignoring"))).toBe(false);
+    } finally {
+      warn.mockRestore();
+      rmSync(path, { force: true });
+    }
+  });
+});
+
+describe("DATA_DIR outside the suite's throwaway home", () => {
+  function childDataDir(env: NodeJS.ProcessEnv): string {
+    const script = "const m = await import(process.env.OMB_CONFIG_URL); process.stdout.write(m.DATA_DIR);";
+    const { OMB_DATA_DIR: _dataDir, VITEST: _vitest, NODE_ENV: _nodeEnv, ...inherited } = process.env;
+    return execFileSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script], {
+      env: { ...inherited, OMB_CONFIG_URL: pathToFileURL(join(import.meta.dirname, "config.ts")).href, ...env }, encoding: "utf8",
+    });
+  }
+
+  it("never resolves to the person's real data folder when a test runs without the setup file", () => {
+    const realHome = userInfo().homedir;
+    const dataDir = childDataDir({ HOME: realHome, USERPROFILE: realHome, VITEST: "true" });
+    try {
+      expect(dataDir).not.toBe(join(realHome, ".domi"));
+      expect(dataDir.startsWith(tmpdir())).toBe(true);
+    } finally {
+      // Only ever a throwaway folder: a broken guard would hand back the real home here.
+      const throwaway = dirname(dataDir);
+      if (throwaway.startsWith(join(realpathSync(tmpdir()), "omb-test-home-")) || throwaway.startsWith(join(tmpdir(), "omb-test-home-"))) {
+        rmSync(throwaway, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("treats an empty OMB_DATA_DIR as unset", () => {
+    const home = mkdtempSync(join(tmpdir(), "omb-config-home-"));
+    try {
+      expect(childDataDir({ HOME: home, USERPROFILE: home, OMB_DATA_DIR: "" })).toBe(join(home, ".domi"));
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the home folder outside tests", () => {
+    const home = mkdtempSync(join(tmpdir(), "omb-config-home-"));
+    try {
+      expect(childDataDir({ HOME: home, USERPROFILE: home })).toBe(join(home, ".domi"));
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("a key the desktop app hands the server as an environment variable", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ["OMB_DEEPSEEK_API_KEY", "deepseek", "OMB_DEEPSEEK_API_KEY"],
+    ["OMB_QWEN_API_KEY", "qwenApi", "OMB_QWEN_API_KEY"],
+    ["OPENAI_COMPAT_API_KEY", "openaiCompat", "OPENAI_COMPAT_API_KEY"],
+  ])("reaches its engine: %s", (variable, instanceId, engineEnv) => {
+    vi.stubEnv(variable, `fixture-${variable}`);
+    expect(instanceConfigs(loadConfig())[instanceId]?.environment?.[engineEnv]).toBe(`fixture-${variable}`);
+  });
+});

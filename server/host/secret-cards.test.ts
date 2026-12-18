@@ -1,0 +1,291 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import "../server-line-packs.ts";
+import type { BotRecord, Message } from "../store.ts";
+import { createSecretCards } from "./secret-cards.ts";
+import { CREDENTIAL_TARGETS } from "../../shared/credential-request.ts";
+import { redactBotAuthored } from "../message-redaction.ts";
+import { TEAM_READER, VaultStore } from "../vault-store.ts";
+
+vi.mock("../data-format.ts", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../data-format.ts")>(),
+  DATA_FORMAT: { reads: 2, writes: 2 },
+}));
+
+const dirs: string[] = [];
+afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+
+/** `privateTo`: a Team Cloud's private chats, by conversation, and whose each is; any other conversation is the team's. */
+function fixture(language?: string, privateTo: Record<string, string> = {}) {
+  const dataDir = mkdtempSync(join(tmpdir(), "omb-secret-cards-"));
+  dirs.push(dataDir);
+  const lines: Message[] = [];
+  let ids = 0;
+  const store = {
+    activePath: () => [...lines],
+    messagesFor: () => lines,
+    appendMessage: (_threadId: string, message: Omit<Message, "id" | "at">) => {
+      const full = { id: `m${++ids}`, at: Date.now(), ...message } as Message;
+      lines.push(full);
+      return full;
+    },
+    patchMessage: (_threadId: string, id: string, patch: Partial<Message>) => Object.assign(lines.find((one) => one.id === id)!, patch),
+    botByThread: () => null,
+    groupByThread: () => undefined,
+    onChange: () => () => {},
+  };
+  const bot = { id: "ledger", name: "Ledger" } as BotRecord;
+  const vaultStore = new VaultStore({ dataDir });
+  const resumed: string[] = [];
+  const cards = createSecretCards({
+    store: store as never, cfg: {} as never, vaultStore, vaultReader: (threadId) => ({ person: privateTo[threadId] ?? null, team: true }),
+    phoneSecrets: { provide: async () => {}, open: () => {} } as never, phoneSecretSubmissions: { has: () => false } as never,
+    connectorThread: () => ({ bot, group: undefined }), answerCardNode: (_thread, _id, text) => { resumed.push(text); return true; }, followCard: () => {}, dataDir, providerKeysRefused: false,
+    layerFolder: () => dataDir, ...(language ? { threadLanguage: () => language } : {}),
+  });
+  return { cards, lines, bot, vaultStore, resumed, dataDir };
+}
+
+describe("the card a bot asks for a key or secret with", () => {
+  it.each([
+    ["deepseekApiKey", "deepseek"],
+    ["qwenApiKey", "qwenApi"],
+  ] as const)("keeps the fallback description for %s", async (credentialId, _provider) => {
+    const { cards, lines, bot } = fixture();
+    const reason = "For the requested report.";
+    expect((await cards.requestCredential(bot, "ledger-main", { credentialId, reason: `  ${reason}  ` })).status).toBe(201);
+    expect(lines[0]!.secret?.description).toBe(`${CREDENTIAL_TARGETS[credentialId].description} ${reason} Ledger can use it but never read it back.`);
+  });
+
+  it.each(["deepseekApiKey"] as const)("redacts leaked secrets in the card reason for %s", async (credentialId) => {
+    const { cards, lines, bot } = fixture();
+    const key = `sk-ant-api03-${"abcdefghijklmnopqrstuvwxyz0123456789"}`;
+    const reason = `Use ${key} for this report.`;
+    bot.name = `Ledger ${key}`;
+    await cards.requestCredential(bot, "ledger-main", { credentialId, reason });
+    const scrubbed = redactBotAuthored(lines[0]!);
+    expect(JSON.stringify(scrubbed)).not.toContain(key);
+    expect(scrubbed.secret?.description).not.toContain(key);
+  });
+
+  it("asks in the language of the conversation's person", async () => {
+    const { cards, lines, bot } = fixture("de");
+    expect((await cards.requestCredential(bot, "ledger-main", { credentialId: "deepseekApiKey" })).status).toBe(201);
+    expect((await cards.requestCredential(bot, "ledger-main", { label: "Stripe-Testschlüssel", reason: "Für Testzahlungen.", delivery: "file" })).status).toBe(201);
+    expect(lines.map((line) => line.text)).toEqual([
+      "Gib DeepSeek API key sicher in Domi auf deinem Telefon oder Computer ein. Es wird nie in den Chat übernommen.",
+      "Gib Stripe-Testschlüssel sicher in Domi auf deinem Telefon oder Computer ein. Es wird nie in den Chat übernommen.",
+    ]);
+    expect(lines[0]!.secret!.description).toBe("Runs DeepSeek models with your own key. Ledger kann es verwenden, aber nie auslesen.");
+    expect(lines[1]!.secret!.description)
+      .toBe("Für Testzahlungen. Die Befehle von Ledger können es 24 Stunden lang aus einer privaten Datei lesen; es wird nie in den Chat übernommen. Domi bewahrt es sicher auf, damit Ledger es wieder nutzen kann, ohne dich erneut zu fragen.");
+  });
+
+  it("asks in English where no language is known", async () => {
+    const { cards, lines, bot } = fixture();
+    await cards.requestCredential(bot, "ledger-main", { label: "Notion token", reason: "For Notion's MCP server.", delivery: "ref" });
+    expect(lines[0]!.text).toBe("Securely provide the Notion token from Domi on your phone or computer. It is never added to chat.");
+    expect(lines[0]!.secret!.description).toBe("For Notion's MCP server. Ledger gets a one-use reference for Domi's own tools and never sees it. Domi keeps it safely, so Ledger can use it again without asking you.");
+  });
+});
+
+describe("a secret a card saves to the Vault", () => {
+  const KEY = "sk_test_fake-card-vault-1";
+  const ask = (one: ReturnType<typeof fixture>, threadId: string, extra: Record<string, unknown> = {}) =>
+    one.cards.requestCredential(one.bot, threadId, { label: "Stripe secret key", reason: "For test charges.", delivery: "ref", ...extra });
+  const refIn = (text: unknown) => /secret-ref:[0-9a-f]{32}/u.exec(String(text))?.[0];
+
+  it("accepts a 64 KiB custom value without putting it in the card or resume message", async () => {
+    const one = fixture();
+    const card = await ask(one, "t1");
+    const id = String(card.body.messageId);
+    const value = "large-fixture--!".repeat(4_096);
+    expect(one.cards.saveCustomSecret("ledger", "t1", id, value + "x").status).toBe(400);
+    const saved = one.cards.saveCustomSecret("ledger", "t1", id, value);
+    expect(saved.status).toBe(200);
+    expect(one.vaultStore.secretValues()[0] === value).toBe(true);
+    expect(JSON.stringify([one.lines, one.resumed, saved])).not.toContain("large-fixture--!");
+  });
+
+  it("is kept for the asking bot, and its next ask, in any conversation and after any ref is spent, gets a fresh one with no card", async () => {
+    const one = fixture();
+    const card = await ask(one, "t1");
+    expect(card.status).toBe(201);
+    expect(one.cards.saveCustomSecret("ledger", "t1", String(card.body.messageId), `  ${KEY} `).status).toBe(200);
+    expect(one.vaultStore.listSecrets(TEAM_READER)).toMatchObject([{ name: "Stripe secret key", source: "card", bots: ["ledger"], refOnly: true }]);
+    const fromCard = refIn(one.resumed[0]);
+    expect(fromCard).toBeDefined();
+    const spent = one.cards.redeemMcpServer({ env: { STRIPE_SECRET_KEY: fromCard } }, "ledger", "t1", "stripe");
+    if (spent.ok) spent.commit();
+    const again = await ask(one, "t2", { label: "stripe-secret-key" });
+    expect(again.status).toBe(200);
+    const fresh = refIn(again.body.text);
+    expect(fresh).toBeDefined();
+    expect(fresh).not.toBe(fromCard);
+    expect(one.lines.filter((line) => line.kind === "secret")).toHaveLength(1);
+    const used = one.cards.redeemMcpServer({ env: { STRIPE_SECRET_KEY: fresh } }, "ledger", "t2", "stripe");
+    const pointer = `vault:${one.vaultStore.listSecrets(TEAM_READER)[0]!.id}`;
+    expect(used.ok && used.value).toEqual({ env: { STRIPE_SECRET_KEY: pointer } });
+    expect(one.vaultStore.listSecrets(TEAM_READER)[0]!.lastUsedAt).toBeGreaterThan(0);
+    expect(JSON.stringify([one.lines, one.resumed, again, one.vaultStore.listSecrets(TEAM_READER)])).not.toContain(KEY);
+  });
+
+  it("redeems as a vault: pointer to the saved item, kept out of config.json, and gives only that server the item once it is saved", async () => {
+    const one = fixture();
+    const card = await ask(one, "t1");
+    one.cards.saveCustomSecret("ledger", "t1", String(card.body.messageId), KEY);
+    const item = one.vaultStore.listSecrets(TEAM_READER)[0]!.id;
+    const redeemed = one.cards.redeemMcpServer({ headers: { Authorization: `Bearer ${refIn(one.resumed[0])}` } }, "ledger", "t1", "stripe");
+    expect(redeemed.ok && redeemed.value).toEqual({ headers: { Authorization: `Bearer vault:${item}` } });
+    expect(JSON.stringify(redeemed)).not.toContain(KEY);
+    expect(one.vaultStore.mcpServerKeys("stripe")).toEqual([]);
+    if (redeemed.ok) redeemed.commit();
+    expect(one.vaultStore.mcpServerKeys("stripe")).toEqual([item]);
+  });
+
+  it("is not another bot's, and a file for one saved for Domi's tools only needs its own card", async () => {
+    const one = fixture();
+    one.vaultStore.saveSecret({ name: "Stripe secret key", value: KEY, source: "card", bots: ["ledger"], refOnly: true });
+    expect((await one.cards.requestCredential({ ...one.bot, id: "quill", name: "Quill" }, "t9", { label: "Stripe secret key", reason: "r", delivery: "ref" })).status).toBe(201);
+    expect(await ask(one, "t1", { delivery: "file" })).toMatchObject({ status: 201, body: { savedAs: "ref" } });
+    const savedAsRef = "Stripe secret key is already saved, but only for Domi's own tools. Ledger needs it as a file for its commands, so enter it again here.";
+    expect(one.lines.at(-1)!.secret!.description).toContain(savedAsRef);
+    expect(one.lines[0]!.secret!.description).not.toContain(savedAsRef);
+  });
+
+  it("says nothing of a saved one on a file card when none is saved", async () => {
+    const one = fixture();
+    expect((await ask(one, "t1", { delivery: "file" })).status).toBe(201);
+    expect(one.lines[0]!.secret!.description).not.toContain("already saved");
+  });
+
+  it("is written to a file for the bot's commands, which the Vault remakes when asked again", async () => {
+    const one = fixture();
+    const item = one.vaultStore.saveSecret({ name: "Stripe secret key", value: KEY, source: "settings", bots: "all" });
+    const answer = await ask(one, "t1", { delivery: "file" });
+    const file = join(one.dataDir, ".domi-secrets", "t1", `vault-${item.id}`);
+    expect(answer).toMatchObject({ status: 200, body: { text: expect.stringContaining(`to the file ${file}`) } });
+    expect(readFileSync(file, "utf8")).toBe(KEY);
+    rmSync(file);
+    await ask(one, "t1", { delivery: "file" });
+    expect(readFileSync(file, "utf8")).toBe(KEY);
+  });
+
+  it("is asked for again when the bot says the saved one is wrong, and the new value replaces it", async () => {
+    const one = fixture();
+    one.vaultStore.saveSecret({ name: "Stripe secret key", value: KEY, source: "card", bots: ["ledger"], refOnly: true });
+    const card = await ask(one, "t1", { replace: true });
+    expect(card.status).toBe(201);
+    one.cards.saveCustomSecret("ledger", "t1", String(card.body.messageId), "sk_test_fake-card-vault-2");
+    expect(one.vaultStore.secretValues()).toEqual(["sk_test_fake-card-vault-2"]);
+  });
+});
+
+describe("on a Team Cloud, a secret typed into a card in a member's private chat", () => {
+  const ADA = "p_ada0000000000000000000", BEN = "p_ben0000000000000000000";
+  const KEY = "sk_test_fake-ada-own-1";
+  const team = () => fixture(undefined, { "ada-chat": ADA, "ada-routine": ADA, "ben-chat": BEN, "ben-routine": BEN });
+  const ask = (one: ReturnType<typeof fixture>, threadId: string, extra: Record<string, unknown> = {}) =>
+    one.cards.requestCredential(one.bot, threadId, { label: "Stripe secret key", reason: "For test charges.", delivery: "ref", ...extra });
+  async function adaSaves(one: ReturnType<typeof fixture>) {
+    const card = await ask(one, "ada-chat");
+    expect(one.cards.saveCustomSecret("ledger", "ada-chat", String(card.body.messageId), KEY).status).toBe(200);
+    return one.vaultStore.listSecrets({ person: ADA, team: false })[0]!;
+  }
+
+  it("is hers: the same bot gets it in her own chats, and nowhere else is it saved", async () => {
+    const one = team();
+    const own = await adaSaves(one);
+    expect(own).toMatchObject({ name: "Stripe secret key", source: "card", bots: ["ledger"] });
+    expect(JSON.stringify(own)).not.toContain(ADA);
+    for (const threadId of ["ada-chat", "ada-routine"]) expect((await ask(one, threadId)).status, threadId).toBe(200);
+    for (const threadId of ["ben-chat", "ben-routine", "ledger-main", "room-1"]) {
+      const asked = await ask(one, threadId);
+      expect(asked.status, `${threadId}: a card, as if nothing were saved`).toBe(201);
+      expect(one.cards.savedChoices("ledger", threadId, String(asked.body.messageId)), `${threadId}: never offered by name`).toEqual([]);
+      expect(await ask(one, threadId, { delivery: "file" }), `${threadId}: a file`).toMatchObject({ status: 201, body: expect.not.objectContaining({ savedAs: expect.anything() }) });
+    }
+    expect(one.vaultStore.listSecrets(TEAM_READER), "an admin's view").toEqual([]);
+    expect(one.vaultStore.listSecrets({ person: BEN, team: false })).toEqual([]);
+    expect(JSON.stringify([one.lines, one.resumed])).not.toContain(KEY);
+  });
+
+  it("is never offered by name under Use a saved one outside her own chats", async () => {
+    const one = team();
+    const live = await ask(one, "ada-chat", { label: "STRIPE_LIVE_KEY" });
+    one.cards.saveCustomSecret("ledger", "ada-chat", String(live.body.messageId), KEY);
+    const own = one.vaultStore.listSecrets({ person: ADA, team: false })[0]!;
+    for (const threadId of ["ben-chat", "ledger-main", "room-1"]) {
+      const card = await ask(one, threadId);
+      expect(one.cards.savedChoices("ledger", threadId, String(card.body.messageId)), threadId).toEqual([]);
+      expect(await one.cards.useSavedSecret("ledger", threadId, String(card.body.messageId), own.id), threadId).toMatchObject({ status: 404 });
+    }
+    const mine = await ask(one, "ada-chat");
+    expect(one.cards.savedChoices("ledger", "ada-chat", String(mine.body.messageId))).toEqual([{ id: own.id, name: "STRIPE_LIVE_KEY" }]);
+  });
+
+  it("never goes into an MCP server, which serves the whole team, even from her own chat", async () => {
+    const one = team();
+    const own = await adaSaves(one);
+    const ref = /secret-ref:[0-9a-f]{32}/u.exec(one.resumed[0]!)?.[0];
+    const redeemed = one.cards.redeemMcpServer({ env: { STRIPE: ref } }, "ledger", "ada-chat", "stripe");
+    expect(redeemed).toEqual({ ok: false, error: expect.stringContaining("Stripe secret key is the person's own") });
+    expect(one.vaultStore.mcpServerKeys("stripe")).toEqual([]);
+    expect(one.vaultStore.serversUsingKey(own.id)).toEqual([]);
+  });
+
+  it("leaves the team's secret of the same name as it was, which every other chat still gets", async () => {
+    const one = team();
+    const shared = one.vaultStore.saveSecret({ name: "Stripe secret key", value: "sk_test_fake-team", source: "settings", bots: ["ledger"] });
+    const card = await ask(one, "ada-chat", { replace: true });
+    one.cards.saveCustomSecret("ledger", "ada-chat", String(card.body.messageId), KEY);
+    expect(one.vaultStore.secret(shared.id)?.value).toBe("sk_test_fake-team");
+    expect(one.vaultStore.usableSecret("Stripe secret key", "ledger", "ref", { person: ADA, team: true })?.value).toBe(KEY);
+    expect(one.vaultStore.usableSecret("Stripe secret key", "ledger", "ref", { person: BEN, team: true })?.id).toBe(shared.id);
+    for (const threadId of ["ben-chat", "ledger-main", "room-1"]) expect((await ask(one, threadId)).status, threadId).toBe(200);
+  });
+
+  it("is the team's when typed in a shared chat, as before", async () => {
+    const one = team();
+    const card = await ask(one, "ledger-main");
+    one.cards.saveCustomSecret("ledger", "ledger-main", String(card.body.messageId), KEY);
+    expect(one.vaultStore.listSecrets(TEAM_READER)).toHaveLength(1);
+    for (const threadId of ["ada-chat", "ben-chat", "room-1"]) expect((await ask(one, threadId)).status, threadId).toBe(200);
+  });
+});
+
+describe("Use a saved one on a secret card", () => {
+  const KEY = "sk_test_fake-picked-1";
+  const card = async (one: ReturnType<typeof fixture>, extra: Record<string, unknown> = {}) =>
+    String((await one.cards.requestCredential(one.bot, "t1", { label: "Stripe secret key", reason: "For test charges.", delivery: "ref", ...extra })).body.messageId);
+
+  it("offers saved secrets whose names could fit, by name only; picking one lets the bot use it and answers the card", async () => {
+    const one = fixture();
+    const kept = one.vaultStore.saveSecret({ name: "STRIPE_LIVE_KEY", value: KEY, source: "settings", bots: ["quill"] });
+    one.vaultStore.saveSecret({ name: "GitHub token", value: "ghp_fake-unrelated", source: "settings", bots: "all" });
+    const id = await card(one);
+    expect(one.cards.savedChoices("ledger", "t1", id)).toEqual([{ id: kept.id, name: "STRIPE_LIVE_KEY" }]);
+    expect(await one.cards.useSavedSecret("ledger", "t1", id, kept.id)).toMatchObject({ status: 200, body: { provided: true, resumed: true } });
+    expect(one.vaultStore.listSecrets(TEAM_READER).find((secret) => secret.id === kept.id)).toMatchObject({ bots: ["quill", "ledger"], lastUsedAt: expect.any(Number) });
+    const ref = /secret-ref:[0-9a-f]{32}/u.exec(one.resumed[0]!)?.[0];
+    const used = one.cards.redeemMcpServer({ env: { STRIPE: ref } }, "ledger", "t1", "stripe");
+    expect(used.ok && used.value).toEqual({ env: { STRIPE: `vault:${kept.id}` } });
+    expect(one.cards.savedChoices("ledger", "t1", id)).toEqual([]);
+    expect(await one.cards.useSavedSecret("ledger", "t1", id, kept.id)).toMatchObject({ status: 409 });
+    expect(JSON.stringify([one.lines, one.resumed])).not.toContain(KEY);
+  });
+
+  it("never offers one given only to the app's own tools for a file, the same-named one the bot already has, or one not offered", async () => {
+    const one = fixture();
+    one.vaultStore.saveSecret({ name: "Stripe test key", value: "fake-ref-only", source: "card", bots: ["quill"], refOnly: true });
+    expect(one.cards.savedChoices("ledger", "t1", await card(one, { delivery: "file" }))).toEqual([]);
+    one.vaultStore.saveSecret({ name: "Stripe secret key", value: "fake-wrong-one", source: "settings", bots: ["ledger"] });
+    const replace = await card(one, { replace: true });
+    expect(one.cards.savedChoices("ledger", "t1", replace).map((choice) => choice.name)).toEqual(["Stripe test key"]);
+    expect(await one.cards.useSavedSecret("ledger", "t1", replace, "not-offered")).toMatchObject({ status: 404 });
+    expect(one.resumed).toEqual([]);
+  });
+});

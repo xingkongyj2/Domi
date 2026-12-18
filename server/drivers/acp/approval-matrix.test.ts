@@ -1,0 +1,93 @@
+// Real provider adapters against the scripted ACP peer: proves OMB's flags and residual-request handling,
+// not a native engine's classifier.
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+import type { ApprovalMode } from "../../../shared/approval-mode.ts";
+import { ensureDirs } from "../../config.ts";
+import type { ProviderDriver } from "../../contracts.ts";
+import { removeTempDir } from "../../testing/cleanup.ts";
+import { recordEvents } from "../../testing/events.ts";
+import type { AcpConfig } from "./core.ts";
+import { KimiAgentDriver } from "./kimi.ts";
+import { QwenAgentDriver } from "./qwen.ts";
+
+const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "../../testing/fake-acp-cli.ts");
+
+describe("remaining ACP approval mappings", () => {
+  // A mode without an argv entry here proves the stored fullAuto: true never adds a bypass flag on its own.
+  const cases: {
+    driver: ProviderDriver<AcpConfig>;
+    argv: string[];
+    native?: Partial<Record<ApprovalMode, string[]>>;
+  }[] = [
+    { driver: QwenAgentDriver, argv: ["--acp"], native: { full: ["--yolo"], auto: ["--approval-mode", "auto"] } },
+    { driver: KimiAgentDriver, argv: ["acp"] },
+  ];
+  it.each(cases)("$driver.driverKind preserves residual requests across Full → Auto → Ask", async ({ driver, argv, native }) => {
+    ensureDirs();
+    const scratch = mkdtempSync(join(tmpdir(), "omb-approval-matrix-"));
+    const dump = join(scratch, "spawn.json");
+    const rpcDump = join(scratch, "rpc.json");
+    const instance = await driver.create({
+      instanceId: `approval-matrix-${driver.driverKind}`,
+      displayName: "Approval fixture",
+      enabled: true,
+      environment: {
+        HOME: scratch,
+        USERPROFILE: scratch,
+        KIMI_CODE_HOME: join(scratch, ".kimi"),
+        DOMI_PROBE_LOCAL_INJECT: "0",
+        FAKE_ACP_MODE: "permission",
+        FAKE_ACP_DUMP: dump,
+        FAKE_ACP_RPC_DUMP: rpcDump,
+      },
+      config: { cli: FAKE_CLI, fullAuto: true },
+    });
+    const recorder = recordEvents(instance.adapter);
+    const pidOf = () => JSON.parse(readFileSync(dump, "utf8")).pid as number;
+    try {
+      for (const approvalMode of ["full", "auto", "ask"] as const) {
+        const pidBefore = existsSync(dump) ? pidOf() : null;
+        const methodsBefore = existsSync(rpcDump) ? (JSON.parse(readFileSync(rpcDump, "utf8")) as string[]).length : 0;
+        const { turnId } = await instance.adapter.sendTurn({
+          threadId: "approval-matrix-thread",
+          text: "Exercise one provider permission request.",
+          cwd: scratch,
+          approvalMode,
+          ...(approvalMode === "full" ? {} : { resumeCursor: "fake-acp-session" }),
+        });
+        const opened = await recorder.until((event) => event.type === "request.opened" && event.turnId === turnId);
+        expect(opened).toMatchObject({ requestType: "permission", tool: "shell" });
+        expect(recorder.events.some((event) => event.type === "turn.completed" && event.turnId === turnId)).toBe(false);
+        const respawned = pidOf() !== pidBefore;
+        // A pooled child never rewrites its spawn dump: argv and env are evidence only for a real spawn.
+        if (respawned) {
+          expect(JSON.parse(readFileSync(dump, "utf8")).argv).toEqual([...argv, ...(native?.[approvalMode] ?? [])]);
+        }
+        // A respawn rewrites the rpc dump and a reuse appends to it, so only methods past the baseline are this turn's.
+        const methods = JSON.parse(readFileSync(rpcDump, "utf8")) as string[];
+        const turnMethods = respawned ? methods : methods.slice(methodsBefore);
+        if (respawned) {
+          expect(turnMethods).toContain(approvalMode === "full" ? "session/new" : "session/load");
+        } else {
+          expect(turnMethods).toContain("session/prompt");
+          expect(turnMethods).not.toContain("session/new");
+          expect(turnMethods).not.toContain("session/load");
+        }
+        expect(await instance.adapter.respondToRequest("approval-matrix-thread", opened.requestId!, { behavior: "deny" }))
+          .toBe("rejected");
+        expect(await recorder.until((event) => event.type === "request.resolved" && event.turnId === turnId))
+          .toMatchObject({ behavior: "deny", source: "user" });
+        await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
+      }
+    } finally {
+      recorder.stop();
+      await instance.dispose();
+      await removeTempDir(scratch);
+    }
+  });
+});

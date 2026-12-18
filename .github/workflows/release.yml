@@ -1,0 +1,308 @@
+name: Release (macOS arm64 + x64 & Windows x64)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "Release notes written into latest.json and GitHub Release"
+        required: false
+        default: ""
+      publish_bitiful:
+        description: "Upload artifacts and latest.json to Bitiful S4"
+        type: boolean
+        default: true
+      publish_github_release:
+        description: "Create or update GitHub Release with all 3 platform installers"
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-mac:
+    name: Build macOS (arm64 + x64)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Verify tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag v${TAG_VERSION} does not match package.json version ${PKG_VERSION}. Update package.json version before tagging."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Package macOS arm64 + x64
+        env:
+          CI: "true"
+          OMB_DISABLE_CHROME_MIRROR: "1"
+          MAC_CSC_LINK: ${{ secrets.CSC_LINK }}
+          MAC_CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$MAC_CSC_LINK" ]; then
+            export CSC_LINK="$MAC_CSC_LINK"
+            export CSC_KEY_PASSWORD="$MAC_CSC_KEY_PASSWORD"
+          else
+            export CSC_IDENTITY_AUTO_DISCOVERY="false"
+          fi
+          pnpm package:mac
+
+      - name: Upload macOS release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-mac
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            release/Domi-*-arm64.dmg
+            release/Domi-*-arm64.zip
+            release/Domi-*-x64.dmg
+            release/Domi-*-x64.zip
+
+  build-win:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Verify tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag v${TAG_VERSION} does not match package.json version ${PKG_VERSION}. Update package.json version before tagging."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify Windows auto-updater & icons on Windows
+        run: node --test electron/auto-updater.node-test.mjs electron/win-icon.node-test.mjs
+
+      - name: Package Windows x64
+        env:
+          CI: "true"
+          OMB_DISABLE_CHROME_MIRROR: "1"
+        run: pnpm package:win
+
+      - name: Verify packaged Windows executable and installer icons
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class PackagedIconVerify {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+            public static extern IntPtr LoadImageW(IntPtr hInst, string lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad);
+            [DllImport("user32.dll", SetLastError = true)]
+            public static extern bool DestroyIcon(IntPtr hIcon);
+            [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+            public static extern uint ExtractIconExW(string lpszFile, int nIconIndex, IntPtr[] phiconLarge, IntPtr[] phiconSmall, uint nIcons);
+          }
+          '@
+          $appExe = (Resolve-Path 'release\win-unpacked\Domi.exe').Path
+          $setupExe = (Get-Item 'release\Domi-*-setup.exe' | Select-Object -First 1).FullName
+          if (-not $setupExe) { throw 'Missing release\Domi-*-setup.exe' }
+          foreach ($exe in @($appExe, $setupExe)) {
+            $large = New-Object IntPtr[] 1
+            $small = New-Object IntPtr[] 1
+            $count = [PackagedIconVerify]::ExtractIconExW($exe, 0, $large, $small, 1)
+            if ($count -lt 1 -or $large[0] -eq [IntPtr]::Zero -or $small[0] -eq [IntPtr]::Zero) {
+              throw "ExtractIconExW failed for $exe (count=$count)"
+            }
+            [void][PackagedIconVerify]::DestroyIcon($large[0])
+            [void][PackagedIconVerify]::DestroyIcon($small[0])
+            Write-Host "Verified PE icon resource: $exe (count=$count)"
+          }
+          foreach ($rel in @(
+            'release\win-unpacked\resources\app.asar.unpacked\electron\resources\app-icon.ico',
+            'release\win-unpacked\resources\app.asar.unpacked\electron\resources\tray-icon.ico',
+            'release\win-unpacked\resources\app.asar.unpacked\electron\resources\tray-icon-badge.ico'
+          )) {
+            $full = (Resolve-Path $rel).Path
+            foreach ($size in @(16, 32, 48)) {
+              $h = [PackagedIconVerify]::LoadImageW([IntPtr]::Zero, $full, 1, $size, $size, 0x10)
+              if ($h -eq [IntPtr]::Zero) {
+                $err = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+                throw "LoadImageW failed for $full at ${size}px (Win32 error $err)"
+              }
+              [void][PackagedIconVerify]::DestroyIcon($h)
+            }
+            Write-Host "Verified unpacked ICO: $full"
+          }
+
+      - name: Upload Windows release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-win
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            release/Domi-*-setup.exe
+            release/Domi-*-win-x64.zip
+
+  publish:
+    name: Publish to Bitiful & GitHub Release
+    runs-on: ubuntu-latest
+    needs: [build-mac, build-win]
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Download macOS & Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+
+      - name: Verify collected artifacts
+        id: meta
+        env:
+          INPUT_NOTES: ${{ github.event.inputs.notes || '' }}
+        shell: bash
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+          NOTES="$INPUT_NOTES"
+          if [ -z "$NOTES" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            # Annotated tags carry release notes; lightweight tags return the commit subject, so check object type first.
+            if [ "$(git cat-file -t "refs/tags/${GITHUB_REF_NAME}" 2>/dev/null || true)" = "tag" ]; then
+              NOTES="$(git tag -l --format='%(contents)' "${GITHUB_REF_NAME}" | sed -e 's/[[:space:]]*$//')"
+            fi
+          fi
+          {
+            echo "notes<<__DOMI_RELEASE_NOTES__"
+            printf "%s\n" "$NOTES"
+            echo "__DOMI_RELEASE_NOTES__"
+          } >> "$GITHUB_OUTPUT"
+          ls -lh release/
+          for f in \
+            "release/Domi-${VERSION}-arm64.dmg" \
+            "release/Domi-${VERSION}-arm64.zip" \
+            "release/Domi-${VERSION}-x64.dmg" \
+            "release/Domi-${VERSION}-x64.zip" \
+            "release/Domi-${VERSION}-setup.exe"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing expected release artifact: $f"
+              exit 1
+            fi
+          done
+
+      - name: Generate local release/latest.json
+        env:
+          RELEASE_NOTES: ${{ steps.meta.outputs.notes }}
+        shell: bash
+        run: |
+          ARGS=(--manifest-only)
+          if [ -n "$RELEASE_NOTES" ]; then
+            ARGS+=(--notes "$RELEASE_NOTES")
+          fi
+          node scripts/publish-bitiful.mjs "${ARGS[@]}"
+
+      - name: Create or update GitHub Release
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_github_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_NOTES: ${{ steps.meta.outputs.notes }}
+        shell: bash
+        run: |
+          FILES=(
+            "release/Domi-${VERSION}-arm64.dmg"
+            "release/Domi-${VERSION}-arm64.zip"
+            "release/Domi-${VERSION}-x64.dmg"
+            "release/Domi-${VERSION}-x64.zip"
+            "release/Domi-${VERSION}-setup.exe"
+          )
+          if [ -f "release/Domi-${VERSION}-win-x64.zip" ]; then
+            FILES+=("release/Domi-${VERSION}-win-x64.zip")
+          fi
+          if [ -f "release/latest.json" ]; then
+            FILES+=("release/latest.json")
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+          else
+            if [ -n "$RELEASE_NOTES" ]; then
+              gh release create "$TAG" "${FILES[@]}" --title "Domi ${TAG}" --notes "$RELEASE_NOTES"
+            else
+              gh release create "$TAG" "${FILES[@]}" --title "Domi ${TAG}" --generate-notes
+            fi
+          fi
+
+      - name: Upload all 3 platforms to Bitiful S4
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish_bitiful }}
+        env:
+          BITIFUL_ACCESS_KEY_ID: ${{ secrets.BITIFUL_ACCESS_KEY_ID }}
+          BITIFUL_SECRET_ACCESS_KEY: ${{ secrets.BITIFUL_SECRET_ACCESS_KEY }}
+          BITIFUL_ENDPOINT: ${{ vars.BITIFUL_ENDPOINT || 'https://s3.bitiful.net' }}
+          BITIFUL_REGION: ${{ vars.BITIFUL_REGION || 'cn-east-1' }}
+          BITIFUL_BUCKET: ${{ vars.BITIFUL_BUCKET || 'mayjfiles' }}
+          BITIFUL_PREFIX: ${{ vars.BITIFUL_PREFIX || 'domi/releases' }}
+          BITIFUL_PUBLIC_URL: ${{ vars.BITIFUL_PUBLIC_URL || 'https://mayjfiles.s3.bitiful.net' }}
+          BITIFUL_FILE_CONCURRENCY: "2"
+          BITIFUL_PART_CONCURRENCY: "6"
+          RELEASE_NOTES: ${{ steps.meta.outputs.notes }}
+        shell: bash
+        run: |
+          ARGS=()
+          if [ -n "$RELEASE_NOTES" ]; then
+            ARGS+=(--notes "$RELEASE_NOTES")
+          fi
+          if [ -z "$BITIFUL_ACCESS_KEY_ID" ] || [ -z "$BITIFUL_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::BITIFUL_ACCESS_KEY_ID / BITIFUL_SECRET_ACCESS_KEY secrets are not configured. Skipping Bitiful upload."
+            exit 0
+          fi
+          node scripts/publish-bitiful.mjs "${ARGS[@]}"

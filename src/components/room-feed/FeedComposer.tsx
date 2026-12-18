@@ -1,0 +1,30 @@
+import { useCallback, useEffect, useMemo } from "react";
+import { focusFeedComposer, takeFeedComposerWanted } from "@/lib/room-feed";
+import type { Bot, Group } from "@/state/store";
+import { useStoreDispatch } from "@/state/store-select";
+import { Composer } from "../Composer";
+import { feedDraftThread, startFeedThread } from "./start-thread";
+
+export function FeedComposer({ group, members, onPending, onStarted }: {
+  group: Group;
+  members: Bot[];
+  onPending: (text: string | null) => void;
+  onStarted: (threadId: string) => void;
+}) {
+  const dispatch = useStoreDispatch();
+  const draft = useMemo<Group>(() => ({ ...group, threadId: feedDraftThread(group.id), messages: [], hasMore: false, working: false, busyBotId: null,
+    turnStartedAt: null, pinnedMessageId: undefined, queue: [] }), [group]);
+  const send = useCallback((action: Parameters<NonNullable<Parameters<typeof Composer>[0]["onSendGroup"]>>[0]) => {
+    onPending(action.text);
+    const failed = () => { action.onError?.(); onPending(null); };
+    void startFeedThread({ ...action, onError: failed }, dispatch).then((threadId) => { if (threadId) onStarted(threadId); });
+  }, [dispatch, onPending, onStarted]);
+  useEffect(() => {
+    if (takeFeedComposerWanted(group.id)) requestAnimationFrame(() => focusFeedComposer(group.id));
+  }, [group.id]);
+  return (
+    <div data-room-feed-composer="">
+      <Composer group={draft} members={members} onSendGroup={send} />
+    </div>
+  );
+}
