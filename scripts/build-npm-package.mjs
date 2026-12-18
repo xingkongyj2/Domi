@@ -35,7 +35,7 @@ writeFileSync(
     {
       name: "domi",
       version: app.version,
-      description: "Run the Domi (多米) server anywhere and pair your devices to it",
+      description: "Run the Domi server anywhere and pair your devices to it",
       license: "Apache-2.0",
       type: "module",
       bin: { domi: "cli.js" },

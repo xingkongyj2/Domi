@@ -48,9 +48,9 @@ describe("localizeRoutineCardDetail", () => {
 
   it("translates historical English webhook details in Chinese mode", async () => {
     await loadLocale("zh");
-    expect(localizeWebhookCardDetail("When another app sends something (only push), 天枢 follows: 总结提交"))
-      .toBe("当其他应用发送数据时（仅限 push），天枢 将执行：总结提交");
-    expect(localizeWebhookCardDetail("When another app sends something, 天枢 does what it is asked"))
-      .toBe("当其他应用发送数据时，天枢 将按请求内容执行");
+    expect(localizeWebhookCardDetail("When another app sends something (only push), 多米 follows: 总结提交"))
+      .toBe("当其他应用发送数据时（仅限 push），多米 将执行：总结提交");
+    expect(localizeWebhookCardDetail("When another app sends something, 多米 does what it is asked"))
+      .toBe("当其他应用发送数据时，多米 将按请求内容执行");
   });
 });

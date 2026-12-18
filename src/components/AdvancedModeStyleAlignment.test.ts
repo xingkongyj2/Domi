@@ -46,7 +46,7 @@ const makeBot = (patch: Partial<Bot> = {}): Bot => ({
   id: "bot-adv",
   threadId: "t-1",
   mainThreadId: "t-1",
-  name: "天枢",
+  name: "多米",
   title: "总管",
   description: "负责日常协调",
   color: "blue",
@@ -86,7 +86,7 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
     expect(botHtml).toContain("data-app-top-bar=");
     expect(botHtml).toContain("data-top-bar-title=");
     expect(botHtml).toContain("data-top-bar-panel=");
-    expect(botHtml).toContain("天枢");
+    expect(botHtml).toContain("多米");
 
     const groupHtml = renderToStaticMarkup(
       createElement(StoreProvider, null, createElement(AppTopBar, {
@@ -419,7 +419,7 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
             id: "a1",
             name: "Dashboard",
             botId: "bot-adv",
-            bot: { name: "天枢", color: "blue" },
+            bot: { name: "多米", color: "blue" },
             threadId: "t-1",
             messageId: "m1",
             rev: 0,

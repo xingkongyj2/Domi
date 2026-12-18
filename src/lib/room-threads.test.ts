@@ -153,7 +153,7 @@ describe("browserConversationActive", () => {
     createdAt: 10,
     busy: false,
     activity: "idle" as const,
-    openedBy: { botId: "tianshu", name: "天枢", threadId: "room-t1", kind: "work" as const, roomLane: true as const, at: 10 },
+    openedBy: { botId: "tianshu", name: "多米", threadId: "room-t1", kind: "work" as const, roomLane: true as const, at: 10 },
   };
   const room = (patch: Partial<Group> = {}) => ({
     id: "room-1",

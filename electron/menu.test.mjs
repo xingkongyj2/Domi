@@ -122,8 +122,8 @@ describe("buildApplicationMenu", () => {
     const server = template.find((entry) => entry.label === "Server");
     expect(server.submenu[0].label).toBe(zh["place.local"]);
     expect(template[0].submenu.find((entry) => entry.accelerator === "CmdOrCtrl+,").label).toBe("设置…");
-    expect(template[0].submenu.at(-1)).toEqual({ role: "quit", label: "退出 多米" });
-    expect(template.map((entry) => entry.label)).toEqual(["多米", "文件", "编辑", "Server", "显示", "窗口"]);
+    expect(template[0].submenu.at(-1)).toEqual({ role: "quit", label: "退出Domi" });
+    expect(template.map((entry) => entry.label)).toEqual(["Domi", "文件", "编辑", "Server", "显示", "窗口"]);
     for (const platform of ["win32", "linux"]) expect(build(platform, { t })[0].submenu[0].label).toBe("退出");
   });
 

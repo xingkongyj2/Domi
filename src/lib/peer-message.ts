@@ -13,7 +13,7 @@ export interface PeerLine {
 
 /** The one note, `[From @X (bot) · message | assignment · …]`, and the openings rows stored before it carry. */
 const PROVENANCE_NOTE =
-  /^\[(?:From @([^·\]]+?) \(bot\) · (message|assignment) · |(Message from|Delegated by|Thread opened by) @([^,\]]+), another bot in this Domi workspace)[^\]]*\]\s*/;
+  /^\[(?:From @([^·\]]+?) \(bot\) · (message|assignment) · |(Message from|Delegated by|Thread opened by) @([^,\]]+), another bot in this (?:Domi) workspace)[^\]]*\]\s*/;
 
 const INCIDENT_NOTE =
   /^\[From (?:Domi|OpenMausBot|MausBot) · incident report · [^\]]*\]\s*/;

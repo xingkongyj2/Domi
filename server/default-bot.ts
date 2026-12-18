@@ -14,7 +14,8 @@ const LEDGER = "default-bot.json";
 
 /** The colour a new install gave its MausBot before Chrome, which an adopted MausBot trades for Chrome. */
 const STARTER_COLOR = "silver";
-const LEGACY_DEFAULT_BOT_NAME = "MausBot";
+const LEGACY_DEFAULT_BOT_NAMES = new Set(["MausBot", "天枢"]);
+const isLegacyDefaultBotName = (name: string): boolean => LEGACY_DEFAULT_BOT_NAMES.has(name.trim());
 
 export const HELPER_ASKS = ["What are my bots up to?", "Set up a bot for my inbox", "Make me a morning routine", "How do I connect my email?"];
 
@@ -81,7 +82,7 @@ export function forgetDefaultBot(dataDir: string, person: string): void {
 export function seededMausBot(bots: readonly BotRecord[]): BotRecord | undefined {
   const oldest = bots.reduce<BotRecord | undefined>((first, bot) => !first || bot.createdAt < first.createdAt ? bot : first, undefined);
   if (!oldest || oldest.hidden || oldest.section?.trim() || oldest.installedPackage) return undefined;
-  return oldest.name === DEFAULT_BOT_NAME || oldest.name === LEGACY_DEFAULT_BOT_NAME || oldest.color === STARTER_COLOR ? oldest : undefined;
+  return oldest.name === DEFAULT_BOT_NAME || isLegacyDefaultBotName(oldest.name) || oldest.color === STARTER_COLOR ? oldest : undefined;
 }
 
 /** The first message a new MausBot says instead of its intro. */
@@ -114,7 +115,7 @@ export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: str
   if (marked[0]) {
     let bot = marked[0];
     if (
-      bot.name === LEGACY_DEFAULT_BOT_NAME
+      isLegacyDefaultBotName(bot.name)
       && !store.bots.some((other) => other.id !== bot.id && other.name.trim().toLowerCase() === DEFAULT_BOT_NAME.toLowerCase())
     ) {
       bot = store.patchBot(bot.id, {
@@ -130,7 +131,7 @@ export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: str
   const chief = !person && !store.bots.some((bot) => bot.chiefOfStaff && !bot.hidden) ? (id: string) => store.setChiefOfStaff(id) : undefined;
   let bot: BotRecord;
   if (adoptable) {
-    const renameLegacy = adoptable.name === LEGACY_DEFAULT_BOT_NAME
+    const renameLegacy = isLegacyDefaultBotName(adoptable.name)
       && !store.bots.some((other) => other.id !== adoptable.id && other.name.trim().toLowerCase() === DEFAULT_BOT_NAME.toLowerCase());
     bot = store.patchBot(adoptable.id, {
       defaultBot: {},
@@ -166,7 +167,7 @@ export function takeArrivingDefaultBot(store: Pick<Store, "bots" | "patchBot" | 
   const kept = keptDefaultBot(store, id);
   if (kept) {
     const from = computer?.trim() || "another computer";
-    const plain = [DEFAULT_BOT_NAME, LEGACY_DEFAULT_BOT_NAME, kept.name].map((name) => name.trim().toLowerCase()).includes(arriving.name.trim().toLowerCase());
+    const plain = [DEFAULT_BOT_NAME, ...LEGACY_DEFAULT_BOT_NAMES, kept.name].map((name) => name.trim().toLowerCase()).includes(arriving.name.trim().toLowerCase());
     store.patchBot(id, { defaultBot: undefined, sidebarHidden: undefined, ...(plain ? { name: `${DEFAULT_BOT_NAME} (from ${from})` } : {}) });
     return;
   }

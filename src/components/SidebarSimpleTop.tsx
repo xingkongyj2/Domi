@@ -31,7 +31,7 @@ export function DomiWordmark({ label = "Domi", className }: { label?: string; cl
   return (
     <svg
       data-sidebar-brand-title=""
-      viewBox="10.4 8.4 123.2 17.2"
+      viewBox="0 0 72 18"
       role="img"
       aria-label={label}
       fill="none"
@@ -41,13 +41,11 @@ export function DomiWordmark({ label = "Domi", className }: { label?: string; cl
       strokeLinejoin="round"
       className={cn("w-auto shrink-0 text-ink", className)}
     >
-      <path d="M 12 10 L 12 24 L 21 24" />
-      <path d="M 28 24 L 34 10 L 40 24 M 32 19.6 L 36 19.6" />
-      <path d="M 48 24 L 48 10 L 58 24 L 58 10" />
-      <path d="M 65 10 L 77 10 M 71 10 L 71 24" />
-      <path d="M 84 10 L 94 10 M 84 17 L 92.2 17 M 84 24 L 94 24" />
-      <path d="M 102 10 L 102 24 M 105.6 10 L 108.5 10 A 3.5 3.5 0 0 1 108.5 17 L 105.6 17 M 108 17 L 112.5 24" />
-      <path d="M 120 24 L 126 10 L 132 24 M 124 19.6 L 128 19.6" />
+      <path d="M 3 2 L 10 2 C 16.8 2 20 5 20 9 C 20 13 16.8 16 10 16 L 3 16 Z" />
+      <circle cx="29" cy="11" r="4.8" />
+      <path d="M 39 16 L 39 6 M 39 9 C 39 4.5 46 4.5 46 9 L 46 16 M 46 9 C 46 4.5 53 4.5 53 9 L 53 16" />
+      <path d="M 60 7 L 60 16" />
+      <circle cx="60" cy="3" r="1.05" fill="currentColor" stroke="none" />
     </svg>
   );
 }

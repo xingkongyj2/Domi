@@ -153,8 +153,8 @@ test("the tray's menu and the startup screen speak the app's language, and the t
   assert.deepEqual(trayInstance.menu.map(item => item.label), ["Open Domi", undefined, "Quit Domi"]);
   text.set("zh");
   tray.relabel();
-  assert.deepEqual(trayInstance.menu.map(item => item.label), ["打开多米", undefined, "退出多米"]);
-  assert.equal(trayInstance.tooltip, "多米");
+  assert.deepEqual(trayInstance.menu.map(item => item.label), ["打开Domi", undefined, "退出Domi"]);
+  assert.equal(trayInstance.tooltip, "Domi");
   const html = startupScreenHtml(iconPath, { t: text.t, lang: text.intlTag() });
   assert.match(html, /<html lang="zh" data-skin="sheetmate">/);
   assert.match(html, /<button type="button" aria-label="关闭"/);

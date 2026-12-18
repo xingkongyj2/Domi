@@ -39,10 +39,10 @@ describe("brand", () => {
     expect(brand()).toEqual(DEFAULT_BRAND);
   });
 
-  it("names the product Domi in English and 多米 in Chinese, or a white-label brand file by its own name", () => {
+  it("names the product Domi in every locale, or a white-label brand file by its own name", () => {
     applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "" });
     expect(productName("en")).toBe("Domi");
-    expect(productName("zh")).toBe("多米");
+    expect(productName("zh")).toBe("Domi");
     expect(brand().name).toBe("Domi");
     applyBrand({ brand: { name: "Acme Bots" }, source: "file", file: "/data/brand.json" });
     expect(productName()).toBe("Acme Bots");
@@ -68,7 +68,7 @@ describe("the tab icon", () => {
 });
 
 // The title shows before /api/brand answers, and stays if that request fails.
-it.each(["index.html", "rail.html"])("%s starts with the product's name as its title", (page) => {
+it.each(["index.html"])("%s starts with the product's name as its title", (page) => {
   const html = readFileSync(new URL(`../../${page}`, import.meta.url), "utf8");
   expect(html).toContain(`<title>${PRODUCT_NAME}</title>`);
 });

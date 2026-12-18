@@ -107,13 +107,14 @@ export interface NavProps {
   onKey: (entry: KeyEntry) => void;
   onClose: () => void;
   narrow: boolean;
+  inline?: boolean;
   /** the footer's Advanced mode switch */
   onAdvanced?: (on: boolean) => void;
 }
 
 export function SettingsSearchField({ query, onQuery, onClose, onFirst }: { query: string; onQuery: (query: string) => void; onClose: () => void; onFirst: () => void }) {
   return (
-    <div data-settings-search-box="" className="flex h-8 shrink-0 items-center gap-2 rounded-lg border-[0.5px] border-(--settings-edge) px-2 focus-within:border-ink/25">
+    <div data-settings-search-box="" className="flex h-8 shrink-0 items-center gap-2 rounded-full bg-ink/[0.045] pl-3 pr-2 text-ink-secondary transition-colors hover:bg-ink/[0.065] focus-within:bg-composer focus-within:shadow-(--shadow-float)">
       <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
       <input
         data-settings-search
@@ -128,14 +129,12 @@ export function SettingsSearchField({ query, onQuery, onClose, onFirst }: { quer
         }}
         placeholder={t("settings.searchAria")}
         aria-label={t("settings.searchAria")}
-        className="h-full w-full min-w-0 text-ellipsis bg-transparent text-[13px] leading-5 text-ink outline-none placeholder:text-ink-tertiary"
+        className="h-full w-full min-w-0 bg-transparent text-[12.5px] text-ink outline-none placeholder:text-ink-tertiary"
       />
-      {query ? (
-        <button type="button" aria-label={t("settings.search.clear")} onClick={() => onQuery("")} className="flex size-4 shrink-0 cursor-pointer items-center justify-center text-ink-tertiary hover:text-ink">
-          <X size={12} aria-hidden="true" />
+      {query && (
+        <button type="button" aria-label={t("settings.search.clear")} onClick={() => onQuery("")} className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink">
+          <X size={13} aria-hidden="true" />
         </button>
-      ) : (
-        <kbd aria-hidden="true" data-settings-search-kbd="" className="flex size-4 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-(--settings-edge) font-sans text-[11px] font-medium leading-4 text-ink-tertiary">/</kbd>
       )}
     </div>
   );
@@ -151,7 +150,7 @@ function moveFocus(event: ReactKeyboardEvent<HTMLElement>) {
   items[next]?.focus();
 }
 
-export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, onKey, onQuery, onOpen, onHit, onClose, narrow, onAdvanced = setAdvancedMode }: NavProps) {
+export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, onKey, onQuery, onOpen, onHit, onClose, narrow, inline = false, onAdvanced = setAdvancedMode }: NavProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const lines: Record<SettingsOwner, { badge: ReactNode; name: string; page: SettingsPageId }> = {
     place: { badge: <PlaceBadge place={place} size={24} />, name: place.name, page: "overview" },
@@ -159,7 +158,7 @@ export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, 
   };
   const searching = query.trim() !== "";
   return (
-    <nav aria-label={t("settings.title")} className={cn("flex min-h-0 flex-col", narrow ? "flex-1" : "glass-rail w-[220px] shrink-0 shadow-[inset_-0.5px_0_0_var(--settings-edge)]")}>
+    <nav aria-label={t("settings.title")} className={cn("flex min-h-0 flex-col", narrow ? "flex-1" : inline ? "w-[280px] shrink-0 border-e border-edge bg-panel" : "glass-rail w-[220px] shrink-0 shadow-[inset_-0.5px_0_0_var(--settings-edge)]")}>
       <div className={cn("shrink-0", narrow ? "px-4 pb-2" : "p-3 pb-0")}>
         <SettingsSearchField query={query} onQuery={onQuery} onClose={onClose}
           onFirst={() => listRef.current?.querySelector<HTMLElement>("button[data-settings-hit], button[data-settings-page]")?.focus()} />

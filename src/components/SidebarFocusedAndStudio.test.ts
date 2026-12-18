@@ -99,7 +99,7 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
     expect(groupChatGroups(room, []).open.map((task) => task.threadId)).toEqual(["gt-ended", "gt-live"]);
     expect(
       groupChatGroups(
-        { ...room, messages: [{ id: "gm1", role: "user", kind: "text", text: "@天枢 check", at: 950 }] },
+        { ...room, messages: [{ id: "gm1", role: "user", kind: "text", text: "@多米 check", at: 950 }] },
         [],
       ).open.map((task) => task.threadId),
     ).toEqual(["gt-new", "gt-ended", "gt-live"]);
@@ -118,12 +118,12 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
     expect(botChatGroups(bot, {}).open.map((task) => task.threadId)).toEqual(["t-newest", "t-mid", "t-old-main"]);
   });
 
-  it("uses 我的助手, 工作空间, 天枢 default name, and 2-4 char random bot names", () => {
+  it("uses 我的助手, 工作空间, 多米 default name, and 2-4 char random bot names", () => {
     expect(zh["sidebar.section.myBots"]).toBe("我的助手");
     expect(zh["sidebar.section.channels"]).toBe("工作空间");
     expect(zh["composer.placeholder.bot"]).toBe("有什么想法，告诉{name}…");
     expect(zh["composer.placeholder.homeGroup"]).toContain("@");
-    expect(DEFAULT_BOT_NAME).toBe("天枢");
+    expect(DEFAULT_BOT_NAME).toBe("多米");
     const picked = new Set<string>();
     const lengths = new Set<number>();
     for (let i = 0; i < 96; i++) {
@@ -145,7 +145,7 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
     expect(split).not.toContain('d="M11.75 9.25 14.5 12l-2.75 2.75"');
   });
 
-  it("renders Horizon backdrop by default for Tianshu and Contours backdrop for other bots, and lets each change independently", async () => {
+  it("renders Horizon backdrop by default for Duomi and Contours backdrop for other bots, and lets each change independently", async () => {
     const {
       OTHER_ASSISTANT_DEFAULT_BACKDROP,
       TIANSHU_DEFAULT_BACKDROP,
@@ -171,7 +171,7 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
     expect(tianshuHtml).toContain("data-home-avatar");
     expect(tianshuHtml).toContain('data-sidebar-brand-icon=""');
     expect(tianshuHtml).toContain('data-sidebar-brand-title=""');
-    expect(tianshuHtml).toContain("天枢");
+    expect(tianshuHtml).toContain("多米");
     expect(tianshuHtml).toContain('data-home-composer="tianshu"');
     expect(tianshuHtml).not.toContain("data-home-hints");
     expect(tianshuHtml).not.toContain(">/<");
@@ -362,7 +362,7 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
       expect(rail).toContain("size-[22px]");
       expect(rail).not.toContain("app-icon.svg");
 
-      const tianshu = sampleBot({ id: "maus", name: "天枢", mascotBody: "tuanzi-indigo-chill" });
+      const tianshu = sampleBot({ id: "maus", name: "多米", mascotBody: "tuanzi-indigo-chill" });
       const yunqi = sampleBot({ id: "yunqi", name: "云旗", mascotBody: "tuanzi-peach-spook" });
       const withGroups = renderToStaticMarkup(
         createElement(
@@ -417,7 +417,7 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
     ];
     const starter = sampleBot({
       id: "tianshu",
-      name: "天枢",
+      name: "多米",
       threadId: "t-intro",
       tasks: [{ threadId: "t-intro", title: "New thread", createdAt: 1000, updatedAt: 1025, lastThreadOrderAt: 1030, busy: false, activity: "idle" }],
       messages: introMessages,
@@ -431,7 +431,7 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
 
     const switchedAfterSend = sampleBot({
       id: "tianshu",
-      name: "天枢",
+      name: "多米",
       threadId: "t-real",
       tasks: [
         { threadId: "t-intro", title: "New thread", createdAt: 1000, updatedAt: 1025, busy: false, activity: "idle" },

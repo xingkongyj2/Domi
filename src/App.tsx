@@ -335,7 +335,7 @@ function Shell() {
   const phoneLayout = useMediaQuery(PHONE_LAYOUT, false);
   const calendarFocus = shell.activeView === "routines" && shell.routinesFocusView === "calendar";
   const framed = windowFramed(capabilities);
-  const unifiedTopBar = !phoneLayout && !calendarFocus && !remoteClient;
+  const unifiedTopBar = !phoneLayout && !calendarFocus && !shell.appSettingsOpen && !remoteClient;
   const inboxFullPage = unifiedTopBar && inboxPanel.open && inboxSupport !== "no";
   const appPreview = useAppPreview();
   const filePreview = useFilePreview();
@@ -536,13 +536,13 @@ function Shell() {
           notifications={notificationTray}
         />
       ) : (
-        <WindowFrameBar notifications={notificationTray} force={capabilities.windowChrome === "win-caption" && !calendarFocus} />
+        !shell.appSettingsOpen && <WindowFrameBar notifications={notificationTray} force={capabilities.windowChrome === "win-caption" && !calendarFocus} />
       )}
       <PublishTemplateHost />
       <CliLoginCard />
       <SenderDetailsHost />
       <div className="relative z-[1] flex min-h-0 flex-1 overflow-x-clip">
-      {!calendarFocus && <button
+      {!calendarFocus && !shell.appSettingsOpen && <button
         type="button"
         ref={menuButtonRef}
         aria-label={t("app.openBotList")}
@@ -553,7 +553,7 @@ function Shell() {
         <Menu size={18} className="max-md:hidden" />
         <ChevronLeft size={20} aria-hidden="true" className="hidden max-md:block" />
       </button>}
-      {drawerOpen && !calendarFocus && (
+      {drawerOpen && !calendarFocus && !shell.appSettingsOpen && (
         <div
           aria-hidden
           onMouseDown={(e) => e.target === e.currentTarget && hideDrawer()}
@@ -563,7 +563,7 @@ function Shell() {
       <div data-window-card={framed ? "" : undefined}
         data-look={framed ? "window" : undefined} className={framed ? "relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-t-[12px] rounded-bl-[12px] bg-app" : "contents"}>
       <div className={framed ? "relative flex min-h-0 flex-1 overflow-x-clip" : "contents"}>
-      {!calendarFocus && <Sidebar
+      {!calendarFocus && !shell.appSettingsOpen && <Sidebar
         besidePanel={sidebarBesidePanel}
         open={drawerOpen}
         onClose={closeDrawer}
@@ -572,7 +572,9 @@ function Shell() {
         inboxPage={inboxFullPage}
       />}
       <LiveConnectionStrip connected={shell.connected} hydrated={shell.hydrated} />
-      {!shell.configLoaded ? loadingMain : inboxFullPage ? (
+      {!shell.configLoaded ? loadingMain : shell.appSettingsOpen ? (
+        <SettingsModal />
+      ) : inboxFullPage ? (
         <InboxPanel fullPage />
       ) : shell.activeView === "web-panel" ? (
         <WebPanelPage />
@@ -616,7 +618,6 @@ function Shell() {
       {notificationTray && !framed && <NotificationRail />}
       </div>
       </div>
-      {shell.appSettingsOpen && <SettingsModal />}
       {shell.shortcutsOpen && (
         <KeyboardShortcutsModal
           open={shell.shortcutsOpen}

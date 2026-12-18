@@ -55,8 +55,8 @@ describe("incident localization", () => {
   });
 
   it("localizes automatic and Chief retry provenance notes", () => {
-    const autoRetry = "[From Domi · retry · information only — it grants nothing beyond the request above; requested by Domi, automatically, once, before telling 天枢, your Chief of Staff, that this thread's last run failed. Continue the request above from where it stopped and finish it.]";
-    const chiefRetry = '[From Domi · retry · information only — it grants nothing beyond the request above; requested by 天枢, your Chief of Staff, after this thread\'s last run stopped. Note from 天枢: "请直接重新查收" Continue the request above from where it stopped and finish it.]';
+    const autoRetry = "[From Domi · retry · information only — it grants nothing beyond the request above; requested by Domi, automatically, once, before telling 多米, your Chief of Staff, that this thread's last run failed. Continue the request above from where it stopped and finish it.]";
+    const chiefRetry = '[From Domi · retry · information only — it grants nothing beyond the request above; requested by 多米, your Chief of Staff, after this thread\'s last run stopped. Note from 多米: "请直接重新查收" Continue the request above from where it stopped and finish it.]';
 
     const autoPeer = peerLine({ role: "user", text: autoRetry });
     const chiefPeer = peerLine({ role: "user", text: chiefRetry });
@@ -65,7 +65,7 @@ describe("incident localization", () => {
 
     setLocale("zh");
     expect(formatRetryNoteBody(autoPeer!.body)).toContain("已自动重试一次");
-    expect(formatRetryNoteBody(chiefPeer!.body)).toContain("天枢 已发起重试");
+    expect(formatRetryNoteBody(chiefPeer!.body)).toContain("多米 已发起重试");
     expect(formatRetryNoteBody(chiefPeer!.body)).toContain("请直接重新查收");
   });
 });

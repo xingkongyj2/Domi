@@ -39,7 +39,7 @@ function renderHub(overrides: Partial<Parameters<typeof SidebarCreateHub>[0]> = 
   const props: Parameters<typeof SidebarCreateHub>[0] = {
     open: true,
     onClose: vi.fn(),
-    plusBot: { id: "tianshu", name: "天枢" },
+    plusBot: { id: "tianshu", name: "多米" },
     plusRoomBusy: false,
     remoteClient: false,
     onNewBotTask: vi.fn(),
@@ -70,7 +70,7 @@ describe("CreateHubModal", () => {
       "import",
     ]);
     expect(items.map((el) => el.textContent?.trim())).toEqual([
-      "与天枢对话",
+      "与多米对话",
       "新建助手",
       "新建工作空间",
       "导入助手…",

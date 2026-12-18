@@ -293,7 +293,15 @@ describe("MausBot, every person's helper", () => {
     expect(tools(admin)).toContain("create_bot");
   });
 
-  it("migrates an untouched legacy MausBot default bot to 天枢 without unhiding it", () => {
+  it("renames an untouched default bot named 天枢 to 多米", () => {
+    const store = new Store(selection);
+    const legacy = store.createBot({ name: "天枢", color: "chrome" });
+    store.patchBot(legacy.id, { defaultBot: {}, sidebarHidden: true });
+    const migrated = boot(store)!;
+    expect(migrated).toMatchObject({ id: legacy.id, name: DEFAULT_BOT_NAME, sidebarHidden: true });
+  });
+
+  it("migrates an untouched legacy MausBot default bot to 多米 without unhiding it", () => {
     const store = new Store(selection);
     const legacy = store.createBot({ name: "MausBot", color: "chrome" });
     store.patchBot(legacy.id, { defaultBot: {}, sidebarHidden: true });

@@ -24,7 +24,7 @@ test("the page speaks the app's language, with the log's link where the sentence
   const html = page(buildErrorPage({ allPortsOccupied: true, logDir }, text));
   assert.ok(html.includes(">无法启动机器人服务</h2>"));
   assert.equal(html.slice(html.indexOf("<p "), html.indexOf("</p>") + 4),
-    '<p style="color:#fcfcfc99;line-height:1.5">所有多米端口的健康检查都由另一个进程应答了——很可能是应用的第二个副本，或者 8899–28899 端口上的其他程序。请退出那个程序，然后退出并重新打开多米。 '
+    '<p style="color:#fcfcfc99;line-height:1.5">所有Domi端口的健康检查都由另一个进程应答了——很可能是应用的第二个副本，或者 8899–28899 端口上的其他程序。请退出那个程序，然后退出并重新打开Domi。 '
     + `如果反复出现，请查看 ${logLink}。</p>`);
 });
 

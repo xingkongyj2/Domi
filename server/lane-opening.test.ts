@@ -21,13 +21,13 @@ describe("laneOpeningFromLlm", () => {
 
 describe("laneOpeningPrompt", () => {
   it("speaks Chinese to a Chinese conversation and carries the room's request", () => {
-    const prompt = laneOpeningPrompt("查一下去上海的票", "天枢", "zh");
-    expect(prompt).toContain("机器人「天枢」");
+    const prompt = laneOpeningPrompt("查一下去上海的票", "多米", "zh");
+    expect(prompt).toContain("机器人「多米」");
     expect(prompt).toContain("查一下去上海的票");
   });
 
   it("speaks English otherwise", () => {
-    expect(laneOpeningPrompt("Check the trains.", "Tianshu")).toContain('The bot "Tianshu"');
+    expect(laneOpeningPrompt("Check the trains.", "Duomi")).toContain('The bot "Duomi"');
   });
 });
 
@@ -38,14 +38,14 @@ describe("generateLaneOpening", () => {
     const seen: string[] = [];
     const line = await generateLaneOpening({
       generateText: async (prompt) => { seen.push(prompt); return "我先看一下登录页。"; },
-    }, { ask: "查票", botName: "天枢", language: "zh" }, slots);
+    }, { ask: "查票", botName: "多米", language: "zh" }, slots);
     expect(line).toBe("我先看一下登录页。");
     expect(seen[0]).toContain("查票");
   });
 
   it("gives nothing when the model fails or says nothing", async () => {
     const failing = { generateText: async () => { throw new Error("no model"); } };
-    expect(await generateLaneOpening(failing, { ask: "查票", botName: "天枢" }, slots)).toBeNull();
-    expect(await generateLaneOpening({ generateText: async () => "  " }, { ask: "查票", botName: "天枢" }, slots)).toBeNull();
+    expect(await generateLaneOpening(failing, { ask: "查票", botName: "多米" }, slots)).toBeNull();
+    expect(await generateLaneOpening({ generateText: async () => "  " }, { ask: "查票", botName: "多米" }, slots)).toBeNull();
   });
 });

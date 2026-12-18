@@ -3,7 +3,7 @@
   "productName": "Domi",
   "private": true,
   "version": "0.0.16",
-  "description": "Domi (多米) — A simple, lively, local-first AI assistant with built-in life & productivity templates and specialized bots.",
+  "description": "Domi — A simple, lively, local-first AI assistant with built-in life & productivity templates and specialized bots.",
   "homepage": "https://github.com/xingkongyj2/Domi",
   "repository": {
     "type": "git",

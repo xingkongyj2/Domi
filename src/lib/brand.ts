@@ -19,7 +19,7 @@ export const DEFAULT_BRAND: Brand = { name: "Domi" };
 /** The English product name wherever a person reads it. */
 export const PRODUCT_NAME = "Domi";
 /** The Chinese product name wherever a person reads it. */
-export const PRODUCT_NAME_ZH = "多米";
+export const PRODUCT_NAME_ZH = "Domi";
 
 let current: BrandStatus = { brand: DEFAULT_BRAND, source: "default", file: "" };
 let activeBrandLocale = "en";
@@ -37,7 +37,7 @@ export function brand(): Brand {
   return current.brand;
 }
 
-/** The name a person reads: a white-label brand file's own name, else Domi / 多米. */
+/** The name a person reads: a white-label brand file's own name, else Domi. */
 export function productName(locale?: string): string {
   return current.source === "file" ? current.brand.name : defaultProductName(locale);
 }

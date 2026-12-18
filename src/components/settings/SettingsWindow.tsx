@@ -1,17 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { glassPopupFrameStyle, glassPopupTopInset, GLASS_POPUP_GUTTER } from "@/lib/glass-popup";
 import { scrollWithin } from "@/lib/scroll-within";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { setAdvancedMode } from "@/lib/interface-mode";
 import { api, type ConfigStatus } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
-import { useIsTopLayer } from "../Layer";
-import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { shortcutLabel } from "../ShortcutHint";
 import { SettingsLook } from "../SettingsPrimitives";
+import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { preloadSettingsPage, SettingsPageBody } from "./pages/SettingsPageBody";
 import { useSwitchToComputer } from "./inert";
 import { KEY_CATALOG, keyHidden, keyMatches, type KeyEntry } from "../keys/key-catalog";
@@ -24,7 +22,6 @@ import { SettingsPageHeader } from "./SettingsPageHeader";
 import { SettingsSkeletonCard, SettingsUnreachable } from "./SettingsStates";
 
 const NARROW = "(max-width: 767.98px)";
-const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 const OPENED = "omb-settings-opened";
 
 function markOpened(): void {
@@ -50,7 +47,6 @@ export function revealAnchor(scroller: HTMLElement | null, anchor: string | null
 }
 
 export function SettingsWindow() {
-  const isTop = useIsTopLayer();
   const section = useStoreSelector((state) => state.appSettingsSection), config = useStoreSelector((state) => state.config);
   const unreachable = useStoreSelector((state) => Boolean(state.error)), dispatch = useStoreDispatch();
   const ctx = useSettingsContext();
@@ -99,7 +95,13 @@ export function SettingsWindow() {
   const keyHits = useMemo(() => (ctx.client || !query.trim() ? [] : KEY_CATALOG.filter((entry) => entry.section !== "ai" && !keyHidden(entry.id, config) && keyMatches(entry, query.trim().toLowerCase(), config)).slice(0, 8)), [ctx.client, query, config]);
   const openKey = (entry: KeyEntry) => { setQuery(""); setNarrowPage(true); dispatch(entry.uses ? openKeySettings(entry.uses, entry.id) : openKeySettings(entry.id)); };
   const computer = useSwitchToComputer();
-  const close = () => dispatch({ type: "toggleAppSettings", open: false });
+  const close = useCallback(() => dispatch({ type: "toggleAppSettings", open: false }), [dispatch]);
+  const { capabilities } = useDesktopCapabilities();
+  const framed = (capabilities.windowChrome === "mac-inset" || capabilities.windowChrome === "win-caption") && capabilities.windowFrame === true;
+  const windowsCaption = capabilities.windowChrome === "win-caption";
+  const dragProps = capabilities.windowChrome !== "native"
+    ? { "data-window-drag": "", style: { WebkitAppRegion: "drag" } as CSSProperties }
+    : {};
   const go = (next: SettingsPageId, nextAnchor?: string) => {
     setNarrowPage(true);
     if (next === target.page) setAnchor(nextAnchor ?? null);
@@ -129,14 +131,14 @@ export function SettingsWindow() {
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const dialog = dialogRef.current;
-    const search = dialog?.querySelector<HTMLInputElement>("[data-settings-search]");
+    const root = dialogRef.current;
+    const search = root?.querySelector<HTMLInputElement>("[data-settings-search]");
     if (search?.checkVisibility()) search.focus({ preventScroll: true });
-    else dialog?.focus();
+    else root?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
-      if (!isTop() || !dialog) return;
-      if (event.defaultPrevented || [...dialog.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]')].some((child) => child.getClientRects().length)) return;
-      const field = dialog.querySelector<HTMLInputElement>("[data-settings-search]");
+      if (!root) return;
+      if (event.defaultPrevented || [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"], [role="alertdialog"]')].some((child) => child.getClientRects().length)) return;
+      const field = root.querySelector<HTMLInputElement>("[data-settings-search]");
       const typing = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement
         || (document.activeElement as HTMLElement | null)?.isContentEditable;
       if (field && ((event.key === "/" && !typing) || (event.key.toLowerCase() === "f" && (event.metaKey || event.ctrlKey)))) {
@@ -145,17 +147,11 @@ export function SettingsWindow() {
         field.select();
         return;
       }
-      if (event.key === "Escape") { event.preventDefault(); close(); return; }
-      if (event.key !== "Tab") return;
-      const focusable = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => element.checkVisibility());
-      if (focusable.length === 0) { event.preventDefault(); dialog.focus(); return; }
-      const first = focusable[0]!, last = focusable[focusable.length - 1]!;
-      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      if (event.key === "Escape") { event.preventDefault(); close(); }
     };
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("keydown", onKey); previousFocus?.focus(); };
-  }, [dispatch, isTop]);
+  }, [close]);
 
   const shell: SettingsShell = { ctx, place, page: target.page, anchor, go, narrow, setSub, setHeaderAction };
   const missing = target.missing ? pageLabel(pageById(target.missing), place, ctx.desktop) : undefined;
@@ -168,23 +164,26 @@ export function SettingsWindow() {
   const backLabel = !narrow || backFits(backFull) ? backFull : backFits(t("rail.back")) ? t("rail.back") : null;
   const closeButton = (
     <button type="button" onClick={close} aria-label={t("settings.close")} title={`${t("settings.close")} (${shortcutLabel("close-panel")})`}
-      className={cn("ui-icon-button z-20 size-8 shrink-0 cursor-pointer rounded-full text-ink-secondary hover:bg-menu-hover hover:text-ink", !narrow && "absolute right-3 top-3")}>
+      className={cn("ui-icon-button z-20 size-8 shrink-0 cursor-pointer rounded-full text-ink-secondary hover:bg-menu-hover hover:text-ink", !narrow && "absolute top-3", !narrow && (windowsCaption ? "right-[140px]" : "right-3"))}>
       <X size={16} aria-hidden="true" />
     </button>
   );
 
-  const { capabilities } = useDesktopCapabilities();
-  const topInset = glassPopupTopInset(capabilities.windowChrome);
-
   return (
     <SettingsLook.Provider value={true}>
       <SettingsShellContext.Provider value={shell}>
-        <div className="glass-popup-frame" data-settings-sheet data-settings-look="simple" style={{ ...glassPopupFrameStyle(capabilities.windowChrome), ["--settings-narrow-top" as string]: `${topInset === GLASS_POPUP_GUTTER ? 12 : topInset}px` }} onMouseDown={(event) => event.target === event.currentTarget && close()}>
-          <div aria-hidden="true" className="glass-scrim pointer-events-none absolute inset-0" />
-          <div ref={dialogRef} role="dialog" data-look="settings" aria-modal="true" aria-labelledby="app-settings-title" tabIndex={-1} style={{ outline: "none" }}
-            data-settings-page-open={target.page} data-settings-advanced={ctx.advanced ? "" : undefined}
-            className="glass-surface glass-popup animate-pop-in relative flex flex-col overflow-hidden text-ink">
+        <div ref={dialogRef} data-settings-inline data-settings-sheet data-settings-look="simple" aria-labelledby="app-settings-title" tabIndex={-1} style={{ outline: "none" }}
+          data-settings-page-open={target.page} data-settings-advanced={ctx.advanced ? "" : undefined}
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-app text-ink">
             <span id="app-settings-title" className="sr-only">{t("settings.title")}</span>
+            {!narrow && (
+              <header data-settings-top-bar {...dragProps} className={cn("flex h-[38px] shrink-0 select-none items-center", framed ? "bg-frame" : "bg-panel")}>
+                <span aria-hidden="true" className="h-full w-[280px] shrink-0" />
+                <div className="flex h-full min-w-0 flex-1 items-center justify-center pe-3">
+                  <span data-settings-top-title="" className="truncate px-2 text-[13.5px] font-medium leading-5 text-ink">{t("settings.title")}</span>
+                </div>
+              </header>
+            )}
             {narrow && (
               <div className="flex shrink-0 flex-col">
                 <span aria-hidden="true" className="mx-auto mt-2 h-1 w-8 rounded-full bg-ink/15" />
@@ -206,15 +205,15 @@ export function SettingsWindow() {
             )}
             <div className="flex min-h-0 flex-1">
               {(!narrow || showList) && (
-                <SettingsNav ctx={ctx} place={place} pages={pages} current={narrow ? null : target.page} query={query} hits={hits} narrow={narrow}
+                <SettingsNav ctx={ctx} place={place} pages={pages} current={narrow ? null : target.page} query={query} hits={hits} narrow={narrow} inline
                   onQuery={search} onOpen={(next) => go(next)} onHit={openHit} keyHits={keyHits} onKey={openKey} onClose={close} onAdvanced={setAdvanced} />
               )}
               {(!narrow || !showList) && (
                 <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
                   {!narrow && closeButton}
                   <div ref={scrollRef} data-settings-scroll data-settings-content=""
-                    className={cn("settings-scroll min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]", narrow ? "pb-12" : "pb-12 pl-8 pr-16")}>
-                    <div className={cn("flex max-w-[640px] flex-col", narrow && "max-w-none")}>
+                    className={cn("settings-scroll min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]", narrow ? "pb-12" : "px-6 pb-12")}>
+                    <div className={cn("mx-auto flex w-full max-w-[760px] flex-col", narrow && "max-w-none")}>
                       <SettingsPageHeader page={page} ctx={ctx} place={place} narrow={narrow} missing={missing} peek={!ctx.advanced && !page.when(ctx) && !anchor} sub={sub} action={headerAction} />
                       <div key={target.page} data-settings-page-body={target.page} className="flex flex-col gap-6 px-4">
                         {page.owner === "place" && config === null
@@ -227,7 +226,6 @@ export function SettingsWindow() {
                 </div>
               )}
             </div>
-          </div>
         </div>
       </SettingsShellContext.Provider>
     </SettingsLook.Provider>

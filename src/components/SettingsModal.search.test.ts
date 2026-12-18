@@ -56,7 +56,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+const dialog = () => document.querySelector<HTMLElement>("[data-settings-inline]")!;
 const search = () => document.querySelector<HTMLInputElement>("[data-settings-search]")!;
 const type = (value: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search(), value);

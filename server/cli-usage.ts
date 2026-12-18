@@ -44,7 +44,7 @@ export function usage(prefix = "domi"): string {
   return USAGE.split("\n").map((line) => line.replace(/^(\s+)domi(?= )/, `$1${prefix}`)).join("\n");
 }
 
-export const USAGE = `domi (多米) — your team of AI bots, ready in a few steps
+export const USAGE = `domi (Domi) — your team of AI bots, ready in a few steps
 
   domi                             set up once, then open your workspace
   domi setup [--data-dir DIR]
