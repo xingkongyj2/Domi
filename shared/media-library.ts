@@ -1,0 +1,94 @@
+export const MEDIA_KINDS = ["movie", "tv"] as const;
+export const MEDIA_STATUSES = ["watchlist", "watching", "watched"] as const;
+export const MEDIA_LIBRARY_TOOL = "media_library";
+export const MEDIA_LIBRARY_MODULE = "/api/modules/media-resource-search";
+export const MEDIA_LIBRARY_INTERNAL = "/api/internal/assistant-workspaces/media";
+
+export type MediaKind = typeof MEDIA_KINDS[number];
+export type MediaStatus = typeof MEDIA_STATUSES[number];
+
+export interface MediaRef {
+  kind: MediaKind;
+  id: number;
+}
+
+export interface MediaEpisode {
+  season: number;
+  episode: number;
+  airDate: string | null;
+}
+
+export interface MediaProgress {
+  season: number;
+  episode: number;
+}
+
+export interface MediaWork {
+  title: string;
+  originalTitle?: string;
+  kind: MediaKind;
+  year: number | null;
+  tmdbId: number | null;
+  overview: string;
+  poster: string | null;
+  backdrop: string | null;
+  totalEpisodes: number | null;
+  lastEpisode: MediaEpisode | null;
+  nextEpisode: MediaEpisode | null;
+}
+
+/** User-owned fields are preserved when metadata is refreshed. A null status means the user has only searched for the work. */
+export interface MediaEntry {
+  id: string;
+  revision: string;
+  work: MediaWork;
+  status: MediaStatus | null;
+  progress: MediaProgress | null;
+  pinned: boolean;
+  lastQueriedAt: number | null;
+  updatedAt: number;
+}
+
+export interface MediaPatch {
+  status?: MediaStatus | null;
+  progress?: MediaProgress | null;
+  pinned?: boolean;
+}
+
+export interface MediaLibrarySnapshot {
+  connected: boolean;
+  entries: MediaEntry[];
+}
+
+export type MediaCommand =
+  | { action: "list"; query?: string; status?: MediaStatus | "queried" }
+  | { action: "search"; query: string; kind?: MediaKind; year?: number; language?: string }
+  | { action: "lookup"; ref: MediaRef; language?: string }
+  | { action: "refresh"; id: string; language?: string }
+  | { action: "images"; ref: MediaRef }
+  | { action: "record"; title: string; kind: MediaKind; year?: number; patch: MediaPatch }
+  | { action: "update"; id: string; patch: MediaPatch; revision?: string }
+  | { action: "remove" | "restore"; id: string; revision: string };
+
+export interface MediaSearchResult {
+  matches: MediaWork[];
+  recorded: MediaEntry | null;
+}
+
+export function mediaArtwork(path: string | null, size: "w342" | "w780" | "original"): string | null {
+  return path && /^\/[\w-]+\.(?:jpg|jpeg|png|webp)$/i.test(path)
+    ? `https://image.tmdb.org/t/p/${size}${path}`
+    : null;
+}
+
+export interface MediaImage {
+  path: string;
+  width: number;
+  height: number;
+  language: string | null;
+}
+
+export interface MediaImages {
+  posters: MediaImage[];
+  backdrops: MediaImage[];
+}
