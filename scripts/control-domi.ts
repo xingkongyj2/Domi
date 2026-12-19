@@ -168,6 +168,9 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
       childEnv.OMB_TEST_TMDB_URL = parentEnv.OMB_TEST_TMDB_URL;
       childEnv.OMB_TEST_TMDB_TOKEN = parentEnv.OMB_TEST_TMDB_TOKEN;
     }
+    if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(parentEnv.OMB_TEST_MEDIA_RESOURCES_ORIGIN ?? "")) {
+      childEnv.OMB_TEST_MEDIA_RESOURCES_ORIGIN = parentEnv.OMB_TEST_MEDIA_RESOURCES_ORIGIN;
+    }
   }
   // A share on the tailnet (server/tailnet-listener.ts): a test names one of this machine's own addresses as its stand-in.
   for (const key of ["OMB_TAILNET_NAME", "OMB_TAILNET_ADDRESSES", "OMB_TEST_TAILNET_STAND_IN"]) if (parentEnv[key]) childEnv[key] = parentEnv[key];

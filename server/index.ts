@@ -421,7 +421,7 @@ import { createBotPatchRoutes } from "./routes/bot-patch.ts";
 import { createBotOrderRoutes } from "./routes/bot-order.ts";
 import { createGroupOrderRoutes } from "./routes/group-order.ts";
 import { createBotLifecycleRoutes } from "./routes/bot-lifecycle.ts";
-import { createBotSkillsRoutes } from "./routes/bot-skills.ts"; import { createSkillsForAllBotsRoutes } from "./routes/skills-for-all-bots.ts"; import { createSkillsForAllBotsHost } from "./host/skills-for-all-bots-host.ts"; import { wireAllBotsSkills } from "./skills-for-all-bots-ops.ts";
+import { createBotSkillsRoutes } from "./routes/bot-skills.ts"; import { createSkillsForAllBotsRoutes } from "./routes/skills-for-all-bots.ts"; import { createSkillsForAllBotsHost } from "./host/skills-for-all-bots-host.ts"; import { seedAllBotsSkill, wireAllBotsSkills } from "./skills-for-all-bots-ops.ts";
 import { createSkillShareRoutes } from "./routes/skill-share.ts";
 import { createTeamContextRoutes } from "./routes/team-context.ts";
 import { createDeciderRoutes } from "./routes/decider.ts";
@@ -429,6 +429,7 @@ import { createTimeZoneRoutes } from "./routes/time-zone.ts";
 import { createTodoRoutes } from "./routes/todos.ts";
 import { createNotesRoutes } from "./routes/notes.ts";
 import { createMediaService } from "./assistant-workspaces/media-service.ts";
+import { createMediaResourceSearch } from "./assistant-workspaces/media-resources.ts";
 import { createTmdbProvider } from "./assistant-workspaces/tmdb.ts";
 import { sharedTmdbToken } from "./assistant-workspaces/tmdb-credentials.ts";
 import { MOVIE_ASSISTANT_ID, workspaceAssistantFor } from "../shared/assistant-workspaces.ts";
@@ -8305,6 +8306,7 @@ function appendSkillRequestCard(args: {
 }
 
 const skillSwitch = createSkillSwitchHost({ store, dataDir: DATA_DIR, persistence: skillProposalPersistence, listBotSkills, readBotSkillFile, noteSkillChange: (botId, threadId) => skillReview.noteSkillChange(botId, threadId) }); wireAllBotsSkills({ team: false, sharedWithoutTeam: () => sharedMembership(), bot: (id) => store.bot(id), bots: () => store.bots }); const allBotsSkills = createSkillsForAllBotsHost({ store, dataDir: DATA_DIR, persistence: skillProposalPersistence, noteSkillChange: (botId, threadId) => skillReview.noteSkillChange(botId, threadId) });
+seedAllBotsSkill("mine", "ego-browser", ["scripts/install-macos.sh", "scripts/install-windows.ps1"]);
 function resolveSkillRequest(args: {
   botId: string;
   botName?: string;
@@ -9156,11 +9158,13 @@ function assistantWorkspaceSoul(bot: BotRecord) {
 }
 
 const fixtureTmdb = process.env.OMB_TEST_INTERNAL_CAPABILITY_KEY ? process.env.OMB_TEST_TMDB_URL : undefined;
+const fixtureMedia = process.env.OMB_TEST_INTERNAL_CAPABILITY_KEY ? process.env.OMB_TEST_MEDIA_RESOURCES_ORIGIN : undefined;
 const mediaWorkspace = createMediaService({
   dataDir: DATA_DIR, token: sharedTmdbToken(),
   bot: (id) => store.bot(id),
   changed: (botId) => broadcast({ kind: "assistant.workspace.changed", botId }, { adminOnly: true }),
   ...(fixtureTmdb && /^http:\/\/127\.0\.0\.1:\d{1,5}\/3$/.test(fixtureTmdb) ? { provider: createTmdbProvider(fetch, fixtureTmdb) } : {}),
+  ...(fixtureMedia && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(fixtureMedia) ? { searchResources: createMediaResourceSearch(fetch, fixtureMedia) } : {}),
 });
 ROUTES.push(createNotesRoutes(DATA_DIR), createTodoRoutes(DATA_DIR), mediaWorkspace.routes);
 store.onChange((change) => {

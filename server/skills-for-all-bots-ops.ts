@@ -3,12 +3,15 @@
 // now marked as shared ("adopted"), and keeps it as its own again when the skill is taken off all bots; a bot whose own
 // copy differs keeps it (its own skill wins the name) and is reported.
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
-import { installLibrarySkill, readLibrarySkillFile, readSkillLibraryIndex, retireLibrarySkill, updateLibrarySkill } from "./skill-library.ts";
+import { writeFileAtomic } from "./atomic.ts";
+import { bundledSkillsRoot, installLibrarySkill, readLibrarySkillFile, readSkillLibraryIndex, retireLibrarySkill, updateLibrarySkill } from "./skill-library.ts";
 import { librarySkillFiles, ownSkillFiles } from "./skill-side-files.ts";
 import { installSkill, listSkills, readManifest, readSkillFile, removeSkill, setSharedSkillMark, setSharedSkills, setSkillEnabled } from "./skills.ts";
 import {
-  allBotsRoot, allBotsScopeOfBot, allBotsStore, botsInAllBotsScope, ensureAllBotsStore, entryKey, forgetAllBotsStore, sharedMarkCurrent,
+  allBotsRoot, allBotsScopeOfBot, allBotsStore, allBotsUnavailable, botsInAllBotsScope, ensureAllBotsStore, entryKey, forgetAllBotsStore, sharedMarkCurrent,
   wireSkillsForAllBots, type AllBotsBot,
 } from "./skills-for-all-bots.ts";
 
@@ -18,6 +21,8 @@ export interface SkillCopy {
   files: Array<{ path: string; content: string | Uint8Array }>;
   source: string;
 }
+
+export const BUNDLED_SKILL_SOURCE = "bundled";
 
 const hex = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
@@ -155,6 +160,26 @@ export function putOnAllBots(scope: string, name: string, copy: SkillCopy): Fann
     forgetAllBotsStore(scope);
   }
   return fanOut(scope, name);
+}
+
+export function seedAllBotsSkill(scope: string, name: string, files: readonly string[]): void {
+  if (allBotsUnavailable()) return;
+  const receipt = join(allBotsRoot(scope), `default-${name}.installed`);
+  const directory = join(bundledSkillsRoot(), name);
+  if (existsSync(receipt) || !existsSync(join(directory, "SKILL.md"))) return;
+  try {
+    if (!allBotsStore(scope).entries[name]) {
+      const result = putOnAllBots(scope, name, {
+        source: BUNDLED_SKILL_SOURCE,
+        skillMd: readFileSync(join(directory, "SKILL.md"), "utf8"),
+        files: files.map((path) => ({ path, content: readFileSync(join(directory, path), "utf8") })),
+      });
+      if ("error" in result) throw new Error(result.error);
+    }
+    writeFileAtomic(receipt, "1\n", { mode: 0o600 });
+  } catch (error) {
+    console.warn(`Could not install the default ${name} skill: ${error instanceof Error ? error.message : String(error)}`);
+  }
 }
 
 export interface Removed extends Fanned {

@@ -1,5 +1,5 @@
 import { MOVIE_ASSISTANT_ID, workspaceAssistantFor } from "../../shared/assistant-workspaces.ts";
-import { MEDIA_LIBRARY_INTERNAL, MEDIA_LIBRARY_MODULE, type MediaCommand, type MediaKind, type MediaWork } from "../../shared/media-library.ts";
+import { MEDIA_LIBRARY_INTERNAL, MEDIA_LIBRARY_MODULE, type MediaCommand, type MediaKind, type MediaResourceSection, type MediaWork } from "../../shared/media-library.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { PASS, type RouteContext, type RouteHandler } from "../routes/table.ts";
 import type { BotRecord } from "../store.ts";
@@ -7,6 +7,7 @@ import { mediaCommandSchema } from "./media-schema.ts";
 import { createMediaStore } from "./media-store.ts";
 import { createTmdbProvider, MediaError, mediaTitleKey } from "./tmdb.ts";
 import { matchingDemoWorks, mediaDemoFor } from "./media-demo.ts";
+import { createMediaResourceSearch } from "./media-resources.ts";
 
 function manualWork(title: string, kind: MediaKind, year?: number): MediaWork {
   return { title, kind, year: year ?? null, tmdbId: null, overview: "", poster: null, backdrop: null, totalEpisodes: null, lastEpisode: null, nextEpisode: null };
@@ -24,10 +25,12 @@ async function reply(run: () => Promise<unknown>): Promise<MediaReply> {
 export function createMediaService(deps: {
   dataDir: string; bot: (id: string) => BotRecord | null | undefined; changed: (id: string) => void;
   provider?: ReturnType<typeof createTmdbProvider>; token?: string;
+  searchResources?: ReturnType<typeof createMediaResourceSearch>;
 }) {
   const data = createMediaStore(deps.dataDir, deps.changed);
   const tmdb = deps.provider ?? createTmdbProvider();
   const token = deps.token;
+  const searchResources = deps.searchResources ?? createMediaResourceSearch();
 
   function checkBot(botId: string) {
     const bot = deps.bot(botId);
@@ -80,6 +83,13 @@ export function createMediaService(deps: {
         }
         return { matches: candidates.map(({ work }) => ({ ...work, overview: work.overview.slice(0, 360) })), recorded };
       }
+      case "resources": {
+        const results = await searchResources(command.query, signal);
+        check();
+        if (!internal) return results;
+        const preview = (section: MediaResourceSection) => section.status === "ready" ? { ...section, items: section.items.slice(0, 8) } : section;
+        return { online: preview(results.online), drives: preview(results.drives) };
+      }
       case "lookup": {
         const work = await metadata((key) => tmdb.lookup(key, command.ref, command.language, signal), () => mediaDemoFor(command.ref)?.work);
         check();
@@ -113,13 +123,25 @@ export function createMediaService(deps: {
     });
   }
 
-  const routes: RouteHandler = async ({ req, res, path, method, auth, json, readBody }) => {
+  const routes: RouteHandler = async ({ req, res, url, path, method, auth, json, readBody }) => {
     const prefix = MEDIA_LIBRARY_MODULE + "/";
     if (!path.startsWith(prefix)) return PASS;
-    const match = /^([\w-]{1,128})\/query$/.exec(path.slice(prefix.length));
-    if (!match || (method !== "POST" && method !== "GET")) return PASS;
+    const match = /^([\w-]{1,128})\/(query|resources)$/.exec(path.slice(prefix.length));
+    if (!match || (method !== "GET" && (method !== "POST" || match[2] !== "query"))) return PASS;
     if (!ownerOrAdmin(auth)) return json(res, 403, { code: "forbidden", error: "Only an administrator can access this library." });
     res.setHeader("cache-control", "no-store");
+    if (match[2] === "resources") {
+      const controller = new AbortController();
+      const close = () => controller.abort();
+      res.once("close", close);
+      try {
+        const result = await command(match[1]!, { action: "resources", query: url.searchParams.get("q") }, false, undefined, controller.signal);
+        if (!controller.signal.aborted) json(res, result.status, result.body);
+        return;
+      } finally {
+        res.off("close", close);
+      }
+    }
     const input = method === "POST" ? await readBody(req, 12_000) : { action: "list" };
     const result = await command(match[1]!, input);
     return json(res, result.status, result.body);

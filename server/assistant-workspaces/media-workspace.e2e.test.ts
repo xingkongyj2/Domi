@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlOmb } from "../../scripts/control-domi.ts";
 import { MOVIE_ASSISTANT_ID } from "../../shared/assistant-workspaces.ts";
+import { MOVIE_ASSISTANT_PROMPT } from "../../shared/movie-assistant.ts";
 import { MEDIA_LIBRARY_INTERNAL, MEDIA_LIBRARY_MODULE, MEDIA_LIBRARY_TOOL, type MediaEntry, type MediaLibrarySnapshot } from "../../shared/media-library.ts";
 
 const tv = {
@@ -19,8 +20,30 @@ it("shares movie records between the installed assistant's real MCP turn and its
   const calls = join(scratch, "tool-calls.json");
   writeFileSync(calls, "[]");
   let firstSearch = true;
+  const resourceQueries: string[] = [];
   const provider = createServer((req, res) => {
-    const path = new URL(req.url ?? "", "http://127.0.0.1").pathname;
+    const url = new URL(req.url ?? "", "http://127.0.0.1");
+    const path = url.pathname;
+    if (path.startsWith("/search/")) {
+      resourceQueries.push(decodeURIComponent(path.slice("/search/".length)));
+      res.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html>
+        <link rel="canonical" href="https://projext.run/search/fixture">
+        <a rel="nofollow" href="https://watch.example.com/play/1"><div><h3>播放站</h3><span>watch.example.com</span><span>吞噬星空 &amp; 星河</span></div></a>
+        <a rel="nofollow" href="https://v.qq.com/x/cover/fixture"><h2>官方播放页</h2></a>
+        <a rel="nofollow" href="javascript:alert(1)"><h3>无效</h3><span>无效链接</span></a>
+        <a rel="nofollow" href="https://example.com/wiki/fixture"><h2>百科</h2></a>`);
+      return;
+    }
+    if (path === "/api/pansou/search") {
+      const query = url.searchParams.get("q") ?? "";
+      resourceQueries.push(query);
+      const limited = query === "限流测试";
+      const item = { title: "吞噬星空", type: "quark", url: "https://pan.quark.cn/s/fixture", password: "demo" };
+      res.writeHead(limited ? 429 : 200, { "content-type": "application/json" }).end(JSON.stringify({
+        ok: !limited, items: [item, item, { ...item, url: "https://127.0.0.1/private" }, { ...item, url: "ed2k://stub" }],
+      }));
+      return;
+    }
     if (firstSearch && path === "/3/search/multi") {
       firstSearch = false;
       req.socket.destroy();
@@ -43,6 +66,7 @@ it("shares movie records between the installed assistant's real MCP turn and its
     fixture = await launchVerificationServer({
       ...process.env, FAKE_CLAUDE_TOOL_CALLS_FILE: calls, OMB_TEST_INTERNAL_CAPABILITY_KEY: "movie-workspace-isolated-fixture",
       OMB_TEST_TMDB_TOKEN: token, OMB_TEST_TMDB_URL: `http://127.0.0.1:${address.port}/3`,
+      OMB_TEST_MEDIA_RESOURCES_ORIGIN: `http://127.0.0.1:${address.port}`,
     });
     const { url } = fixture.info;
     async function api<T = unknown>(method: string, path: string, body?: unknown) {
@@ -59,8 +83,10 @@ it("shares movie records between the installed assistant's real MCP turn and its
     }
 
     const addBot = (body: Record<string, unknown>) => api<{ bot: { id: string; threadId: string } }>("POST", "/api/bots", body);
+    const originalPrompt = MOVIE_ASSISTANT_PROMPT.split("\n\n")[0]!;
+    const customPrompt = "影视讨论可以提前问我是否接受剧透。";
     const movie = await addBot({ marketAssistantId: MOVIE_ASSISTANT_ID, name: "影视助手", initialGreeting: "defer",
-      useDefaults: false, settings: { mascotBody: "tuanzi-sprout-cool", color: "purple" } });
+      useDefaults: false, settings: { mascotBody: "tuanzi-sprout-cool", color: "purple", soul: originalPrompt + "\n\n" + customPrompt } });
     expect(movie).toMatchObject({ status: 201, body: { bot: { marketAssistantId: MOVIE_ASSISTANT_ID, mascotBody: "tuanzi-sprout-cool" } } });
     const { id, threadId } = movie.body.bot;
     const root = `${MEDIA_LIBRARY_MODULE}/${id}`;
@@ -70,6 +96,39 @@ it("shares movie records between the installed assistant's real MCP turn and its
     expect(initial[0]).toMatchObject({ demo: true, pinned: true, status: "watching", work: { title: "吞噬星空" } });
     expect(initial.every(({ demo, work }) => demo && work.poster && work.backdrop)).toBe(true);
     expect(await api("POST", root + "/tmdb", { token })).toMatchObject({ status: 404 });
+    expect((await api("GET", root + "/resources?q=%20")).status).toBe(400);
+    const keyword = "吞噬星空 & 星河";
+    expect(await api("GET", root + "/resources?" + new URLSearchParams({ q: keyword }))).toEqual({
+      status: 200, body: {
+        online: { status: "ready", items: [
+          { title: keyword, url: "https://watch.example.com/play/1", provider: "播放站" },
+          { title: "官方播放页", url: "https://v.qq.com/x/cover/fixture", provider: "v.qq.com" },
+        ] },
+        drives: { status: "ready", items: [
+          { title: "吞噬星空", url: "https://pan.quark.cn/s/fixture", provider: "pan.quark.cn", accessCode: "demo" },
+        ] },
+      },
+    });
+    expect(resourceQueries).toEqual([keyword, keyword]);
+    expect(await api("GET", root + "/resources?" + new URLSearchParams({ q: "限流测试" }))).toMatchObject({
+      status: 200, body: { online: { status: "ready" }, drives: { status: "rateLimited" } },
+    });
+    expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toEqual(initial);
+
+    await say(id, "帮我找能播放的正片，确认一下", { action: "resources", query: "限流测试" });
+    expect(resourceQueries.slice(-2)).toEqual(["限流测试", "限流测试"]);
+    const resourceTranscript = await api<{ messages: Array<{ tool?: { name: string; ok: boolean; output: string } }> }>("GET", `/api/threads/${threadId}/messages?limit=100`);
+    const resourceCall = resourceTranscript.body.messages.find(({ tool }) => tool?.name === MEDIA_LIBRARY_TOOL)?.tool;
+    expect(resourceCall).toMatchObject({ ok: true });
+    expect(JSON.parse(resourceCall!.output)[0].text).toMatchObject({
+      online: { status: "ready", items: [expect.any(Object), expect.any(Object)] },
+      drives: { status: "rateLimited" },
+    });
+    const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as { systemPrompt: string };
+    expect(dump.systemPrompt).toContain(customPrompt);
+    expect(dump.systemPrompt).toContain(MOVIE_ASSISTANT_PROMPT);
+    expect(dump.systemPrompt.split(originalPrompt)).toHaveLength(2);
+    expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toEqual(initial);
 
     await say(id, "查一下《吞噬星空》的海报和更新进度", { action: "search", query: "吞噬星空" });
     const library = await api<MediaLibrarySnapshot>("GET", root + "/query");
@@ -111,6 +170,8 @@ it("shares movie records between the installed assistant's real MCP turn and its
 
     const ordinary = await addBot({ name: "影视助手", initialGreeting: "defer", useDefaults: false });
     expect(await api("GET", `${MEDIA_LIBRARY_MODULE}/${ordinary.body.bot.id}/query`)).toMatchObject({ status: 404 });
+    expect((await api("GET", `${MEDIA_LIBRARY_MODULE}/${ordinary.body.bot.id}/resources?q=fixture`)).status).toBe(404);
+    expect(resourceQueries).toHaveLength(6);
     const second = await addBot({ marketAssistantId: MOVIE_ASSISTANT_ID, name: "另一个影视助手", initialGreeting: "defer", useDefaults: false });
     const secondRoot = `${MEDIA_LIBRARY_MODULE}/${second.body.bot.id}/query`;
     const preserved = { ...reflected.body, status: "watchlist" };

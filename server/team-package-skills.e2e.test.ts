@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -36,18 +36,26 @@ it("a bot template carries its skills, which arrive disabled; originals stay; a 
     const beforeWorkspaces = existsSync(workspaces) ? readdirSync(workspaces).sort() : [];
     // Fail the protected skill write after bot creation, using only this fixture's disposable filesystem.
     const obstacle = join(fixture.info.dataDir, "skill-state");
-    expect(existsSync(obstacle)).toBe(false);
+    const parked = `${obstacle}.parked`;
+    const hadSkillState = existsSync(obstacle);
+    if (hadSkillState) renameSync(obstacle, parked);
     writeFileSync(obstacle, "fixture-only write failure", { mode: 0o600 });
-    await expect(post("/api/teams/import", document)).rejects.toThrow();
-    unlinkSync(obstacle);
+    try {
+      await expect(post("/api/teams/import", document)).rejects.toThrow();
+    } finally {
+      unlinkSync(obstacle);
+      if (hadSkillState) renameSync(parked, obstacle);
+    }
     expect(await request("/api/bots", {}, url)).toEqual(before);
     expect(existsSync(workspaces) ? readdirSync(workspaces).sort() : []).toEqual(beforeWorkspaces);
 
     const imported = await post("/api/teams/import", document);
     const source = imported.bots[0];
     const skills = await request(`/api/bots/${source.id}/skills`, {}, url);
-    expect(skills.skills).toHaveLength(2);
-    expect(skills.skills.every((skill: { enabled: boolean }) => !skill.enabled)).toBe(true);
+    expect(skills.skills).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "source-check", enabled: false }),
+      expect.objectContaining({ name: "private-notes", enabled: false }),
+    ]));
     await request(`/api/bots/${source.id}/skills/source-check`, {
       method: "PATCH", body: JSON.stringify({ enabled: true }),
     }, url);
@@ -67,7 +75,7 @@ it("a bot template carries its skills, which arrive disabled; originals stay; a 
     const target = copied.bots.find((bot: { name: string }) => bot.name === "Package skill probe 2");
     expect(target).toBeDefined();
     expect((await request(`/api/bots/${target.id}/skills`, {}, url)).skills.map((skill: { name: string; enabled: boolean }) => [skill.name, skill.enabled]).sort())
-      .toEqual([["source-check", false]]);
+      .toEqual([["ego-browser", true], ["source-check", false]]);
     await command("send", "--bot", target.id, "--text", "Confirm this isolated copy is ready.");
     expect(await command("wait", "--bot", target.id, "--timeout", "30")).toMatchObject({ status: "settled" });
     const messages = await command("messages", "--bot", target.id, "--limit", "10");

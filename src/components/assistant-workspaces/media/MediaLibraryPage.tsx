@@ -1,20 +1,28 @@
 import { ArrowRight, ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, MessageCircle, Plus, Search, X } from "lucide-react";
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { MEDIA_STATUSES, type MediaEntry, type MediaSearchResult, type MediaWork } from "../../../../shared/media-library";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { MEDIA_STATUSES, type MediaEntry, type MediaResourceResults as ResourceResults, type MediaSearchResult, type MediaWork } from "../../../../shared/media-library";
 import { ToolPage, ToolPageHeader, TOOL_PAGE_TITLE } from "@/components/ToolPageShell";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { useStoreDispatch } from "@/state/store-select";
-import { mediaCommand, mediaError, tmdbLanguage, useMediaLibrary } from "./media-api";
+import { mediaCommand, mediaError, searchMediaResources, tmdbLanguage, useMediaLibrary } from "./media-api";
 import { MediaEntryDetail } from "./MediaEntryDetail";
 import { MediaRecordForm } from "./MediaForms";
 import { mediaType, mediaTypes, statusLabels } from "./MediaPresentation";
 import { MediaShelfCard, MediaShowcaseArtwork, MediaShowcaseInfo } from "./MediaTitleCards";
+import { MediaResourceResults } from "./MediaResourceResults";
 
 const filters = ["all", "queried", ...MEDIA_STATUSES] as const;
 type Filter = typeof filters[number];
 type ShelfTitle = { key: string; work: MediaWork; entry?: MediaEntry };
+type MediaSearch = {
+  query: string;
+  result?: MediaSearchResult;
+  metadataError?: string;
+  resources?: ResourceResults;
+  resourcesFailed?: boolean;
+};
 
 const shelfArrow = "grid size-8 shrink-0 place-items-center rounded-full bg-ink/[0.08] text-ink-secondary hover:bg-ink/[0.14] hover:text-ink disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-focus touch:size-10";
 const canvasButton = "inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-app/70 px-3 text-xs font-medium text-ink ring-1 ring-inset ring-ink/15 backdrop-blur-md hover:bg-app focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40 touch:min-h-10";
@@ -24,7 +32,9 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
   const dispatch = useStoreDispatch();
   const { snapshot, error: loadError, refresh } = useMediaLibrary(botId);
   const [query, setQuery] = useState("");
-  const [searched, setSearched] = useState<{ query: string; result: MediaSearchResult } | null>(null);
+  const [searched, setSearched] = useState<MediaSearch | null>(null);
+  const searchRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => searchRequest.current?.abort(), [botId]);
   const [filter, setFilter] = useState<Filter>("all");
   const [type, setType] = useState<keyof typeof mediaTypes | "all">("all");
   const [selected, setSelected] = useState<MediaEntry | null>(null);
@@ -39,12 +49,14 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
   const filtered = entries.filter((item) => (type === "all" || mediaType(item.work) === type) &&
     (filter === "all" || (filter === "queried" ? item.lastQueriedAt !== null : item.status === filter)));
   const titles: ShelfTitle[] = searched
-    ? searched.result.matches.map((work) => ({ key: `search:${work.kind}:${work.tmdbId}`, work }))
+    ? (searched.result?.matches ?? []).map((work) => ({ key: `search:${work.kind}:${work.tmdbId}`, work }))
     : filtered.map((entry) => ({ key: entry.id, work: entry.work, entry }));
   const index = titles.findIndex((title) => title.key === activeKey);
   const activeIndex = index < 0 ? 0 : index;
   const active = titles[activeIndex];
-
+  const metadataLoading = Boolean(searched && !searched.result && !searched.metadataError);
+  const resourcesLoading = Boolean(searched && !searched.resources && !searched.resourcesFailed);
+  const searching = metadataLoading || resourcesLoading;
 
   const attempt = async (run: () => Promise<void>) => {
     if (pending) return;
@@ -61,17 +73,36 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
   const search = (event: FormEvent) => {
     event.preventDefault();
     const title = query.trim();
-    if (!title || pending) return;
+    if (!title || pending || (searching && title === searched?.query)) return;
+    searchRequest.current?.abort();
+    const controller = new AbortController();
+    searchRequest.current = controller;
+    setError("");
+    setActiveKey(undefined);
+    setSearched({ query: title });
+    const update = (change: Omit<Partial<MediaSearch>, "query">) => {
+      if (!controller.signal.aborted) setSearched((previous) => previous ? { ...previous, ...change } : previous);
+    };
+    void mediaCommand<MediaSearchResult>(botId, { action: "search", query: title, language: tmdbLanguage() }, controller.signal).then(
+      (result) => {
+        update({ result });
+        if (result.recorded && !controller.signal.aborted) refresh();
+      },
+      (cause: unknown) => update({ metadataError: mediaError(cause) }),
+    );
+    void searchMediaResources(botId, title, controller.signal).then(
+      (resources) => update({ resources }),
+      () => update({ resourcesFailed: true }),
+    );
+  };
+  const closeSearch = () => {
+    searchRequest.current?.abort();
+    setActiveKey(undefined);
     setSearched(null);
-    void attempt(async () => {
-      const result = await mediaCommand<MediaSearchResult>(botId, { action: "search", query: title, language: tmdbLanguage() });
-      setSearched({ query: title, result });
-      if (result.recorded) refresh();
-    });
   };
   const openMatch = (work: MediaWork) => {
     if (work.tmdbId === null) return;
-    const cached = searched?.result.recorded;
+    const cached = searched?.result?.recorded;
     if (cached?.work.tmdbId === work.tmdbId && cached.work.kind === work.kind) {
       setSelected(entries.find((entry) => entry.id === cached.id) ?? cached);
       return;
@@ -100,7 +131,7 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
   };
 
   const title = t("mediaLibrary.title");
-  const section = searched ? t("mediaLibrary.searchResults", { query: searched.query }) : t("mediaLibrary.collection");
+  const section = searched ? t("mediaLibrary.resources.metadata") : t("mediaLibrary.collection");
 
   return (
     <ToolPage label={title}>
@@ -118,9 +149,12 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
                 <Search size={15} aria-hidden="true" className="shrink-0" />
                 <input className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-secondary" maxLength={240}
                   aria-label={t("mediaLibrary.searchPlaceholder")} placeholder={t("mediaLibrary.searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
-                <button type="submit" aria-label={t("mediaLibrary.search")} title={t("mediaLibrary.search")} disabled={!query.trim() || pending}
+                <button type="submit" aria-label={t("mediaLibrary.search")} title={t("mediaLibrary.search")}
+                  disabled={!query.trim() || pending || (searching && query.trim() === searched?.query)}
                   className="grid size-8 shrink-0 place-items-center rounded-md text-ink-secondary hover:bg-ink/[0.08] disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-focus">
-                  {pending ? <Loader2 size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <ArrowRight size={15} className="rtl:-scale-x-100" aria-hidden="true" />}
+                  {searching && query.trim() === searched?.query
+                    ? <Loader2 size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                    : <ArrowRight size={15} className="rtl:-scale-x-100" aria-hidden="true" />}
                 </button>
               </div>
               <button type="button" className={canvasButton} onClick={() => setAdding(true)} aria-label={t("mediaLibrary.manual")}>
@@ -141,14 +175,23 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
               })}>{t("mediaLibrary.undo")}</button>
             </div>}
 
+            {searched && <section className="grid gap-2" aria-labelledby="media-search-title">
+              <div className="flex items-center justify-between gap-2">
+                <h2 id="media-search-title" className="min-w-0 break-words text-[17px] font-semibold tracking-tight">
+                  {t("mediaLibrary.searchResults", { query: searched.query })}
+                </h2>
+                <button type="button" aria-label={t("common.close")} title={t("common.close")} className={shelfArrow}
+                  onClick={closeSearch}><X size={16} aria-hidden="true" /></button>
+              </div>
+              <MediaResourceResults key={searched.query} query={searched.query} results={searched.resources} failed={searched.resourcesFailed} />
+            </section>}
+
             {active && <MediaShowcaseInfo work={active.work} entry={active.entry} onOpen={() => openTitle(active)} />}
 
             <section className="grid gap-2" aria-label={section}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="min-w-0 truncate text-[17px] font-semibold tracking-tight text-ink" title={section}>{section}</h2>
                 <div className="flex shrink-0 items-center gap-2">
-                  {searched && <button type="button" aria-label={t("common.close")} title={t("common.close")} className={shelfArrow}
-                    onClick={() => setSearched(null)}><X size={16} aria-hidden="true" /></button>}
                   {titles.length > 1 && <>
                     <button type="button" aria-label={t("mediaLibrary.previousTitle")} className={shelfArrow} disabled={activeIndex === 0}
                       onClick={() => move(-1, false)}><ChevronLeft size={16} className="rtl:-scale-x-100" aria-hidden="true" /></button>
@@ -178,10 +221,12 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
                   {Object.entries(mediaTypes).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
                 </select>
               </div>}
-              {!snapshot && !loadError && <p role="status" className="flex items-center gap-2 text-sm text-ink-secondary">
-                <Loader2 size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("mediaLibrary.loading")}
+              {(!searched && !snapshot && !loadError || metadataLoading) && <p role="status" className="flex items-center gap-2 text-sm text-ink-secondary">
+                <Loader2 size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                {t(metadataLoading ? "mediaLibrary.resources.metadataLoading" : "mediaLibrary.loading")}
               </p>}
-              {searched && !titles.length && <p className="py-6 text-sm text-ink-secondary">{t("mediaLibrary.noMatches")}</p>}
+              {searched?.metadataError && <p className="py-2 text-sm text-danger" role="alert">{searched.metadataError}</p>}
+              {searched?.result && !titles.length && <p className="py-6 text-sm text-ink-secondary">{t("mediaLibrary.noMatches")}</p>}
               {snapshot && !searched && !titles.length && <div className="grid justify-items-start gap-2 py-8 text-start sm:py-12">
                 <ImageIcon size={23} className="text-ink-tertiary" aria-hidden="true" />
                 <p className="text-sm font-medium text-ink">{t(filter === "all" && type === "all" ? "mediaLibrary.empty" : "mediaLibrary.emptyFilter")}</p>

@@ -33,7 +33,7 @@ it("applies independent creation templates through the real isolated HTTP routes
       expect(bot).toMatchObject({ title: "Template", soul: "Standing instructions", notifications: false, computer: "off" });
       const memory = await api("GET", `/api/bots/${bot.id}/memory/file?path=MEMORY.md`);
       expect(JSON.stringify(memory)).toContain("Synthetic default memory");
-      expect((await api("GET", `/api/bots/${bot.id}/skills`)).skills).toHaveLength(1);
+      expect((await api("GET", `/api/bots/${bot.id}/skills`)).skills).toContainEqual(expect.objectContaining({ name: skill.name, enabled: false }));
     }
     const routines = (await api("GET", "/api/routines")).routines;
     expect(routines.filter((routine: any) => [first.id, second.id].includes(routine.botId))).toHaveLength(2);
@@ -43,7 +43,7 @@ it("applies independent creation templates through the real isolated HTTP routes
     expect(explicit.computer ?? null).toBe(null);
     const optOut = (await api("POST", "/api/bots", { useDefaults: false, name: "Resolved draft" }, 201)).bot;
     expect(optOut.title).toBe("");
-    expect((await api("GET", `/api/bots/${optOut.id}/skills`)).skills).toHaveLength(0);
+    expect((await api("GET", `/api/bots/${optOut.id}/skills`)).skills).not.toContainEqual(expect.objectContaining({ name: skill.name }));
     const restricted = (await api("POST", "/api/bots", { useDefaults: false, name: "Restricted draft", visibility: "admins" }, 201)).bot;
     expect(restricted.visibility).toBe("admins");
     const beforeInvalid = (await api("GET", "/api/bots")).bots.length;

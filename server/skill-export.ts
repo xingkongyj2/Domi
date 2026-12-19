@@ -1,6 +1,7 @@
 import { BOT_PACKAGE_MAX_SKILLS } from "./bot-package.ts";
 import type { SkillsLibraryHost } from "./host/skills-library.ts";
 import type { ExportablePackageSkill, TeamExportSkip } from "./package-export.ts";
+import { BUNDLED_SKILL_SOURCE } from "./skills-for-all-bots-ops.ts";
 import { isSkillName } from "./skills.ts";
 import type { BotRecord } from "./store.ts";
 
@@ -10,7 +11,7 @@ export function skillExport(host: Pick<SkillsLibraryHost, "listBotSkills" | "rea
   // A skill that lives in a folder of the person's (their ~/.claude/skills, a project's) is never packed.
   const listBotSkills = (bot: BotRecord) => host.listBotSkills(bot).filter((skill) => {
     const origin = (skill as { origin?: string }).origin;
-    return origin !== "native" && origin !== "project";
+    return origin !== "native" && origin !== "project" && !(skill.allBots && skill.source === BUNDLED_SKILL_SOURCE);
   });
   function checkedExportSkillNames(
     value: unknown,

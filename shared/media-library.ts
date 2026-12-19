@@ -65,6 +65,7 @@ export interface MediaLibrarySnapshot {
 export type MediaCommand =
   | { action: "list"; query?: string; status?: MediaStatus | "queried" }
   | { action: "search"; query: string; kind?: MediaKind; year?: number; language?: string }
+  | { action: "resources"; query: string }
   | { action: "lookup"; ref: MediaRef; language?: string }
   | { action: "refresh"; id: string; language?: string }
   | { action: "images"; ref: MediaRef }
@@ -76,6 +77,34 @@ export type MediaCommand =
 export interface MediaSearchResult {
   matches: MediaWork[];
   recorded: MediaEntry | null;
+}
+
+export interface MediaResource {
+  title: string;
+  url: string;
+  provider: string;
+  accessCode?: string;
+}
+
+export type MediaResourceSection =
+  | { status: "ready"; items: MediaResource[] }
+  | { status: "rateLimited" | "unavailable" };
+
+export interface MediaResourceResults {
+  online: MediaResourceSection;
+  drives: MediaResourceSection;
+}
+
+export function mediaResourceUrl(value: unknown): URL | null {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.replace(/\.$/, "");
+    return url.protocol === "https:" && !url.username && !url.password && !url.port &&
+      host.includes(".") && !/(?:^|\.)(?:localhost|local|internal)$/.test(host) && !/^[\d.]+$/.test(host) ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 export function mediaArtwork(path: string | null, size: "w342" | "w780" | "w1280" | "original"): string | null {

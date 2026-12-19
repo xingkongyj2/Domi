@@ -13,6 +13,8 @@ const FIXTURES = join(import.meta.dirname, "..", "shared", "package-fixtures");
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const skill = (name: string) => `---\nname: ${name}\ndescription: ${name} steps.\n---\n\n# ${name}\n`;
 
+const bundledEgo = expect.objectContaining({ name: "ego-browser", enabled: true, allBots: true });
+
 it("imports a library file of presets and creates bots from file and organization presets", async () => {
   const fixture = await launchVerificationServer();
   console.log(JSON.stringify({ fixture: fixture.info }));
@@ -54,14 +56,14 @@ it("imports a library file of presets and creates bots from file and organizatio
 
     const fromFile = await ok("POST", "/api/bots", { name: "Sky", title: "Support", useDefaults: false, preset: fileId });
     const fromFileSkills = (await ok("GET", `/api/bots/${fromFile.bot.id}/skills`)).skills;
-    expect(fromFileSkills).toEqual([expect.objectContaining({ name: "follow-up", enabled: false })]);
+    expect(fromFileSkills).toEqual([bundledEgo, expect.objectContaining({ name: "follow-up", enabled: false })]);
     expect((await ok("GET", `/api/bots/${fromFile.bot.id}/memory/file?path=${encodeURIComponent("memory/tone.md")}`)).text).toBe("Warm.\n");
     const bots = (await ok("GET", "/api/bots")).bots as Array<{ id: string; installedPackage?: Record<string, unknown>; approvalMode?: string }>;
     const created = bots.find((bot) => bot.id === fromFile.bot.id)!;
     expect(created.installedPackage).toMatchObject({ id: "support-agent", source: "file", presetKey: "new-bot-defaults" });
     expect(created.approvalMode).toBe("full");
     const withDefaults = await ok("POST", "/api/bots", { name: "Sky 3", preset: fileId });
-    expect((await ok("GET", `/api/bots/${withDefaults.bot.id}/skills`)).skills).toEqual([expect.objectContaining({ name: "follow-up", enabled: false })]);
+    expect((await ok("GET", `/api/bots/${withDefaults.bot.id}/skills`)).skills).toEqual([bundledEgo, expect.objectContaining({ name: "follow-up", enabled: false })]);
 
     const stored = JSON.parse(readFileSync(presetsFile, "utf8"));
     const orgRow = { ...stored.presets[0], id: "org-preset-1", source: "org", installId: "0123456789abcdef0123456789abcdef", publisherName: "Acme Partners",
@@ -72,7 +74,7 @@ it("imports a library file of presets and creates bots from file and organizatio
     expect((await ok("GET", "/api/bot-presets")).presets.map((entry: { source: string; publisherName?: string }) => [entry.source, entry.publisherName]))
       .toEqual([["org", "Acme Partners"], ["file", undefined]]);
     const fromOrg = await ok("POST", "/api/bots", { name: "Sky 2", useDefaults: false, preset: "org-preset-1" });
-    expect((await ok("GET", `/api/bots/${fromOrg.bot.id}/skills`)).skills).toEqual([expect.objectContaining({ name: "follow-up", enabled: true, source: "org:acme/support-agent@1.0.0" })]);
+    expect((await ok("GET", `/api/bots/${fromOrg.bot.id}/skills`)).skills).toEqual([bundledEgo, expect.objectContaining({ name: "follow-up", enabled: true, source: "org:acme/support-agent@1.0.0" })]);
     writeFileSync(join(fixture.info.dataDir, "org-library", "state.json"), JSON.stringify({ version: 1, installs: { [orgRow.installId]: { status: "withdrawn" } } }));
     expect((await ok("GET", "/api/bot-presets")).presets.map((entry: { source: string }) => entry.source)).toEqual(["org", "file"]);
 
@@ -140,7 +142,7 @@ it("offers an organization library's presets in New bot until the publisher with
     const created = await call("POST", "/api/bots", { name: "Sky", useDefaults: false, preset: presetId });
     expect(created.status).toBe(201);
     expect((await call("GET", `/api/bots/${created.body.bot.id}/skills`)).body.skills)
-      .toEqual([expect.objectContaining({ name: "objection-handling", enabled: true, source: "org:acme/sales-skills@2.0.1" })]);
+      .toEqual([bundledEgo, expect.objectContaining({ name: "objection-handling", enabled: true, source: "org:acme/sales-skills@2.0.1" })]);
     expect((await call("POST", "/api/org-library/add", { packageId })).body).toEqual({ alreadyAdded: true, installId: added.body.installId });
 
     expect((await relay(catalog(true))).status).toBe(200);
@@ -148,7 +150,7 @@ it("offers an organization library's presets in New bot until the publisher with
     expect((await call("POST", "/api/bots", { name: "Sky 2", useDefaults: false, preset: presetId })).status).toBe(404);
     expect((await call("GET", "/api/bots")).body.bots.some((bot: { id: string }) => bot.id === created.body.bot.id)).toBe(true);
     expect((await call("GET", `/api/bots/${created.body.bot.id}/skills`)).body.skills)
-      .toEqual([expect.objectContaining({ name: "objection-handling", enabled: false, source: "org:acme/sales-skills@2.0.1" })]);
+      .toEqual([bundledEgo, expect.objectContaining({ name: "objection-handling", enabled: false, source: "org:acme/sales-skills@2.0.1" })]);
   } finally {
     await fixture.close();
   }

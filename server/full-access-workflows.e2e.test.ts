@@ -192,7 +192,10 @@ it("applies requested Full Access workflows through MCP without duplicate approv
     expect((await api("GET", "/api/routines")).routines.find((item: any) => item.id === routine.id)).toMatchObject({ enabled: false, nextRunAt: null, schedule });
     expect((await api("GET", `/api/bots/${chief.id}/skills/monthly-fixture-review`)).text).toContain("verify totals");
     const updatedSkills = await api("GET", `/api/bots/${chief.id}/skills`);
-    expect(updatedSkills.skills).toEqual([expect.objectContaining({ name: "monthly-fixture-review", enabled: true })]);
+    expect(updatedSkills.skills).toEqual([
+      expect.objectContaining({ name: "ego-browser", enabled: true, allBots: true }),
+      expect.objectContaining({ name: "monthly-fixture-review", enabled: true }),
+    ]);
     expect(updatedSkills.staged).toHaveLength(0);
 
     plans[peer.id] = { turns: [{ reply: "Fixture peer verified the reporting instructions." }] };

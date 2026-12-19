@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { MEDIA_LIBRARY_MODULE, type MediaCommand, type MediaLibrarySnapshot } from "../../../../shared/media-library";
+import { MEDIA_LIBRARY_MODULE, type MediaCommand, type MediaLibrarySnapshot, type MediaResourceResults } from "../../../../shared/media-library";
 import { activeLocale, t } from "@/lib/i18n";
 import { ApiError, api } from "@/state/api";
 import { onAssistantWorkspaceChanged } from "@/state/assistant-workspaces";
@@ -21,8 +21,13 @@ export function mediaError(error: unknown) {
 
 const endpoint = (botId: string) => MEDIA_LIBRARY_MODULE + "/" + encodeURIComponent(botId);
 
-export function mediaCommand<T>(botId: string, command: MediaCommand) {
-  return api<T>(endpoint(botId) + "/query", { method: "POST", body: JSON.stringify(command), timeoutMs: 20_000 });
+export function mediaCommand<T>(botId: string, command: MediaCommand, signal?: AbortSignal) {
+  return api<T>(endpoint(botId) + "/query", { method: "POST", body: JSON.stringify(command), signal, timeoutMs: 20_000 });
+}
+
+export function searchMediaResources(botId: string, query: string, signal: AbortSignal) {
+  const params = new URLSearchParams({ q: query });
+  return api<MediaResourceResults>(endpoint(botId) + "/resources?" + params, { signal, timeoutMs: 12_000 });
 }
 
 export function useMediaLibrary(botId: string) {

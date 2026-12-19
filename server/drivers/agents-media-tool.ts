@@ -4,13 +4,13 @@ import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 
 export const MEDIA_TOOL_DEFINITION = {
   name: MEDIA_LIBRARY_TOOL,
-  description: "Search TMDB and manage this assistant's media library in the user's direct conversation. One exact search match is logged as queried. If ambiguous, ask the user to select, then lookup. Use list to find existing record IDs. Record can create a manual entry when online metadata is unavailable. Demo records are marked demo: true. Only change watch status, pin or episode progress when the user indicates it.",
+  description: "Search TMDB and manage this assistant's media library in the user's direct conversation. Use resources to get candidate viewing and drive links from Projext and PanHunt. Check each candidate in the browser before recommending it. One exact TMDB search match is logged as queried. If ambiguous, ask the user to select, then lookup. Use list to find existing record IDs. Record can create a manual entry when online metadata is unavailable. Demo records are marked demo: true. Only change watch status, pin or episode progress when the user indicates it.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
     properties: {
-      action: { type: "string", enum: ["list", "search", "lookup", "images", "record", "update", "refresh"] },
-      query: { type: "string", maxLength: 240, description: "Title for search; optional title filter for list." },
+      action: { type: "string", enum: ["list", "search", "resources", "lookup", "images", "record", "update", "refresh"] },
+      query: { type: "string", maxLength: 240, description: "Title for search or resources; optional title filter for list." },
       kind: { type: "string", enum: MEDIA_KINDS, description: "Type for lookup, images or record. Optional for search." },
       year: { type: "integer", minimum: 1800, maximum: 2200, description: "Optional release year for search or record." },
       language: { type: "string", description: "Optional TMDB language, such as zh-CN or en-US, for search, lookup or refresh." },
@@ -35,7 +35,7 @@ export async function callMediaTool(args: Json, context: ToolCallContext): Promi
     progress: clear_progress === true ? null : season !== undefined || episode !== undefined ? { season, episode } : undefined,
   };
   const fields = {
-    list: { query, status }, search: { query, kind, year, language }, lookup: { ref: { kind, id: tmdb_id }, language },
+    list: { query, status }, search: { query, kind, year, language }, resources: { query }, lookup: { ref: { kind, id: tmdb_id }, language },
     images: { ref: { kind, id: tmdb_id } }, record: { title, kind, year, patch }, update: { id: record_id, patch },
     refresh: { id: record_id, language },
   };

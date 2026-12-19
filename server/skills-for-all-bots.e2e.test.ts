@@ -1,10 +1,66 @@
 // A Chief puts a skill on all of the person's bots in one skill_manage call, through the real server and its injected
 // tools; only the provider's planning is scripted. A bot made afterwards has it too, and one delete takes it off all.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { spawn, type ChildProcess } from "node:child_process";
+import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { launchVerificationServer, runControlOmb } from "../scripts/control-domi.ts";
+import { launchVerificationServer, runControlOmb, verificationServerArgs, verificationServerEnvironment } from "../scripts/control-domi.ts";
 import { waitForExit } from "./testing/cleanup.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
+
+it("installs the Ego skill by default and respects removal across a restart", async () => {
+  const fixture = await launchVerificationServer();
+  const { url, dataDir, logPath } = fixture.info;
+  let restarted: ChildProcess | undefined;
+  const cli = (...args: string[]) => runControlOmb([...args, "--url", url]);
+  const api = (path: string, method = "GET") => fetch(url + path, { method, headers: { origin: url }, signal: AbortSignal.timeout(10_000) });
+  const skills = async (botId: string) => {
+    const response = await api(`/api/bots/${botId}/skills`);
+    expect(response.ok).toBe(true);
+    return (await response.json() as { skills: { name: string }[] }).skills;
+  };
+  const newBot = async (name: string) => (await cli("new-bot", "--name", name) as { bot: { id: string; activeTaskId: string } }).bot;
+  try {
+    const response = await api("/api/bots");
+    const { bots: [starter] } = await response.json() as { bots: { id: string }[] };
+    const later = await newBot("Ego fixture");
+    for (const bot of [starter!, later]) {
+      expect(await skills(bot.id)).toContainEqual(expect.objectContaining({
+        name: "ego-browser", source: "bundled", enabled: true, allBots: true,
+        files: ["scripts/install-macos.sh", "scripts/install-windows.ps1"],
+      }));
+    }
+
+    await cli("send", "--bot", later.id, "--task", later.activeTaskId, "--text", "/ego-browser open example.com");
+    await cli("wait", "--bot", later.id, "--task", later.activeTaskId);
+    const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
+    const prompt = JSON.stringify(dump.prompt);
+    expect(prompt).toContain("The user ran your ego-browser skill with /ego-browser");
+    const skill = await api(`/api/bots/${later.id}/skills/ego-browser`);
+    expect((await skill.json() as { text: string }).text).toContain("Proceed only after the person explicitly agrees");
+
+    expect((await api(`/api/bots/${later.id}/skills/ego-browser/all-bots`, "DELETE")).ok).toBe(true);
+    expect(await skills(starter!.id)).not.toContainEqual(expect.objectContaining({ name: "ego-browser" }));
+
+    await waitForExit(fixture.child, { signal: "SIGTERM" });
+    const env = verificationServerEnvironment(process.env, dataDir, Number(new URL(url).port));
+    const log = openSync(logPath, "a", 0o600);
+    restarted = spawn(process.execPath, verificationServerArgs(env), { env, stdio: ["ignore", log, log] });
+    closeSync(log);
+    await expect.poll(async () => {
+      const health = await api("/api/health");
+      return (await health.json() as { pid: number }).pid;
+    }, { timeout: hostTimeout(20_000) }).toBe(restarted.pid);
+
+    const after = await newBot("After removal");
+    for (const bot of [starter!, later, after]) {
+      expect(await skills(bot.id)).not.toContainEqual(expect.objectContaining({ name: "ego-browser" }));
+    }
+  } finally {
+    await waitForExit(restarted, { signal: "SIGTERM" });
+    await fixture.close();
+  }
+}, hostTimeout(90_000));
 
 it("puts a skill on every bot of the person's with one tool call, and takes it off them all with one more", async () => {
   const fixture = await launchVerificationServer({}, undefined, undefined, undefined, { scripted: true });
