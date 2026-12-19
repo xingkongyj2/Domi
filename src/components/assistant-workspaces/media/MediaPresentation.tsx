@@ -19,8 +19,20 @@ export function mediaProgress(progress: MediaProgress) {
   return t("mediaLibrary.episode", { season: String(progress.season), episode: String(progress.episode) });
 }
 
+export const mediaTypes = {
+  movie: "mediaLibrary.movie", tv: "mediaLibrary.series", animation: "mediaLibrary.animation",
+  documentary: "mediaLibrary.documentary", variety: "mediaLibrary.variety",
+} as const;
+
+export function mediaType(work: MediaWork): keyof typeof mediaTypes {
+  if (work.genres?.includes(16)) return "animation";
+  if (work.genres?.includes(99)) return "documentary";
+  if (work.genres?.some((genre) => genre === 10764 || genre === 10767)) return "variety";
+  return work.kind;
+}
+
 export function mediaSubtitle(work: MediaWork) {
-  return [t(work.kind === "tv" ? "mediaLibrary.series" : "mediaLibrary.movie"), work.year].filter(Boolean).join(" · ");
+  return [t(mediaTypes[mediaType(work)]), work.year, work.rating ? `TMDB ${work.rating.toFixed(1)}` : null].filter(Boolean).join(" · ");
 }
 
 export function MediaStatusLabel({ status, queried }: { status: MediaStatus | null; queried: boolean }) {

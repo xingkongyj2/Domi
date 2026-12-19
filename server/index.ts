@@ -429,6 +429,7 @@ import { createTodoRoutes } from "./routes/todos.ts";
 import { createNotesRoutes } from "./routes/notes.ts";
 import { createMediaService } from "./assistant-workspaces/media-service.ts";
 import { createTmdbProvider } from "./assistant-workspaces/tmdb.ts";
+import { sharedTmdbToken } from "./assistant-workspaces/tmdb-credentials.ts";
 import { MOVIE_ASSISTANT_ID, workspaceAssistantFor } from "../shared/assistant-workspaces.ts";
 import { movieAssistantSoul } from "../shared/movie-assistant.ts";
 import { createInternalSignInRoutes } from "./routes/sign-in.ts";
@@ -9154,7 +9155,7 @@ function assistantWorkspaceSoul(bot: BotRecord) {
 
 const fixtureTmdb = process.env.OMB_TEST_INTERNAL_CAPABILITY_KEY ? process.env.OMB_TEST_TMDB_URL : undefined;
 const mediaWorkspace = createMediaService({
-  dataDir: DATA_DIR,
+  dataDir: DATA_DIR, token: sharedTmdbToken(),
   bot: (id) => store.bot(id),
   changed: (botId) => broadcast({ kind: "assistant.workspace.changed", botId }, { adminOnly: true }),
   ...(fixtureTmdb && /^http:\/\/127\.0\.0\.1:\d{1,5}\/3$/.test(fixtureTmdb) ? { provider: createTmdbProvider(fetch, fixtureTmdb) } : {}),

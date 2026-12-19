@@ -15,12 +15,13 @@ const episode = progress.extend({ airDate: isoDate });
 
 export const mediaWorkSchema = z.strictObject({
   title: mediaTitle, originalTitle: mediaTitle.optional(), kind, year: year.nullable(), tmdbId: mediaId.nullable(),
+  genres: z.array(z.int().positive()).max(32).optional(), rating: z.number().min(0).max(10).optional(),
   overview: z.string().max(4000), poster: image, backdrop: image,
   totalEpisodes: z.int().min(0).nullable(), lastEpisode: episode.nullable(), nextEpisode: episode.nullable(),
 });
 
 export const mediaEntrySchema = z.strictObject({
-  id, revision: z.uuid(), work: mediaWorkSchema, status: status.nullable(),
+  id, revision: z.uuid(), demo: z.literal(true).optional(), work: mediaWorkSchema, status: status.nullable(),
   progress: progress.nullable(), pinned: z.boolean(), lastQueriedAt: timestamp.nullable(), updatedAt: timestamp,
 });
 
@@ -33,10 +34,9 @@ export const mediaCommandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("lookup"), ref, language }),
   z.strictObject({ action: z.literal("refresh"), id, language }),
   z.strictObject({ action: z.literal("images"), ref }),
+  z.strictObject({ action: z.literal("clearDemo") }),
   z.strictObject({ action: z.literal("record"), title: mediaTitle, kind, year: year.optional(), patch }),
   z.strictObject({ action: z.literal("update"), id, patch, revision: id.optional() }),
   z.strictObject({ action: z.literal("remove"), id, revision: id }),
   z.strictObject({ action: z.literal("restore"), id, revision: id }),
 ]);
-
-export const mediaTokenSchema = z.strictObject({ token: z.string().trim().min(16).max(4096).regex(/^[A-Za-z0-9._-]+$/) });

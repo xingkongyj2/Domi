@@ -164,7 +164,10 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // Enables POST /api/testing/internal-capability (a bot's own tool routes, such as publish_page); the route refuses without it.
   if (parentEnv.OMB_TEST_INTERNAL_CAPABILITY_KEY) {
     childEnv.OMB_TEST_INTERNAL_CAPABILITY_KEY = parentEnv.OMB_TEST_INTERNAL_CAPABILITY_KEY;
-    if (parentEnv.OMB_TEST_TMDB_URL) childEnv.OMB_TEST_TMDB_URL = parentEnv.OMB_TEST_TMDB_URL;
+    if (/^http:\/\/127\.0\.0\.1:\d{1,5}\/3$/.test(parentEnv.OMB_TEST_TMDB_URL ?? "")) {
+      childEnv.OMB_TEST_TMDB_URL = parentEnv.OMB_TEST_TMDB_URL;
+      childEnv.OMB_TEST_TMDB_TOKEN = parentEnv.OMB_TEST_TMDB_TOKEN;
+    }
   }
   // A share on the tailnet (server/tailnet-listener.ts): a test names one of this machine's own addresses as its stand-in.
   for (const key of ["OMB_TAILNET_NAME", "OMB_TAILNET_ADDRESSES", "OMB_TEST_TAILNET_STAND_IN"]) if (parentEnv[key]) childEnv[key] = parentEnv[key];

@@ -6,9 +6,10 @@ import type { MediaEntry, MediaPatch, MediaWork } from "../../shared/media-libra
 import { writeFileAtomic } from "../atomic.ts";
 import { mediaEntrySchema } from "./media-schema.ts";
 import { MediaError, mediaTitleKey } from "./tmdb.ts";
+import { mediaDemoEntries } from "./media-demo.ts";
 
 const storedEntry = mediaEntrySchema.extend({ removedAt: z.int().optional() });
-const storedLibrary = z.object({ entries: z.array(storedEntry) });
+const storedLibrary = z.object({ entries: z.array(storedEntry), demoSeeded: z.literal(true).optional() });
 type StoredEntry = z.infer<typeof storedEntry>;
 const undoWindow = 24 * 60 * 60_000;
 const maxEntries = 2000;
@@ -36,8 +37,12 @@ function watchFields(entry: MediaEntry, patch: MediaPatch) {
   };
 }
 
-function matchingEntry(entries: StoredEntry[], work: MediaWork) {
-  const active = entries.filter((entry) => entry.removedAt === undefined && entry.work.kind === work.kind);
+function personalEntry(entry: StoredEntry): StoredEntry {
+  return entry.demo ? { ...entry, demo: undefined, status: null, progress: null, pinned: false, lastQueriedAt: null } : entry;
+}
+
+function matchingEntry(entries: StoredEntry[], work: MediaWork, includeRemoved = false) {
+  const active = entries.filter((entry) => (includeRemoved || entry.removedAt === undefined) && entry.work.kind === work.kind);
   const identified = work.tmdbId === null ? undefined : active.find((entry) => entry.work.tmdbId === work.tmdbId);
   if (identified) return identified;
   const keys = [work.title, ...(work.originalTitle ? [work.originalTitle] : [])].map(mediaTitleKey);
@@ -57,14 +62,21 @@ export function createMediaStore(dataDir: string, changed: (botId: string) => vo
 
   function rows(botId: string): StoredEntry[] {
     const raw = readFile(files(botId).library);
-    return raw === null ? [] : storedLibrary.parse(JSON.parse(raw)).entries;
+    const saved = raw === null ? { entries: [], demoSeeded: undefined } : storedLibrary.parse(JSON.parse(raw));
+    if (saved.demoSeeded) return saved.entries;
+    const seed = mediaDemoEntries()
+      .filter(({ work }) => !matchingEntry(saved.entries, work, true))
+      .slice(0, Math.max(0, maxEntries - saved.entries.length));
+    const entries = [...saved.entries, ...seed];
+    write(botId, entries);
+    return entries;
   }
 
   function write(botId: string, entries: StoredEntry[]) {
     const remaining = entries.filter((entry) => entry.removedAt === undefined || entry.removedAt > Date.now() - undoWindow);
     if (remaining.length > maxEntries) throw new MediaError(413, "full", "This media library is full.");
     mkdirSync(directory, { recursive: true, mode: 0o700 });
-    writeFileAtomic(files(botId).library, JSON.stringify({ entries: remaining }), { mode: 0o600 });
+    writeFileAtomic(files(botId).library, JSON.stringify({ entries: remaining, demoSeeded: true }), { mode: 0o600 });
     changed(botId);
   }
 
@@ -73,14 +85,11 @@ export function createMediaStore(dataDir: string, changed: (botId: string) => vo
       return rows(botId).filter((entry) => entry.removedAt === undefined).map(publicEntry)
         .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
     },
-    token(botId: string) { return readFile(files(botId).token); },
-    setToken(botId: string, token: string | null) {
-      const file = files(botId).token;
-      if (token) {
-        mkdirSync(credentials, { recursive: true, mode: 0o700 });
-        writeFileAtomic(file, token, { mode: 0o600 });
-      } else rmSync(file, { force: true });
-      changed(botId);
+    clearDemo(botId: string) {
+      const entries = rows(botId);
+      const kept = entries.filter((entry) => !entry.demo);
+      if (kept.length !== entries.length) write(botId, kept);
+      return { removed: entries.length - kept.length };
     },
     discard(botId: string) {
       const { token, library } = files(botId);
@@ -90,7 +99,7 @@ export function createMediaStore(dataDir: string, changed: (botId: string) => vo
     record(botId: string, work: MediaWork, patch: MediaPatch, queried: boolean) {
       const entries = rows(botId);
       const previous = matchingEntry(entries, work);
-      const entry = previous ?? {
+      const entry = previous ? personalEntry(previous) : {
         id: randomUUID(), revision: randomUUID(), lastQueriedAt: null, updatedAt: Date.now(),
         work, status: null, progress: null, pinned: false,
       };
@@ -116,7 +125,10 @@ export function createMediaStore(dataDir: string, changed: (botId: string) => vo
       return publicEntry(next);
     },
     patch(botId: string, id: string, patch: MediaPatch, revision?: string) {
-      return this.change(botId, id, (current) => watchFields(current, patch), revision);
+      return this.change(botId, id, (current) => {
+        const entry = personalEntry(current);
+        return { ...entry, ...watchFields(entry, patch) };
+      }, revision);
     },
   };
 }

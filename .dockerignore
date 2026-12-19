@@ -12,6 +12,7 @@ release
 *.log
 electron/resources/cloudflared*
 .domi-scratch
+**/tmdb-token.local
 .env
 **/.env
 **/.env.*

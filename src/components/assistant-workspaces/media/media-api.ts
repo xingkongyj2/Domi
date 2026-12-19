@@ -6,11 +6,9 @@ import { onAssistantWorkspaceChanged } from "@/state/assistant-workspaces";
 
 const errors = {
   conflict: "mediaLibrary.error.conflict",
-  disconnected: "mediaLibrary.error.disconnected",
   forbidden: "mediaLibrary.error.forbidden",
   full: "mediaLibrary.error.full",
   invalid: "mediaLibrary.error.invalid",
-  invalidToken: "mediaLibrary.error.invalidToken",
   missing: "mediaLibrary.error.missing",
   rateLimited: "mediaLibrary.error.rateLimited",
   unavailable: "mediaLibrary.error.unavailable",
@@ -25,12 +23,6 @@ const endpoint = (botId: string) => MEDIA_LIBRARY_MODULE + "/" + encodeURICompon
 
 export function mediaCommand<T>(botId: string, command: MediaCommand) {
   return api<T>(endpoint(botId) + "/query", { method: "POST", body: JSON.stringify(command), timeoutMs: 20_000 });
-}
-
-export function mediaConnection(botId: string, token: string | null) {
-  return api<{ connected: boolean }>(endpoint(botId) + "/tmdb", token
-    ? { method: "POST", body: JSON.stringify({ token }), timeoutMs: 12_000 }
-    : { method: "DELETE" });
 }
 
 export function useMediaLibrary(botId: string) {

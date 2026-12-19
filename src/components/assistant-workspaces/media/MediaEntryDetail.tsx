@@ -28,8 +28,8 @@ function Gallery({ images }: { images: MediaImages }) {
   );
 }
 
-export function MediaEntryDetail({ botId, entry, connected, onClose, onSaved, onRefreshed, onRemoved }: {
-  botId: string; entry: MediaEntry; connected: boolean; onClose: () => void; onSaved: () => void; onRefreshed: (entry: MediaEntry) => void; onRemoved: (entry: MediaEntry) => void;
+export function MediaEntryDetail({ botId, entry, onClose, onSaved, onRefreshed, onRemoved }: {
+  botId: string; entry: MediaEntry; onClose: () => void; onSaved: () => void; onRefreshed: (entry: MediaEntry) => void; onRemoved: (entry: MediaEntry) => void;
 }) {
   const { work } = entry;
   const [status, setStatus] = useState<MediaStatus | "">(entry.status ?? "");
@@ -89,6 +89,7 @@ export function MediaEntryDetail({ botId, entry, connected, onClose, onSaved, on
         )}
         <form onSubmit={save} className="grid gap-3">
           <h3 className="text-sm font-semibold">{t("mediaLibrary.myProgress")}</h3>
+          {entry.demo && <p className="text-xs text-ink-secondary">{t("mediaLibrary.demoProgress")}</p>}
           <div className="flex flex-wrap gap-3">
             <label className="grid min-w-32 flex-1 gap-1 text-xs text-ink-secondary">{t("mediaLibrary.status")}
               <select className={mediaField} value={status} onChange={(event) => {
@@ -106,7 +107,7 @@ export function MediaEntryDetail({ botId, entry, connected, onClose, onSaved, on
           </div>
           <label className="flex w-fit items-center gap-2 text-sm text-ink-secondary"><input type="checkbox" checked={pinned} onChange={(event) => setPinned(event.target.checked)} /><Pin size={14} aria-hidden="true" />{t("mediaLibrary.pin")}</label>
           <div className="flex flex-wrap items-center gap-2">
-            {ref && connected && <>
+            {ref && <>
               <button type="button" className={mediaButton} disabled={pending || Boolean(images)} onClick={() => void attempt(async () => setImages(await mediaCommand<MediaImages>(botId, { action: "images", ref })))}><Images size={14} />{t("mediaLibrary.gallery")}</button>
               <button type="button" className={mediaButton} disabled={pending || dirty} onClick={() => void attempt(async () => {
                 onRefreshed(await mediaCommand<MediaEntry>(botId, { action: "refresh", id: entry.id, language: tmdbLanguage() }));

@@ -4,7 +4,7 @@ import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 
 export const MEDIA_TOOL_DEFINITION = {
   name: MEDIA_LIBRARY_TOOL,
-  description: "Search TMDB and manage this assistant's media library in the user's direct conversation. One exact search match is logged as queried. If ambiguous, ask the user to select, then lookup. Use list to find existing record IDs. Record can create a manual entry when TMDB is disconnected. Only change watch status, pin or episode progress when the user indicates it.",
+  description: "Search TMDB and manage this assistant's media library in the user's direct conversation. One exact search match is logged as queried. If ambiguous, ask the user to select, then lookup. Use list to find existing record IDs. Record can create a manual entry when online metadata is unavailable. Demo records are marked demo: true. Only change watch status, pin or episode progress when the user indicates it.",
   inputSchema: {
     type: "object",
     additionalProperties: false,

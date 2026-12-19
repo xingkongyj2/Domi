@@ -26,6 +26,8 @@ export interface MediaProgress {
 export interface MediaWork {
   title: string;
   originalTitle?: string;
+  genres?: number[];
+  rating?: number;
   kind: MediaKind;
   year: number | null;
   tmdbId: number | null;
@@ -41,6 +43,7 @@ export interface MediaWork {
 export interface MediaEntry {
   id: string;
   revision: string;
+  demo?: true;
   work: MediaWork;
   status: MediaStatus | null;
   progress: MediaProgress | null;
@@ -56,7 +59,6 @@ export interface MediaPatch {
 }
 
 export interface MediaLibrarySnapshot {
-  connected: boolean;
   entries: MediaEntry[];
 }
 
@@ -66,6 +68,7 @@ export type MediaCommand =
   | { action: "lookup"; ref: MediaRef; language?: string }
   | { action: "refresh"; id: string; language?: string }
   | { action: "images"; ref: MediaRef }
+  | { action: "clearDemo" }
   | { action: "record"; title: string; kind: MediaKind; year?: number; patch: MediaPatch }
   | { action: "update"; id: string; patch: MediaPatch; revision?: string }
   | { action: "remove" | "restore"; id: string; revision: string };

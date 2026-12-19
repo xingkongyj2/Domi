@@ -15,6 +15,7 @@ services:
       - data:/data
       - edge:/run/domi
     environment:
+      OMB_TMDB_API_READ_TOKEN: ${OMB_TMDB_API_READ_TOKEN:-}
       OMB_PORT: "8799"
       OMB_WEBHOOK_PORT: "8800"
       # Caddy, in its own container, reaches the server over these (deploy/local/Caddyfile). A request on a socket is

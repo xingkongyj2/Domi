@@ -30,6 +30,7 @@ services:
       - data:/data
       - edge:/run/domi
     environment:
+      OMB_TMDB_API_READ_TOKEN: ${OMB_TMDB_API_READ_TOKEN:-}
       OMB_PORT: "8799"
       OMB_WEBHOOK_PORT: "8800"
       # What Caddy connects to (deploy/Caddyfile).

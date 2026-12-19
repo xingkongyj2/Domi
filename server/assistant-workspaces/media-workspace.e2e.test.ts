@@ -8,7 +8,7 @@ import { MOVIE_ASSISTANT_ID } from "../../shared/assistant-workspaces.ts";
 import { MEDIA_LIBRARY_INTERNAL, MEDIA_LIBRARY_MODULE, MEDIA_LIBRARY_TOOL, type MediaEntry, type MediaLibrarySnapshot } from "../../shared/media-library.ts";
 
 const tv = {
-  id: 101, media_type: "tv", name: "吞噬星空", original_name: "吞噬星空", first_air_date: "2020-11-29",
+  id: 101172, media_type: "tv", name: "吞噬星空", original_name: "吞噬星空", first_air_date: "2020-11-29",
   poster_path: "/portrait.jpg", backdrop_path: "/landscape.jpg", overview: "影视资料测试。",
 };
 const token = "fixture-tmdb-read-token";
@@ -18,13 +18,18 @@ it("shares movie records between the installed assistant's real MCP turn and its
   const scratch = mkdtempSync(join(tmpdir(), "domi-media-fixture-"));
   const calls = join(scratch, "tool-calls.json");
   writeFileSync(calls, "[]");
+  let firstSearch = true;
   const provider = createServer((req, res) => {
     const path = new URL(req.url ?? "", "http://127.0.0.1").pathname;
+    if (firstSearch && path === "/3/search/multi") {
+      firstSearch = false;
+      req.socket.destroy();
+      return;
+    }
     const results = {
-      "/3/authentication": { success: true },
       "/3/search/multi": { results: [tv] },
-      "/3/tv/101": { ...tv, number_of_episodes: 200, last_episode_to_air: { season_number: 1, episode_number: 200, air_date: "2026-12-14" }, next_episode_to_air: { season_number: 1, episode_number: 201, air_date: "2026-12-21" } },
-      "/3/tv/101/images": artwork,
+      "/3/tv/101172": { ...tv, number_of_episodes: 200, last_episode_to_air: { season_number: 1, episode_number: 200, air_date: "2026-12-14" }, next_episode_to_air: { season_number: 1, episode_number: 201, air_date: "2026-12-21" } },
+      "/3/tv/101172/images": artwork,
     };
     const valid = req.headers.authorization === `Bearer ${token}`;
     const result = results[path as keyof typeof results];
@@ -37,7 +42,7 @@ it("shares movie records between the installed assistant's real MCP turn and its
   try {
     fixture = await launchVerificationServer({
       ...process.env, FAKE_CLAUDE_TOOL_CALLS_FILE: calls, OMB_TEST_INTERNAL_CAPABILITY_KEY: "movie-workspace-isolated-fixture",
-      OMB_TEST_TMDB_URL: `http://127.0.0.1:${address.port}/3`,
+      OMB_TEST_TMDB_TOKEN: token, OMB_TEST_TMDB_URL: `http://127.0.0.1:${address.port}/3`,
     });
     const { url } = fixture.info;
     async function api<T = unknown>(method: string, path: string, body?: unknown) {
@@ -60,24 +65,28 @@ it("shares movie records between the installed assistant's real MCP turn and its
     const { id, threadId } = movie.body.bot;
     const root = `${MEDIA_LIBRARY_MODULE}/${id}`;
     expect(await api("POST", MEDIA_LIBRARY_INTERNAL, { action: "list" })).toMatchObject({ status: 401 });
-    expect(await api<MediaLibrarySnapshot>("GET", root + "/query")).toMatchObject({ status: 200, body: { connected: false, entries: [] } });
-    expect(await api("POST", root + "/tmdb", { token: "fixture-tmdb-invalid" })).toMatchObject({ status: 422, body: { code: "invalidToken" } });
-    expect(await api("POST", root + "/tmdb", { token })).toEqual({ status: 200, body: { connected: true } });
+    const initial = (await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries;
+    expect(initial).toHaveLength(15);
+    expect(initial[0]).toMatchObject({ demo: true, pinned: true, status: "watching", work: { title: "吞噬星空" } });
+    expect(initial.every(({ demo, work }) => demo && work.poster && work.backdrop)).toBe(true);
+    expect(await api("POST", root + "/tmdb", { token })).toMatchObject({ status: 404 });
 
     await say(id, "查一下《吞噬星空》的海报和更新进度", { action: "search", query: "吞噬星空" });
     const library = await api<MediaLibrarySnapshot>("GET", root + "/query");
-    const entry = library.body.entries[0]!;
+    const entry = library.body.entries.find((candidate) => candidate.work.tmdbId === tv.id)!;
+    expect(entry.demo).toBeUndefined();
+    expect(entry.id).toBe(initial[0]!.id);
     expect(entry).toMatchObject({ status: null, progress: null, lastQueriedAt: expect.any(Number), work: {
-      tmdbId: 101, poster: "/portrait.jpg", backdrop: "/landscape.jpg", lastEpisode: { episode: 200 }, nextEpisode: { episode: 201 },
+      tmdbId: 101172, poster: "/portrait.jpg", backdrop: "/landscape.jpg", lastEpisode: { episode: 200 }, nextEpisode: { episode: 201 },
     } });
-    expect(await api("POST", root + "/query", { action: "images", ref: { kind: "tv", id: 101 } })).toMatchObject({ status: 200, body: {
+    expect(await api("POST", root + "/query", { action: "images", ref: { kind: "tv", id: 101172 } })).toMatchObject({ status: 200, body: {
       posters: [{ path: "/portrait.jpg" }], backdrops: [{ path: "/landscape.jpg" }],
     } });
 
     await say(id, "把它置顶，我看到第一季第 30 集了", { action: "update", record_id: entry.id, pinned: true, season: 1, episode: 30 });
     expect(await api("POST", root + "/query", { action: "update", id: entry.id, revision: entry.revision, patch: { pinned: false } }))
       .toMatchObject({ status: 409, body: { code: "conflict" } });
-    const updated = (await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries[0]!;
+    const updated = (await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries.find((candidate) => candidate.id === entry.id)!;
     expect(updated).toMatchObject({ status: "watching", pinned: true, progress: { season: 1, episode: 30 } });
     const reflected = await api<MediaEntry>("POST", root + "/query", { action: "update", id: entry.id, revision: updated.revision, patch: { status: "watched" } });
     expect(reflected).toMatchObject({ status: 200, body: { status: "watched", progress: { season: 1, episode: 30 } } });
@@ -86,13 +95,14 @@ it("shares movie records between the installed assistant's real MCP turn and its
     expect(transcript).toContain("吞噬星空");
     expect(transcript).toContain("watched");
     expect(transcript).not.toContain(token);
-    expect(readFileSync(fixture.fixtureDumpPath, "utf8")).not.toContain(token);
+    expect(readFileSync(fixture.fixtureDumpPath, "utf8").includes(token)).toBe(false);
 
+    expect(await api("POST", root + "/query", { action: "clearDemo" })).toMatchObject({ status: 200, body: { removed: 14 } });
+    expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries.map((row) => row.id)).toEqual([entry.id]);
     const removed = await api<MediaEntry>("POST", root + "/query", { action: "remove", id: entry.id, revision: reflected.body.revision });
     expect(removed.status).toBe(200);
     expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toEqual([]);
     expect(await api("POST", root + "/query", { action: "restore", id: entry.id, revision: removed.body.revision })).toMatchObject({ status: 200, body: { pinned: true } });
-    expect(await api("DELETE", root + "/tmdb")).toEqual({ status: 200, body: { connected: false } });
     expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toHaveLength(1);
     await say(id, "加一部想看的电影《星际穿越》", { action: "record", title: "星际穿越", kind: "movie", status: "watchlist" });
     expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toEqual(expect.arrayContaining([
@@ -102,7 +112,14 @@ it("shares movie records between the installed assistant's real MCP turn and its
     const ordinary = await addBot({ name: "影视助手", initialGreeting: "defer", useDefaults: false });
     expect(await api("GET", `${MEDIA_LIBRARY_MODULE}/${ordinary.body.bot.id}/query`)).toMatchObject({ status: 404 });
     const second = await addBot({ marketAssistantId: MOVIE_ASSISTANT_ID, name: "另一个影视助手", initialGreeting: "defer", useDefaults: false });
-    expect(await api("GET", `${MEDIA_LIBRARY_MODULE}/${second.body.bot.id}/query`)).toMatchObject({ status: 200, body: { entries: [], connected: false } });
+    const secondRoot = `${MEDIA_LIBRARY_MODULE}/${second.body.bot.id}/query`;
+    const preserved = { ...reflected.body, status: "watchlist" };
+    writeFileSync(join(fixture.info.dataDir, "assistant-workspaces", "media", second.body.bot.id + ".json"), JSON.stringify({ entries: [preserved] }));
+    const migrated = (await api<MediaLibrarySnapshot>("GET", secondRoot)).body.entries;
+    expect(migrated).toHaveLength(15);
+    expect(migrated.find((row) => row.work.tmdbId === tv.id)).toEqual(preserved);
+    expect((await api("POST", secondRoot, { action: "search", query: "吞噬星空" })).body)
+      .toMatchObject({ recorded: { work: { poster: "/portrait.jpg" }, status: "watchlist" } });
   } finally {
     await fixture?.close();
     await new Promise<void>((resolve) => provider.close(() => resolve()));
