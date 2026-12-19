@@ -9464,7 +9464,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         allowed: () => {
           const threadId = internalCapability.threadId;
           const task = store.taskByThread(internalSender.id, threadId);
-          return workspaceAssistantFor(internalSender) === MOVIE_ASSISTANT_ID && Boolean(task) && !botDrivenConversation(task)
+          return workspaceAssistantFor(internalSender) === MOVIE_ASSISTANT_ID && Boolean(task) && !botDrivenConversation(task) && !task?.botApi
             && internalCapability.depth === 0 && !internalCapability.roomHandoffId && turnOrigin(internalCapability).kind === "user"
             && !cloudGuestDriven(threadId) && !outsideDrivenThread(threadId) && !outsideWorkStaysHere(threadId);
         },

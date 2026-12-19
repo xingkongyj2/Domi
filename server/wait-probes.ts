@@ -237,7 +237,7 @@ function requestOnce(url: URL, address: { address: string; family: number }, sig
   });
 }
 
-function withinSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+export function withinSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason);
     const abort = () => reject(signal.reason);
@@ -274,6 +274,9 @@ export async function fetchPublicPage(rawUrl: string, options: PageFetchOptions 
       const addresses = literal ? [{ address: host, family: literal }] : await withinSignal(lookup(host), signal);
       if (addresses.length === 0) return fail("That address could not be found.");
       if (!addresses.every(({ address }) => allow({ host, address }))) {
+        if (addresses.every(({ address }) => /^198\.(?:18|19)\./.test(address))) {
+          return fail(`${host} resolves to the reserved 198.18.0.0/15 range, often used by a TUN proxy for fake-IP DNS. The direct HTTP check was skipped.`, true);
+        }
         return fail(`${host} points at this computer or a private network, which waits never check. Use a page on the public web.`, true);
       }
       signal.throwIfAborted();

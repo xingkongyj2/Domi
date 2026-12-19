@@ -1,7 +1,8 @@
-import { accessSync, constants, readdirSync, statSync } from "node:fs";
+import { accessSync, constants, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, isAbsolute, join } from "node:path";
 import { findCliCandidates, sealedFixture } from "./env-path.ts";
+import { serverMayRunFrom } from "./bot-box/program-trust.ts";
 
 function isFile(path: string, mode = constants.F_OK): boolean {
   try {
@@ -21,23 +22,33 @@ function windowsLaunchers(application: string): string[] {
   }
 }
 
-export function egoBrowserStatus() {
+type EgoInstallation = { status: "available"; executable: string } | { status: "unsupported" | "setupRequired" | "notInstalled" | "restricted" };
+
+export function egoInstallation(): EgoInstallation {
   const { platform, env } = process;
-  if (platform !== "darwin" && platform !== "win32") return "unsupported";
+  if (platform !== "darwin" && platform !== "win32") return { status: "unsupported" };
 
-  const localBin = join(homedir(), ".local", "bin");
-  const path = [env.PATH, localBin].filter(Boolean).join(delimiter);
-  const launchers = findCliCandidates("ego-browser", path);
-  if (platform === "darwin") {
-    if (launchers.some((file) => isFile(file, constants.X_OK))) return "available";
-    const roots = sealedFixture() ? [] : ["/Applications"];
-    roots.push(join(homedir(), "Applications"));
-    return roots.some((root) => isFile(join(root, "ego lite.app", "Contents", "Info.plist")))
-      ? "setupRequired" : "notInstalled";
+  const path = [env.PATH, join(homedir(), ".local", "bin")].filter(Boolean).join(delimiter);
+  const windows = platform === "win32";
+  const applications = windows ? [env.LOCALAPPDATA, env.ProgramFiles, env["ProgramFiles(x86)"], env.ProgramW6432]
+    .flatMap((root) => root ? [join(root, "Citro Labs", "ego lite", "Application")] : []) : [];
+  const launchers = windows
+    ? [...findCliCandidates("ego-browser", path).filter((file) => /\.exe$/i.test(file)), ...applications.flatMap(windowsLaunchers)]
+    : findCliCandidates("ego-browser", path);
+  let restricted = false;
+  for (const file of launchers) {
+    if (!isAbsolute(file) || !isFile(file, windows ? constants.F_OK : constants.X_OK)) continue;
+    try {
+      const executable = realpathSync(file);
+      if (serverMayRunFrom(file) && serverMayRunFrom(executable)) return { status: "available", executable };
+      restricted = true;
+    } catch { continue; }
   }
-
-  const applications = [env.LOCALAPPDATA, env.ProgramFiles, env["ProgramFiles(x86)"], env.ProgramW6432]
-    .flatMap((root) => root ? [join(root, "Citro Labs", "ego lite", "Application")] : []);
-  if ([...launchers, ...applications.flatMap(windowsLaunchers)].some((file) => isFile(file))) return "available";
-  return applications.some((root) => isFile(join(root, "ego.exe"))) ? "setupRequired" : "notInstalled";
+  if (restricted) return { status: "restricted" };
+  const installed = windows ? applications.some((root) => isFile(join(root, "ego.exe"))) :
+    [join(homedir(), "Applications"), ...(sealedFixture() ? [] : ["/Applications"])]
+      .some((root) => isFile(join(root, "ego lite.app", "Contents", "Info.plist")));
+  return { status: installed ? "setupRequired" : "notInstalled" };
 }
+
+export const egoBrowserStatus = () => egoInstallation().status;

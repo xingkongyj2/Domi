@@ -8,7 +8,8 @@ import { createMediaStore } from "./media-store.ts";
 import { createTmdbProvider, MediaError, mediaTitleKey } from "./tmdb.ts";
 import { matchingDemoWorks, mediaDemoFor } from "./media-demo.ts";
 import { checkMediaPage, createMediaResourceSearch } from "./media-resources.ts";
-import { egoBrowserStatus } from "../ego-browser-status.ts";
+import { egoBrowserStatus, egoInstallation } from "../ego-browser-status.ts";
+import { checkEgoMediaPages, isEgoMediaPage, searchEgoMedia } from "./media-ego.ts";
 
 function manualWork(title: string, kind: MediaKind, year?: number): MediaWork {
   return { title, kind, year: year ?? null, tmdbId: null, overview: "", poster: null, backdrop: null, totalEpisodes: null, lastEpisode: null, nextEpisode: null };
@@ -89,13 +90,30 @@ export function createMediaService(deps: {
         check();
         if (!internal) return results;
         const preview = (section: MediaResourceSection) => section.status === "ready" ? { ...section, items: section.items.slice(0, 8) } : section;
-        return { online: preview(results.online), drives: preview(results.drives), egoBrowser: egoBrowserStatus() };
+        const sections = { online: preview(results.online), drives: preview(results.drives) };
+        const ego = egoInstallation();
+        const missing = (["online", "drives"] as const).filter((key) => sections[key].status !== "ready" || !sections[key].items.length);
+        if (ego.status !== "available" || !missing.length) return { ...sections, egoBrowser: ego.status };
+        const pages = await searchEgoMedia(ego.executable, missing, command.query, signal);
+        check();
+        for (const [i, page] of pages.entries()) {
+          if (page.status === "reachable" && page.items) sections[missing[i]!] = { status: "ready", items: page.items };
+        }
+        return { ...sections, egoBrowser: ego.status, browserSearch: pages.map(({ url, via, status, error }) => ({ url, via, status, error })) };
       }
       case "browser_status": return { egoBrowser: egoBrowserStatus() };
       case "check_pages": {
-        const pages = await Promise.all([...new Set(command.urls)].map((url) => checkMediaPage(url, command.episode)));
+        const urls = [...new Set(command.urls)];
+        const ego = egoInstallation();
+        const browserUrls = ego.status === "available" ? urls.filter(isEgoMediaPage) : [];
+        const [browserPages, httpPages] = await Promise.all([
+          ego.status === "available" && browserUrls.length ? checkEgoMediaPages(ego.executable, browserUrls, command.episode, signal) : [],
+          Promise.all(urls.filter((url) => !browserUrls.includes(url)).map(async (url) =>
+            ({ ...await checkMediaPage(url, command.episode), via: "http" as const }))),
+        ]);
         check();
-        return { pages };
+        const byUrl = new Map([...browserPages, ...httpPages].map((page) => [page.url, page]));
+        return { pages: urls.map((url) => byUrl.get(url)), egoBrowser: ego.status };
       }
       case "lookup": {
         const work = await metadata((key) => tmdb.lookup(key, command.ref, command.language, signal), () => mediaDemoFor(command.ref)?.work);
