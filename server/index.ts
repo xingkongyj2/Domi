@@ -1,3 +1,4 @@
+import { APP_LANGUAGE } from "../shared/app-language.ts";
 import { startFailureText } from "./start-failure-text.ts";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
@@ -36,7 +37,7 @@ import { escapeAttribute } from "../src/lib/composer-attachments.ts";
 import { signInCardResumePrompt, signInOutcome } from "../shared/sign-in-request.ts"; import { createHandoffRequests } from "./host/handoff-requests.ts";
 
 import { createRoomTurnLevels } from "./room-turn-level.ts";
-import { createSignInSettle } from "./host/sign-in-settle.ts"; import { createNoTerminal } from "./host/no-terminal.ts"; import { createPersonLanguages, THIS_COMPUTER } from "./host/person-languages.ts"; import "./server-line-packs.ts"; import { serverLine, setConversationLanguage } from "./server-lines.ts";
+import { createSignInSettle } from "./host/sign-in-settle.ts"; import { createNoTerminal } from "./host/no-terminal.ts"; import "./server-line-packs.ts"; import { serverLine, setConversationLanguage } from "./server-lines.ts";
 import { RoomMemberLock } from "./room-member-lock.ts";
 import { approvalHeldNote, approvalHeldReason, approvalModeForOrigin, autoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { readsOwnFiles } from "./own-file-reads.ts"; import { recordHeldReason, withHeldReason } from "./routine-held-reasons.ts";
 import { bindSafetyFloor, denyAtSafetyFloor, heldAtSafetyFloor, safetyFloorOn } from "./safety-floor-gate.ts";
@@ -494,7 +495,9 @@ const sessions = new SessionRegistry({
   file: join(DATA_DIR, "sessions.json"),
   recheckMs: 1_000,
 });
-const appLanguage = (): string | undefined => cfg.language; const personLanguages = createPersonLanguages({ dataDir: DATA_DIR, configured: appLanguage, privateTo: () => null }); const threadLanguage = personLanguages.forThread; setConversationLanguage(threadLanguage);
+const appLanguage = () => APP_LANGUAGE;
+const threadLanguage: (threadId: string) => string = appLanguage;
+setConversationLanguage(threadLanguage);
 const lendingEnabled = () => false;
 const ownerStartedRoutineRuns = new Set<string>();
 await startBotBoxAtBoot({ dataDir: DATA_DIR, port: PORT });
@@ -1716,7 +1719,7 @@ const store = new Store(
   () => bootSelection,
   (selection) => withNewBotEffort(selection, cfg.newBots?.effort, offeredEffortLevels(registry.get(selection.instanceId), selection.model)),
   (instanceId) => registry.cliTarget(instanceId)?.driverKind,
-  personLanguages.forPlace,
+  appLanguage,
   () => cfg.profile?.name,
 );
 const outsideLineage = createOutsideLineage({
@@ -1859,7 +1862,7 @@ function previewSystemPrompt(bot: BotRecord) {
   const privateWorkspace = instance && supportsWorkspaceFiles(instance.driverKind);
   const built = buildSystemPrompt(persona, assistantWorkspaceSoul(bot), [
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
-    replyLanguagePart(threadLanguage(bot.threadId) ?? personLanguages.forPlace()),
+    replyLanguagePart(APP_LANGUAGE),
     {
       id: "setup",
       label: "Setup",
@@ -3869,7 +3872,7 @@ const sideJobs = createSideJobs({
 
 const aboutMeFacts = createAboutMe({ read: () => cfg.profile?.aboutMe ?? "", write: (aboutMe) => { saveConfig({ profile: { ...cfg.profile, aboutMe } }); Object.assign(cfg, loadConfig()); },
   changed: () => broadcast({ kind: "config", ...configStatus() }), today: () => memoryDate() });
-const setupSuggestions = setupSuggestionsFor({ store, config: () => cfg, shared: sharedMembership, languageCode: personLanguages.forPlace, engine: (bot) => registry.get(bot.modelSelection.instanceId)?.adapter.capabilities, apps: { configured: () => false, mode: () => "off", connected: async () => ({}) },
+const setupSuggestions = setupSuggestionsFor({ store, config: () => cfg, shared: sharedMembership, languageCode: appLanguage, engine: (bot) => registry.get(bot.modelSelection.instanceId)?.adapter.capabilities, apps: { configured: () => false, mode: () => "off", connected: async () => ({}) },
   withinBudget: () => true, writer: (botId) => sideJobs.text("setup-suggestions", botId), log: (line) => console.log(line) });
 
 const memoryUpkeep = createMemoryUpkeep({
@@ -5513,7 +5516,7 @@ async function beginTurn(
     const titled = store.titleTaskFromFirstMessage(bot.id, resolvedImages.text, threadId);
     const snippet = titled?.title, titleGate = titled && snippet && !titled.openedBy?.botId ? threadTitleGate(bot) : null;
     if (snippet && titleGate?.ok) {
-      void generateThreadTitle(titleGate.instance, resolvedImages.text, "first-message", undefined, threadLanguage(threadId) ?? personLanguages.forPlace())
+      void generateThreadTitle(titleGate.instance, resolvedImages.text, "first-message", undefined, APP_LANGUAGE)
         .then((title) => {
           if (title) store.retitleTask(bot.id, threadId, snippet, title);
         })
@@ -5869,7 +5872,7 @@ async function beginTurn(
       const memoryOpts = { managedWrites: Boolean(integrations.agents), fileTools: worksInWorkspace && !apiFenced, enabled: bot.memoryEnabled !== false, writesRefused: false };
       setup.lap("sync"); const prompt = buildSystemPrompt(persona, integrations.agents && !confined && !apiFenced ? assistantWorkspaceSoul(liveBot ?? bot) : (liveBot ?? bot).soul ?? "", [
         { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
-        replyLanguagePart(threadLanguage(threadId) ?? personLanguages.forPlace()),
+        replyLanguagePart(APP_LANGUAGE),
         { id: "setup", label: "Setup", text: setupSystemPrompt(setupMode, {
           skills: skillAuthoring, chief: Boolean((liveBot ?? bot).chiefOfStaff),
           cwd: liveBot?.cwd ?? bot.cwd,
@@ -7212,7 +7215,7 @@ async function runClaimedGroupMemberTurn(
   applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, providerConfigs(), registry.lastSnapshot(instance.instanceId), cwd));
   const roomSystem = buildSystemPrompt(system, store.bot(bot.id)?.soul ?? bot.soul ?? "", [
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
-    replyLanguagePart(threadLanguage(threadId) ?? personLanguages.forPlace()),
+    replyLanguagePart(APP_LANGUAGE),
     { id: "files", label: "File locations", text: workspace ? workspaceLocationsPrompt(bot.id, cwd, readyBot.cwd, { attachFile: Boolean(integrations.agents) }) : "" },
     { id: "shell", label: "Long-running commands", text: workspace ? longCommandsPrompt(roomComputerPromptKind) : "" },
     { id: "computer", label: "Computer", text: computerPrompt(roomComputerPromptKind) },
@@ -7898,7 +7901,7 @@ function startGroupTurn(
     // An engine the organisation or the hosted plan disallows, or a workspace at its spend cap, never sends the text, even for a title.
     const titleGate = titled && snippet && titleText.trim() ? threadTitleGate(titleBot) : null;
     if (snippet && titleGate?.ok) {
-      void generateThreadTitle(titleGate.instance, titleText, "first-message", undefined, threadLanguage(threadId) ?? personLanguages.forPlace())
+      void generateThreadTitle(titleGate.instance, titleText, "first-message", undefined, APP_LANGUAGE)
         .then((title) => {
           if (title) store.retitleGroupTask(group.id, threadId, snippet, title);
         })
@@ -8571,7 +8574,7 @@ function configStatus() {
     decider: describeDecider(cfg), helpers: describeHelpers(cfg),
     imageGen: avatarImageStatus(cfg), savedKeys: nestedKeyStatus(cfg),
     profile: { name: cfg.profile?.name ?? "", email: cfg.profile?.email ?? "", aboutMe: cfg.profile?.aboutMe ?? "", ...(cfg.profile?.avatarUrl ? { avatarUrl: cfg.profile.avatarUrl } : {}) },
-    language: appLanguage() ?? "", computerName: cfg.computerName ?? "", everyBotRules: cfg.everyBotRules ?? "",
+    language: APP_LANGUAGE, computerName: cfg.computerName ?? "", everyBotRules: cfg.everyBotRules ?? "",
     rooms: { turnTimeoutMinutes: roomTurnTimeoutMinutes(cfg) },
     mcp: { callTimeoutMinutes: mcpCallTimeoutMinutes(cfg) },
     automaticRecovery: cfg.automaticRecovery ?? { enabled: false },
@@ -8875,7 +8878,6 @@ ROUTES.push(createThreadRoutes({
 async function startInitialGreetingForBot(
   bot: BotRecord,
   auth: RequestAuth,
-  requestedLanguage?: string,
 ): Promise<{ started: boolean; fallback?: boolean; reason?: string }> {
   const current = store.bot(bot.id);
   if (!current) return { started: false, reason: "no such bot" };
@@ -8883,7 +8885,7 @@ async function startInitialGreetingForBot(
   if (store.messagesFor(threadId).length > 0 || threadBusy(current.id, threadId)) {
     return { started: false };
   }
-  const language = requestedLanguage ?? threadLanguage(threadId) ?? personLanguages.forPlace();
+  const language = APP_LANGUAGE;
   const seedFallback = (offerSetup: boolean) => {
     if (store.messagesFor(threadId).length > 0) return;
     store.appendMessage(threadId, {
@@ -8944,7 +8946,7 @@ ROUTES.push(createBotCreateRoutes({
   routines: () => routines,
   storedAvatarExists, defaultSelection, checkedModelSelection, wireBot,
   personaliseSetupCard: (bot) => setupSuggestions.personalise(bot.id),
-  startInitialGreeting: (bot, auth, language) => startInitialGreetingForBot(bot, auth, language),
+  startInitialGreeting: startInitialGreetingForBot,
   chiefChanged: (changed) => chiefRooms.moved(changed),
 }));
 ROUTES.push(createBotSettingsRoutes({
@@ -8982,8 +8984,8 @@ ROUTES.push(createBotMemoryRoutes({
     broadcast({ kind: "config", ...configStatus() });
   },
 }));
-ROUTES.push(createDeciderRoutes({ decider, extractor, config: () => cfg }), createImageSettingsRoutes({ config: () => cfg }), createHelperSuggestionRoutes({ notNow: proactive.suggestionNotNow }), createSetupRequestRoutes({ store, language: personLanguages.forPlace, sendRefusal: cloudGuestSendRefusal, presser: (auth) => setupPresser(false, auth, messageSender(auth)), canSetUp: (botId, threadId) => registry.get(store.projectBotForTask(botId, threadId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.agentsMcp === true, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(undefined, notificationListed), createTimeZoneRoutes({ adopts: false, dataDir: DATA_DIR, changed: () => routines?.rescheduleLocalTimes() }), createTodayRoutes({ visibleFor: (auth) => visibleTo(viewerFor(auth)), sources: () => ({ bots: store.bots, groups: store.groups, routines, parked: coordinator.active(), engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })) }) }), createInboxRoutes(placeInbox));
-ROUTES.push(createPresenceRoutes({ isOwner: ownerOrAdmin, heard: (auth, language) => personLanguages.heard(auth.kind === "session" ? actorKey(auth) : THIS_COMPUTER, language), sawChat: (_auth, threadId, typing) => { if (!store.botByThread(threadId)) return; if (typing) enginePrestart.typedIn(threadId); sawThread(threadId); }, active: async (source, zone, language) => proactive.brief.active(source, zone, language) }),
+ROUTES.push(createDeciderRoutes({ decider, extractor, config: () => cfg }), createImageSettingsRoutes({ config: () => cfg }), createHelperSuggestionRoutes({ notNow: proactive.suggestionNotNow }), createSetupRequestRoutes({ store, language: appLanguage, sendRefusal: cloudGuestSendRefusal, presser: (auth) => setupPresser(false, auth, messageSender(auth)), canSetUp: (botId, threadId) => registry.get(store.projectBotForTask(botId, threadId)?.modelSelection.instanceId ?? "")?.adapter.capabilities.agentsMcp === true, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(undefined, notificationListed), createTimeZoneRoutes({ adopts: false, dataDir: DATA_DIR, changed: () => routines?.rescheduleLocalTimes() }), createTodayRoutes({ visibleFor: (auth) => visibleTo(viewerFor(auth)), sources: () => ({ bots: store.bots, groups: store.groups, routines, parked: coordinator.active(), engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })) }) }), createInboxRoutes(placeInbox));
+ROUTES.push(createPresenceRoutes({ isOwner: ownerOrAdmin, sawChat: (_auth, threadId, typing) => { if (!store.botByThread(threadId)) return; if (typing) enginePrestart.typedIn(threadId); sawThread(threadId); }, active: async (source, zone) => proactive.brief.active(source, zone, APP_LANGUAGE) }),
   createSignInCardRoutes({ settle: signInSettle.settle, threadVisible: () => true }));
 const githubSignIn = createGithubSignIn({ dataDir: DATA_DIR, team: false, tools: createGhTools({ dataDir: DATA_DIR, personalAllowed: () => true }), remember: () => {} }); provideGithubSignIn(githubSignIn); ROUTES.push(createGithubSignInRoutes({ signIn: githubSignIn, team: false })); const githubSignInCards = createGithubSignInCards({ store, signIn: githubSignIn, team: false, turnPerson: () => null, language: threadLanguage, threadVisible: () => true, resume: (threadId, resumeKey) => void maybeResumeConnectors(threadId, resumeKey), release: (threadId, messageId) => releaseCardNode(threadId, messageId, "The connection request was dismissed") }); provideGithubSignInCards(githubSignInCards); ROUTES.push(createGitCredentialRoutes({ port: PORT, enabled: () => true }));
 ROUTES.push(createRoomHoldRoutes({
@@ -9071,8 +9073,8 @@ const taskRoutes = createTaskRoutes({
   checkedModelSelection,
   checkedTaskModelSwitch,
   threadTitleGate,
-  generateThreadTitle: (provider, text, source, threadId) =>
-    generateThreadTitle(provider, text, source, undefined, (threadId ? threadLanguage(threadId) : undefined) ?? personLanguages.forPlace()),
+  generateThreadTitle: (provider, text, source) =>
+    generateThreadTitle(provider, text, source, undefined, APP_LANGUAGE),
   settleDirectFollowup,
   clearTurnDigestState,
   revokeInternalCapabilitiesForThread,

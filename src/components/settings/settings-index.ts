@@ -63,7 +63,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "app", owner: "app", labelKey: "settings.page.app", when: () => true,
     synonyms: ["this app", "version", "help", "about", "logs", "tour"] },
   { id: "general", owner: "app", labelKey: "settings.section.general", icon: SlidersHorizontal, when: () => true,
-    synonyms: ["general", "language", "typing", "send", "enter", "notifications", "sounds", "startup", "login"] },
+    synonyms: ["general", "typing", "send", "enter", "notifications", "sounds", "startup", "login"] },
   { id: "appearance", owner: "app", navGroup: "place", labelKey: "settings.section.appearance", icon: Palette, when: () => true,
     synonyms: ["appearance", "theme", "skin", "looks", "dark mode", "light mode", "font", "chat width", "layout", "threads", "pins"] },
 ];
@@ -174,7 +174,6 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   },
   { id: "storage", page: "data", anchor: "storage", labelKey: "settings.data.storage", synonyms: ["attachments", "clear attachments", "event log", "cleanup", "retention"] },
   { id: "help", page: "app", anchor: "help", labelKey: "sidebar.menu.helpShort", synonyms: ["help center", "logs", "tour", "welcome tour"] },
-  { id: "language", page: "general", anchor: "typing", labelKey: "settings.language.title", synonyms: ["language", "translate"] },
   { id: "send-key", page: "general", anchor: "typing", labelKey: "settings.sendKey.title", synonyms: ["enter", "return", "shift+enter", "new line", "keyboard"] },
   { id: "notifications", page: "general", anchor: "notifications", labelKey: "notifications.title", topFor: ["notifications", "notify", "alerts", "sounds"], synonyms: ["mute", "silent", "chime", "feed"] },
   { id: "startup", page: "general", anchor: "startup", labelKey: "settings.general.startup", when: desk, synonyms: ["open at login", "startup", "launch"] },

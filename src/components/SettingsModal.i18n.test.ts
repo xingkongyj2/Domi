@@ -1,12 +1,10 @@
-// The trap is module scope: the page list is built once at import time, so it holds keys, and a label resolved there
-// would keep the boot language.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
-import en from "@/locales/en.json";
-import { locales } from "@/locales";
+import { setLocale, t } from "@/lib/i18n";
+import zh from "@/locales/zh.json";
+import { searchSettings } from "./settings/settings-index";
 import { StoreProvider } from "@/state/store";
 
 // No DOM here: the screen only asks whether the desktop bridge is there, so an empty window answers as a browser tab
@@ -33,32 +31,16 @@ afterEach(() => {
   setLocale("en");
 });
 
-describe("Settings in another language", () => {
-  const NAV = ["settings.page.bots", "settings.page.desktops", "settings.page.spending", "settings.page.data",
-    "settings.page.browser", "settings.section.general", "settings.section.appearance", "settings.page.devices"] as const;
-
-  it("renders in the language the picker selected, and re-renders in the next one", async () => {
-    for (const locale of ["zh", "en"] as const) {
-      setLocale(locale);
-      const html = await renderSettings();
-      for (const key of NAV) {
-        expect(locales[locale][key], `${locale} ${key}`).toBeTruthy();
-        expect(html, `${locale} ${key}`).toContain(locales[locale][key]!.replaceAll("&", "&amp;"));
-      }
-    }
-    expect(await renderSettings()).not.toContain(locales.zh["settings.page.bots"]!);
-  });
-
-  it("stays English when no language is picked", async () => {
-    setLocale("en");
+describe("设置", () => {
+  it("renders Chinese navigation and omits language settings from search", async () => {
+    setLocale("zh");
     const html = await renderSettings();
-    for (const key of NAV) expect(html, key).toContain(en[key].replaceAll("&", "&amp;"));
-  });
-
-  it("has no page picker of its own: the nav is the list, and the dialog keeps its name", async () => {
-    const html = await renderSettings();
-    expect(html).not.toContain("<select");
-    expect(html).toMatch(/<nav[^>]*aria-label="Settings"/);
+    expect(html).toContain(zh["settings.section.general"]);
+    expect(html).toContain(zh["settings.section.appearance"]);
     expect(html).toContain('id="app-settings-title" class="sr-only"');
+    const ctx = { desktop: true, here: true, home: true, client: false, admin: true, places: false, environments: false, skills: false };
+    for (const query of ["语言", "language"]) {
+      expect(searchSettings(query, ctx, (entry) => t(entry.labelKey), (page) => t(page.labelKey))).toEqual([]);
+    }
   });
 });

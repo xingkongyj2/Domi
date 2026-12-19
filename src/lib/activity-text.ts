@@ -1,7 +1,9 @@
-import { locales, type LocaleKey } from "@/locales";
+import type { LocaleKey } from "@/locales";
 import { activeLocale, hasLocaleKey, intlLocale, t, tFromServer } from "@/lib/i18n";
 import type { Message } from "@/state/store";
 import { formatServerText, isReferenceParam, type ServerTextParams } from "../../shared/server-text";
+
+declare const __LEGACY_ROUTINE_LINES__: Readonly<Record<string, string>>;
 
 type NoticeTool = Pick<NonNullable<Message["tool"]>, "nameCode" | "nameParams">;
 
@@ -56,9 +58,8 @@ export function activityText(tool: NoticeTool, english: string): string {
 const LINE_PREFIXES = ["routines.server.", "chat.notice."];
 
 function englishParams(params: ServerTextParams | undefined): ServerTextParams {
-  const enPack = locales.en;
   return Object.fromEntries(Object.entries(params ?? {}).map(([name, value]) =>
-    [name, isReferenceParam(name, value) && enPack && Object.hasOwn(enPack, value) ? enPack[value as LocaleKey]! : value]));
+    [name, isReferenceParam(name, value) && Object.hasOwn(__LEGACY_ROUTINE_LINES__, value) ? __LEGACY_ROUTINE_LINES__[value]! : value]));
 }
 
 /** A routine's stored line (`checkTroubleCode`, a run's `outputCode`, `errorCode`, `attentionCode`) in the reader's
@@ -66,7 +67,7 @@ function englishParams(params: ServerTextParams | undefined): ServerTextParams {
  * line's English: a later line the server wrote without a code is shown as written. */
 export function routineLineText(code: string | undefined, english: string, params?: ServerTextParams): string {
   if (!code || !LINE_PREFIXES.some((prefix) => code.startsWith(prefix)) || !hasLocaleKey(code) || activeLocale() === "en") return english;
-  const enTemplate = locales.en?.[code as LocaleKey];
+  const enTemplate = __LEGACY_ROUTINE_LINES__[code];
   if (enTemplate !== undefined && formatServerText(enTemplate, englishParams(params)) !== english) return english;
   try {
     return tFromServer(code, english, wordedParams(params));

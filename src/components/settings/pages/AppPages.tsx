@@ -6,7 +6,7 @@ import { AboutDialog } from "../../AboutDialog";
 import { HelpCenterDialog } from "../../HelpCenterDialog";
 import { ChatWidthRow, FontRow, SidebarToolsLayoutRow } from "../../AppearanceSelectRows";
 import {
-  ColorUserBubblesRow, FollowUpRow, LanguageRow, PinnedCirclesRow, ReplayTourRow, SendKeyRow, ShowThreadsRow,
+  ColorUserBubblesRow, FollowUpRow, PinnedCirclesRow, ReplayTourRow, SendKeyRow, ShowThreadsRow,
   ToolCallsRow, UniversalPinsRow,
 } from "../../AppSettingsRows";
 import { CustomThemesSettings } from "../../CustomThemesSettings";
@@ -46,7 +46,6 @@ export function GeneralPage() {
   return <>
     <SettingsGroup label={t("settings.simple.group.typing")} block="typing">
       <SettingsRows selectWidth={208}>
-        <LanguageRow simple />
         <SendKeyRow simple />
         <FollowUpRow simple />
       </SettingsRows>

@@ -35,9 +35,9 @@ const DECIDER_ERRORS = Object.freeze({
 });
 
 /** Electron 43's ipcMain.handle sends a thrown error to the page as its toString(), so a key the provider refused travels as its name. */
-export function credentialSaveError(status, body, t = nativeText.englishText.t) {
+export function credentialSaveError(status, body, t = nativeText.t) {
   const key = Object.hasOwn(DECIDER_ERRORS, body?.errorKey) ? DECIDER_ERRORS[body.errorKey] : undefined;
-  const message = key && body?.error === nativeText.englishText.t(key) ? t(key) : body?.error;
+  const message = key && nativeText.matchesLegacyError(key, body?.error) ? t(key) : body?.error;
   const error = new Error(message || `Could not save credential (HTTP ${status})`);
   if (body?.code === "key_rejected") error.name = "KeyRejected";
   error.status = status;

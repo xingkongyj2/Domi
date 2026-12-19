@@ -38,10 +38,10 @@ const click = (items, label) => items.find((item) => item.label === label).click
 test("a picture offers copy, Save Image As and Open in Default App through the window's session", () => {
   const { calls, menu } = harness();
   const items = menu({ mediaType: "image", hasImageContents: true, srcURL: `${CLOUD}/api/attachments/shot.png` });
-  assert.deepEqual(labels(items), ["Copy Image", "Save Image As…", "Open in Default App"]);
-  click(items, "Copy Image");
-  click(items, "Save Image As…");
-  click(items, "Open in Default App");
+  assert.deepEqual(labels(items), ["复制图片", "图片另存为…", "用默认应用打开"]);
+  click(items, "复制图片");
+  click(items, "图片另存为…");
+  click(items, "用默认应用打开");
   assert.deepEqual(calls, [
     ["copyImageAt", 12, 34],
     ["download", `${CLOUD}/api/attachments/shot.png`, "save"],
@@ -52,26 +52,26 @@ test("a picture offers copy, Save Image As and Open in Default App through the w
 test("a video or audio player offers Save As and Open in Default App for its streamed link or blob", () => {
   const { calls, menu } = harness();
   const video = menu({ mediaType: "video", srcURL: VIDEO });
-  assert.deepEqual(labels(video), ["Save Video As…", "Open in Default App"]);
-  click(video, "Open in Default App");
+  assert.deepEqual(labels(video), ["视频另存为…", "用默认应用打开"]);
+  click(video, "用默认应用打开");
   assert.deepEqual(calls, [["download", VIDEO, "open"]]);
-  assert.deepEqual(labels(menu({ mediaType: "audio", srcURL: `blob:${CLOUD}/0f8e` })), ["Save Audio As…", "Open in Default App"]);
+  assert.deepEqual(labels(menu({ mediaType: "audio", srcURL: `blob:${CLOUD}/0f8e` })), ["音频另存为…", "用默认应用打开"]);
 });
 
 test("media the session cannot download falls back to the plain menu instead of a dead right-click", () => {
   const { menu } = harness();
-  assert.deepEqual(labels(menu({ mediaType: "video", srcURL: "file:///etc/passwd" })), ["Copy", "Select All", "---", "Reload"]);
-  assert.deepEqual(labels(menu({ mediaType: "image", hasImageContents: true, srcURL: "" })), ["Copy Image"]);
+  assert.deepEqual(labels(menu({ mediaType: "video", srcURL: "file:///etc/passwd" })), ["拷贝", "全选", "---", "重新载入"]);
+  assert.deepEqual(labels(menu({ mediaType: "image", hasImageContents: true, srcURL: "" })), ["复制图片"]);
 });
 
 test("a link keeps Copy Link and the text menu, and gains Save Link As only when it names a file", () => {
   const { calls, menu } = harness();
   const file = menu({ linkURL: "https://example.com/files/report.pdf" });
-  assert.deepEqual(labels(file), ["Copy Link", "Save Link As…", "---", "Undo", "Redo", "---", "Cut", "Copy", "Paste", "Paste and Match Style", "---", "Select All"]);
-  click(file, "Copy Link");
-  click(file, "Save Link As…");
+  assert.deepEqual(labels(file), ["拷贝链接", "链接另存为…", "---", "撤销", "重做", "---", "剪切", "拷贝", "粘贴", "粘贴并匹配样式", "---", "全选"]);
+  click(file, "拷贝链接");
+  click(file, "链接另存为…");
   assert.deepEqual(calls, [["writeText", "https://example.com/files/report.pdf"], ["download", "https://example.com/files/report.pdf", "save"]]);
-  assert.deepEqual(labels(menu({ linkURL: "https://example.com/about" })).slice(0, 2), ["Copy Link", "---"]);
+  assert.deepEqual(labels(menu({ linkURL: "https://example.com/about" })).slice(0, 2), ["拷贝链接", "---"]);
   assert.equal(fileLink("https://example.com/index.html"), false);
   assert.equal(fileLink(`${CLOUD}/api/threads/t1/messages/m1/file`), true);
   assert.equal(fileLink("domi://bot/abc.def"), false);
@@ -81,8 +81,8 @@ test("a link keeps Copy Link and the text menu, and gains Save Link As only when
 test("a link to a picture, video or audio file, or a chat player's link, also opens in the default app", () => {
   const { calls, menu } = harness();
   const items = menu({ linkURL: VIDEO });
-  assert.deepEqual(labels(items).slice(0, 4), ["Copy Link", "Save Link As…", "Open in Default App", "---"]);
-  click(items, "Open in Default App");
+  assert.deepEqual(labels(items).slice(0, 4), ["拷贝链接", "链接另存为…", "用默认应用打开", "---"]);
+  click(items, "用默认应用打开");
   assert.deepEqual(calls, [["download", VIDEO, "open"]]);
   assert.equal(mediaLink("https://example.com/clips/demo.MOV"), true);
   assert.equal(mediaLink("https://example.com/photo.jpeg"), true);
@@ -94,28 +94,28 @@ test("a link to a picture, video or audio file, or a chat player's link, also op
 test("an editable field and a spelling mistake keep the existing menu", () => {
   const { calls, menu } = harness();
   const editable = menu({ isEditable: true, editFlags: { ...editFlags, canCopy: true, canPaste: true } });
-  assert.deepEqual(labels(editable), ["Undo", "Redo", "---", "Cut", "Copy", "Paste", "Paste and Match Style", "---", "Select All"]);
-  assert.equal(editable.find((item) => item.label === "Paste").role, "paste");
+  assert.deepEqual(labels(editable), ["撤销", "重做", "---", "剪切", "拷贝", "粘贴", "粘贴并匹配样式", "---", "全选"]);
+  assert.equal(editable.find((item) => item.label === "粘贴").role, "paste");
   const spelling = menu({ isEditable: true, misspelledWord: "teh", dictionarySuggestions: ["the", "tea", "ten", "tech", "tee", "toe"] });
   assert.deepEqual(labels(spelling).slice(0, 6), ["the", "tea", "ten", "tech", "tee", "---"]);
   click(spelling, "the");
   assert.deepEqual(calls, [["replaceMisspelling", "the"]]);
-  assert.deepEqual(labels(menu({ selectionText: "words" })).at(-1), "Select All");
+  assert.deepEqual(labels(menu({ selectionText: "words" })).at(-1), "全选");
 });
 
 test("a plain spot answers with Copy, Select All and Reload", () => {
   const { calls, menu } = harness();
   const items = menu({});
-  assert.deepEqual(labels(items), ["Copy", "Select All", "---", "Reload"]);
+  assert.deepEqual(labels(items), ["拷贝", "全选", "---", "重新载入"]);
   assert.equal(items[0].enabled, false);
-  click(items, "Reload");
+  click(items, "重新载入");
   assert.deepEqual(calls, [["reload"]]);
 });
 
 for (const platform of ["win32", "linux"]) {
   test(`the ${platform} editable menu can turn session spellchecking off and back on`, () => {
     const { menu } = harness(platform);
-    const spellcheck = () => menu({ isEditable: true }).find((item) => item.label === "Check Spelling");
+    const spellcheck = () => menu({ isEditable: true }).find((item) => item.label === "检查拼写");
 
     assert.equal(spellcheck().type, "checkbox");
     assert.equal(spellcheck().checked, true);
@@ -123,7 +123,7 @@ for (const platform of ["win32", "linux"]) {
     assert.equal(spellcheck().checked, false);
     spellcheck().click();
     assert.equal(spellcheck().checked, true);
-    assert.equal(menu({ selectionText: "words" }).some((item) => item.label === "Check Spelling"), false);
+    assert.equal(menu({ selectionText: "words" }).some((item) => item.label === "检查拼写"), false);
   });
 }
 
@@ -209,7 +209,7 @@ test("Open in Default App refuses a file that is not a picture, video or audio",
     assert.equal(item.savePath, null);
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(opened, []);
-    assert.equal(told[0].message, "This file can't be opened from here. Use Save As… instead.");
+    assert.equal(told[0].message, "无法从此处直接打开此文件，请改用「另存为…」。");
   } finally {
     done();
   }

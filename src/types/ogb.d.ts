@@ -47,7 +47,6 @@ declare global {
       desktopNotifications?: import("../../electron/desktop-notifications.mjs").DesktopNotificationsBridge;
       desktopProfile?: { systemName(): Promise<string | null> };
       resetAllData?: () => Promise<{ ok: boolean }>;
-      desktopLanguage?: import("../../electron/desktop-prefs.mjs").DesktopLanguageBridge;
       rail?: {
         drawsFrame?: (drawn?: boolean) => Promise<void>;
       };

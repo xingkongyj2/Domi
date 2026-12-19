@@ -90,7 +90,7 @@ export interface BriefDeps {
   engineName(instanceId: string): string;
   /** The computer's own zone; undefined on a Cloud home, whose zone of record comes from the person's device. */
   hostTimeZone(): string | undefined;
-  /** The server's configured language, for a brief no app has opened with a language yet. */
+  /** The workspace language, when the host specifies one. */
   language(): string | undefined;
   /** Reads for the brief's own follow-ups: an email's sender and subject after a restart, a reply already sent. */
   session(): ReadSession | null;
@@ -197,6 +197,7 @@ export function createBrief(deps: BriefDeps) {
 
   const timeZone = (): string | undefined => validZone(state.timeZone) ?? deps.hostTimeZone();
   const today = (): string => localDate(now(), timeZone());
+  const briefLanguage = (): string | undefined => deps.language() ?? state.language;
   /** The person's local midnight, to the minute. */
   const dayStart = (): number => {
     const zone = timeZone(), day = today();
@@ -271,7 +272,7 @@ export function createBrief(deps: BriefDeps) {
   }
 
   function facts(chiefBot: BotRecord): BriefFacts {
-    const at = now(), zone = timeZone(), day = today(), language = state.language ?? deps.language(), w = briefWords(language);
+    const at = now(), zone = timeZone(), day = today(), language = briefLanguage(), w = briefWords(language);
     const { needs: failed, done } = routineRows(dayStart(), w);
     const clashRows: NeedRow[] = (calendar?.clashes ?? []).map(([first, second]) => ({
       key: `clash:${oneLine(first.title, 52)}:${oneLine(second.title, 52)}`,
@@ -579,8 +580,7 @@ export function createBrief(deps: BriefDeps) {
       if (dirty) void render({ create: false, notify: false });
     },
     nextWakeAt,
-    /** The language the person's app shows, else the one set in Settings. */
-    language: (): string | undefined => state.language ?? deps.language(),
+    language: briefLanguage,
     card: (): WidgetRoot | undefined => {
       const bot = chief();
       return bot ? currentCard(bot)?.row.widget?.root : undefined;

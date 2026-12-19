@@ -56,20 +56,9 @@ const isLocalPage = !localOrigin || location.origin === localOrigin;
 const iconBytes = (value) => (ArrayBuffer.isView(value) ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength) : undefined);
 const REMOTE_SAFE = new Set([
   "platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus",
-  "rail", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings",
+  "rail", "desktopNotifications", "windowControls", "onOpenAppSettings",
   "windowFrame", "softwareRendering",
 ]);
-
-function savedLanguageChoice() {
-  try { const saved = ipcRenderer.sendSync("desktop-language:read"); return typeof saved === "string" ? saved : null; } catch { return null; }
-}
-let languageChoice;
-const languageListeners = new Set();
-ipcRenderer.on("desktop-language:changed", (_event, language) => {
-  if (typeof language !== "string") return;
-  languageChoice = language;
-  for (const listener of languageListeners) listener(language);
-});
 
 // main passes app.getVersion(): a server's page carries that server's version, so About asks this for the app's own.
 const appVersion = (process.argv.find((arg) => arg.startsWith("--omb-app-version="))?.slice("--omb-app-version=".length) ?? "").slice(0, 64);
@@ -262,21 +251,6 @@ const bridge = {
       }
       return () => notificationOpenListeners.delete(cb);
     },
-  },
-  desktopLanguage: {
-    choice: () => {
-      if (languageChoice === undefined) languageChoice = savedLanguageChoice();
-      return languageChoice;
-    },
-    set: (language) => {
-      languageChoice = String(language);
-      return ipcRenderer.invoke("desktop-language:set", languageChoice);
-    },
-    onChange: (listener) => {
-      languageListeners.add(listener);
-      return () => { languageListeners.delete(listener); };
-    },
-    shown: (language) => { ipcRenderer.send("desktop-language:shown", String(language)); },
   },
 };
 

@@ -139,8 +139,8 @@ test("closing during startup keeps the eventual workspace hidden until tray rest
   assert.deepEqual(calls, ["finished"]);
 });
 
-test("the tray's menu and the startup screen speak the app's language, and the tray says it again when it changes", () => {
-  const text = nativeText.createNativeText({ saved: "en" });
+test("the tray and startup screen use Simplified Chinese", () => {
+  const text = nativeText;
   let trayInstance;
   class Tray extends EventEmitter {
     constructor() { super(); trayInstance = this; }
@@ -150,13 +150,10 @@ test("the tray's menu and the startup screen speak the app's language, and the t
   }
   const tray = createSystemTray({ Tray, Menu: { buildFromTemplate: value => value }, nativeImage: { createFromPath: () => ({ resize: () => ({}) }) },
     iconPath, getWindow: () => null, onQuit: () => {}, t: text.t });
-  assert.deepEqual(trayInstance.menu.map(item => item.label), ["Open Domi", undefined, "Quit Domi"]);
-  text.set("zh");
-  tray.relabel();
   assert.deepEqual(trayInstance.menu.map(item => item.label), ["打开Domi", undefined, "退出Domi"]);
   assert.equal(trayInstance.tooltip, "Domi");
-  const html = startupScreenHtml(iconPath, { t: text.t, lang: text.intlTag() });
-  assert.match(html, /<html lang="zh" data-skin="sheetmate">/);
+  const html = startupScreenHtml(iconPath);
+  assert.match(html, /<html lang="zh-CN" data-skin="sheetmate">/);
   assert.match(html, /<button type="button" aria-label="关闭"/);
   assert.match(html, /<h1 class="brand" aria-label="Domi">/);
   assert.match(html, /class="brand-mark"/);
@@ -165,12 +162,8 @@ test("the tray's menu and the startup screen speak the app's language, and the t
   assert.doesNotMatch(html, /<img /);
   assert.match(html, /<div class="loader" role="progressbar" aria-label="正在打开工作空间…"><span class="loader-bar" aria-hidden="true"><\/span><\/div><div class="status" role="status" aria-live="polite"><\/div>/);
   assert.doesNotMatch(html, />正在打开工作空间…</);
-  const enHtml = startupScreenHtml(iconPath);
-  assert.match(enHtml, /<html lang="en" data-skin="sheetmate">.*<button type="button" aria-label="Close"/s);
-  assert.match(enHtml, /<div class="loader" role="progressbar" aria-label="Opening your workspace…"><span class="loader-bar" aria-hidden="true"><\/span><\/div><div class="status" role="status" aria-live="polite"><\/div>/);
-  assert.doesNotMatch(enHtml, />Opening your workspace…</);
   const darkHtml = startupScreenHtml(iconPath, { t: text.t, lang: text.intlTag(), skin: "midnight" });
-  assert.match(darkHtml, /<html lang="zh" data-skin="midnight">/);
+  assert.match(darkHtml, /<html lang="zh-CN" data-skin="midnight">/);
   assert.match(darkHtml, /<meta name="color-scheme" content="dark">/);
   const fallbackHtml = startupScreenHtml(iconPath, { skin: "unknown-skin" });
   assert.match(fallbackHtml, /data-skin="sheetmate"/);

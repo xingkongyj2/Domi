@@ -440,8 +440,8 @@ describe("openHtmlCopy (#4406)", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "omb-open-html-"));
     try {
       const open = async () => "";
-      await assert.rejects(openHtmlCopy(42, "a.html", { dir, open }), /Nothing to open/);
-      await assert.rejects(openHtmlCopy("x".repeat(2 * 1024 * 1024 + 1), "a.html", { dir, open }), /too large/);
+      await assert.rejects(openHtmlCopy(42, "a.html", { dir, open }), /没有可打开的内容/);
+      await assert.rejects(openHtmlCopy("x".repeat(2 * 1024 * 1024 + 1), "a.html", { dir, open }), /这个页面太大/);
       await assert.rejects(openHtmlCopy("<p>", "a.html", { dir, open: async () => "No application" }), /No application/);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

@@ -13,6 +13,13 @@ const { version } = JSON.parse(
   readFileSync(fileURLToPath(new URL("./package.json", import.meta.url)), "utf8"),
 ) as { version: string };
 
+const englishReference = JSON.parse(
+  readFileSync(new URL("./src/locales/en.json", import.meta.url), "utf8"),
+) as Record<string, string>;
+const legacyRoutineLines = Object.fromEntries(
+  Object.entries(englishReference).filter(([key]) => key.startsWith("routines.server.") || key.startsWith("chat.notice.")),
+);
+
 const root = fileURLToPath(new URL(".", import.meta.url));
 const workers = Number(process.env.OMB_VITEST_WORKERS) || 1;
 const include = [
@@ -28,6 +35,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: {
     __APP_VERSION__: JSON.stringify(version),
+    __LEGACY_ROUTINE_LINES__: JSON.stringify(legacyRoutineLines),
   },
   test: {
     environment: "node",

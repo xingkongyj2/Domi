@@ -1,5 +1,3 @@
-// Pre-extracts the small subset of locale strings needed by Electron's main process (~35 KB)
-// so app.asar does not need to ship or synchronously parse full UI locale packs (~1.2 MB).
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,15 +16,21 @@ const SHARED_KEYS = new Set([
   "mcp.turnOn",
   "computer.badge.local",
   "room.aBot",
+  "cloudHome.tryAgain",
 ]);
 const kept = (key) => key.startsWith("native.") || key.startsWith("teamMove.") || SHARED_KEYS.has(key);
 
-const result = {};
-for (const code of ["en", "zh"]) {
-  const all = JSON.parse(readFileSync(join(localesDir, `${code}.json`), "utf8"));
-  result[code] = Object.fromEntries(
-    Object.entries(all).filter(([key, value]) => kept(key) && typeof value === "string"),
-  );
-}
+const read = (code) => JSON.parse(readFileSync(join(localesDir, `${code}.json`), "utf8"));
+const zh = Object.fromEntries(Object.entries(read("zh")).filter(([key]) => kept(key)));
+const en = read("en");
+const legacyErrors = Object.fromEntries([
+  "native.approval.allThreads",
+  "native.approval.pending",
+  "native.approval.provider",
+  "native.decider.accountRequired",
+  "native.decider.jevRejected",
+  "native.decider.workersRejected",
+  "native.decider.routerRejected",
+].map((key) => [key, en[key]]));
 
-writeFileSync(outFile, `${JSON.stringify(result)}\n`);
+writeFileSync(outFile, `${JSON.stringify({ zh, legacyErrors })}\n`);

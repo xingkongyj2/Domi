@@ -1,6 +1,6 @@
 import nativeText from "./native-text.cjs";
 
-export function pasteMenuItem(params, clipboard, webContents, t = nativeText.englishText.t) {
+export function pasteMenuItem(params, clipboard, webContents, t = nativeText.t) {
   let attachment = false;
   if (params.isEditable && !params.editFlags.canPaste) {
     try {

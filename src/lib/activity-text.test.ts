@@ -4,6 +4,7 @@ import { activityText, routineLineText } from "./activity-text";
 import { formatServerText } from "../../shared/server-text";
 import { redactParams } from "../../shared/redact";
 import en from "@/locales/en.json";
+import zh from "@/locales/zh.json";
 import { botLineText } from "./transcript-derivations";
 import { routineRunText } from "./routine-display";
 import type { RoutineRun } from "./routines";
@@ -18,9 +19,9 @@ describe("a delegating bot's resumed line", () => {
     const english = serverLine(undefined, "server.teammates.resumedQuestionRestart", { who: "Scout, Ada" });
     expect(english).toBe("Resumed with a question from Scout, Ada after a restart, reviewing");
     expect(activityText({}, english)).toBe(english);
-    setLocale("pt-br");
-    const portuguese = serverLine("pt-br", "server.teammates.resumedQuestionRestart", { who: "Scout, Ada" });
-    expect(activityText({}, portuguese)).toBe("Após uma reinicialização, retomou o trabalho com uma pergunta de Scout, Ada e está revisando");
+    setLocale("zh");
+    const chinese = serverLine("zh", "server.teammates.resumedQuestionRestart", { who: "Scout, Ada" });
+    expect(activityText({}, chinese)).toBe("重启后已带着Scout, Ada的问题继续，正在查看");
     expect(activityText({}, english)).toBe(english);
   });
 });
@@ -34,23 +35,23 @@ describe("server notices", () => {
   const english = resets.name.slice("error: ".length);
 
   it("word the parts they name and the moment they reset, in the reader's language", () => {
-    setLocale("pt-br");
-    expect(activityText(resets, english)).toBe("Esta conta do Claude atingiu o limite semanal, que será renovado em 22 de out., 15:00 (UTC). Até lá, use outra IA ou outra conta do Claude para este bot.");
+    setLocale("zh");
+    expect(activityText(resets, english)).toBe("这个 Claude 账号已达到每周上限，将在10月22日 15:00 (UTC)重置。在那之前，把这个机器人切换到别的 AI 或 Claude 账号。");
     expect(activityText({ nameCode: "chat.notice.usageLimit", nameParams: { provider: "Grok", detail: " (Grok says: \"quota\")" } }, "x"))
-      .toBe("Esta conta de Grok atingiu o limite de uso (Grok says: \"quota\"). Espere o limite ser renovado ou troque a IA deste bot.");
+      .toBe("这个 Grok 账号已达到使用上限 (Grok says: \"quota\")。请等它重置，或把这个机器人切换到别的 AI。");
   });
 
   it("show the server's own English in English, and when a part or the zone cannot be worded", () => {
     expect(activityText(resets, english)).toBe(english);
-    setLocale("pt-br");
+    setLocale("zh");
     expect(activityText({ ...resets, nameParams: { ...resets.nameParams, timeZone: "Not/AZone" } }, english)).toBe(english);
     expect(activityText({ ...resets, nameParams: { ...resets.nameParams, limit: "chat.notice.part.inventedLater" } }, english)).toBe(english);
   });
 
   it("word a bot's fixed line, and leave its other lines as written", () => {
-    setLocale("pt-br");
+    setLocale("zh");
     expect(botLineText({ text: "English", textCode: "chat.notice.webhookHome", textParams: { name: "Orders" } }))
-      .toBe("Voltei para este computador, então meu webhook “Orders” tem um endereço aqui novamente. Abra “Automações”, escolha “Copiar endereço” em “Orders” e cole no app que envia para ele.");
+      .toBe("我回到了这台电脑，所以我的 webhook“Orders”在这里重新有了地址。请打开“自动化”，在“Orders”上选择“拷贝地址”，再粘贴到向它发送数据的应用里。");
     expect(botLineText({ text: "Hello" })).toBe("Hello");
   });
 });
@@ -58,8 +59,8 @@ describe("server notices", () => {
 describe("a routine's fixed lines", () => {
   it("are worded by their code, and only a routines.server code", () => {
     expect(routineLineText("routines.server.nothingNew", "Nothing new since the last check")).toBe("Nothing new since the last check");
-    setLocale("pt-br");
-    expect(routineLineText("routines.server.nothingNew", "Nothing new since the last check")).toBe("Nada novo desde a última verificação");
+    setLocale("zh");
+    expect(routineLineText("routines.server.nothingNew", "Nothing new since the last check")).toBe("自上次检查以来没有新内容");
     expect(routineLineText("chat.notice.resumingAfterRestart", "x")).toBe("x");
     expect(routineLineText(undefined, "x")).toBe("x");
   });
@@ -67,24 +68,24 @@ describe("a routine's fixed lines", () => {
 
 describe("a routine run's coded error and attention", () => {
   it.each([
-    ["stalled", "the AI stalled", "um travamento da IA"],
-    ["rateLimited", "a rate limit", "atingir um limite de requisições"],
-    ["provider", "a temporary error", "um erro temporário"],
-    ["failed", "a failure", "um problema"],
-  ])("composes the %s retry reason as a complete sentence", (part, english, portuguese) => {
-    setLocale("pt-br");
+    ["stalled", "the AI stalled", "AI 停滞了"],
+    ["rateLimited", "a rate limit", "频率限制"],
+    ["provider", "a temporary error", "临时错误"],
+    ["failed", "a failure", "失败"],
+  ])("composes the %s retry reason as a complete sentence", (part, english, chinese) => {
+    setLocale("zh");
     expect(routineLineText("routines.server.retryAfter", `Starting again shortly after ${english}: 429`, { why: `routines.server.part.${part}`, failure: "429" }))
-      .toBe(`Vai começar novamente em instantes, depois de ${portuguese}. Detalhe: 429`);
+      .toBe(`在 ${chinese} 之后不久重新开始：429`);
   });
 
   const limitWait = "Waiting for the AI's usage limit to reset; this run starts again at Oct 22, 3:00 PM (UTC)";
   const params = { resets: "Oct 22, 3:00 PM (UTC)", resetsAt: Date.UTC(2026, 9, 22, 15), timeZone: "UTC" };
 
   it("words parts and moments, and only while the field still reads as the line's English", () => {
-    setLocale("pt-br");
-    expect(routineLineText("routines.server.limitWait", limitWait, params)).toBe("Esperando a renovação do limite de uso da IA. Esta execução começa novamente em 22 de out., 15:00 (UTC)");
+    setLocale("zh");
+    expect(routineLineText("routines.server.limitWait", limitWait, params)).toBe("正在等 AI 的使用上限重置；这次运行会在 10月22日 15:00 (UTC) 重新开始");
     expect(routineLineText("routines.server.retryAfter", "Starting again shortly after a rate limit: 429", { why: "routines.server.part.rateLimited", failure: "429" }))
-      .toBe("Vai começar novamente em instantes, depois de atingir um limite de requisições. Detalhe: 429");
+      .toBe("在 频率限制 之后不久重新开始：429");
     expect(routineLineText("routines.server.limitWait", "The routine was paused before this run started", params)).toBe("The routine was paused before this run started");
     expect(routineLineText("settings.title", "Settings")).toBe("Settings");
   });
@@ -92,13 +93,13 @@ describe("a routine run's coded error and attention", () => {
 
 describe("data that looks like a catalog key", () => {
   it("is shown as written: only the params a line declares as references are looked up", () => {
-    setLocale("pt-br");
+    setLocale("zh");
     expect(botLineText({ text: "x", textCode: "chat.notice.webhookHome", textParams: { name: "chat.notice.part.switchAccount" } }))
-      .toContain("meu webhook “chat.notice.part.switchAccount”");
+      .toContain("我的 webhook“chat.notice.part.switchAccount”");
     expect(activityText({ nameCode: "chat.notice.claudeLimitSaid", nameParams: { limit: "chat.notice.part.weeklyLimit", meanwhile: "chat.notice.part.chooseModel", said: "chat.notice.part.switchAccount" } }, "x"))
-      .toBe("Esta conta do Claude atingiu o limite semanal (o Claude diz: “chat.notice.part.switchAccount”). Por enquanto, escolha outro modelo para este bot.");
+      .toBe("这个 Claude 账号已达到每周上限（Claude 说：“chat.notice.part.switchAccount”）。目前请为这个机器人另选一个模型。");
     expect(routineLineText("routines.server.waitingToStart", "Waiting to start: routines.server.part.stalled", { failure: "routines.server.part.stalled" }))
-      .toBe("Esperando para começar. Motivo: routines.server.part.stalled");
+      .toBe("等待开始：routines.server.part.stalled");
   });
 });
 
@@ -106,18 +107,18 @@ describe("what a reader is shown of a stored line", () => {
   const SECRET = `sk-ant-${"a1B2".repeat(8)}`;
 
   it("never holds a secret its params were scrubbed of", () => {
-    setLocale("pt-br");
+    setLocale("zh");
     const textParams = redactParams({ name: SECRET });
     expect(botLineText({ text: "x", textCode: "chat.notice.webhookHome", textParams })).not.toContain(SECRET);
     expect(activityText({ nameCode: "chat.notice.goalWaiting", nameParams: redactParams({ name: SECRET }) }, "x")).not.toContain(SECRET);
   });
 
   it("is worded at the length limit, where the server cut the quoted failure to fit", () => {
-    setLocale("pt-br");
+    setLocale("zh");
     const params = { why: "routines.server.part.provider", failure: `${"x".repeat(450)}…` };
     const english = formatServerText(en["routines.server.retryAfter"], { ...params, why: en["routines.server.part.provider"] });
     expect(english.length).toBeLessThanOrEqual(500);
-    expect(routineLineText("routines.server.retryAfter", english, params)).toMatch(/^Vai começar novamente em instantes, depois de um erro temporário\. Detalhe: x+…$/);
+    expect(routineLineText("routines.server.retryAfter", english, params)).toBe(formatServerText(zh["routines.server.retryAfter"], { ...params, why: zh["routines.server.part.provider"] }));
   });
 });
 
@@ -126,9 +127,9 @@ describe("a run's coded engine error as the routine page shows it", () => {
   const params = { limit: "chat.notice.part.usageLimit", meanwhile: "chat.notice.part.switchAccount", said: "Weekly limit reached" };
 
   it("is worded while it is whole, and shown in English once the server cut it and dropped its code", () => {
-    setLocale("pt-br");
+    setLocale("zh");
     expect(routineRunText({ error: whole, errorCode: "chat.notice.claudeLimitSaid", errorParams: params } as unknown as RoutineRun, "error"))
-      .toBe("Esta conta do Claude atingiu o limite de uso (o Claude diz: “Weekly limit reached”). Por enquanto, use outra IA ou outra conta do Claude para este bot.");
+      .toBe("这个 Claude 账号已达到使用上限（Claude 说：“Weekly limit reached”）。目前请把这个机器人切换到别的 AI 或 Claude 账号。");
     const cut = `This Claude account has reached its usage limit (Claude says: "${"x".repeat(500)}`.slice(0, 500);
     expect(routineRunText({ error: cut } as unknown as RoutineRun, "error")).toBe(cut);
     expect(routineRunText({ error: cut, errorCode: "chat.notice.claudeLimitSaid", errorParams: { ...params, said: "x".repeat(500) } } as unknown as RoutineRun, "error")).toBe(cut);

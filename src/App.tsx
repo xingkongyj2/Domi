@@ -50,11 +50,8 @@ import { PublishTemplateHost } from "@/components/publish-template";
 import { CommandPalette } from "@/components/CommandPalette";
 import { openCreateHub } from "@/components/CreateHubModal";
 import { t } from "@/lib/i18n";
-import { brandStatus, productName } from "@/lib/brand";
-import { useActiveLocale } from "@/lib/use-active-locale";
 import { botCycleStep, isMacPlatform, shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
 import { useThreadCycleKeys } from "@/components/thread-cycle";
-import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
 import { botUnreadCount, showBrowserUnread } from "@/lib/bot-unread";
 import { useConnectLink } from "@/lib/use-connect-link";
 import { isSettingsPage, resolveSettingsTarget } from "@/components/settings/settings-index";
@@ -283,7 +280,6 @@ function Shell() {
       mcpServersOpen: s.mcpServersOpen,
       shortcutsOpen: s.shortcutsOpen,
       signInRequestId: s.signInFocus && !s.signInFocus.consumed ? s.signInFocus.requestId : null,
-      configLanguage: s.config?.language,
       unreadCount,
       inboxVer: s.hydrated ? (inboxVersion(s.bots) ?? "") : null,
       noEngines: noEnginesDue(s),
@@ -312,11 +308,6 @@ function Shell() {
   useEffect(() => {
     if (!sidebarInline && shell.forkPanel) dispatch({ type: "closeForkPanel" });
   }, [sidebarInline, shell.forkPanel, dispatch]);
-  usePageLanguage(effectiveLanguage(useLanguageChoice(), shell.configLanguage), true);
-  const activeLocaleTag = useActiveLocale();
-  useEffect(() => {
-    if (brandStatus().source === "default") document.title = productName();
-  }, [activeLocaleTag]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const previousViewRef = useRef(shell.activeView);

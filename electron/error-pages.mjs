@@ -20,7 +20,7 @@ function around(template, name) {
 
 /** The page the main window shows when the background server never came up, in `text`'s language. */
 /** `keepTrying`: this computer is an always-on home, so the app tries again by itself; the page says so in one line. */
-export function buildErrorPage({ allPortsOccupied, logDir, keepTrying = false }, text = nativeText.englishText) {
+export function buildErrorPage({ allPortsOccupied, logDir, keepTrying = false }, text = nativeText) {
   const serverLogPath = path.join(logDir, "server.log");
   const serverLogHref = pathToFileURL(serverLogPath).href;
   const reason = text.t(allPortsOccupied ? "native.dialog.serverFailed.portsTaken" : "native.dialog.serverFailed.slow");
@@ -28,7 +28,7 @@ export function buildErrorPage({ allPortsOccupied, logDir, keepTrying = false },
   return (
     "data:text/html;charset=utf-8," +
     encodeURIComponent(
-      `<body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#121212;color:#fcfcfc;font:15px 'Segoe UI',-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif"><div style="text-align:center;max-width:360px"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="opacity:.85"><circle cx="12" cy="12" r="9.2"/><circle cx="12.75" cy="11.25" r="5.8" stroke-opacity=".75"/><circle cx="13.5" cy="10.5" r="2.9" stroke-opacity=".55"/><circle cx="14.1" cy="9.9" r="1.1" fill="currentColor" stroke="none"/></svg><h2 style="font-weight:600;margin:12px 0 6px">${escapeText(text.t("native.dialog.serverFailed.title"))}</h2><p style="color:#fcfcfc99;line-height:1.5">${escapeHtml(reason)} ${escapeText(before)}<a target="_blank" rel="noopener" href="${serverLogHref}" style="color:#fcfcfc">${escapeHtml(serverLogPath)}</a>${escapeText(after)}</p>${keepTrying ? `<p style="color:#fcfcfc99;line-height:1.5">${escapeText(text.t("native.dialog.serverFailed.keepTrying"))}</p>` : ""}</div></body>`,
+      `<!doctype html><html lang="${escapeText(text.intlTag())}"><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#121212;color:#fcfcfc;font:15px 'Segoe UI',-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif"><div style="text-align:center;max-width:360px"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="opacity:.85"><circle cx="12" cy="12" r="9.2"/><circle cx="12.75" cy="11.25" r="5.8" stroke-opacity=".75"/><circle cx="13.5" cy="10.5" r="2.9" stroke-opacity=".55"/><circle cx="14.1" cy="9.9" r="1.1" fill="currentColor" stroke="none"/></svg><h2 style="font-weight:600;margin:12px 0 6px">${escapeText(text.t("native.dialog.serverFailed.title"))}</h2><p style="color:#fcfcfc99;line-height:1.5">${escapeHtml(reason)} ${escapeText(before)}<a target="_blank" rel="noopener" href="${serverLogHref}" style="color:#fcfcfc">${escapeHtml(serverLogPath)}</a>${escapeText(after)}</p>${keepTrying ? `<p style="color:#fcfcfc99;line-height:1.5">${escapeText(text.t("native.dialog.serverFailed.keepTrying"))}</p>` : ""}</div></body></html>`,
     )
   );
 }
@@ -44,7 +44,7 @@ export function showBootFailure(dialog, t, { retried, folder }) {
 }
 
 /** The page the live-desktop viewer shows when it cannot open, in `text`'s language. */
-export function desktopViewerErrorPage(message, retryUrl, text = nativeText.englishText) {
+export function desktopViewerErrorPage(message, retryUrl, text = nativeText) {
   return (
     "data:text/html;charset=utf-8," +
     encodeURIComponent(`<!doctype html><html lang="${escapeText(text.intlTag())}"><meta name="color-scheme" content="dark"><title>${escapeText(text.t("native.viewer.title"))}</title>

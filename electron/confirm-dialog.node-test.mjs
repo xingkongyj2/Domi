@@ -23,7 +23,7 @@ function fixture(response = 0) {
     ipcMain: { handle: (name, handler) => handlers.set(name, handler) },
     localOnly: localOrigin.localOnly, workspaceSenderAllowed: environments.workspaceSenderAllowed,
     mainWindow, rendererOrigin: () => ORIGIN, environmentsState: { activeId: "local", environments: [] },
-    dialog: { showMessageBox: async (...args) => { calls.push(args); return { response }; } }, nativeT: nativeText.englishText.t,
+    dialog: { showMessageBox: async (...args) => { calls.push(args); return { response }; } }, nativeT: nativeText.t,
   });
   vm.runInContext(section("const workspaceOnly =", "const localServerRequest =")
     + section('ipcMain.handle("dialog:confirm"', 'ipcMain.handle("environments:state"'), context);
@@ -37,7 +37,7 @@ test("local confirmation is parented, defaults to Cancel and accepts only explic
     const [parent, options] = f.calls[0];
     assert.equal(parent, f.mainWindow);
     assert.deepEqual(JSON.parse(JSON.stringify(options)), {
-      type: "warning", message: "Delete the fixture VM?", buttons: ["OK", "Cancel"], defaultId: 1, cancelId: 1,
+      type: "warning", message: "Delete the fixture VM?", buttons: ["好", "取消"], defaultId: 1, cancelId: 1,
     });
   }
 });

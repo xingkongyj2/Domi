@@ -1,3 +1,4 @@
+import { APP_LANGUAGE } from "../../shared/app-language.ts";
 // The proactive main agent, wired from ordinary routines: the checks a routine runs before any AI turn, the
 // read-and-draft fence its runs work inside, the brief its results become, and the proactive bot's default "Keep an eye
 // on my day" routine, created once with no button on a personal install or a personal Cloud that can reach connected
@@ -96,7 +97,7 @@ export function createProactive(deps: ProactiveDeps) {
 
   const brief = createBrief({
     store, dataDir: deps.dataDir, hosted: false, watching, mainThread: deps.mainThread, threadBusy: deps.threadBusy, runs,
-    needsYou: deps.needsYou, engineName: deps.engineName, hostTimeZone: deps.hostTimeZone, language: () => cfg.language,
+    needsYou: deps.needsYou, engineName: deps.engineName, hostTimeZone: deps.hostTimeZone, language: () => APP_LANGUAGE,
     notify: (bot, threadId, detail) => deps.notify(briefNotification(bot, threadId, detail)),
     session: () => null,
     address: () => checks.address(),

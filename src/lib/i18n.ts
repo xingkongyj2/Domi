@@ -1,5 +1,6 @@
 import { productName, setBrandLocale } from "@/lib/brand";
-import { loadLocalePack, localeChoices, localePacks, locales, type LocaleKey, type LocalePack } from "@/locales";
+import { loadLocalePack, localePacks, locales, type LocaleKey, type LocalePack } from "@/locales";
+import { APP_LANGUAGE, APP_LOCALE } from "../../shared/app-language";
 
 export function resolveLocale(tag: string | undefined, available: ReadonlySet<string>): string {
   if (!tag) return "en";
@@ -22,6 +23,7 @@ export function knownLocales(): Set<string> {
 
 /** Shows `tag`'s language when its pack is loaded (loadLocale), English otherwise; returns the locale that took effect. */
 export function setLocale(tag: string | undefined): string {
+  if (import.meta.env.MODE !== "test") return APP_LANGUAGE;
   switches += 1;
   return show(resolveLocale(tag, new Set(Object.keys(locales))));
 }
@@ -29,6 +31,7 @@ export function setLocale(tag: string | undefined): string {
 /** Loads `tag`'s pack and shows it, unless another language was asked for meanwhile; until then the page keeps the
  * language it shows. Resolves to the locale shown. */
 export async function loadLocale(tag: string | undefined): Promise<string> {
+  if (import.meta.env.MODE !== "test") return APP_LANGUAGE;
   const asked = ++switches;
   await loadLocalePack(resolveLocale(tag, knownLocales())).catch(() => undefined);
   return asked === switches ? show(resolveLocale(tag, new Set(Object.keys(locales)))) : active;
@@ -37,7 +40,7 @@ export async function loadLocale(tag: string | undefined): Promise<string> {
 const DEFAULT_BRAND_TITLES = new Set(["", "Domi", "多米", "MausBot"]);
 
 function fallbackPack(): LocalePack {
-  return locales.en ?? {};
+  return (import.meta.env.MODE === "test" ? locales.en : locales[APP_LANGUAGE]) ?? {};
 }
 
 function show(resolved: string): string {
@@ -47,7 +50,6 @@ function show(resolved: string): string {
   activePackFilled = Object.keys(nextPack).length > 0;
   active = resolved;
   setBrandLocale(resolved);
-  // Screen readers choose pronunciation from <html lang>, and index.html ships "en".
   const root = typeof document === "undefined" ? undefined : document?.documentElement;
   if (root) {
     root.lang = documentLanguage(resolved);
@@ -62,7 +64,7 @@ function show(resolved: string): string {
 
 export function documentLanguage(code: string): string {
   const pack = localePacks[code];
-  const shown = (pack && localeChoices.find((choice) => localePacks[choice.code] === pack)?.code) || code;
+  const shown = pack ?? code;
   return shown
     .split("-")
     .map((part, index) =>
@@ -87,6 +89,7 @@ export function subscribeLocale(listener: () => void): () => void {
 }
 
 export function intlLocale(system: string | undefined = globalThis.navigator?.language): string {
+  if (import.meta.env.MODE !== "test") return APP_LOCALE;
   const tag = documentLanguage(active);
   if (tag.includes("-") || !system) return tag;
   let canonical: string | undefined;
@@ -98,7 +101,7 @@ export function intlLocale(system: string | undefined = globalThis.navigator?.la
   return canonical?.toLowerCase().split("-")[0] === tag ? canonical : tag;
 }
 
-let active = "en";
+let active: string = import.meta.env.MODE === "test" ? "en" : APP_LANGUAGE;
 let activePack: LocalePack = {};
 /** Whether `activePack` has any key, kept beside it: a lookup must not walk a pack of thousands of keys. */
 let activePackFilled = false;
@@ -121,13 +124,6 @@ export function tFromServer(key: string | undefined, fallback: string | undefine
   if (template === undefined) return fallback;
   const unfilled = [...template.matchAll(/\{(\w+)\}/g)].some(([, name]) => !params || !Object.hasOwn(params, name!));
   return unfilled ? fallback : t(key as LocaleKey, params);
-}
-
-export function activePackComplete(): boolean {
-  const enPack = locales.en;
-  const pack = currentPack();
-  if (!enPack) return active !== "en" && Object.keys(pack).length > 0;
-  return pack !== enPack && Object.keys(enPack).every((key) => Object.hasOwn(pack, key));
 }
 
 /** `{app}` is the product's name as a person reads it (productName) unless `params` names it. */

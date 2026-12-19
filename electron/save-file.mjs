@@ -195,7 +195,7 @@ export function htmlCopyName(name) {
 
 /** Opens HTML the page already showed in the default browser: a fresh copy in our own temp folder, never a path a page
  * names. `open` is shell.openPath, which answers "" or why it failed. Copies older than a day are cleared first. */
-export async function openHtmlCopy(source, name, { dir, open, fsp = fs.promises, now = Date.now(), t = nativeText.englishText.t }) {
+export async function openHtmlCopy(source, name, { dir, open, fsp = fs.promises, now = Date.now(), t = nativeText.t }) {
   if (typeof source !== "string") throw new Error(t("native.html.nothingToOpen"));
   if (Buffer.byteLength(source, "utf8") > OPEN_HTML_MAX_BYTES) throw new Error(t("native.html.tooLarge"));
   await fsp.mkdir(dir, { recursive: true, mode: 0o700 });

@@ -65,3 +65,26 @@ it("keeps the fixture blind to this machine's installed CLIs (#2035)", async () 
     await fixture.close();
   }
 });
+
+it("keeps the workspace and greetings in Chinese when an older client requests English", async () => {
+  const fixture = await launchVerificationServer({});
+  try {
+    const request = (path: string, method = "GET", body?: object) => fetch(fixture.info.url + path, {
+      method,
+      headers: { origin: fixture.info.url, "content-type": "application/json", "accept-language": "en-US" },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+    const saved = await request("/api/config", "PATCH", { language: "en", computerName: "Fixture" });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ language: "zh", computerName: "Fixture" });
+
+    const created = await request("/api/bots", "POST", { name: "Scout", language: "en", initialGreeting: "auto" });
+    expect(created.status).toBe(201);
+    const { bot } = (await created.json()) as { bot: { messages: Array<{ text?: string }> } };
+    expect(bot.messages[0]?.text).toContain("你好，我是 Scout。");
+  } finally {
+    await fixture.close();
+  }
+});

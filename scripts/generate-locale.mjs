@@ -245,9 +245,8 @@ export function checkCatalogs(directory = LOCALES_DIR) {
     }
     if (file === SOURCE_FILE) continue;
     const catalog = readCatalog(file, directory);
-    // Every pack follows the same rule: a key it lacks reads in English.
     const problems = [
-      ...validateTranslationCatalog(source, catalog),
+      ...validateTranslationCatalog(source, catalog, { requireComplete: file === "zh.json" }),
       ...validateTranslationHashes(source, catalog, state.locales[stem] ?? {}),
     ];
     errors.push(...problems.map((problem) => `${file}: ${problem}`));

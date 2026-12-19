@@ -46,7 +46,8 @@ import { buildApplicationMenu } from "./menu.mjs";
 import { acquireDataDirLease, warmHostIdentity } from "./data-dir-lease.mjs";
 import { reviveAfterFailedSwitch, switchLocalEnvironment } from "./environment-switch.mjs";
 import { unreadBadgeIcon } from "./color-dot.mjs";
-import { createDesktopText, DESKTOP_PORTS, registerDesktopPrefs, relabelDesktop } from "./desktop-prefs.mjs";
+import { desktopPrefsForApp, DESKTOP_PORTS, registerDesktopPrefs } from "./desktop-prefs.mjs";
+import nativeText from "./native-text.cjs";
 import { createOpenAtLogin, installOpenAtLogin } from "./open-at-login.mjs";
 import { serverOpens } from "./saved-server.mjs";
 import { askForMicrophone, openPrivacySettings } from "./privacy-settings.mjs";
@@ -114,7 +115,7 @@ let mainWindowCloseControl = null;
 let pendingSkinSyncShow = null;
 
 function savedSkinPrefersDark() {
-  return !skinIsLight((desktopPrefs ?? nativeText.prefs).skin() ?? DEFAULT_SKIN);
+  return !skinIsLight((desktopPrefs ?? appPrefs).skin() ?? DEFAULT_SKIN);
 }
 
 function syncNativeTheme(skin) {
@@ -322,7 +323,7 @@ async function stopUtilityServer(proc, timeoutMs = UTILITY_SERVER_STOP_TIMEOUT_M
 }
 
 const CREDENTIALS_FILE = path.join(app.getPath("userData"), "credentials.bin");
-const nativeText = createDesktopText(app);
+const appPrefs = desktopPrefsForApp(app);
 const nativeT = nativeText.t;
 let credentialStoreUnavailable = false;
 
@@ -677,10 +678,6 @@ function persistEnvironments(next) {
   environmentsState = next;
   refreshApplicationMenu();
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setTitle(mainWindowTitle());
-}
-
-function applyNativeLanguage() {
-  relabelDesktop({ menu: refreshApplicationMenu, trays: [desktopTray, linuxTray], window: mainWindow, title: mainWindowTitle, badge: applyUnreadBadge });
 }
 
 async function workspaceMenuAction(action) {
@@ -1231,7 +1228,7 @@ ipcMain.handle("desktop:open-logs", localOnly("desktop:open-logs", () => openLog
 ipcMain.handle("desktop:skin", (event, skin) => {
   if (!isKnownSkin(skin)) return false;
   try {
-    (desktopPrefs ?? nativeText.prefs).setSkin(skin);
+    (desktopPrefs ?? appPrefs).setSkin(skin);
     syncNativeTheme(skin);
     const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
     if (win && !win.isDestroyed()) {
@@ -1619,7 +1616,7 @@ app.whenReady().then(async () => {
   if (process.platform === "win32") {
     app.setAppUserModelId(app.isPackaged ? "com.domi.app" : "com.domi.app.dev");
   }
-  syncNativeTheme((desktopPrefs ?? nativeText.prefs).skin() ?? DEFAULT_SKIN);
+  syncNativeTheme((desktopPrefs ?? appPrefs).skin() ?? DEFAULT_SKIN);
   await evictStartupCacheOnce({
     userData: app.getPath("userData"),
     currentVersion: app.getVersion(),
@@ -1654,7 +1651,7 @@ app.whenReady().then(async () => {
     isQuitting: () => desktopShutdownStarted,
     t: nativeT,
     lang: nativeText.intlTag(),
-    skin: nativeText.prefs.skin() ?? DEFAULT_SKIN,
+    skin: appPrefs.skin() ?? DEFAULT_SKIN,
     updatedTo: autoUpdater.state().justUpdatedFrom ? app.getVersion() : null,
     onQuit: () => app.quit(),
     onHide: desktopTray ? (win) => desktopTray.hide(win) : undefined,
@@ -1731,16 +1728,11 @@ app.whenReady().then(async () => {
   });
   secureCredentials = secureCredentialState.read();
 
-  desktopPrefs = nativeText.prefs;
+  desktopPrefs = appPrefs;
   registerDesktopPrefs({
     ipcMain,
     prefs: desktopPrefs,
     frame: { made: () => windowFrameMade, restarts: false, changed: () => void broadcastDesktopCapabilities() },
-    languageChanged: (language, sender) => {
-      for (const win of appWindows()) if (!win.isDestroyed() && win.webContents !== sender) win.webContents.send("desktop-language:changed", language);
-    },
-    onLanguage: (language) => { if (nativeText.set(language)) applyNativeLanguage(); },
-    onShown: (language, sender) => { if (sender === mainWindow?.webContents && nativeText.follow(language)) applyNativeLanguage(); },
     page: (event) => (senderIsLocal(event) ? "local" : (workspaceSenderAllowed(event, mainWindow?.webContents, environmentsState, rendererOrigin()) ? "server" : null)),
   });
 

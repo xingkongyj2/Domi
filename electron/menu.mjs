@@ -80,7 +80,7 @@ const whereItLives = (environment) => (environment.kind === "local" ? environmen
  *   menu on macOS and the File menu elsewhere; absent when this build cannot add a login item.
  * @param {(() => void) | null} [input.onCheckForUpdates] Triggers a manual update check when provided.
  */
-export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, sublabels = {}, openAtLogin = null, onCheckForUpdates = null, t = nativeText.englishText.t }) {
+export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, sublabels = {}, openAtLogin = null, onCheckForUpdates = null, t = nativeText.t }) {
   const isMac = process.platform === "darwin";
   const active = environments.find((e) => e.id === activeId) ?? null;
   const server = {

@@ -6,7 +6,7 @@ import { parseServerInput } from "./server-address.mjs";
 
 const require = createRequire(import.meta.url);
 const env = require("./environments.cjs");
-const { createNativeText } = require("./native-text.cjs");
+const nativeText = require("./native-text.cjs");
 
 test("origins are bare http(s) origins, nothing else", () => {
   assert.equal(env.normalizeOrigin("https://mini.iepose.cn/pair#code=x"), "https://mini.iepose.cn");
@@ -105,7 +105,7 @@ test("native workspace choices use saved IDs and connect opens settings without 
   const calls = [];
   const items = env.workspaceMenuTemplate(state, { onSwitch: (id) => calls.push(["switch", id]), onConnect: () => calls.push(["settings"]), onForget: (id) => calls.push(["forget", id]) });
   assert.equal(items.find((item) => item.id === "workspace-cloud").checked, true);
-  assert.equal(items.find((item) => item.id === "workspace-connect").label, "Connect to another computer…");
+  assert.equal(items.find((item) => item.id === "workspace-connect").label, "连接到另一台电脑…");
   items.find((item) => item.id === "workspace-local").click();
   items.find((item) => item.id === "workspace-connect").click();
   items.find((item) => item.id === "workspace-forget").click();
@@ -186,8 +186,8 @@ test("the places line names this computer's bots briefly, says nothing when its 
 
 test("native window identity distinguishes hosted HTML, companion data, and the local workspace", () => {
   const state = { environments: [{ id: "old", name: "Old team", origin: "https://old.example" }], activeId: "old" };
-  assert.equal(env.workspaceWindowTitle(state), "Domi — Hosted: Old team (old.example)");
-  assert.equal(env.workspaceWindowTitle(state, { serverName: "Office", endpoint: "https://c-office.domi.com" }), "Domi — Connected to: Office (c-office.domi.com)");
+  assert.equal(env.workspaceWindowTitle(state), "Domi — 托管于：Old team（old.example）");
+  assert.equal(env.workspaceWindowTitle(state, { serverName: "Office", endpoint: "https://c-office.domi.com" }), "Domi — 已连接到：Office（c-office.domi.com）");
   assert.equal(env.workspaceWindowTitle(env.withActive(state, "local")), "Domi");
 });
 
@@ -396,11 +396,11 @@ test("the switcher lists My Cloud first, then each team from the session with th
   assert.deepEqual(items.map((item) => [item.label, item.sublabel, item.checked]), [["My Cloud", "omb-t-1.fly.dev", false], ["Acme", "Super admin", true], ["Office", "office.example.test", false]]);
   assert.deepEqual(env.workspaceMenuTemplate(state, { onSwitch() {}, onConnect() {}, onForget() {}, homeOrigin: home, foldSublabels: true }).map((item) => item.label), ["My Cloud", "Acme · Super admin", "Office"]);
   for (const [role, label] of [["owner", "Super admin"], ["admin", "Admin"], ["member", "User"], ["other", "User"]]) assert.equal(env.teamRoleLabel(role), label, role);
-  const pt = createNativeText({ saved: "pt-br" });
-  assert.deepEqual(["owner", "admin", "member"].map((role) => env.teamRoleLabel(role, pt.t)), ["Superadmin", "Admin", "Usuário"]);
-  assert.deepEqual(env.workspaceMenuTemplate(state, { onSwitch() {}, onConnect() {}, onForget() {}, homeOrigin: home, foldSublabels: true, text: pt }).map((item) => item.label), ["My Cloud", "Acme · Superadmin", "Office"]);
-  assert.deepEqual(env.workspaceMenuTemplate({ ...state, environments: state.environments.map((entry) => (entry.team ? { ...entry, team: { ...entry.team, role: "member" } } : entry)) }, { onSwitch() {}, onConnect() {}, onForget() {}, text: pt })
-    .filter((item) => item.type === "radio").map((item) => item.sublabel)[1], "Usuário");
+  const text = nativeText;
+  assert.deepEqual(["owner", "admin", "member"].map((role) => env.teamRoleLabel(role, text.t)), ["超级管理员", "管理员", "用户"]);
+  assert.deepEqual(env.workspaceMenuTemplate(state, { onSwitch() {}, onConnect() {}, onForget() {}, homeOrigin: home, foldSublabels: true, text }).map((item) => item.label), ["My Cloud", "Acme · 超级管理员", "Office"]);
+  assert.deepEqual(env.workspaceMenuTemplate({ ...state, environments: state.environments.map((entry) => (entry.team ? { ...entry, team: { ...entry.team, role: "member" } } : entry)) }, { onSwitch() {}, onConnect() {}, onForget() {}, text })
+    .filter((item) => item.type === "radio").map((item) => item.sublabel)[1], "用户");
   assert.equal(env.workspaceWindowTitle(state, null, home), "Domi — Acme");
   assert.deepEqual(env.workspaceSummary(state), { local: false, name: "Acme", origin: TEAM, role: "Super admin" });
   // Before the move (or a Team Owner, whose home is this computer): This computer, then each team with its role (no Forget), then servers as saved.

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import type { RowDetail } from "../../../shared/skill-burger/run-view";
 import { cn } from "@/lib/cn";
-import { t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import { fetchBurgerRuns, keepBurgerFix, type BurgerRunRecord } from "@/lib/skill-burger";
 
 const QUIET = "text-[11px] text-ink-tertiary";
@@ -41,7 +41,7 @@ export function RowExtra({ detail, label }: { detail: RowDetail; label: string }
 const ago = (at: number) => {
   const minutes = Math.max(0, Math.round((Date.now() - at) / 60_000));
   try {
-    const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+    const format = new Intl.RelativeTimeFormat(intlLocale(), { numeric: "auto" });
     return minutes < 60 ? format.format(-minutes, "minute") : minutes < 48 * 60 ? format.format(-Math.round(minutes / 60), "hour") : format.format(-Math.round(minutes / 1440), "day");
   } catch {
     return "";

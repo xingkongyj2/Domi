@@ -1,8 +1,3 @@
-// The lines the server writes for a person to read (a bot's line, a status row, a card, a notification) come from the
-// app's language packs, under "server.", in the language of the person they are for (host/person-languages.ts). This
-// module reads English; server-line-packs.ts adds every other language when the server starts. The packaged server
-// bundles only the "server." keys (scripts/server-locale-plugin.mjs). Text only a model reads stays English and never
-// comes from here. A guard beside the packs (server-lines.test.ts) fails on an English line written straight into one.
 import en from "../src/locales/en.json" with { type: "json" };
 import { byLanguage } from "./language.ts";
 
@@ -12,7 +7,6 @@ type Pack = Partial<Record<string, string>>;
 const ENGLISH: Pack = en;
 const packs: { en: Pack } & Record<string, Pack> = { en: ENGLISH };
 
-/** The other languages' packs, by code ("de", "pt-br", "zh-tw"); server-line-packs.ts adds them once, at start. */
 export function addServerLinePacks(more: Readonly<Record<string, Pack>>): void {
   Object.assign(packs, more, { en: ENGLISH });
 }
@@ -36,8 +30,7 @@ function matcherOf(template: string): RegExp {
   return matcher;
 }
 
-/** Whether `text` is this line in any language the server has, whatever its `{names}` were filled with: code that reads
- * a line back (a monitor skipping its own notes) matches every language, never the English alone. */
+/** Matches stored system lines in both Chinese and legacy English, with any placeholder values. */
 export function isServerLine(key: ServerLineKey, text: string): boolean {
   return Object.values(packs).some((pack) => {
     const template = pack[key];
@@ -46,14 +39,11 @@ export function isServerLine(key: ServerLineKey, text: string): boolean {
 }
 
 let languageOf: (threadId: string) => string | undefined = () => undefined;
-/** Where the server learns which language a conversation's lines are written in: its person's, else the place's
- * (server/index.ts sets this at start). Before that, and in tests that set none, English. */
 export function setConversationLanguage(resolver: (threadId: string) => string | undefined): void {
   languageOf = resolver;
 }
 /** The language a line in this conversation is written in, for code with no person or language of its own at hand. */
 export const conversationLanguage = (threadId: string): string | undefined => languageOf(threadId);
 
-/** The language a line for this person is written in: their app's, else the place's (host/person-languages.ts).
- * Undefined reads as English. */
+/** The language of a line addressed to a person. */
 export type LineLanguage = (person?: string) => string | undefined;

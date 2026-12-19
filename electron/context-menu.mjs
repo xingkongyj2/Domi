@@ -71,7 +71,7 @@ export function savedName(item) {
  * own request would (the Cloud's session cookie, the desktop's owner header) and streams to disk, never into memory.
  * `claim(item)` runs first in the session's will-download handler and takes only the downloads this menu started.
  */
-export function createMediaDownloads({ dialog, shell, openDir, downloadsDir, t = nativeText.englishText.t, now = Date.now, fsSync = fs, log = () => {} }) {
+export function createMediaDownloads({ dialog, shell, openDir, downloadsDir, t = nativeText.t, now = Date.now, fsSync = fs, log = () => {} }) {
   const pending = new Map();
   const forget = (url) => pending.delete(url);
   const sweepOpened = () => {
@@ -170,7 +170,7 @@ function mediaItems(params, { webContents, downloads, t }) {
 }
 
 /** The window's right-click menu, built from Electron's context-menu params: never empty, so right-click always answers. */
-export function contextMenuTemplate(params, { webContents, clipboard, downloads, platform = process.platform, t = nativeText.englishText.t }) {
+export function contextMenuTemplate(params, { webContents, clipboard, downloads, platform = process.platform, t = nativeText.t }) {
   const sections = [];
   if (params.misspelledWord) {
     sections.push((params.dictionarySuggestions ?? []).slice(0, 5).map((suggestion) => ({

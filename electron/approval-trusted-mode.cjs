@@ -1,6 +1,6 @@
 "use strict";
 
-const { englishText } = require("./native-text.cjs");
+const { t: nativeT, matchesLegacyError } = require("./native-text.cjs");
 const ERROR_KEYS = Object.freeze({
   "serverError.approval.allThreads": "native.approval.allThreads",
   "serverError.approval.pending": "native.approval.pending",
@@ -124,7 +124,7 @@ function decodeTrustedApprovalModeResult(rawMessage) {
 }
 
 /** The process object is part of the correlation key, so a stale or replacement child cannot answer another child's grant. */
-function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000, t = englishText.t } = {}) {
+function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000, t = nativeT } = {}) {
   if (typeof randomId !== "function") throw new Error("trusted approval-mode request id generator is unavailable");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 60_000) {
     throw new Error("invalid trusted approval-mode request timeout");
@@ -325,7 +325,7 @@ function createTrustedApprovalModeCoordinator({ randomId, timeoutMs = 10_000, t 
     if (!waiting || waiting.proc !== proc || waiting.phase !== "setting") return true;
     if (!result.ok) {
       const key = ERROR_KEYS[result.errorKey];
-      const text = key && result.error === englishText.t(key) ? t(key) : result.error;
+      const text = key && matchesLegacyError(key, result.error) ? t(key) : result.error;
       settle(result.requestId, ({ reject }) => reject(new Error(text)));
       return true;
     }

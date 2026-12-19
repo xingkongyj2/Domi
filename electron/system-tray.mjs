@@ -11,7 +11,7 @@ export function createSystemTray({
   log = null,
   getWindow,
   onQuit,
-  t = nativeText.englishText.t,
+  t = nativeText.t,
 }) {
   const tryLoad = (file) => {
     const image = nativeImage.createFromPath(file);

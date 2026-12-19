@@ -6,7 +6,6 @@ vi.mock("electron", () => ({
 }));
 
 import { readFileSync } from "node:fs";
-import nativeText from "./native-text.cjs";
 import { buildApplicationMenu } from "./menu.mjs";
 
 describe("buildApplicationMenu", () => {
@@ -39,7 +38,7 @@ describe("buildApplicationMenu", () => {
     const local = { id: "e1", kind: "local", name: "Work", dataDir: "/Users/me/.domi-work" };
     const tailnet = { id: "t1", name: "Mac mini", origin: "https://mac-mini.tail1f3f14.ts.net" };
     const template = build(platform, { environments: [local, tailnet], activeId: "t1", onSwitch });
-    const items = template.find(entry => entry.label === "Server").submenu;
+    const items = template.find(entry => entry.label === "服务器").submenu;
     expect(items.find(entry => entry.label === "Work — /Users/me/.domi-work")).toMatchObject({ checked: false });
     expect(items.find(entry => entry.label === "Mac mini — mac-mini.tail1f3f14.ts.net")).toMatchObject({ checked: true });
     items.find(entry => entry.label.startsWith("Work")).click();
@@ -50,8 +49,8 @@ describe("buildApplicationMenu", () => {
     const onToggle = vi.fn();
     const template = build(platform, { openAtLogin: { checked: false, onToggle } });
     const item = template[0].submenu.find((entry) => entry.id === "open-at-login");
-    expect(template[0].label).toBe(platform === "darwin" ? "Domi" : "File");
-    expect(item).toMatchObject({ label: "Open at Login", type: "checkbox", checked: false });
+    expect(template[0].label).toBe(platform === "darwin" ? "Domi" : "文件");
+    expect(item).toMatchObject({ label: "登录时打开", type: "checkbox", checked: false });
     item.click();
     expect(onToggle).toHaveBeenCalledWith(true);
     expect(build(platform).flatMap((menu) => menu.submenu ?? []).some((entry) => entry.id === "open-at-login")).toBe(false);
@@ -79,7 +78,7 @@ describe("buildApplicationMenu", () => {
   it.each(["darwin", "linux", "win32"])("offers native organisation sign-in while a hosted workspace is active on %s", platform => {
     const onOrganizationSignIn = vi.fn();
     const template = build(platform, { onOrganizationSignIn });
-    const item = template.find(entry => entry.label === "Server").submenu.find(entry => entry.id === "organization-sign-in");
+    const item = template.find(entry => entry.label === "服务器").submenu.find(entry => entry.id === "organization-sign-in");
     expect(item.label).toBe("Sign in with your organization…");
     item.click();
     expect(onOrganizationSignIn).toHaveBeenCalledOnce();
@@ -87,11 +86,11 @@ describe("buildApplicationMenu", () => {
 
   it("mirrors Add a Cloud… under the saved servers only when main offers it, and names My Cloud's line", () => {
     const servers = [{ id: "cloud", name: "My Cloud", origin: "https://omb-u-1.fly.dev" }];
-    const without = build("darwin", { environments: servers }).find(entry => entry.label === "Server").submenu;
+    const without = build("darwin", { environments: servers }).find(entry => entry.label === "服务器").submenu;
     expect(without.some(entry => entry.id === "add-cloud")).toBe(false);
     expect(without.find(entry => entry.type === "radio" && entry.label.startsWith("My Cloud")).label).toBe("My Cloud — omb-u-1.fly.dev");
     const onAddCloud = vi.fn();
-    const submenu = build("darwin", { environments: servers, onAddCloud, sublabels: { cloud: "Always on" } }).find(entry => entry.label === "Server").submenu;
+    const submenu = build("darwin", { environments: servers, onAddCloud, sublabels: { cloud: "Always on" } }).find(entry => entry.label === "服务器").submenu;
     expect(submenu.map(entry => entry.id ?? entry.label ?? entry.type).slice(0, 4)).toEqual(["This computer", "My Cloud — Always on", "add-cloud", "separator"]);
     submenu.find(entry => entry.id === "add-cloud").click();
     expect(onAddCloud).toHaveBeenCalledOnce();
@@ -103,28 +102,27 @@ describe("buildApplicationMenu", () => {
     const cloud = { id: "c", name: "My Cloud", origin: home.origin };
     const office = { id: "o", name: "Office", origin: "https://office.example.test" };
     const alone = build("darwin", { environments: [cloud], activeId: "c", home });
-    expect(alone.find((entry) => entry.label === "Server")).toBeUndefined();
+    expect(alone.find((entry) => entry.label === "服务器")).toBeUndefined();
     const onSwitch = vi.fn();
     const both = build("darwin", { environments: [cloud, office], activeId: "o", home, onSwitch });
-    const items = both.find((entry) => entry.label === "Server").submenu.filter((entry) => entry.label);
+    const items = both.find((entry) => entry.label === "服务器").submenu.filter((entry) => entry.label);
     expect(items.map((entry) => entry.label)).toEqual(["Back to My Cloud", "Office — office.example.test", "Add Server from Copied Pairing Link…", "Forget “Office”"]);
     items[0].click();
     expect(home.onBack).toHaveBeenCalledOnce();
     expect(items.some((entry) => /This computer|organization|Add a Cloud|Connect to another computer/.test(entry.label))).toBe(false);
-    const onCloud = build("darwin", { environments: [cloud, office], activeId: "c", home }).find((entry) => entry.label === "Server").submenu;
+    const onCloud = build("darwin", { environments: [cloud, office], activeId: "c", home }).find((entry) => entry.label === "服务器").submenu;
     expect(onCloud.find((entry) => entry.id === "back-to-my-cloud").enabled).toBe(false);
   });
 
-  it("speaks Simplified Chinese: Server, 设置… and 这台电脑 as the app names it", () => {
-    const { t } = nativeText.createNativeText({ saved: "zh" });
+  it("uses Simplified Chinese when no text override is supplied", () => {
     const zh = JSON.parse(readFileSync(new URL("../src/locales/zh.json", import.meta.url), "utf8"));
-    const template = build("darwin", { t, activeId: "local" });
-    const server = template.find((entry) => entry.label === "Server");
+    const template = build("darwin", { activeId: "local" });
+    const server = template.find((entry) => entry.label === "服务器");
     expect(server.submenu[0].label).toBe(zh["place.local"]);
     expect(template[0].submenu.find((entry) => entry.accelerator === "CmdOrCtrl+,").label).toBe("设置…");
-    expect(template[0].submenu.at(-1)).toEqual({ role: "quit", label: "退出Domi" });
-    expect(template.map((entry) => entry.label)).toEqual(["Domi", "文件", "编辑", "Server", "显示", "窗口"]);
-    for (const platform of ["win32", "linux"]) expect(build(platform, { t })[0].submenu[0].label).toBe("退出");
+    expect(template[0].submenu.at(-1)).toEqual({ role: "quit", label: "退出 Domi" });
+    expect(template.map((entry) => entry.label)).toEqual(["Domi", "文件", "编辑", "服务器", "显示", "窗口"]);
+    for (const platform of ["win32", "linux"]) expect(build(platform)[0].submenu.at(-1).label).toBe("退出");
   });
 
   // Electron 43.7.9 lib/browser/api/menu-item-roles.ts: each role menu's default items, in order.
@@ -161,20 +159,8 @@ describe("buildApplicationMenu", () => {
   it.each([["win32", true], ["linux", true], ["darwin", false]])("zooms in with Ctrl+= too on %s, without a second visible Zoom In", (platform, extra) => {
     const view = build(platform).find((entry) => entry.role === "viewMenu").submenu;
     const zoomIn = view.filter((entry) => entry.role === "zoomIn");
-    expect(zoomIn.filter((entry) => entry.visible !== false)).toEqual([{ role: "zoomIn", label: "Zoom In" }]);
-    expect(zoomIn.filter((entry) => entry.accelerator === "CommandOrControl+=")).toEqual(extra ? [{ role: "zoomIn", label: "Zoom In", accelerator: "CommandOrControl+=", visible: false }] : []);
+    expect(zoomIn.filter((entry) => entry.visible !== false)).toEqual([{ role: "zoomIn", label: "放大" }]);
+    expect(zoomIn.filter((entry) => entry.accelerator === "CommandOrControl+=")).toEqual(extra ? [{ role: "zoomIn", label: "放大", accelerator: "CommandOrControl+=", visible: false }] : []);
   });
 
-  it("keeps Electron's English labels for every role item in English", () => {
-    const english = { close: "Close Window", undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", pasteAndMatchStyle: "Paste and Match Style",
-      delete: "Delete", selectAll: "Select All", showSubstitutions: "Show Substitutions", toggleSmartQuotes: "Smart Quotes", toggleSmartDashes: "Smart Dashes",
-      toggleTextReplacement: "Text Replacement", startSpeaking: "Start Speaking", stopSpeaking: "Stop Speaking", reload: "Reload", forceReload: "Force Reload",
-      toggleDevTools: "Toggle Developer Tools", resetZoom: "Actual Size", zoomIn: "Zoom In", zoomOut: "Zoom Out", togglefullscreen: "Toggle Full Screen",
-      minimize: "Minimize", zoom: "Zoom", front: "Bring All to Front", about: "About Domi", hide: "Hide Domi", hideOthers: "Hide Others",
-      unhide: "Show All", quit: "Quit Domi" };
-    for (const item of labelled(build("darwin")).filter((entry) => entry.role && !entry.role.endsWith("Menu"))) expect(item.label, item.role).toBe(english[item.role]);
-    expect(build("win32")[0].submenu[0].label).toBe("Exit");
-    expect(build("linux")[0].submenu[0].label).toBe("Quit");
-    expect(build("linux").find((entry) => entry.role === "windowMenu").submenu.at(-1).label).toBe("Close");
-  });
 });

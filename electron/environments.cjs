@@ -1,5 +1,5 @@
 // A remote's session credential is the HttpOnly cookie /pair set, held by Chromium's cookie jar, never by this file.
-const { englishText } = require("./native-text.cjs");
+const nativeText = require("./native-text.cjs");
 
 const LOCAL_ID = "local";
 const MAX_NAME = 60;
@@ -29,7 +29,7 @@ function workspaceSummary(state) {
 }
 
 /** Native identity must not depend on a hosted renderer's version/title. */
-function workspaceWindowTitle(state, companion, t = englishText.t) {
+function workspaceWindowTitle(state, companion, t = nativeText.t) {
   if (companion) return t("native.title.connected", { server: companion.serverName, host: new URL(companion.endpoint).host });
   const active = activeEnvironment(state);
   if (active && active.kind !== "local") return t("native.title.hosted", { name: active.name, host: new URL(active.origin).host });
@@ -58,7 +58,7 @@ function workspaceSenderAllowed(event, contents, state, localOrigin) {
 /** Native menu choices, never renderer-supplied destinations or callbacks. `iconFor`: a saved colour's small dot, when main can draw one.
  * `locals`: the workspaces of this computer's own (local-profiles.mjs), each opened by `onLocal(id)` (`shown`: the one on screen);
  * `onNewLocal`: a new one, named on this computer's own page. */
-function workspaceMenuTemplate(state, { onSwitch, onConnect, onForget, sublabels = {}, iconFor = null, foldSublabels = false, locals = [], onLocal = null, onNewLocal = null, text = englishText }) {
+function workspaceMenuTemplate(state, { onSwitch, onConnect, onForget, sublabels = {}, iconFor = null, foldSublabels = false, locals = [], onLocal = null, onNewLocal = null, text = nativeText }) {
   const active = activeEnvironment(state), { t } = text;
   const own = onLocal ? locals.map((local) => ({ id: `workspace-local-${local.id}`, label: local.label, type: "radio", checked: local.shown === true, click: () => onLocal(local.id) })) : [];
   const fresh = onNewLocal ? [{ id: "workspace-new-local", label: t("native.menu.newLocal"), click: onNewLocal }] : [];

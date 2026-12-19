@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useLanguageChoice } from "@/lib/language-preference";
-import { composerKey, duePing, dueTyping, openTarget, presenceBody, shownLanguage } from "@/lib/presence-client";
+import { composerKey, duePing, dueTyping, openTarget, presenceBody } from "@/lib/presence-client";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { existingThreadTarget } from "@/lib/thread-target";
 import { openThread } from "@/state/thread-navigation";
@@ -26,11 +25,8 @@ export function usePresence(state: AppState, dispatch: (action: Action) => void)
   const showThreads = useShowThreads();
   const lastPing = useRef<number | null>(null);
   const lastTyping = useRef<{ threadId: string; at: number } | null>(null);
-  const language = shownLanguage(state.config?.language, useLanguageChoice());
-  const latest = useRef({ state, dispatch, showThreads, language });
-  latest.current = { state, dispatch, showThreads, language };
-  const sentLanguage = useRef(language);
-  const pingNow = useRef<() => void>(() => {});
+  const latest = useRef({ state, dispatch, showThreads });
+  latest.current = { state, dispatch, showThreads };
   useEffect(() => {
     if (!state.hydrated) return;
     const ping = (force = false, typing = false) => {
@@ -38,10 +34,9 @@ export function usePresence(state: AppState, dispatch: (action: Action) => void)
       if (!force && !duePing(lastPing.current, now)) return;
       lastPing.current = now;
       const sentFrom = selection(latest.current.state);
-      sentLanguage.current = latest.current.language;
       const chat = openChat(latest.current.state);
       if (typing && chat) lastTyping.current = { threadId: chat, at: now };
-      const body = presenceBody(Intl.DateTimeFormat().resolvedOptions().timeZone, sentLanguage.current, chat, typing);
+      const body = presenceBody(Intl.DateTimeFormat().resolvedOptions().timeZone, chat, typing);
       void api("/api/presence/active", { method: "POST", body: JSON.stringify(body) }).then((answer) => {
         const live = latest.current;
         const target = existingThreadTarget(openTarget(answer), live.state);
@@ -54,17 +49,12 @@ export function usePresence(state: AppState, dispatch: (action: Action) => void)
       else ping();
     };
     const onVisible = () => { if (document.visibilityState === "visible") ping(); };
-    pingNow.current = () => ping(true);
     onVisible();
     for (const name of ACTIVITY) window.addEventListener(name, onActivity, { passive: true });
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      pingNow.current = () => {};
       for (const name of ACTIVITY) window.removeEventListener(name, onActivity);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [state.hydrated]);
-  useEffect(() => {
-    if (language !== sentLanguage.current) pingNow.current();
-  }, [language]);
 }

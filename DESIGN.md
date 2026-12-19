@@ -356,9 +356,9 @@ talks.
 - **Never promise.** No "coming soon" and no teasers for unbuilt features.
 - **Use "…" (one character)** for work in progress ("Saving…") and for a
   command that asks for more before acting ("Rename…").
-- **Every string goes through `t("…")`** with its English in
-  `src/locales/en.json`. Changing the English of an existing key makes its
-  translations stale; follow [`docs/localization.md`](docs/localization.md).
+- **Every interface string goes through `t("…")`** with its Simplified Chinese
+  copy in `src/locales/zh.json`. Keep the English reference catalog in sync
+  for development checks and compatibility with older servers.
   Placeholders are never labels: a field has a visible label or a clear
   `aria-label`.
 
@@ -382,7 +382,7 @@ Before a UI change is done, it handles each of these:
 
 - The app has one interface. Settings search and sidebar navigation expose the
   same controls, subject to device capabilities and permissions.
-- General contains language, typing and notifications. Appearance contains
+- General contains typing and notifications. Appearance contains
   the theme, typography, chat width and layout.
 - The composer puts the model and effort picker below the message field
   beside the add menu.

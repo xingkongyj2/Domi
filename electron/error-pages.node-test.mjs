@@ -11,17 +11,9 @@ const logDir = path.resolve("/logs");
 const logPath = path.join(logDir, "server.log");
 const logLink = `<a target="_blank" rel="noopener" href="${pathToFileURL(logPath).href}" style="color:#fcfcfc">${logPath}</a>`;
 
-test("the page for a server that never came up keeps its English, link and all", () => {
-  const html = page(buildErrorPage({ allPortsOccupied: false, logDir }));
-  assert.match(html, /<h2 style="font-weight:600;margin:12px 0 6px">Couldn't start the bot server<\/h2>/u);
-  assert.ok(html.includes("The background server didn&#39;t come up in time — this is usually slow startup, not a port conflict. Quit and reopen Domi. "
-    + `If it keeps happening, check ${logLink}.</p>`));
-  assert.ok(page(buildErrorPage({ allPortsOccupied: true, logDir })).includes("Every Domi port answered health checks from another process"));
-});
-
 test("the page speaks the app's language, with the log's link where the sentence puts it", () => {
-  const text = nativeText.createNativeText({ saved: "zh" });
-  const html = page(buildErrorPage({ allPortsOccupied: true, logDir }, text));
+  const html = page(buildErrorPage({ allPortsOccupied: true, logDir }));
+  assert.match(html, /<html lang="zh-CN">/);
   assert.ok(html.includes(">无法启动机器人服务</h2>"));
   assert.equal(html.slice(html.indexOf("<p "), html.indexOf("</p>") + 4),
     '<p style="color:#fcfcfc99;line-height:1.5">所有Domi端口的健康检查都由另一个进程应答了——很可能是应用的第二个副本，或者 8899–28899 端口上的其他程序。请退出那个程序，然后退出并重新打开Domi。 '
@@ -32,15 +24,14 @@ test("on an always-on home the page says, in one more line, that it keeps trying
   const plainPage = page(buildErrorPage({ allPortsOccupied: true, logDir }));
   const home = page(buildErrorPage({ allPortsOccupied: true, logDir, keepTrying: true }));
   assert.equal(page(buildErrorPage({ allPortsOccupied: true, logDir, keepTrying: false })), plainPage);
-  assert.equal(home, plainPage.replace("</p></div>", "</p><p style=\"color:#fcfcfc99;line-height:1.5\">This computer is an always-on home, so it keeps trying to start the server every 5 minutes.</p></div>"));
-  const text = nativeText.createNativeText({ saved: "zh" });
-  assert.ok(page(buildErrorPage({ allPortsOccupied: false, logDir, keepTrying: true }, text)).includes("每 5 分钟持续尝试启动服务器"));
+  assert.equal(home, plainPage.replace("</p></div>", "</p><p style=\"color:#fcfcfc99;line-height:1.5\">这台电脑已设为常开的家，因此会每 5 分钟持续尝试启动服务器。</p></div>"));
+  assert.ok(page(buildErrorPage({ allPortsOccupied: false, logDir, keepTrying: true })).includes("每 5 分钟持续尝试启动服务器"));
 });
 
 test("the launch failure box: a server that stopped answering keeps the app open, one that never started quits it", () => {
   const shown = [];
   const dialog = { showErrorBox: (title, body) => shown.push([title, body]) };
-  const t = nativeText.englishText.t;
+  const t = nativeText.t;
   assert.equal(showBootFailure(dialog, t, { retried: true, folder: "/data" }), false);
   assert.equal(showBootFailure(dialog, t, { retried: false, folder: "/data" }), true);
   assert.deepEqual(shown, [

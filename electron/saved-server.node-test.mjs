@@ -28,9 +28,9 @@ test("the window goes to a server that answers without asking anything", async (
 test("one that doesn't answer is the person's choice: Cancel stays put, Remove forgets it, Try again looks once more", async () => {
   const cancel = asked([2]);
   assert.equal(await serverOpens(office, { fetch: gone, dialog: cancel.dialog, forget: () => assert.fail("not asked to") }), false);
-  assert.equal(cancel.shown[0].message, "pro cloud isn't answering");
+  assert.equal(cancel.shown[0].message, "pro cloud 没有响应");
   assert.match(cancel.shown[0].detail, /omb-u-gone\.fly\.dev/);
-  assert.deepEqual(cancel.shown[0].buttons, ["Try again", "Remove from list", "Cancel"]);
+  assert.deepEqual(cancel.shown[0].buttons, ["重试", "从列表中移除", "取消"]);
 
   const forgotten = [];
   const remove = asked([1]);

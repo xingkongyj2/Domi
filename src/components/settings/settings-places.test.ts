@@ -20,7 +20,7 @@ describe("the places bots cite", () => {
   it("names rows by their page, section and label", () => {
     const place = (id: string) => (SETTINGS_PLACES as readonly SettingsPlace[]).find((one) => one.id === id);
     expect(place("keys")).toMatchObject({ path: "Settings → Models → Helpers and pictures" });
-    expect(place("language")).toMatchObject({ path: "Settings → General → Language" });
+    expect(place("language")).toBeUndefined();
     expect(place("advanced-mode")).toBeUndefined();
   });
 });

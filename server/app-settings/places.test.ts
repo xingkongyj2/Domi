@@ -13,7 +13,6 @@ const ARROW = " → ";
 describe("places", () => {
   it("name a place by its path, and reports the window or environment when needed", () => {
     expect(placePath("keys")).toBe("Settings → Models → Helpers and pictures");
-    expect(placePath("language")).toBe("Settings → General → Language");
     expect(placePath("send-key")).toBe("Settings → General → Send messages with");
     expect(placesList()).not.toContain("Advanced mode");
   });

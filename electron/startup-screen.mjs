@@ -52,7 +52,7 @@ const DOMI_MARK_SVG = `<svg class="brand-mark" viewBox="0 0 24 24" fill="none" s
 
 const DOMI_WORDMARK_SVG = `<svg class="brand-wordmark" viewBox="0 0 72 18" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M 3 2 L 10 2 C 16.8 2 20 5 20 9 C 20 13 16.8 16 10 16 L 3 16 Z"/><circle cx="29" cy="11" r="4.8"/><path d="M 39 16 L 39 6 M 39 9 C 39 4.5 46 4.5 46 9 L 46 16 M 46 9 C 46 4.5 53 4.5 53 9 L 53 16"/><path d="M 60 7 L 60 16"/><circle cx="60" cy="3" r="1.05" fill="currentColor" stroke="none"/></svg>`;
 
-export function startupScreenHtml(_iconPath, { t = nativeText.englishText.t, lang = "en", skin = DEFAULT_SKIN, updatedTo = null } = {}) {
+export function startupScreenHtml(_iconPath, { t = nativeText.t, lang = nativeText.intlTag(), skin = DEFAULT_SKIN, updatedTo = null } = {}) {
   const appName = attribute(t("native.appName"));
   const loadingAria = attribute(updatedTo ? t("native.splash.updatedOpening", { version: `v${updatedTo}` }) : t("native.splash.openingWorkspace"));
   const badgeHtml = updatedTo ? `<div class="updated-pill"><span class="updated-dot" aria-hidden="true"></span><span>${attribute(`v${updatedTo}`)}</span></div>` : "";
@@ -168,7 +168,7 @@ export function startupScreenHtml(_iconPath, { t = nativeText.englishText.t, lan
 
 export function createStartupScreen({
   BrowserWindow, iconPath, platform = process.platform, isQuitting, onQuit,
-  onHide, isHidden = () => false, onShow, onFinished, onReveal, log = null, t = nativeText.englishText.t, lang, skin = DEFAULT_SKIN, updatedTo = null,
+  onHide, isHidden = () => false, onShow, onFinished, onReveal, log = null, t = nativeText.t, lang, skin = DEFAULT_SKIN, updatedTo = null,
 }) {
   let disposed = false, revealed = false, fallback, resolveReady;
   const ready = new Promise(resolve => { resolveReady = resolve; });

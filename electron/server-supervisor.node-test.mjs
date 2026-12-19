@@ -12,7 +12,7 @@ import { createServerSupervisor } from "./server-supervisor.mjs";
 
 const require = createRequire(import.meta.url);
 const env = require("./environments.cjs");
-const { englishText } = require("./native-text.cjs");
+const nativeText = require("./native-text.cjs");
 const MAIN_SOURCE = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
 // vm realms have their own Object/Array prototypes: bring results home before strict-comparing.
 const plain = (value) => (value === undefined || value === null ? value : Array.isArray(value) ? value.map(plain) : typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plain(v)])) : value);
@@ -354,7 +354,7 @@ function runForget(state) {
     desktopDataDir: () => "/Users/me/.domi",
     slog: () => {},
     session: { defaultSession: { fetch: async () => ({ ok: true }), clearStorageData: async () => {} } },
-    nativeT: englishText.t,
+    nativeT: nativeText.t,
   };
   const context = vm.createContext(ctx);
   vm.runInContext(`${MAIN_SOURCE.slice(start, end)}; this.forgetEnvironment = forgetEnvironment;`, context);
@@ -394,8 +394,8 @@ test("forgetting a remote environment keeps its sign-out confirmation and answer
   const { calls, context } = runForget({ environments: [remote], activeId: "r1" });
   assert.deepEqual(plain(await context.forgetEnvironment("r1")), { ok: true });
   assert.equal(calls.dialogs.length, 1, "the remote dialog stays");
-  assert.equal(calls.dialogs[0].message, "Remove Office from this app?");
-  assert.match(calls.dialogs[0].detail, /The server keeps running and your bots stay there/);
+  assert.equal(calls.dialogs[0].message, nativeText.t("native.dialog.removeServer.title", { name: "Office" }));
+  assert.match(calls.dialogs[0].detail, /继续运行/);
   assert.deepEqual(plain(calls.persisted[0].environments), []);
   assert.equal(calls.homeKicks.length, 1, "a home on the removed server comes back to this computer now, not at the next launch");
 });
@@ -470,7 +470,7 @@ function switchFixture(t, { startResults = [], releaseLeaseThrows = false, stopU
     rendererOrigin: () => "http://127.0.0.1:8799",
     dialog: { showErrorBox: () => {} },
     slog: () => {},
-    nativeT: englishText.t,
+    nativeT: nativeText.t,
   });
   const start = MAIN_SOURCE.indexOf("async function switchLocalEnvironmentTo(");
   const body = MAIN_SOURCE.slice(start, MAIN_SOURCE.indexOf("\nasync function switchEnvironment", start));

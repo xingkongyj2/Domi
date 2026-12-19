@@ -24,7 +24,7 @@ export async function serverAnswers(origin, fetchImpl, timeoutMs = SERVER_LOOK_M
  * @param {{ id: string, name: string, origin: string }} entry
  * @param {{ fetch: typeof fetch, dialog: { showMessageBox(options: object): Promise<{ response: number }> }, forget: (id: string) => unknown, timeoutMs?: number }} deps
  */
-export async function serverOpens(entry, { fetch: fetchImpl, dialog, forget, timeoutMs = SERVER_LOOK_MS, t = nativeText.englishText.t }) {
+export async function serverOpens(entry, { fetch: fetchImpl, dialog, forget, timeoutMs = SERVER_LOOK_MS, t = nativeText.t }) {
   for (;;) {
     if (await serverAnswers(entry.origin, fetchImpl, timeoutMs)) return true;
     const { response } = await dialog.showMessageBox({

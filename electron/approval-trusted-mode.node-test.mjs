@@ -3,15 +3,18 @@ import { test } from "node:test";
 
 import approvalModule from "./approval-trusted-mode.cjs";
 import nativeText from "./native-text.cjs";
+import nativeCatalog from "./native-locales.json" with { type: "json" };
+
+const { legacyErrors } = nativeCatalog;
 
 test("trusted refusals translate only canonical whitelisted errors from the matching process", async () => {
-  const text = nativeText.createNativeText({ saved: "pt-br" });
+  const text = nativeText;
   for (const [errorKey, nativeKey] of [
     ["serverError.approval.allThreads", "native.approval.allThreads"],
     ["serverError.approval.pending", "native.approval.pending"],
     ["serverError.approval.provider", "native.approval.provider"],
   ]) {
-    const english = nativeText.englishText.t(nativeKey);
+    const english = legacyErrors[nativeKey];
     for (const [key, error, expected] of [
       [errorKey, english, text.t(nativeKey)],
       [errorKey, "Changed server wording", "Changed server wording"],
@@ -32,7 +35,7 @@ test("trusted refusals translate only canonical whitelisted errors from the matc
     const coordinator = createTrustedApprovalModeCoordinator({ randomId: () => REQUEST_ID });
     const pending = coordinator.request(proc, "bot-1", "ask");
     coordinator.receive(proc, { type: "approval-trusted-mode-result", requestId: REQUEST_ID, ok: false, error: english, errorKey });
-    await assert.rejects(pending, { message: english });
+    await assert.rejects(pending, { message: text.t(nativeKey) });
   }
 });
 

@@ -27,7 +27,8 @@ describe("configuration boundaries", () => {
       features: { browser: true, showToolCalls: true },
       newBotDefaults: { profile: { computer: "browser", browser: true, browserProfile: "old", name: "Ada" } },
     });
-    expect(config).toMatchObject({ language: "zh", features: { showToolCalls: true }, newBotDefaults: { profile: { computer: "off", name: "Ada" } } });
+    expect(config).toMatchObject({ features: { showToolCalls: true }, newBotDefaults: { profile: { computer: "off", name: "Ada" } } });
+    expect(config).not.toHaveProperty("language");
     expect(config).not.toHaveProperty("browser");
     expect(config).not.toHaveProperty("browserEngine");
     expect(config).not.toHaveProperty("browserProfiles");
@@ -176,7 +177,7 @@ describe("configuration boundaries", () => {
   });
   it("persists a custom domain but excludes it from generic config patches", () => {
     expect(parseStoredConfig({ customDomain: "https://bots.example.com" })).toEqual({ customDomain: "https://bots.example.com" });
-    expect(parseConfigPatch({ customDomain: "https://unverified.example.com", language: "en" })).toEqual({ language: "en" });
+    expect(parseConfigPatch({ customDomain: "https://unverified.example.com", language: "en", computerName: "Office" })).toEqual({ computerName: "Office" });
     expect(parseStoredConfig({ customDomain: "" })).toEqual({ customDomain: "" });
   });
   it("keeps supported stored settings and drops unrelated top-level data", () => {
@@ -198,14 +199,14 @@ describe("configuration boundaries", () => {
       features: {  computerClaimIdleRelease: true, cloudOverflow: true },
       cloudOverflow: { perSecondCostUsd: 0.0004, idleStopMs: 300_000, allowlistedThreads: ["t1"] },
     };
-    expect(parseStoredConfig(stored)).toEqual({ language: "en", features: {} });
-    expect(parseConfigPatch(stored)).toEqual({ language: "en", features: {} });
+    expect(parseStoredConfig(stored)).toEqual({ features: {} });
+    expect(parseConfigPatch(stored)).toEqual({ features: {} });
   });
 
   it("loads a config that still switches on chief escalations, and drops the switch", () => {
     const stored = { language: "en", features: {  chiefEscalations: true } };
-    expect(parseStoredConfig(stored)).toEqual({ language: "en", features: {} });
-    expect(parseConfigPatch(stored)).toEqual({ language: "en", features: {} });
+    expect(parseStoredConfig(stored)).toEqual({ features: {} });
+    expect(parseConfigPatch(stored)).toEqual({ features: {} });
   });
 
   it("rejects malformed stored instances and API patches", () => {
@@ -997,10 +998,10 @@ describe("credential env preference", () => {
   it("saves and removes the verified domain without replacing existing settings", () => {
     saveConfig({ profile: { name: "Workspace owner" }, customDomain: "https://bots.example.com" });
     expect(loadConfig().customDomain).toBe("https://bots.example.com");
-    saveConfig({ language: "en" });
+    saveConfig({ computerName: "Office" });
     expect(loadConfig().customDomain).toBe("https://bots.example.com");
     saveConfig({ customDomain: "" });
-    expect(loadConfig()).toMatchObject({ customDomain: "", language: "en", profile: { name: "Workspace owner" } });
+    expect(loadConfig()).toMatchObject({ customDomain: "", computerName: "Office", profile: { name: "Workspace owner" } });
   });
 
   it("saves, trims and clears the computer name a paired phone shows", () => {
