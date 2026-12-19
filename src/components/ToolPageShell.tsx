@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, type LucideIcon } from "lucide-react";
 
 import { captionChrome, useDesktopCapabilities, windowFramed } from "@/components/DesktopCapabilities";
 import { cn } from "@/lib/cn";
@@ -16,13 +16,15 @@ export function ToolPage({ label, embedded = false, children }: { label?: string
 }
 
 /** A full-width header clears the macOS traffic lights. A header beside a sidebar clears the phone's drawer button. */
-export function ToolPageHeader({ backLabel, onBack, backRef, besideSidebar = true, reserveCaption = false, tourId, children }: {
+export function ToolPageHeader({ backLabel, onBack, backRef, backIcon: BackIcon = ArrowLeft, besideSidebar = true, reserveCaption = false, tourId, className, children }: {
   backLabel: string;
   onBack: () => void;
   backRef?: Ref<HTMLButtonElement>;
+  backIcon?: LucideIcon;
   besideSidebar?: boolean;
   reserveCaption?: boolean;
   tourId?: string;
+  className?: string;
   children: ReactNode;
 }) {
   const { capabilities } = useDesktopCapabilities();
@@ -36,11 +38,12 @@ export function ToolPageHeader({ backLabel, onBack, backRef, besideSidebar = tru
         "shrink-0 border-b border-ink/[0.06] bg-app py-3",
         winInset ? "pr-[140px]" : "pr-4",
         macInset && !windowFramed(capabilities) && !besideSidebar ? "pl-[86px]" : besideSidebar ? "pl-12 md:pl-4" : "pl-4",
+        className,
       )}
       {...dragProps}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" ref={backRef} onClick={onBack} aria-label={backLabel} title={backLabel} className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink" style={noDragStyle}><ArrowLeft size={17} /></button>
+        <button type="button" ref={backRef} onClick={onBack} aria-label={backLabel} title={backLabel} className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink" style={noDragStyle}><BackIcon size={17} aria-hidden="true" /></button>
         {children}
       </div>
     </header>

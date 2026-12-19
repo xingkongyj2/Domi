@@ -66,19 +66,15 @@ export function MediaEntryDetail({ botId, entry, onClose, onSaved, onRefreshed, 
 
   const ref = work.tmdbId === null ? null : { kind: work.kind, id: work.tmdbId };
   return (
-    <MediaDialog title={work.title} onClose={onClose}>
-      {work.backdrop && <MediaArtwork path={work.backdrop} wide className="max-h-52" />}
+    <MediaDialog title={work.title} work={work} onClose={onClose}>
       <div className="grid gap-5 p-5">
-        <div className="flex gap-4">
-          <div className="w-20 shrink-0 overflow-hidden rounded-lg"><MediaArtwork path={work.poster} /></div>
-          <div className="min-w-0 space-y-2">
-            <p className="text-xs text-ink-tertiary">{mediaSubtitle(work)}{work.originalTitle ? ` · ${work.originalTitle}` : ""}</p>
-            {work.overview && <p className="text-sm leading-6 text-ink-secondary">{work.overview}</p>}
-            {ref && <a className="text-xs text-accent underline" href={`https://www.themoviedb.org/${ref.kind}/${ref.id}`} target="_blank" rel="noreferrer">TMDB ↗</a>}
-          </div>
+        <div className="min-w-0 space-y-2">
+          {!work.backdrop && !work.poster && <p className="text-xs text-ink-tertiary">{mediaSubtitle(work)}</p>}
+          {work.overview && <p className="max-w-prose text-sm leading-6 text-ink-secondary" dir="auto">{work.overview}</p>}
+          {ref && <a className="text-xs text-accent underline" href={`https://www.themoviedb.org/${ref.kind}/${ref.id}`} target="_blank" rel="noreferrer">TMDB ↗</a>}
         </div>
         {work.kind === "tv" && ref && (
-          <div className="grid gap-2 rounded-xl bg-inset px-4 py-3">
+          <div className="grid gap-2 border-y border-hairline py-3">
             <h3 className="text-sm font-semibold">{t("mediaLibrary.airing")}</h3>
             <dl className="grid gap-1.5 text-xs text-ink-secondary">
               <EpisodeLine label={t("mediaLibrary.lastEpisode")} episode={work.lastEpisode} />
@@ -116,7 +112,7 @@ export function MediaEntryDetail({ botId, entry, onClose, onSaved, onRefreshed, 
             <button type="button" className={mediaButton + " text-danger"} disabled={pending} onClick={() => void attempt(async () => {
               onRemoved(await mediaCommand<MediaEntry>(botId, { action: "remove", id: entry.id, revision: entry.revision }));
             })}><Trash2 size={14} />{t("mediaLibrary.remove")}</button>
-            <button type="submit" className={mediaButton + " ui-button-primary ml-auto"} disabled={pending}>{t("mediaLibrary.save")}</button>
+            <button type="submit" className={mediaButton + " ui-button-primary ms-auto"} disabled={pending}>{t("mediaLibrary.save")}</button>
           </div>
         </form>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}

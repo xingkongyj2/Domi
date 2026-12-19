@@ -78,7 +78,7 @@ export interface MediaSearchResult {
   recorded: MediaEntry | null;
 }
 
-export function mediaArtwork(path: string | null, size: "w342" | "w780" | "original"): string | null {
+export function mediaArtwork(path: string | null, size: "w342" | "w780" | "w1280" | "original"): string | null {
   return path && /^\/[\w-]+\.(?:jpg|jpeg|png|webp)$/i.test(path)
     ? `https://image.tmdb.org/t/p/${size}${path}`
     : null;

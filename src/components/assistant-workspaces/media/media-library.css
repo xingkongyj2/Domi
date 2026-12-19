@@ -1,0 +1,124 @@
+.media-library-canvas {
+  container: media-library / inline-size;
+  color-scheme: dark;
+  --media-fade-direction: right;
+}
+
+.media-library-canvas:dir(rtl) {
+  --media-fade-direction: left;
+}
+
+.media-backdrop {
+  background: var(--color-app);
+}
+
+.media-backdrop-image {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.media-backdrop-enter {
+  animation: media-backdrop-in 420ms ease-out;
+}
+
+@keyframes media-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.media-backdrop-blur {
+  backdrop-filter: blur(18px);
+  mask-image: linear-gradient(to bottom, transparent 22%, var(--color-ink) 94%);
+}
+
+.media-backdrop-shade {
+  background:
+    linear-gradient(to bottom, color-mix(in srgb, var(--color-app) 47%, transparent), transparent 34%),
+    linear-gradient(to var(--media-fade-direction), color-mix(in srgb, var(--color-app) 42%, transparent), transparent 90%),
+    linear-gradient(to top, var(--color-app), color-mix(in srgb, var(--color-app) 76%, transparent) 44%, transparent 86%);
+}
+
+.media-showcase-info {
+  min-block-size: clamp(13rem, 27cqw, 30rem);
+}
+
+.media-shelf {
+  scrollbar-width: none;
+  scroll-padding-inline: 0.375rem;
+}
+
+.media-shelf-card {
+  inline-size: clamp(5.75rem, 16cqw, 8.5rem);
+}
+
+.media-shelf-poster img {
+  transition: transform 380ms ease-out;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .media-shelf-card:hover .media-shelf-poster img { transform: scale(1.05); }
+}
+
+@container media-library (min-width: 42rem) {
+  .media-backdrop-image { object-position: 65% 50%; }
+  .media-library-canvas:dir(rtl) .media-backdrop-image { object-position: 35% 50%; }
+
+  .media-backdrop-blur {
+    mask-image: linear-gradient(to var(--media-fade-direction), var(--color-ink), transparent 65%);
+  }
+
+  .media-backdrop-shade {
+    background:
+      linear-gradient(to var(--media-fade-direction), color-mix(in srgb, var(--color-app) 97%, transparent), color-mix(in srgb, var(--color-app) 70%, transparent) 35%, transparent 78%),
+      linear-gradient(to bottom, color-mix(in srgb, var(--color-app) 45%, transparent), transparent 30%),
+      linear-gradient(to top, var(--color-app), color-mix(in srgb, var(--color-app) 72%, transparent) 22%, transparent 64%);
+  }
+}
+
+.media-scene {
+  isolation: isolate;
+  background-color: var(--color-app);
+  color: var(--color-ink);
+}
+
+.media-artwork-placeholder {
+  position: absolute;
+  inset-block-start: 35%;
+  inset-inline-start: calc(50% - 15px);
+}
+
+.media-scene-blur {
+  backdrop-filter: blur(14px);
+  mask-image: linear-gradient(to bottom, transparent 31%, var(--color-ink) 80%);
+}
+
+.media-scene-shade {
+  background: linear-gradient(
+    to bottom,
+    transparent 28%,
+    color-mix(in srgb, var(--color-app) 76%, transparent) 65%,
+    var(--color-app) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media-backdrop-enter { animation: none; }
+  .media-shelf-poster img { transition: none; }
+}
+
+[data-reduced-motion="true"] :is(.media-backdrop-enter, .media-shelf-poster img) {
+  animation: none;
+  transition: none;
+  transform: none;
+}
+
+@media (forced-colors: active) {
+  .media-backdrop { display: none; }
+  .media-shelf-card[aria-pressed="true"] { outline: 2px solid Highlight; }
+  .media-scene :is(.media-scene-shade, .media-scene-blur) { display: none; }
+  .media-scene-copy { background: Canvas; color: CanvasText; }
+}
