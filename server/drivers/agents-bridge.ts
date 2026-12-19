@@ -45,6 +45,7 @@ export const BRIDGE_HOT_TOOL_NAMES: ReadonlySet<string> = new Set([
   "post_to_thread",
   "request_credential",
   "request_sign_in",
+  "request_ego_browser",
   "message_person",
   "memory_update",
 ]);

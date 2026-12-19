@@ -50,7 +50,7 @@ it("shares movie records between the installed assistant's real MCP turn and its
       resourceQueries.push(query);
       if (query === "仙逆") {
         const mixed = Array.from({ length: 48 }, (_, i) => ({ type: "quark", title: "仙逆", url: "https://pan.quark.cn/s/q" + i, time: "2026-12-19" }));
-        const ali = { type: "aliyun", title: "仙逆", url: "https://www.alipan.com/s/a1", time: "2026-12-13" };
+        const ali = { type: "aliyun", title: "仙逆", url: "https://ali.fixture.invalid/s/a1", time: "2026-12-13" };
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
           ok: true, total: 49, counts: { quark: 48, aliyun: 1 }, items: [...mixed, ali],
         }));
@@ -61,7 +61,7 @@ it("shares movie records between the installed assistant's real MCP turn and its
         return;
       }
       const limited = query === "限流测试";
-      const item = { title: "吞噬星空", type: "quark", url: "https://pan.quark.cn/s/fixture", password: "demo" };
+      const item = { title: "吞噬星空", type: "quark", url: "https://quark.fixture.invalid/s/fixture", password: "demo" };
       res.writeHead(limited ? 429 : 200, { "content-type": "application/json" }).end(JSON.stringify({
         ok: !limited, items: [item, item, { ...item, url: "https://127.0.0.1/private" }, { ...item, url: "ed2k://stub" }],
       }));
@@ -133,7 +133,7 @@ it("shares movie records between the installed assistant's real MCP turn and its
           { title: "官方播放页", url: "https://v.qq.com/x/cover/fixture", provider: "v.qq.com" },
         ] },
         drives: { status: "ready", items: [
-          { title: "吞噬星空", url: "https://pan.quark.cn/s/fixture", provider: "pan.quark.cn", accessCode: "demo" },
+          { title: "吞噬星空", url: "https://quark.fixture.invalid/s/fixture", provider: "quark.fixture.invalid", accessCode: "demo", shareStatus: "unconfirmed" },
         ] },
       },
     });
@@ -210,7 +210,14 @@ it("shares movie records between the installed assistant's real MCP turn and its
       const launcherDir = process.platform === "darwin"
         ? join(fixture.info.dataDir, ".local", "bin") : join(setupDir, "0.6.5.39");
       mkdirSync(launcherDir, { recursive: true });
-      writeFileSync(join(launcherDir, process.platform === "darwin" ? "ego-browser" : "ego-browser.exe"), "", { mode: 0o700 });
+      const launcher = join(launcherDir, process.platform === "darwin" ? "ego-browser" : "ego-browser.exe");
+      writeFileSync(launcher, process.platform === "darwin" ? `#!/bin/sh
+payload=$(/bin/cat)
+case "$payload" in
+  *'const url = "https://1.1.1.1/"'*) echo 'DOMI_EGO_OPEN {"opened":true,"label":"p2"}' ;;
+  *'task.finish({keep:["p2"]})'*) echo DOMI_EGO_FINISHED ;;
+esac
+` : "", { mode: 0o700 });
       await say(id, "再检查一次 Ego", { action: "browser_status" });
       const availableTranscript = await api<typeof resourceTranscript.body>("GET", `/api/threads/${threadId}/messages?limit=100`);
       const statuses = availableTranscript.body.messages.flatMap(({ tool }) => tool?.name === MEDIA_LIBRARY_TOOL
@@ -220,6 +227,14 @@ it("shares movie records between the installed assistant's real MCP turn and its
       const { body: { messages } } = await api<{ messages: Array<{ card?: OptionCardData; tool?: { name: string; output: string } }> }>("GET", ordinaryTranscript);
       expect(messages.filter(({ card }) => card?.requestId?.startsWith("ego-browser-"))).toHaveLength(1);
       expect(messages.findLast(({ tool }) => tool?.name === REQUEST_EGO_BROWSER_TOOL)?.tool?.output).toContain("available");
+      if (process.platform === "darwin") {
+        for (const bot of [ordinary.body.bot, movie.body.bot]) {
+          await say(bot.id, "帮我打开 https://1.1.1.1/", { reason: "打开网页", url: "https://1.1.1.1/" }, REQUEST_EGO_BROWSER_TOOL);
+          const transcript = await api<typeof resourceTranscript.body>("GET", `/api/threads/${bot.threadId}/messages?limit=100`);
+          const output = transcript.body.messages.findLast(({ tool }) => tool?.name === REQUEST_EGO_BROWSER_TOOL)?.tool?.output;
+          expect(JSON.parse(output!)[0].text, output).toMatchObject({ status: "available", opened: true, via: "ego" });
+        }
+      }
     }
 
     await say(id, "查一下《吞噬星空》的海报和更新进度", { action: "search", query: "吞噬星空" });
@@ -281,7 +296,7 @@ it("shares movie records between the installed assistant's real MCP turn and its
     expect(drives.items).toHaveLength(1);
     const filtered = await api<{ drives: { items: Array<{ url: string }> } }>("GET",
       root + "/resources?" + new URLSearchParams({ q: "仙逆", driveType: "aliyun" }));
-    expect(filtered.body.drives.items.map(row => row.url)).toEqual(["https://www.alipan.com/s/a1"]);
+    expect(filtered.body.drives.items.map(row => row.url)).toEqual(["https://ali.fixture.invalid/s/a1"]);
     const second = await addBot({ marketAssistantId: MOVIE_ASSISTANT_ID, name: "另一个影视助手", initialGreeting: "defer", useDefaults: false });
     const secondRoot = `${MEDIA_LIBRARY_MODULE}/${second.body.bot.id}/query`;
     const preserved = { ...reflected.body, status: "watchlist" };

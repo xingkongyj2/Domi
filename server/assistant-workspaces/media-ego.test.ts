@@ -37,8 +37,8 @@ it("runs installed Ego on a public result and a failed search in proxy mode and 
       }
       const jobs = JSON.parse(input[1]!) as typeof jobsSeen;
       jobsSeen.push(...jobs);
-      const rows = jobs.map((job) => job.kind === "page" ? {status:"reachable", title:"仙逆", mentions:["第171集"]} :
-        {status:"reachable", reportedTotal:819, countsByDrive:{aliyun:20}, items:[{url:"https://www.alipan.com/s/fixture", provider:"阿里", title:"仙逆"}]});
+      const rows = jobs.map((job) => job.kind === "page" ? {status:"reachable", title:"仙逆", mentions:["第171集"], excerpt:job.url.endsWith("/gone") ? "来晚啦，该分享已失效" : "共 6 个文件"} :
+        {status:"reachable", reportedTotal:819, countsByDrive:{aliyun:20}, items:[{url:"https://www.alipan.com/s/gone", provider:"阿里", title:"仙逆"}, {url:"https://www.alipan.com/s/fixture", provider:"阿里", title:"仙逆"}]});
       done(null, "", "DOMI_EGO_RESULT " + JSON.stringify(rows) + "\n");
     } },
   }));
@@ -57,11 +57,13 @@ it("runs installed Ego on a public result and a failed search in proxy mode and 
     const query = "仙逆";
     const search = await invoke({action:"resources",query,driveType:"aliyun"});
     expect(search.body).toMatchObject({online, drives:{status:"ready", reportedTotal:819, countsByDrive:{aliyun:20},
-      items:[{title:"仙逆", provider:"阿里"}]}, browserSearch:[{via:"ego",status:"reachable"}]});
+      filteredInvalid:1, items:[{title:"仙逆", provider:"阿里", shareStatus:"present"}]}, browserSearch:[{via:"ego",status:"reachable"}]});
     const checked = await invoke({action:"check_pages",urls:[page,page],episode:171});
     expect(checked.body).toMatchObject({pages:[{via:"ego",url:page, status:"reachable", mentions:["第171集"]}]});
-    expect(jobsSeen).toEqual([{kind:"drives", driveType:"aliyun", url:"https://panhunt.com/search?" + new URLSearchParams({q:query})}, {kind:"page",url:page,episode:171}]);
-    expect(cleanups).toBe(2);
+    expect(jobsSeen).toEqual([{kind:"drives", driveType:"aliyun", url:"https://panhunt.com/search?" + new URLSearchParams({q:query})},
+      {kind:"page",url:"https://www.alipan.com/s/gone"}, {kind:"page",url:"https://www.alipan.com/s/fixture"}, {kind:"page",url:page,episode:171}]);
+    expect(cleanups).toBe(3);
+    expect((await invoke({action:"check_pages",urls:["https://www.alipan.com/s/gone"]})).body).toMatchObject({pages:[],filteredInvalid:1});
     expect((await invoke({action:"check_pages",urls:[page]}, false)).status).toBe(403);
   } finally { rmSync(dataDir,{recursive:true,force:true}); }
 });

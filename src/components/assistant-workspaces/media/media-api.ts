@@ -26,8 +26,7 @@ export function mediaCommand<T>(botId: string, command: MediaCommand, signal?: A
 }
 
 export function searchMediaResources(botId: string, query: string, signal: AbortSignal) {
-  const params = new URLSearchParams({ q: query });
-  return api<MediaResourceResults>(endpoint(botId) + "/resources?" + params, { signal, timeoutMs: 65_000 });
+  return api<MediaResourceResults>(endpoint(botId) + "/resources", { method: "POST", body: JSON.stringify({ query }), signal, timeoutMs: 120_000 });
 }
 
 export function useMediaLibrary(botId: string) {

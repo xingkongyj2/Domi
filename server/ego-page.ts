@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { isIP } from "node:net";
 import { randomUUID } from "node:crypto";
 import { addressClass, ownAddresses, listed } from "../electron/egress-addresses.mjs";
 import { publicBrowserUrl } from "../shared/ego-browser.ts";
@@ -21,7 +22,7 @@ export async function egoPublicHost(host: string, caller?: AbortSignal) {
   const own = ownAddresses();
   // The browser follows its configured TUN proxy; direct HTTP probes still require pinned public addresses.
   return addresses.length > 0 && addresses.every(({ address }) => !listed(own, address) &&
-    (addressClass(address, own) === "public" || /^198\.(18|19)\./.test(address)));
+    (addressClass(address, own) === "public" || (!isIP(host) && /^198\.(18|19)\./.test(address))));
 }
 
 const openScript = String.raw`

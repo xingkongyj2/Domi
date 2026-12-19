@@ -63,7 +63,7 @@ export function createMediaService(deps: {
     return [...browserPages, ...httpPages];
   }
 
-  async function run(botId: string, command: MediaCommand, internal: boolean, active: () => void, signal?: AbortSignal) {
+  async function run(botId: string, command: MediaCommand, internal: boolean, active: () => void, signal?: AbortSignal, browser = internal) {
     const check = () => { active(); checkBot(botId); };
     check();
     switch (command.action) {
@@ -99,9 +99,9 @@ export function createMediaService(deps: {
       case "resources": {
         const results = await searchResources(command.query, signal, command.driveType);
         check();
-        const ego = egoInstallation();
+        const ego = browser ? egoInstallation() : { status: "restricted" as const };
         const missing = (["online", "drives"] as const).filter(key => results[key].status !== "ready" || !results[key].items.length);
-        const pages = internal && ego.status === "available" && missing.length
+        const pages = ego.status === "available" && missing.length
           ? await searchEgoMedia(ego.executable, missing, command.query, signal, command.driveType) : [];
         check();
         for (const [i, page] of pages.entries()) {
@@ -157,7 +157,7 @@ export function createMediaService(deps: {
     }
   }
 
-  function command(botId: string, input: unknown, internal = false, active = () => {}, signal?: AbortSignal) {
+  function command(botId: string, input: unknown, internal = false, active = () => {}, signal?: AbortSignal, browser = internal) {
     return reply(async () => {
       const parsed = mediaCommandSchema.safeParse(input);
       if (!parsed.success) throw new MediaError(400, "invalid", "Invalid media library command. Check the action and its fields.");
@@ -166,7 +166,7 @@ export function createMediaService(deps: {
       if (internal && (parsed.data.action === "remove" || parsed.data.action === "restore" || parsed.data.action === "clearDemo")) {
         throw new MediaError(403, "forbidden", "Use the media workspace to remove or restore a record.");
       }
-      return run(botId, parsed.data, internal, active, signal);
+      return run(botId, parsed.data, internal, active, signal, browser);
     });
   }
 
@@ -174,7 +174,7 @@ export function createMediaService(deps: {
     const prefix = MEDIA_LIBRARY_MODULE + "/";
     if (!path.startsWith(prefix)) return PASS;
     const match = /^([\w-]{1,128})\/(query|resources)$/.exec(path.slice(prefix.length));
-    if (!match || (method !== "GET" && (method !== "POST" || match[2] !== "query"))) return PASS;
+    if (!match || (method !== "GET" && method !== "POST")) return PASS;
     if (!ownerOrAdmin(auth)) return json(res, 403, { code: "forbidden", error: "Only an administrator can access this library." });
     res.setHeader("cache-control", "no-store");
     if (match[2] === "resources") {
@@ -182,7 +182,9 @@ export function createMediaService(deps: {
       const close = () => controller.abort();
       res.once("close", close);
       try {
-        const result = await command(match[1]!, { action: "resources", query: url.searchParams.get("q"), driveType: url.searchParams.get("driveType") ?? undefined }, false, undefined, controller.signal);
+        const input = method === "POST" ? await readBody(req, 12000) :
+          { query: url.searchParams.get("q"), driveType: url.searchParams.get("driveType") ?? undefined };
+        const result = await command(match[1]!, { ...input, action: "resources" }, false, undefined, controller.signal, method === "POST");
         if (!controller.signal.aborted) json(res, result.status, result.body);
         return;
       } finally {

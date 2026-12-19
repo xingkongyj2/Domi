@@ -8,7 +8,7 @@ interface CheckedPage {
   httpStatus?: number;
 }
 
-const invalidShare = /(?:该|此|这个)?分享(?:的(?:文件|内容)|链接)?(?:已经|已被|已|被)(?:分享者|发布者|原作者)?(?:删除|取消|失效|过期|屏蔽|封禁)|(?:分享者|发布者)(?:已)?(?:删除|取消)了?(?:分享|文件)|分享(?:的文件|内容|链接)(?:不存在|已被(?:删除|清空))|该文件已禁止访问|分享已到期|暂无文件|空文件夹|文件夹为空|没有任何文件/;
+const invalidShare = /(?:该|此|这个)?分享(?:的(?:文件|内容)|链接)?(?:已经|已被|已|被)(?:分享者|发布者|原作者)?(?:删除|取消|失效|过期|屏蔽|封禁)|(?:分享者|发布者)(?:已)?(?:删除|取消)了?(?:分享|文件)|分享(?:的文件|内容|链接)(?:不存在|已被(?:删除|清空))|文件已被分享者删除|该文件已禁止访问|分享已到期|暂无文件|文件夹为空|没有任何文件|^(?:这是一个)?空文件夹$/;
 const filesPresent = /共\s*[1-9]\d*\s*(?:个文件|项)|\d+(?:\.\d+)?\s*(?:GB|MB|KB)\b/i;
 
 export function shareStatus(page?: CheckedPage): "invalid" | "present" | "unconfirmed" {
@@ -40,7 +40,10 @@ export async function filterDriveShares(section: MediaResourceSection, limit: nu
     for (const item of batch) {
       const status = shareStatus(byUrl.get(item.url));
       if (status === "invalid") filteredInvalid++;
-      else items.push({ ...item, shareStatus: status });
+      else {
+        const evidence = byUrl.get(item.url)?.excerpt?.trim().slice(0, 220);
+        items.push({ ...item, shareStatus: status, ...(status === "unconfirmed" && evidence && { shareNote: evidence }) });
+      }
     }
   }
   return { ...section, items, ...(filteredInvalid && { filteredInvalid }) };

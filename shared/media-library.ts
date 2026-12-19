@@ -1,3 +1,5 @@
+import { publicBrowserUrl } from "./ego-browser.ts";
+
 export const MEDIA_KINDS = ["movie", "tv"] as const;
 export const MEDIA_STATUSES = ["watchlist", "watching", "watched"] as const;
 export const PANHUNT_DRIVES = {
@@ -93,6 +95,7 @@ export interface MediaResource {
   provider: string;
   accessCode?: string;
   shareStatus?: "present" | "unconfirmed";
+  shareNote?: string;
 }
 
 export type MediaResourceSection =
@@ -107,7 +110,10 @@ export interface MediaResourceResults {
   drives: MediaResourceSection;
 }
 
-export { publicBrowserUrl as mediaResourceUrl } from "./ego-browser.ts";
+export function mediaResourceUrl(value: unknown): URL | null {
+  const url = publicBrowserUrl(value);
+  return url && !/^[\d.]+$/.test(url.hostname) ? url : null;
+}
 
 export function mediaArtwork(path: string | null, size: "w342" | "w780" | "w1280" | "original"): string | null {
   return path && /^\/[\w-]+\.(?:jpg|jpeg|png|webp)$/i.test(path)

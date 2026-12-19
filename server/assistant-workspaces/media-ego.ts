@@ -31,7 +31,7 @@ const outcome = z.object({
   title: z.string().max(240).optional(), excerpt: z.string().max(1200).optional(), error: z.string().max(300).optional(),
   httpStatus: z.int().optional(), mentions: z.array(z.string().max(140)).max(4).optional(),
   episodeLinks: z.array(z.object({ label: z.string().max(80), url: publicUrl })).max(3).optional(),
-  items: z.array(z.object({ title: z.string().max(240), url: publicUrl, provider: z.string().max(240) })).max(8).optional(),
+  items: z.array(z.object({ title: z.string().max(240), url: publicUrl, provider: z.string().max(240) })).max(40).optional(),
   reportedTotal: z.int().nonnegative().optional(), countsByDrive: z.record(z.string(), z.int().nonnegative()).optional(),
 });
 const marker = "DOMI_EGO_RESULT ";
@@ -101,7 +101,7 @@ async function inspect(pages, index, job) {
               !url.hostname.includes(".") || /(?:^|\.)(?:localhost|local|internal)$|^[\d.]+$/.test(url.hostname) || url.href.length>2048 || seen.has(url.href)) continue;
           seen.add(url.href);
           items.push({title:title.trim().slice(0,240),url:url.href,provider:(provider || url.hostname).slice(0,240)});
-          if (items.length===8) break;
+          if (items.length === (online ? 8 : 40)) break;
         }
         const absentGroup = driveLabel && totalMatch && Object.keys(countsByDrive).length && !countsByDrive[job.driveType];
         if (!items.length && !absentGroup && !/没有找到|未找到|暂无结果|找到\s*0\s*条/.test(text)) {

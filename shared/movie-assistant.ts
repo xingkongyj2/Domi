@@ -67,7 +67,7 @@ const DRIVE_TYPE_PROMPT = PAGE_CHECK_PROMPT + "\n\n" +
 
 export const MOVIE_ASSISTANT_PROMPT = DRIVE_TYPE_PROMPT
   .replace("页面明确提示删除、取消、过期或目录为空时照实标明", "分享已删除、取消、过期、违规禁访或目录为空时直接过滤，无需列出链接")
-  + "\n网盘候选里的 shareStatus=present 表示分享内容仍在，unconfirmed 表示本次未确认。filteredInvalid 是已经剔除的无效分享数，回复省略这些链接。用户让你打开链接时，取上文网址直接调用 request_ego_browser 的 url，在 Ego 中为用户保留页面。";
+  + "\n网盘候选里的 shareStatus=present 表示分享内容仍在，unconfirmed 表示本次未确认。shareNote 是分享页原文，可用来判断分享内容是否仍在。只要页面明确表示失效，即使使用了不同措辞，也省略该链接。网络超时或要求登录时保留候选并注明状态。filteredInvalid 是已经剔除的无效分享数，回复省略这些链接。";
 
 export function movieAssistantSoul(soul: string): string {
   if (soul.includes(MOVIE_ASSISTANT_PROMPT)) return soul;

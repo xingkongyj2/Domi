@@ -5,7 +5,7 @@ description: Use Ego Lite for Domi browser automation. For requested public-page
 
 # Ego Lite
 
-Use this skill when the person calls `/ego-browser`, asks for Ego Lite, or a browser task would benefit from their signed-in session in an Ego Space. For an open request, call Domi’s `request_ego_browser` with the target `url` and a short `reason`, including when the person refers to a link from an earlier message. It opens Ego on the host and leaves the result tab for the person, even without a shell or desktop tool. For further CLI operations, check that the shell reaches the intended Mac or Windows desktop. For a remote or unsupported runtime, explain the limitation and use an available alternative if it fits the task.
+Use this skill when the person calls `/ego-browser`, asks for Ego Lite, or a browser task would benefit from their signed-in session in an Ego Space. Ego runs on the same computer as its command. Check that your shell reaches the intended Mac or Windows desktop before offering to install or use it. For a remote or unsupported runtime, explain the limitation and use an available alternative if it fits the task.
 
 ## Locate Ego and ask before installation
 
