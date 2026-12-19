@@ -1,7 +1,7 @@
 import { ArrowRight, ChevronLeft, ChevronRight, Image as ImageIcon, Loader2, MessageCircle, Plus, Search, X } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { MEDIA_STATUSES, type MediaEntry, type MediaResourceResults as ResourceResults, type MediaSearchResult, type MediaWork } from "../../../../shared/media-library";
-import { ToolPage, ToolPageHeader, TOOL_PAGE_TITLE } from "@/components/ToolPageShell";
+import { ToolPage, ToolPageHeaderFrame, TOOL_PAGE_TITLE } from "@/components/ToolPageShell";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useActiveLocale } from "@/lib/use-active-locale";
@@ -26,11 +26,14 @@ type MediaSearch = {
 
 const shelfArrow = "grid size-8 shrink-0 place-items-center rounded-full bg-ink/[0.08] text-ink-secondary hover:bg-ink/[0.14] hover:text-ink disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-focus touch:size-10";
 const canvasButton = "inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-app/70 px-3 text-xs font-medium text-ink ring-1 ring-inset ring-ink/15 backdrop-blur-md hover:bg-app focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40 touch:min-h-10";
+const toolbarButton = "ui-icon-button grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-2 focus-visible:outline-focus touch:size-11";
 
 export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; reserveCaption: boolean }) {
   useActiveLocale();
   const dispatch = useStoreDispatch();
   const { snapshot, error: loadError, refresh } = useMediaLibrary(botId);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchToggle = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState<MediaSearch | null>(null);
   const searchRequest = useRef<AbortController | null>(null);
@@ -54,6 +57,11 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
   const index = titles.findIndex((title) => title.key === activeKey);
   const activeIndex = index < 0 ? 0 : index;
   const active = titles[activeIndex];
+  useLayoutEffect(() => {
+    if (activeKey) {
+      shelf.current?.querySelector('button[aria-pressed="true"]')?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    }
+  }, [activeKey]);
   const metadataLoading = Boolean(searched && !searched.result && !searched.metadataError);
   const resourcesLoading = Boolean(searched && !searched.resources && !searched.resourcesFailed);
   const searching = metadataLoading || resourcesLoading;
@@ -119,9 +127,7 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
     const next = titles[nextIndex];
     if (!next) return;
     setActiveKey(next.key);
-    const card = shelf.current?.querySelectorAll("button")[nextIndex];
-    card?.scrollIntoView({ inline: "nearest", block: "nearest" });
-    if (focus) card?.focus({ preventScroll: true });
+    if (focus) shelf.current?.querySelectorAll("button")[nextIndex]?.focus({ preventScroll: true });
   };
   const browse = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -132,23 +138,47 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
 
   const title = t("mediaLibrary.title");
   const section = searched ? t("mediaLibrary.resources.metadata") : t("mediaLibrary.collection");
+  const shelfNavigation = titles.length > 1 && <div className="flex shrink-0 items-center gap-2">
+    <button type="button" aria-label={t("mediaLibrary.previousTitle")} className={shelfArrow} disabled={activeIndex === 0}
+      onClick={() => move(-1, false)}><ChevronLeft size={16} className="rtl:-scale-x-100" aria-hidden="true" /></button>
+    <button type="button" aria-label={t("mediaLibrary.nextTitle")} className={shelfArrow} disabled={activeIndex === titles.length - 1}
+      onClick={() => move(1, false)}><ChevronRight size={16} className="rtl:-scale-x-100" aria-hidden="true" /></button>
+  </div>;
 
   return (
     <ToolPage label={title}>
       <div data-skin="midnight" className="media-library-canvas relative isolate flex min-h-0 flex-1 flex-col overflow-hidden bg-app text-ink">
         <MediaShowcaseArtwork work={active?.work} />
-        <ToolPageHeader backLabel={t("mediaLibrary.back")} onBack={() => dispatch({ type: "select", id: botId })} backIcon={MessageCircle} reserveCaption={reserveCaption}
-          className="relative border-b-0 bg-transparent">
-          <h1 className={TOOL_PAGE_TITLE}>{title}</h1>
-        </ToolPageHeader>
-
-        <div className="relative min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col gap-5 px-4 pb-4 pt-2 md:gap-6 md:px-8 md:pb-6">
-            <form className="flex items-center justify-between gap-3" onSubmit={search}>
-              <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-app/55 ps-3 pe-1 text-ink-secondary ring-1 ring-inset ring-ink/15 backdrop-blur-md focus-within:ring-focus sm:max-w-xs touch:h-10">
-                <Search size={15} aria-hidden="true" className="shrink-0" />
-                <input className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-secondary" maxLength={240}
-                  aria-label={t("mediaLibrary.searchPlaceholder")} placeholder={t("mediaLibrary.searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
+        <ToolPageHeaderFrame reserveCaption={reserveCaption} className="media-toolbar-header relative border-b-0 bg-transparent">
+          <div className="media-toolbar mx-auto w-full max-w-7xl">
+            <h1 className={cn(TOOL_PAGE_TITLE, "media-toolbar-title truncate")} title={title}>{title}</h1>
+            <div className="flex items-center gap-1">
+              <button type="button" className={toolbarButton} aria-label={t("mediaLibrary.back")} title={t("mediaLibrary.back")}
+                onClick={() => dispatch({ type: "select", id: botId })}>
+                <MessageCircle size={18} aria-hidden="true" />
+              </button>
+              <button type="button" className={toolbarButton} aria-label={t("mediaLibrary.manual")} title={t("mediaLibrary.manual")} onClick={() => setAdding(true)}>
+                <Plus size={19} aria-hidden="true" />
+              </button>
+              <button type="button" ref={searchToggle} className={cn(toolbarButton, searchOpen && "bg-ink/[0.12] text-ink")}
+                aria-label={t("mediaLibrary.search")} title={t("mediaLibrary.search")} aria-expanded={searchOpen}
+                aria-controls="media-toolbar-search" onClick={() => setSearchOpen((open) => !open)}>
+                <Search size={18} aria-hidden="true" />
+              </button>
+            </div>
+            <div id="media-toolbar-search" className="media-toolbar-search min-w-0" hidden={!searchOpen}>
+              {searchOpen && <form className="motion-safe:animate-fade-in flex h-9 min-w-0 items-center gap-2 rounded-lg bg-app/80 ps-3 pe-1 text-ink-secondary ring-1 ring-inset ring-ink/15 backdrop-blur-md focus-within:ring-focus touch:h-11"
+                role="search" onSubmit={search} onKeyDown={(event) => {
+                  if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setSearchOpen(false);
+                  searchToggle.current?.focus();
+                }}>
+                <input autoFocus type="search" enterKeyHint="search" maxLength={240}
+                  className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-secondary"
+                  aria-label={t("mediaLibrary.searchPlaceholder")} placeholder={t("mediaLibrary.searchPlaceholder")}
+                  value={query} onChange={(event) => setQuery(event.target.value)} />
                 <button type="submit" aria-label={t("mediaLibrary.search")} title={t("mediaLibrary.search")}
                   disabled={!query.trim() || pending || (searching && query.trim() === searched?.query)}
                   className="grid size-8 shrink-0 place-items-center rounded-md text-ink-secondary hover:bg-ink/[0.08] disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-focus">
@@ -156,12 +186,13 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
                     ? <Loader2 size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
                     : <ArrowRight size={15} className="rtl:-scale-x-100" aria-hidden="true" />}
                 </button>
-              </div>
-              <button type="button" className={canvasButton} onClick={() => setAdding(true)} aria-label={t("mediaLibrary.manual")}>
-                <Plus size={15} aria-hidden="true" /><span className="hidden sm:inline">{t("mediaLibrary.manual")}</span>
-              </button>
-            </form>
+              </form>}
+            </div>
+          </div>
+        </ToolPageHeaderFrame>
 
+        <div className="relative min-h-0 flex-1 overflow-y-auto">
+          <div className="media-library-content mx-auto flex min-h-full w-full max-w-7xl flex-col gap-4 pb-4 md:pb-6">
             {error && <p className="rounded-lg bg-app/80 px-4 py-3 text-sm text-danger" role="alert">{error}</p>}
             {loadError != null && <div className="flex flex-wrap items-center gap-2 rounded-lg bg-app/80 px-4 py-3 text-sm text-danger" role="alert">
               {mediaError(loadError)}<button type="button" onClick={refresh} className={canvasButton}>{t("mediaLibrary.retry")}</button>
@@ -186,40 +217,33 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
               <MediaResourceResults key={searched.query} query={searched.query} results={searched.resources} failed={searched.resourcesFailed} />
             </section>}
 
-            {active && <MediaShowcaseInfo work={active.work} entry={active.entry} onOpen={() => openTitle(active)} />}
-
-            <section className="grid gap-2" aria-label={section}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <section className="media-library-shelf-section grid" aria-label={section}>
+              {searched ? <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="min-w-0 truncate text-[17px] font-semibold tracking-tight text-ink" title={section}>{section}</h2>
-                <div className="flex shrink-0 items-center gap-2">
-                  {titles.length > 1 && <>
-                    <button type="button" aria-label={t("mediaLibrary.previousTitle")} className={shelfArrow} disabled={activeIndex === 0}
-                      onClick={() => move(-1, false)}><ChevronLeft size={16} className="rtl:-scale-x-100" aria-hidden="true" /></button>
-                    <button type="button" aria-label={t("mediaLibrary.nextTitle")} className={shelfArrow} disabled={activeIndex === titles.length - 1}
-                      onClick={() => move(1, false)}><ChevronRight size={16} className="rtl:-scale-x-100" aria-hidden="true" /></button>
-                  </>}
-                </div>
-              </div>
-              {!searched && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                <div role="group" aria-label={t("mediaLibrary.filter")} className="flex flex-wrap items-center gap-x-4 sm:gap-x-6">
+                {shelfNavigation}
+              </div> : <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <div role="group" aria-label={t("mediaLibrary.filter")} className="flex flex-wrap items-center gap-1 sm:gap-2">
                   {filters.map((key) => <button key={key} type="button" aria-pressed={filter === key}
                     onClick={() => { setFilter(key); setActiveKey(undefined); shelf.current?.scrollTo({ left: 0 }); }} className={cn(
-                      "border-b-2 py-2 text-xs focus-visible:outline-2 focus-visible:outline-focus touch:min-h-10",
-                      filter === key ? "border-ink font-medium text-ink" : "border-transparent text-ink-secondary hover:text-ink",
+                      "min-h-8 rounded-full px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-focus sm:px-4 touch:min-h-10",
+                      filter === key ? "bg-ink/[0.16] text-ink" : "text-ink-secondary hover:bg-ink/[0.08] hover:text-ink",
                     )}>
                     {t(key === "all" ? "mediaLibrary.all" : statusLabels[key])}
                   </button>)}
                 </div>
-                <select className="max-w-full rounded-md bg-transparent py-2 text-xs text-ink-secondary focus-visible:outline-2 focus-visible:outline-focus"
-                  aria-label={t("mediaLibrary.kind")} value={type} onChange={(event) => {
-                    const next = event.target.value;
-                    setType(Object.hasOwn(mediaTypes, next) ? next as keyof typeof mediaTypes : "all");
-                    setActiveKey(undefined);
-                    shelf.current?.scrollTo({ left: 0 });
-                  }}>
-                  <option value="all">{t("mediaLibrary.allTypes")}</option>
-                  {Object.entries(mediaTypes).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
-                </select>
+                <div className="flex max-w-full items-center gap-2">
+                  <select className="min-w-0 rounded-md bg-transparent py-2 text-xs text-ink-secondary focus-visible:outline-2 focus-visible:outline-focus"
+                    aria-label={t("mediaLibrary.kind")} value={type} onChange={(event) => {
+                      const next = event.target.value;
+                      setType(Object.hasOwn(mediaTypes, next) ? next as keyof typeof mediaTypes : "all");
+                      setActiveKey(undefined);
+                      shelf.current?.scrollTo({ left: 0 });
+                    }}>
+                    <option value="all">{t("mediaLibrary.allTypes")}</option>
+                    {Object.entries(mediaTypes).map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
+                  </select>
+                  {shelfNavigation}
+                </div>
               </div>}
               {(!searched && !snapshot && !loadError || metadataLoading) && <p role="status" className="flex items-center gap-2 text-sm text-ink-secondary">
                 <Loader2 size={14} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -233,7 +257,7 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
                 {filter === "all" && type === "all" && <p className="text-xs leading-5 text-ink-tertiary">{t("mediaLibrary.emptyHint")}</p>}
               </div>}
               {titles.length > 0 && <div ref={shelf} key={searched?.query ?? "library"} onKeyDown={browse}
-                className="media-shelf -mx-1 flex min-w-0 snap-x gap-4 overflow-x-auto px-1 pb-2 pt-2">
+                className="media-shelf -mx-1 flex min-w-0 snap-x items-center overflow-x-auto px-1 py-2">
                 {titles.map((item) => <MediaShelfCard key={item.key} work={item.work} entry={item.entry} active={item.key === active?.key}
                   onFocus={() => setActiveKey(item.key)} onSelect={() => {
                     if (item.key === active?.key) openTitle(item);
@@ -241,6 +265,7 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
                   }} />)}
               </div>}
             </section>
+            {active && <MediaShowcaseInfo work={active.work} entry={active.entry} onOpen={() => openTitle(active)} />}
             <footer className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-ink-tertiary">
               <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">
                 <img className="w-12" alt="TMDB" src="https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" referrerPolicy="no-referrer" />
