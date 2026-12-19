@@ -156,8 +156,12 @@ export function createMediaResourceSearch(fetcher: typeof fetch = fetch, fixture
           : { status: "unavailable", reason: "http", httpStatus: response.status };
       }
       return { status: "ready", items: parseResults(await responseText(response)) };
-    } catch {
+    } catch (error) {
       const reason = timeout.aborted ? "timeout" : response ? "response" : "network";
+      if (reason === "network" && error instanceof Error) {
+        const code = (error.cause as NodeJS.ErrnoException | undefined)?.code;
+        if (typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code)) return { status: "unavailable", reason, networkCode: code };
+      }
       return { status: "unavailable", reason };
     }
   }

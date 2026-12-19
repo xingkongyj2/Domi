@@ -91,7 +91,8 @@ export interface MediaResource {
 export type MediaResourceSection =
   | { status: "ready"; items: MediaResource[] }
   | { status: "rateLimited" }
-  | { status: "unavailable"; reason?: "network" | "timeout" | "response" }
+  | { status: "unavailable"; reason: "network"; networkCode?: string }
+  | { status: "unavailable"; reason?: "timeout" | "response" }
   | { status: "unavailable"; reason: "http"; httpStatus: number };
 
 export interface MediaResourceResults {
