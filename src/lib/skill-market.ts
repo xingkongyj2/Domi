@@ -1,3 +1,4 @@
+import egoInstructions from "../../skills/ego-browser/SKILL.md?raw";
 import type { LocaleKey } from "@/locales";
 
 export type SkillMarketCategory = "all" | "life" | "writing" | "research" | "productivity";
@@ -22,6 +23,17 @@ export const SKILL_MARKET_CATEGORIES: readonly { id: SkillMarketCategory; labelK
   { id: "research", labelKey: "skillMarket.category.research" },
   { id: "productivity", labelKey: "skillMarket.category.productivity" },
 ];
+
+export const EGO_BROWSER_SKILL: MarketSkill = {
+  slug: "ego-browser",
+  category: "productivity",
+  nameKey: "skillMarket.ego.name",
+  summaryKey: "skillMarket.ego.summary",
+  author: "Domi",
+  version: "1.0.0",
+  tagKeys: ["skillMarket.ego.browser", "skillMarket.ego.automation"],
+  skillMd: egoInstructions,
+};
 
 export const MARKET_SKILLS: readonly MarketSkill[] = [
   {

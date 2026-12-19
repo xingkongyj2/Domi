@@ -204,6 +204,10 @@ const bridge = {
     unreadable: () => ipcRenderer.invoke("credential-store:unreadable"),
     reset: () => ipcRenderer.invoke("credential-store:reset"),
   },
+  egoBrowser: {
+    state: () => ipcRenderer.invoke("ego-browser:state"),
+    install: () => ipcRenderer.invoke("ego-browser:install"),
+  },
   appInstall: {
     install: (input) => ipcRenderer.invoke("app-install:install", {
       id: input?.id, name: input?.name, iconPng: iconBytes(input?.iconPng), desktopShortcut: input?.desktopShortcut === true,

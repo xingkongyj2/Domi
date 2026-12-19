@@ -115,6 +115,10 @@ declare global {
         value: string,
         options?: { everyClaudeBot?: false } & Record<string, unknown>,
       ): Promise<import("../state/config-status").ConfigStatus>;
+      egoBrowser?: {
+        state(): Promise<"installed" | "missing" | "installing" | "unsupported">;
+        install(): Promise<void>;
+      };
       appInstall?: {
         install(input: { id: string; name: string; iconPng?: Uint8Array; desktopShortcut?: boolean }): Promise<
           | { ok: true; app: { id: string; name: string; path: string | null; desktop?: boolean } }

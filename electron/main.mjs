@@ -40,6 +40,7 @@ import { createServerConnect } from "./server-probe.mjs";
 import { checkServer, createServerStatus, installServerStatus } from "./server-status.mjs";
 import { createAppWindowSizes, installLocalAppWindows, isLocalAppWindow } from "./local-app-windows.mjs";
 import { createDesktopAppInstaller, installAppInstall } from "./app-install/ipc.mjs";
+import { createEgoBrowser } from "./ego-browser.mjs";
 import { createAppLaunches } from "./app-launches.mjs";
 import localOriginModule from "./local-origin.cjs";
 import { buildApplicationMenu } from "./menu.mjs";
@@ -1497,6 +1498,11 @@ const savedServerStatus = createServerStatus({
 });
 installServerStatus({ ipcMain, guard: localWorkspaceOnly, status: savedServerStatus, app, powerMonitor, online: () => net.isOnline() });
 
+const egoBrowser = createEgoBrowser({
+  scripts: path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, ".."), "skills", "ego-browser", "scripts"),
+});
+ipcMain.handle("ego-browser:state", localWorkspaceOnly("ego-browser:state", () => egoBrowser.state()));
+ipcMain.handle("ego-browser:install", localWorkspaceOnly("ego-browser:install", () => egoBrowser.install()));
 const appInstaller = createDesktopAppInstaller({ app, shell, nativeImage, env: process.env, platform: process.platform, log: slog });
 installAppInstall({ ipcMain, guard: localWorkspaceOnly, installer: appInstaller });
 installLocalAppWindows({

@@ -8,6 +8,7 @@ import { createMediaStore } from "./media-store.ts";
 import { createTmdbProvider, MediaError, mediaTitleKey } from "./tmdb.ts";
 import { matchingDemoWorks, mediaDemoFor } from "./media-demo.ts";
 import { createMediaResourceSearch } from "./media-resources.ts";
+import { mediaBrowserStatus } from "./media-browser.ts";
 
 function manualWork(title: string, kind: MediaKind, year?: number): MediaWork {
   return { title, kind, year: year ?? null, tmdbId: null, overview: "", poster: null, backdrop: null, totalEpisodes: null, lastEpisode: null, nextEpisode: null };
@@ -88,8 +89,9 @@ export function createMediaService(deps: {
         check();
         if (!internal) return results;
         const preview = (section: MediaResourceSection) => section.status === "ready" ? { ...section, items: section.items.slice(0, 8) } : section;
-        return { online: preview(results.online), drives: preview(results.drives) };
+        return { online: preview(results.online), drives: preview(results.drives), egoBrowser: mediaBrowserStatus() };
       }
+      case "browser_status": return { egoBrowser: mediaBrowserStatus() };
       case "lookup": {
         const work = await metadata((key) => tmdb.lookup(key, command.ref, command.language, signal), () => mediaDemoFor(command.ref)?.work);
         check();
@@ -116,6 +118,7 @@ export function createMediaService(deps: {
     return reply(async () => {
       const parsed = mediaCommandSchema.safeParse(input);
       if (!parsed.success) throw new MediaError(400, "invalid", "Invalid media library command. Check the action and its fields.");
+      if (!internal && parsed.data.action === "browser_status") throw new MediaError(403, "forbidden", "Browser status is available to the movie assistant in its direct conversation.");
       if (internal && (parsed.data.action === "remove" || parsed.data.action === "restore" || parsed.data.action === "clearDemo")) {
         throw new MediaError(403, "forbidden", "Use the media workspace to remove or restore a record.");
       }

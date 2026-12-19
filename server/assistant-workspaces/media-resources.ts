@@ -109,17 +109,21 @@ async function responseText(response: Response): Promise<string> {
 
 export function createMediaResourceSearch(fetcher: typeof fetch = fetch, fixtureOrigin?: string) {
   async function load(url: URL, accept: string, parseResults: (text: string) => MediaResource[], caller?: AbortSignal): Promise<MediaResourceSection> {
+    const timeout = AbortSignal.timeout(SEARCH_TIMEOUT_MS);
+    const signal = caller ? AbortSignal.any([caller, timeout]) : timeout;
+    let response: Response | undefined;
     try {
-      const timeout = AbortSignal.timeout(SEARCH_TIMEOUT_MS);
-      const signal = caller ? AbortSignal.any([caller, timeout]) : timeout;
-      const response = await fetcher(url, { redirect: "error", headers: { accept }, signal });
+      response = await fetcher(url, { redirect: "manual", headers: { accept }, signal });
       if (!response.ok) {
         void response.body?.cancel().catch(() => {});
-        return { status: response.status === 429 ? "rateLimited" : "unavailable" };
+        return response.status === 429
+          ? { status: "rateLimited" }
+          : { status: "unavailable", reason: "http", httpStatus: response.status };
       }
       return { status: "ready", items: parseResults(await responseText(response)) };
     } catch {
-      return { status: "unavailable" };
+      const reason = timeout.aborted ? "timeout" : response ? "response" : "network";
+      return { status: "unavailable", reason };
     }
   }
 

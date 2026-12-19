@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -25,7 +25,16 @@ it("shares movie records between the installed assistant's real MCP turn and its
     const url = new URL(req.url ?? "", "http://127.0.0.1");
     const path = url.pathname;
     if (path.startsWith("/search/")) {
-      resourceQueries.push(decodeURIComponent(path.slice("/search/".length)));
+      const query = decodeURIComponent(path.slice("/search/".length));
+      resourceQueries.push(query);
+      if (query === "响应失败测试") {
+        res.writeHead(503).end();
+        return;
+      }
+      if (query === "连接失败测试") {
+        req.socket.destroy();
+        return;
+      }
       res.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html>
         <link rel="canonical" href="https://projext.run/search/fixture">
         <a rel="nofollow" href="https://watch.example.com/play/1"><div><h3>播放站</h3><span>watch.example.com</span><span>吞噬星空 &amp; 星河</span></div></a>
@@ -37,6 +46,10 @@ it("shares movie records between the installed assistant's real MCP turn and its
     if (path === "/api/pansou/search") {
       const query = url.searchParams.get("q") ?? "";
       resourceQueries.push(query);
+      if (query === "响应失败测试") {
+        res.writeHead(200, { "content-type": "text/html" }).end("<html></html>");
+        return;
+      }
       const limited = query === "限流测试";
       const item = { title: "吞噬星空", type: "quark", url: "https://pan.quark.cn/s/fixture", password: "demo" };
       res.writeHead(limited ? 429 : 200, { "content-type": "application/json" }).end(JSON.stringify({
@@ -83,13 +96,14 @@ it("shares movie records between the installed assistant's real MCP turn and its
     }
 
     const addBot = (body: Record<string, unknown>) => api<{ bot: { id: string; threadId: string } }>("POST", "/api/bots", body);
-    const originalPrompt = MOVIE_ASSISTANT_PROMPT.split("\n\n")[0]!;
+    const originalPrompt = MOVIE_ASSISTANT_PROMPT.split("\n\n").slice(1).join("\n\n");
     const customPrompt = "影视讨论可以提前问我是否接受剧透。";
     const movie = await addBot({ marketAssistantId: MOVIE_ASSISTANT_ID, name: "影视助手", initialGreeting: "defer",
       useDefaults: false, settings: { mascotBody: "tuanzi-sprout-cool", color: "purple", soul: originalPrompt + "\n\n" + customPrompt } });
     expect(movie).toMatchObject({ status: 201, body: { bot: { marketAssistantId: MOVIE_ASSISTANT_ID, mascotBody: "tuanzi-sprout-cool" } } });
     const { id, threadId } = movie.body.bot;
     const root = `${MEDIA_LIBRARY_MODULE}/${id}`;
+    expect((await api("PATCH", `/api/bots/${id}/profile`, { soul: originalPrompt + "\n\n" + customPrompt })).status).toBe(200);
     expect(await api("POST", MEDIA_LIBRARY_INTERNAL, { action: "list" })).toMatchObject({ status: 401 });
     const initial = (await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries;
     expect(initial).toHaveLength(15);
@@ -113,6 +127,15 @@ it("shares movie records between the installed assistant's real MCP turn and its
     expect(await api("GET", root + "/resources?" + new URLSearchParams({ q: "限流测试" }))).toMatchObject({
       status: 200, body: { online: { status: "ready" }, drives: { status: "rateLimited" } },
     });
+    expect(await api("GET", root + "/resources?" + new URLSearchParams({ q: "响应失败测试" }))).toEqual({
+      status: 200, body: {
+        online: { status: "unavailable", reason: "http", httpStatus: 503 },
+        drives: { status: "unavailable", reason: "response" },
+      },
+    });
+    expect(await api("GET", root + "/resources?" + new URLSearchParams({ q: "连接失败测试" }))).toMatchObject({
+      status: 200, body: { online: { status: "unavailable", reason: "network" }, drives: { status: "ready" } },
+    });
     expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toEqual(initial);
 
     await say(id, "帮我找能播放的正片，确认一下", { action: "resources", query: "限流测试" });
@@ -123,12 +146,37 @@ it("shares movie records between the installed assistant's real MCP turn and its
     expect(JSON.parse(resourceCall!.output)[0].text).toMatchObject({
       online: { status: "ready", items: [expect.any(Object), expect.any(Object)] },
       drives: { status: "rateLimited" },
+      egoBrowser: ["darwin", "win32"].includes(process.platform) ? "notInstalled" : "unsupported",
     });
     const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as { systemPrompt: string };
     expect(dump.systemPrompt).toContain(customPrompt);
     expect(dump.systemPrompt).toContain(MOVIE_ASSISTANT_PROMPT);
+    expect(dump.systemPrompt).toContain("是否授权在这台电脑上安装 Ego Lite");
+    expect(dump.systemPrompt).toContain("不要让用户去「屏幕」面板为这次 Ego 任务选环境");
     expect(dump.systemPrompt.split(originalPrompt)).toHaveLength(2);
     expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toEqual(initial);
+    expect((await api("POST", root + "/query", { action: "browser_status" })).status).toBe(403);
+
+    const setupDir = process.platform === "darwin"
+      ? join(fixture.info.dataDir, "Applications", "ego lite.app", "Contents")
+      : join(fixture.info.dataDir, "AppData", "Local", "Citro Labs", "ego lite", "Application");
+    if (["darwin", "win32"].includes(process.platform)) {
+      mkdirSync(setupDir, { recursive: true });
+      writeFileSync(join(setupDir, process.platform === "darwin" ? "Info.plist" : "ego.exe"), "");
+      await say(id, "先检查 Ego 安装好了没有", { action: "browser_status" });
+      const setupTranscript = await api<typeof resourceTranscript.body>("GET", `/api/threads/${threadId}/messages?limit=100`);
+      expect(setupTranscript.body.messages.map(({ tool }) => tool?.output).join("\n")).toContain("setupRequired");
+
+      const launcherDir = process.platform === "darwin"
+        ? join(fixture.info.dataDir, ".local", "bin") : join(setupDir, "0.6.5.39");
+      mkdirSync(launcherDir, { recursive: true });
+      writeFileSync(join(launcherDir, process.platform === "darwin" ? "ego-browser" : "ego-browser.exe"), "", { mode: 0o700 });
+      await say(id, "再检查一次 Ego", { action: "browser_status" });
+      const availableTranscript = await api<typeof resourceTranscript.body>("GET", `/api/threads/${threadId}/messages?limit=100`);
+      const statuses = availableTranscript.body.messages.flatMap(({ tool }) => tool?.name === MEDIA_LIBRARY_TOOL
+        ? [JSON.parse(tool.output)[0].text.egoBrowser] : []);
+      expect(statuses).toContain("available");
+    }
 
     await say(id, "查一下《吞噬星空》的海报和更新进度", { action: "search", query: "吞噬星空" });
     const library = await api<MediaLibrarySnapshot>("GET", root + "/query");
@@ -164,14 +212,18 @@ it("shares movie records between the installed assistant's real MCP turn and its
     expect(await api("POST", root + "/query", { action: "restore", id: entry.id, revision: removed.body.revision })).toMatchObject({ status: 200, body: { pinned: true } });
     expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toHaveLength(1);
     await say(id, "加一部想看的电影《星际穿越》", { action: "record", title: "星际穿越", kind: "movie", status: "watchlist" });
-    expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toEqual(expect.arrayContaining([
+    const watchlist = (await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries;
+    expect(watchlist).toEqual(expect.arrayContaining([
       expect.objectContaining({ status: "watchlist", work: expect.objectContaining({ title: "星际穿越", tmdbId: null }) }),
     ]));
+    await say(id, "想看 星际穿越", { action: "resources", query: "星际穿越" });
+    expect(resourceQueries.slice(-2)).toEqual(["星际穿越", "星际穿越"]);
+    expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toEqual(watchlist);
 
     const ordinary = await addBot({ name: "影视助手", initialGreeting: "defer", useDefaults: false });
     expect(await api("GET", `${MEDIA_LIBRARY_MODULE}/${ordinary.body.bot.id}/query`)).toMatchObject({ status: 404 });
     expect((await api("GET", `${MEDIA_LIBRARY_MODULE}/${ordinary.body.bot.id}/resources?q=fixture`)).status).toBe(404);
-    expect(resourceQueries).toHaveLength(6);
+    expect(resourceQueries).toHaveLength(12);
     const second = await addBot({ marketAssistantId: MOVIE_ASSISTANT_ID, name: "另一个影视助手", initialGreeting: "defer", useDefaults: false });
     const secondRoot = `${MEDIA_LIBRARY_MODULE}/${second.body.bot.id}/query`;
     const preserved = { ...reflected.body, status: "watchlist" };

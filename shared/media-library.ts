@@ -66,6 +66,7 @@ export type MediaCommand =
   | { action: "list"; query?: string; status?: MediaStatus | "queried" }
   | { action: "search"; query: string; kind?: MediaKind; year?: number; language?: string }
   | { action: "resources"; query: string }
+  | { action: "browser_status" }
   | { action: "lookup"; ref: MediaRef; language?: string }
   | { action: "refresh"; id: string; language?: string }
   | { action: "images"; ref: MediaRef }
@@ -88,7 +89,9 @@ export interface MediaResource {
 
 export type MediaResourceSection =
   | { status: "ready"; items: MediaResource[] }
-  | { status: "rateLimited" | "unavailable" };
+  | { status: "rateLimited" }
+  | { status: "unavailable"; reason?: "network" | "timeout" | "response" }
+  | { status: "unavailable"; reason: "http"; httpStatus: number };
 
 export interface MediaResourceResults {
   online: MediaResourceSection;

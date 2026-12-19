@@ -17,6 +17,16 @@ const sources = {
   },
 } as const;
 
+function unavailableMessage(section: Extract<MediaResourceSection, { status: "unavailable" }>) {
+  switch (section.reason) {
+    case "http": return t("mediaLibrary.resources.httpError", { status: section.httpStatus });
+    case "timeout": return t("mediaLibrary.resources.timeout");
+    case "response": return t("mediaLibrary.resources.responseError");
+    case "network": return t("mediaLibrary.resources.networkError");
+    default: return t("mediaLibrary.resources.unavailable");
+  }
+}
+
 function ResourceList({ source, query, section }: {
   source: keyof typeof sources;
   query: string;
@@ -32,7 +42,7 @@ function ResourceList({ source, query, section }: {
     : [];
   const status = !section ? t("mediaLibrary.resources.loading")
     : section.status === "rateLimited" ? t("mediaLibrary.resources.rateLimited")
-    : section.status === "unavailable" ? t("mediaLibrary.resources.unavailable")
+    : section.status === "unavailable" ? unavailableMessage(section)
     : items.length === 0 ? t("mediaLibrary.resources.empty") : null;
 
   return (

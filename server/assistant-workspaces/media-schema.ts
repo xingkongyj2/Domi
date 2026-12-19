@@ -32,6 +32,7 @@ export const mediaCommandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("list"), query: mediaTitle.optional(), status: z.enum([...MEDIA_STATUSES, "queried"]).optional() }),
   z.strictObject({ action: z.literal("search"), query: mediaTitle, kind: kind.optional(), year: year.optional(), language }),
   z.strictObject({ action: z.literal("resources"), query: mediaTitle }),
+  z.strictObject({ action: z.literal("browser_status") }),
   z.strictObject({ action: z.literal("lookup"), ref, language }),
   z.strictObject({ action: z.literal("refresh"), id, language }),
   z.strictObject({ action: z.literal("images"), ref }),

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Eye, FileText, Globe, Plus, Search, Upload, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import {
+  EGO_BROWSER_SKILL,
   MARKET_SKILLS,
   SKILL_MARKET_CATEGORIES,
   type MarketSkill,
@@ -14,6 +15,7 @@ import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { Layer } from "../../Layer";
 import { Select } from "../../Select";
 import { SIMPLE_CARD } from "../../SettingsPrimitives";
+import { EgoBrowserAction } from "./EgoBrowserAction";
 import { useSettingsShell } from "../settings-shell";
 
 interface BotSkillItem {
@@ -365,6 +367,60 @@ function SkillPreviewModal({
   );
 }
 
+function MarketSkillCard({ skill, onPreview, action, disabled = false }: { skill: MarketSkill; onPreview: () => void; action: ReactNode; disabled?: boolean }) {
+  return (
+    <article
+      data-market-skill={skill.slug}
+      className={cn(
+        SIMPLE_CARD,
+        "flex flex-col gap-3 p-4 transition-colors motion-reduce:transition-none hover:bg-menu-hover/60",
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="truncate text-[14px] font-medium leading-5 text-ink">
+            {t(skill.nameKey)}
+          </h3>
+          <p className="mt-0.5 truncate font-mono text-[11px] text-ink-tertiary">
+            {skill.slug} · v{skill.version}{disabled && ` · ${t("skillMarket.disabled")}`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onPreview}
+          aria-label={t("skillMarket.previewAria", { name: t(skill.nameKey) })}
+          title={t("skillMarket.preview")}
+          className="ui-icon-button size-7 shrink-0 cursor-pointer rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink"
+        >
+          <Eye size={14} aria-hidden="true" />
+        </button>
+      </div>
+
+      <p className="line-clamp-2 text-[12px] leading-[18px] text-ink-secondary">
+        {t(skill.summaryKey)}
+      </p>
+
+      <div className="flex flex-wrap gap-1">
+        {skill.tagKeys.map((key) => (
+          <span
+            key={key}
+            className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-[11px] leading-4 text-ink-secondary"
+          >
+            {t(key)}
+          </span>
+        ))}
+      </div>
+
+      <div className="mt-auto flex items-center justify-between gap-2 border-t-[0.5px] border-(--settings-edge) pt-3">
+        <span className="truncate text-[11px] text-ink-tertiary">
+          {t("skillMarket.byAuthor", { author: skill.author })}
+        </span>
+        {action}
+      </div>
+    </article>
+  );
+}
+
 export function SkillMarketPage() {
   const { setHeaderAction } = useSettingsShell();
   const bots = useStoreSelector((state) => state.bots);
@@ -421,6 +477,9 @@ export function SkillMarketPage() {
   }, [loadBotSkills, targetBotId]);
 
   const installedNames = useMemo(() => new Set(installedSkills.map((skill) => skill.name)), [installedSkills]);
+
+  const ego = installedSkills.find((skill) => skill.name === EGO_BROWSER_SKILL.slug && skill.source === "bundled");
+  const otherInstalled = installedSkills.filter((skill) => skill !== ego);
 
   const visibleMarketSkills = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -566,54 +625,8 @@ export function SkillMarketPage() {
             const installed = installedNames.has(skill.slug);
             const installing = installingSlug === skill.slug;
             return (
-              <article
-                key={skill.slug}
-                data-market-skill={skill.slug}
-                className={cn(
-                  SIMPLE_CARD,
-                  "flex flex-col gap-3 p-4 transition-colors motion-reduce:transition-none hover:bg-menu-hover/60",
-                )}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="truncate text-[14px] font-medium leading-5 text-ink">
-                      {t(skill.nameKey)}
-                    </h3>
-                    <p className="mt-0.5 truncate font-mono text-[11px] text-ink-tertiary">
-                      {skill.slug} · v{skill.version}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPreview(skill)}
-                    aria-label={t("skillMarket.previewAria", { name: t(skill.nameKey) })}
-                    title={t("skillMarket.preview")}
-                    className="ui-icon-button size-7 shrink-0 cursor-pointer rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink"
-                  >
-                    <Eye size={14} aria-hidden="true" />
-                  </button>
-                </div>
-
-                <p className="line-clamp-2 text-[12px] leading-[18px] text-ink-secondary">
-                  {t(skill.summaryKey)}
-                </p>
-
-                <div className="flex flex-wrap gap-1">
-                  {skill.tagKeys.map((key) => (
-                    <span
-                      key={key}
-                      className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-[11px] leading-4 text-ink-secondary"
-                    >
-                      {t(key)}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="mt-auto flex items-center justify-between gap-2 border-t-[0.5px] border-(--settings-edge) pt-3">
-                  <span className="truncate text-[11px] text-ink-tertiary">
-                    {t("skillMarket.byAuthor", { author: skill.author })}
-                  </span>
-                  {installed ? (
+              <MarketSkillCard key={skill.slug} skill={skill} onPreview={() => setPreview(skill)} action={
+                  installed ? (
                     <span className="inline-flex h-7 items-center gap-1 rounded-full bg-ink/[0.06] px-2.5 text-[12px] font-medium text-ink-secondary">
                       <Check size={13} aria-hidden="true" className="text-success" />
                       {t("skillMarket.installed")}
@@ -628,9 +641,8 @@ export function SkillMarketPage() {
                       <Plus size={13} aria-hidden="true" />
                       {installing ? t("skillMarket.adding") : t("skillMarket.add")}
                     </button>
-                  )}
-                </div>
-              </article>
+                  )
+              } />
             );
           })}
         </div>
@@ -646,8 +658,13 @@ export function SkillMarketPage() {
               {installedSkills.length}
             </span>
           </div>
-          <div className={cn(SIMPLE_CARD, "divide-y divide-(--settings-edge)")}>
-            {installedSkills.map((skill) => (
+          {ego && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <MarketSkillCard skill={EGO_BROWSER_SKILL} disabled={!ego.enabled} onPreview={() => setPreview(EGO_BROWSER_SKILL)} action={<EgoBrowserAction />} />
+            </div>
+          )}
+          {otherInstalled.length > 0 && <div className={cn(SIMPLE_CARD, "divide-y divide-(--settings-edge)")}>
+            {otherInstalled.map((skill) => (
               <div key={skill.name} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -665,14 +682,14 @@ export function SkillMarketPage() {
                 <span className="shrink-0 truncate text-[11px] text-ink-tertiary">{skill.source}</span>
               </div>
             ))}
-          </div>
+          </div>}
         </section>
       )}
 
       {preview && (
         <SkillPreviewModal
           skill={preview}
-          installed={installedNames.has(preview.slug)}
+          installed={preview === EGO_BROWSER_SKILL || installedNames.has(preview.slug)}
           installing={installingSlug === preview.slug}
           onClose={() => setPreview(null)}
           onInstall={(skill) => void handleInstall(skill)}
