@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 
 it("runs installed Ego on a public result and a failed search in proxy mode and preserves the other source", async () => {
-  const jobsSeen: Array<{kind:string; url:string; episode?:number}> = [];
+  const jobsSeen: Array<{kind:string; url:string; episode?:number; driveType?:string}> = [];
   let cleanups = 0;
   runCli.mockImplementation((_file, args, _opts, done) => ({
     stdin: { on() {}, end(script: string) {
@@ -38,7 +38,7 @@ it("runs installed Ego on a public result and a failed search in proxy mode and 
       const jobs = JSON.parse(input[1]!) as typeof jobsSeen;
       jobsSeen.push(...jobs);
       const rows = jobs.map((job) => job.kind === "page" ? {status:"reachable", title:"仙逆", mentions:["第171集"]} :
-        {status:"reachable", items:[{url:"https://pan.quark.cn/s/fixture", provider:"夸克", title:"仙逆"}]});
+        {status:"reachable", reportedTotal:819, countsByDrive:{aliyun:20}, items:[{url:"https://www.alipan.com/s/fixture", provider:"阿里", title:"仙逆"}]});
       done(null, "", "DOMI_EGO_RESULT " + JSON.stringify(rows) + "\n");
     } },
   }));
@@ -55,11 +55,12 @@ it("runs installed Ego on a public result and a failed search in proxy mode and 
       return reply!;
     }
     const query = "仙逆";
-    const search = await invoke({action:"resources",query});
-    expect(search.body).toMatchObject({online, drives:{status:"ready", items:[{title:"仙逆"}]}, browserSearch:[{via:"ego",status:"reachable"}]});
+    const search = await invoke({action:"resources",query,driveType:"aliyun"});
+    expect(search.body).toMatchObject({online, drives:{status:"ready", reportedTotal:819, countsByDrive:{aliyun:20},
+      items:[{title:"仙逆", provider:"阿里"}]}, browserSearch:[{via:"ego",status:"reachable"}]});
     const checked = await invoke({action:"check_pages",urls:[page,page],episode:171});
     expect(checked.body).toMatchObject({pages:[{via:"ego",url:page, status:"reachable", mentions:["第171集"]}]});
-    expect(jobsSeen).toEqual([{kind:"drives", url:"https://panhunt.com/search?" + new URLSearchParams({q:query})}, {kind:"page",url:page,episode:171}]);
+    expect(jobsSeen).toEqual([{kind:"drives", driveType:"aliyun", url:"https://panhunt.com/search?" + new URLSearchParams({q:query})}, {kind:"page",url:page,episode:171}]);
     expect(cleanups).toBe(2);
     expect((await invoke({action:"check_pages",urls:[page]}, false)).status).toBe(403);
   } finally { rmSync(dataDir,{recursive:true,force:true}); }

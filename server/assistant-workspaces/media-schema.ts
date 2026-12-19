@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MEDIA_KINDS, MEDIA_STATUSES, mediaResourceUrl } from "../../shared/media-library.ts";
+import { MEDIA_KINDS, MEDIA_STATUSES, PANHUNT_DRIVE_TYPES, mediaResourceUrl } from "../../shared/media-library.ts";
 
 export const mediaTitle = z.string().trim().min(1).max(240);
 const year = z.int().min(1800).max(2200);
@@ -31,7 +31,7 @@ const ref = z.strictObject({ id: mediaId, kind });
 export const mediaCommandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("list"), query: mediaTitle.optional(), status: z.enum([...MEDIA_STATUSES, "queried"]).optional() }),
   z.strictObject({ action: z.literal("search"), query: mediaTitle, kind: kind.optional(), year: year.optional(), language }),
-  z.strictObject({ action: z.literal("resources"), query: mediaTitle }),
+  z.strictObject({ action: z.literal("resources"), query: mediaTitle, driveType: z.enum(PANHUNT_DRIVE_TYPES).optional() }),
   z.strictObject({ action: z.literal("check_pages"), urls: z.array(z.string().refine((value) => !!mediaResourceUrl(value))).min(1).max(8), episode: z.int().min(1).max(99999).optional() }),
   z.strictObject({ action: z.literal("browser_status") }),
   z.strictObject({ action: z.literal("lookup"), ref, language }),

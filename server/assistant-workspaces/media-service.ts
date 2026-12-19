@@ -1,5 +1,5 @@
 import { MOVIE_ASSISTANT_ID, workspaceAssistantFor } from "../../shared/assistant-workspaces.ts";
-import { MEDIA_LIBRARY_INTERNAL, MEDIA_LIBRARY_MODULE, type MediaCommand, type MediaKind, type MediaResourceSection, type MediaWork } from "../../shared/media-library.ts";
+import { MEDIA_LIBRARY_INTERNAL, MEDIA_LIBRARY_MODULE, type MediaCommand, type MediaKind, type MediaWork } from "../../shared/media-library.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { PASS, type RouteContext, type RouteHandler } from "../routes/table.ts";
 import type { BotRecord } from "../store.ts";
@@ -9,6 +9,7 @@ import { createTmdbProvider, MediaError, mediaTitleKey } from "./tmdb.ts";
 import { matchingDemoWorks, mediaDemoFor } from "./media-demo.ts";
 import { checkMediaPage, createMediaResourceSearch } from "./media-resources.ts";
 import { egoBrowserStatus, egoInstallation } from "../ego-browser-status.ts";
+import { filterDriveShares, shareStatus } from "./media-shares.ts";
 import { checkEgoMediaPages, isEgoMediaPage, searchEgoMedia } from "./media-ego.ts";
 
 function manualWork(title: string, kind: MediaKind, year?: number): MediaWork {
@@ -52,6 +53,16 @@ export function createMediaService(deps: {
     return saved;
   }
 
+  async function checkPages(urls: string[], ego: ReturnType<typeof egoInstallation>, episode?: number, signal?: AbortSignal) {
+    const browserUrls = ego.status === "available" ? urls.filter(isEgoMediaPage) : [];
+    const [browserPages, httpPages] = await Promise.all([
+      ego.status === "available" && browserUrls.length ? checkEgoMediaPages(ego.executable, browserUrls, episode, signal) : [],
+      Promise.all(urls.filter(url => !browserUrls.includes(url)).map(async url =>
+        ({ ...await checkMediaPage(url, episode), via: "http" as const }))),
+    ]);
+    return [...browserPages, ...httpPages];
+  }
+
   async function run(botId: string, command: MediaCommand, internal: boolean, active: () => void, signal?: AbortSignal) {
     const check = () => { active(); checkBot(botId); };
     check();
@@ -86,34 +97,43 @@ export function createMediaService(deps: {
         return { matches: candidates.map(({ work }) => ({ ...work, overview: work.overview.slice(0, 360) })), recorded };
       }
       case "resources": {
-        const results = await searchResources(command.query, signal);
+        const results = await searchResources(command.query, signal, command.driveType);
         check();
-        if (!internal) return results;
-        const preview = (section: MediaResourceSection) => section.status === "ready" ? { ...section, items: section.items.slice(0, 8) } : section;
-        const sections = { online: preview(results.online), drives: preview(results.drives) };
         const ego = egoInstallation();
-        const missing = (["online", "drives"] as const).filter((key) => sections[key].status !== "ready" || !sections[key].items.length);
-        if (ego.status !== "available" || !missing.length) return { ...sections, egoBrowser: ego.status };
-        const pages = await searchEgoMedia(ego.executable, missing, command.query, signal);
+        const missing = (["online", "drives"] as const).filter(key => results[key].status !== "ready" || !results[key].items.length);
+        const pages = internal && ego.status === "available" && missing.length
+          ? await searchEgoMedia(ego.executable, missing, command.query, signal, command.driveType) : [];
         check();
         for (const [i, page] of pages.entries()) {
-          if (page.status === "reachable" && page.items) sections[missing[i]!] = { status: "ready", items: page.items };
+          if (page.status === "reachable" && page.items) {
+            const previous = results[missing[i]!];
+            results[missing[i]!] = { ...(previous.status === "ready" ? previous : {}), status: "ready", items: page.items,
+              ...(page.reportedTotal !== undefined && { reportedTotal: page.reportedTotal }),
+              ...(page.countsByDrive && { countsByDrive: page.countsByDrive }) };
+          }
         }
-        return { ...sections, egoBrowser: ego.status, browserSearch: pages.map(({ url, via, status, error }) => ({ url, via, status, error })) };
+        const drives = await filterDriveShares(results.drives, internal ? 8 : Infinity,
+          (urls, deadline) => checkPages(urls, ego, undefined, deadline), signal);
+        check();
+        if (!internal) return { online: results.online, drives };
+        const online = results.online.status === "ready" ? { ...results.online, items: results.online.items.slice(0, 8) } : results.online;
+        return { online, drives, egoBrowser: ego.status,
+          ...(pages.length && { browserSearch: pages.map(({ url, via, status, error }) => ({ url, via, status, error })) }) };
       }
       case "browser_status": return { egoBrowser: egoBrowserStatus() };
       case "check_pages": {
         const urls = [...new Set(command.urls)];
         const ego = egoInstallation();
-        const browserUrls = ego.status === "available" ? urls.filter(isEgoMediaPage) : [];
-        const [browserPages, httpPages] = await Promise.all([
-          ego.status === "available" && browserUrls.length ? checkEgoMediaPages(ego.executable, browserUrls, command.episode, signal) : [],
-          Promise.all(urls.filter((url) => !browserUrls.includes(url)).map(async (url) =>
-            ({ ...await checkMediaPage(url, command.episode), via: "http" as const }))),
-        ]);
+        const pages = await checkPages(urls, ego, command.episode, signal);
         check();
-        const byUrl = new Map([...browserPages, ...httpPages].map((page) => [page.url, page]));
-        return { pages: urls.map((url) => byUrl.get(url)), egoBrowser: ego.status };
+        const byUrl = new Map(pages.map(page => [page.url, page]));
+        const visible = urls.flatMap(url => {
+          const page = byUrl.get(url);
+          if (!page) return [];
+          const drive = /^(?:pan\.|drive\.uc\.|www\.alipan\.)/.test(new URL(url).hostname) && new URL(url).pathname.startsWith("/s/");
+          return drive && shareStatus(page) === "invalid" ? [] : [page];
+        });
+        return { pages: visible, egoBrowser: ego.status, ...(visible.length < urls.length && { filteredInvalid: urls.length - visible.length }) };
       }
       case "lookup": {
         const work = await metadata((key) => tmdb.lookup(key, command.ref, command.language, signal), () => mediaDemoFor(command.ref)?.work);
@@ -162,7 +182,7 @@ export function createMediaService(deps: {
       const close = () => controller.abort();
       res.once("close", close);
       try {
-        const result = await command(match[1]!, { action: "resources", query: url.searchParams.get("q") }, false, undefined, controller.signal);
+        const result = await command(match[1]!, { action: "resources", query: url.searchParams.get("q"), driveType: url.searchParams.get("driveType") ?? undefined }, false, undefined, controller.signal);
         if (!controller.signal.aborted) json(res, result.status, result.body);
         return;
       } finally {

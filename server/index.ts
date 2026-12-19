@@ -430,8 +430,9 @@ import { createTodoRoutes } from "./routes/todos.ts";
 import { createNotesRoutes } from "./routes/notes.ts";
 import { createMediaService } from "./assistant-workspaces/media-service.ts";
 import { createMediaResourceSearch } from "./assistant-workspaces/media-resources.ts";
-import { EGO_BROWSER_REQUEST_PATH } from "../shared/ego-browser.ts";
-import { egoBrowserStatus } from "./ego-browser-status.ts";
+import { openEgoPage } from "./ego-page.ts";
+import { publicBrowserUrl, EGO_BROWSER_REQUEST_PATH } from "../shared/ego-browser.ts";
+import { egoInstallation } from "./ego-browser-status.ts";
 import { createTmdbProvider } from "./assistant-workspaces/tmdb.ts";
 import { sharedTmdbToken } from "./assistant-workspaces/tmdb-credentials.ts";
 import { MOVIE_ASSISTANT_ID, workspaceAssistantFor } from "../shared/assistant-workspaces.ts";
@@ -9432,12 +9433,20 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         if (internalCapability.depth !== 0 || internalCapability.roomHandoffId || turnOrigin(internalCapability).kind !== "user" ||
           botApiThread(threadId) || cloudGuestDriven(threadId) || outsideDrivenThread(threadId) ||
           !connectorThread(internalSender.id, threadId)) {
-          return json(res, 403, { error: "只有用户直接发起的任务可以询问 Ego Lite 授权。" });
+          return json(res, 403, { error: "只有用户直接发起的任务可以使用 Ego Lite。" });
         }
-        const parsed = z.strictObject({ reason: z.string().trim().min(1).max(200) }).safeParse(await readInternalBody());
+        const parsed = z.strictObject({ reason: z.string().trim().min(1).max(200),
+          url: z.string().refine(value => !!publicBrowserUrl(value)).optional() }).safeParse(await readInternalBody());
         if (!parsed.success) return json(res, 400, { error: "请简短说明需要浏览器完成的任务。" });
         requireActiveInternalCapability();
-        const status = egoBrowserStatus();
+        const installation = egoInstallation();
+        const { status } = installation;
+        if (installation.status === "available" && parsed.data.url) {
+          if (outsideWorkStaysHere(threadId)) return json(res, 403, { error: "此对话不能在本机打开网页。" });
+          const result = await openEgoPage(installation.executable, parsed.data.url, turnCallSignals.signal(internalCapability, res));
+          requireActiveInternalCapability();
+          return json(res, 200, { status, ...result });
+        }
         if (status !== "notInstalled" && status !== "setupRequired") return json(res, 200, { status });
 
         const requestId = `ego-browser-${generation}`;

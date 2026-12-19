@@ -48,6 +48,14 @@ it("shares movie records between the installed assistant's real MCP turn and its
     if (path === "/api/pansou/search") {
       const query = url.searchParams.get("q") ?? "";
       resourceQueries.push(query);
+      if (query === "仙逆") {
+        const mixed = Array.from({ length: 48 }, (_, i) => ({ type: "quark", title: "仙逆", url: "https://pan.quark.cn/s/q" + i, time: "2026-12-19" }));
+        const ali = { type: "aliyun", title: "仙逆", url: "https://www.alipan.com/s/a1", time: "2026-12-13" };
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
+          ok: true, total: 49, counts: { quark: 48, aliyun: 1 }, items: [...mixed, ali],
+        }));
+        return;
+      }
       if (query === "响应失败测试") {
         res.writeHead(200, { "content-type": "text/html" }).end("<html></html>");
         return;
@@ -262,7 +270,18 @@ it("shares movie records between the installed assistant's real MCP turn and its
 
     expect(await api("GET", `${MEDIA_LIBRARY_MODULE}/${ordinary.body.bot.id}/query`)).toMatchObject({ status: 404 });
     expect((await api("GET", `${MEDIA_LIBRARY_MODULE}/${ordinary.body.bot.id}/resources?q=fixture`)).status).toBe(404);
-    expect(resourceQueries).toHaveLength(12);
+    expect(resourceQueries.filter((q) => q === "连接失败测试")).toHaveLength(3);
+    expect(resourceQueries.filter((q) => q !== "连接失败测试")).toHaveLength(10);
+    await say(id, "我要《仙逆》的阿里网盘资源", { action: "resources", query: "仙逆", drive_type: "aliyun" });
+    expect(resourceQueries.slice(-2)).toEqual(["仙逆", "仙逆"]);
+    const driveTurn = await api<typeof resourceTranscript.body>("GET", `/api/threads/${threadId}/messages?limit=100`);
+    const driveOutput = driveTurn.body.messages.findLast(({tool}) => tool?.name === MEDIA_LIBRARY_TOOL)!.tool!.output;
+    const { drives } = JSON.parse(driveOutput)[0].text;
+    expect(drives).toMatchObject({ status: "ready", reportedTotal: 49, countsByDrive: { aliyun: 1, quark: 48 } });
+    expect(drives.items).toHaveLength(1);
+    const filtered = await api<{ drives: { items: Array<{ url: string }> } }>("GET",
+      root + "/resources?" + new URLSearchParams({ q: "仙逆", driveType: "aliyun" }));
+    expect(filtered.body.drives.items.map(row => row.url)).toEqual(["https://www.alipan.com/s/a1"]);
     const second = await addBot({ marketAssistantId: MOVIE_ASSISTANT_ID, name: "另一个影视助手", initialGreeting: "defer", useDefaults: false });
     const secondRoot = `${MEDIA_LIBRARY_MODULE}/${second.body.bot.id}/query`;
     const preserved = { ...reflected.body, status: "watchlist" };

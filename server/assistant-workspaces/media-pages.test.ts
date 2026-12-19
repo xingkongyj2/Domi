@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { checkMediaPage } from "./media-resources.ts";
+import { checkMediaPage, createMediaResourceSearch } from "./media-resources.ts";
 import type { PublicPage } from "../wait-probes.ts";
 
 const candidate = "https://watch.example.com/title";
@@ -25,4 +25,25 @@ it("keeps a reachable shell distinct from an episode listing and retains failed 
     .toMatchObject({ url: candidate, status: "unreachable", httpStatus: 502 });
   expect(await checkMediaPage(candidate, 171, async () => ({ ok: false, refused: true, error: "Private redirect" })))
     .toMatchObject({ url: candidate, status: "unchecked" });
+});
+
+it("recovers from a temporary PanHunt disconnect and preserves explicit rate limits", async () => {
+  let attempts = 0;
+  const signals: Array<AbortSignal | null | undefined> = [];
+  const search = createMediaResourceSearch(async (input, init) => {
+    if (new URL(String(input)).hostname === "projext.run") {
+      return new Response('<link rel="canonical" href="https://projext.run/search/test">');
+    }
+    signals.push(init?.signal);
+    if (++attempts === 1) {
+      throw new TypeError("fetch failed", { cause: Object.assign(new Error(), { code: "ECONNRESET" }) });
+    }
+    if (attempts === 2) return Response.json({ ok: true, total: 7, counts: { aliyun: 2 }, items: [] });
+    return new Response(null, { status: 429 });
+  });
+  expect((await search("仙逆")).drives).toMatchObject({ status: "ready", reportedTotal: 7, countsByDrive: { aliyun: 2 } });
+  expect(signals).toHaveLength(2);
+  expect(signals[0]).toBe(signals[1]);
+  expect((await search("仙逆")).drives).toEqual({ status: "rateLimited" });
+  expect(attempts).toBe(3);
 });

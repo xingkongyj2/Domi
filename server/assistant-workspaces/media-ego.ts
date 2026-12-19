@@ -1,10 +1,7 @@
-import { execFile } from "node:child_process";
+import { egoPublicHost, runEgoCli } from "../ego-page.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { mediaResourceUrl } from "../../shared/media-library.ts";
-import { addressClass, ownAddresses, listed } from "../../electron/egress-addresses.mjs";
-import { resolveTarget } from "../resolve-target.ts";
-import { withinSignal } from "../wait-probes.ts";
+import { PANHUNT_DRIVES, mediaResourceUrl, type PanHuntDrive } from "../../shared/media-library.ts";
 
 const mediaRoutes: Record<string, RegExp> = {
   "www.sotvla.cc": /^\/(?:detail|play)\.php\?api_id=\d+&vod_id=\d+(?:&src=\d+&ep=\d+)?$/,
@@ -27,7 +24,7 @@ export function isEgoMediaPage(value: string): boolean {
   return !!url && !url.hash && Object.hasOwn(mediaRoutes, url.hostname) && mediaRoutes[url.hostname]!.test(url.pathname + url.search);
 }
 
-type Job = { kind: "page" | "online" | "drives"; url: string; episode?: number };
+type Job = { kind: "page" | "online" | "drives"; url: string; episode?: number; driveType?: PanHuntDrive };
 const publicUrl = z.string().max(2048).refine((value) => mediaResourceUrl(value) !== null);
 const outcome = z.object({
   status: z.enum(["reachable", "unreachable", "unchecked"]),
@@ -35,6 +32,7 @@ const outcome = z.object({
   httpStatus: z.int().optional(), mentions: z.array(z.string().max(140)).max(4).optional(),
   episodeLinks: z.array(z.object({ label: z.string().max(80), url: publicUrl })).max(3).optional(),
   items: z.array(z.object({ title: z.string().max(240), url: publicUrl, provider: z.string().max(240) })).max(8).optional(),
+  reportedTotal: z.int().nonnegative().optional(), countsByDrive: z.record(z.string(), z.int().nonnegative()).optional(),
 });
 const marker = "DOMI_EGO_RESULT ";
 const browserRead = String.raw`
@@ -43,11 +41,12 @@ async function inspect(pages, index, job) {
   try {
     let page = pages[index];
     let navError = "";
-    try { await page.goto(job.url, { timeout: 9000 }); } catch (error) {
+    const navigation = { waitUntil: "domcontentloaded", timeout: 18000 };
+    try { await page.goto(job.url, navigation); } catch (error) {
       if (page.label === "p1" && String(error).includes("blocks CDP access to all extensions")) {
         page = await task.newPage();
         pages[index] = page;
-        try { await page.goto(job.url, { timeout: 9000 }); } catch (retry) { navError = String(retry).split("\n")[0].slice(0,180); }
+        try { await page.goto(job.url, navigation); } catch (retry) { navError = String(retry).split("\n")[0].slice(0,180); }
       } else { navError = String(error).split("\n")[0].slice(0,180); }
     }
     const target = new URL(job.url);
@@ -63,10 +62,10 @@ async function inspect(pages, index, job) {
         const text = document.body?.innerText ?? "";
         if (kind === "drives") return !!document.querySelector("li a[aria-label^='打开']") || /没有找到|未找到|暂无结果|找到\s*0\s*条|限流|稍后再试/.test(text);
         if (kind === "online") return !!document.querySelector("a[rel~=nofollow] h3,a[rel~=nofollow] h2") || /暂无结果|未找到/.test(text);
-        return share ? /文件名|分享已|已被|已过期|失效|提取码|暂无文件|空文件夹/.test(text) : text.trim().length > 0;
-      }, {kind:job.kind, share}, {timeout:6000});
+        return share ? /文件名|分享已|已被|已过期|失效|禁止访问|提取码|暂无文件|空文件夹/.test(text) : text.trim().length > 0;
+      }, {kind:job.kind, share}, {timeout:job.kind === "drives" ? 18000 : 6000});
     } catch {}
-    return await page.evaluate(({job, origin, path, query}) => {
+    return await page.evaluate(({job, origin, path, query, driveLabels}) => {
       if (location.origin !== origin || location.pathname !== path || location.search !== query || document.documentURI.startsWith("chrome-error:")) {
         return {status:"unchecked", error:"目标页面未载入。"};
       }
@@ -79,9 +78,20 @@ async function inspect(pages, index, job) {
       if (!text) return {status:"unchecked", title, error:"页面未显示内容。"};
       if (job.kind !== "page") {
         const online = job.kind === "online";
+        const driveLabel = driveLabels[job.driveType];
+        const totalMatch = !online && text.match(/(?:^|\n)找到\s*([\d,]+)\s*条/);
+        const countsByDrive = {};
+        if (totalMatch) {
+          for (const button of document.querySelectorAll("button")) {
+            const [label, count] = button.innerText.trim().split(/\s+/);
+            const type = Object.keys(driveLabels).find(key => driveLabels[key] === label);
+            if (type && /^\d+$/.test(count)) countsByDrive[type] = Number(count);
+          }
+        }
         const anchors = online ? document.querySelectorAll("a[rel~=nofollow]") : document.querySelectorAll("li a[aria-label^='打开']");
         const items = [], seen = new Set();
         for (const a of anchors) {
+          if (driveLabel && a.closest("section")?.querySelector("h2,h3")?.textContent.trim() !== driveLabel) continue;
           const provider = online ? a.querySelector("h3")?.innerText.trim() : "";
           const title = online ? (provider ? [...a.querySelectorAll("span")].at(-1)?.innerText : a.querySelector("h2")?.innerText) :
             a.closest("li")?.querySelector("p[title]")?.innerText;
@@ -93,10 +103,11 @@ async function inspect(pages, index, job) {
           items.push({title:title.trim().slice(0,240),url:url.href,provider:(provider || url.hostname).slice(0,240)});
           if (items.length===8) break;
         }
-        if (!items.length && !/没有找到|未找到|暂无结果|找到\s*0\s*条/.test(text)) {
+        const absentGroup = driveLabel && totalMatch && Object.keys(countsByDrive).length && !countsByDrive[job.driveType];
+        if (!items.length && !absentGroup && !/没有找到|未找到|暂无结果|找到\s*0\s*条/.test(text)) {
           return {status:"unchecked",title,error:/限流|稍后再试/.test(text) ? "搜索页提示稍后再试。" : "搜索页未显示结果。"};
         }
-        return {status:"reachable",title,items};
+        return {status:"reachable", title, items, ...(totalMatch && { reportedTotal:Number(totalMatch[1].replaceAll(",","")), countsByDrive })};
       }
       const result = {status:"reachable",title,excerpt:text.slice(0,1200)};
       if (!job.episode) return result;
@@ -112,7 +123,7 @@ async function inspect(pages, index, job) {
         if (episodeLinks.length===3) break;
       }
       return {...result,mentions,episodeLinks};
-    }, {job, origin:actual.origin, path:actual.pathname, query:actual.search});
+    }, {job, origin:actual.origin, path:actual.pathname, query:actual.search, driveLabels});
   } catch (error) {return {status:"unchecked",error:String(error).split("\n")[0].slice(0,240)};}
 }
 const pages=[task.page("p1")];
@@ -124,21 +135,13 @@ for (let start=0;start<jobs.length;start+=pages.length) {
 console.log("DOMI_EGO_RESULT "+JSON.stringify(results));
 `;
 
-function runCli(executable: string, script: string, timeout: number, signal?: AbortSignal): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = execFile(executable, ["nodejs"], { windowsHide: true, timeout, signal, maxBuffer: 256 * 1024 }, (error, stdout, stderr) =>
-      error ? reject(error) : resolve(stdout + "\n" + stderr));
-    child.stdin?.on("error", () => {});
-    child.stdin?.end(script);
-  });
-}
-
 async function runBrowser(executable: string, jobs: Job[], signal?: AbortSignal) {
   const space = "Domi 片源 " + randomUUID();
   const name = "const space = " + JSON.stringify(space) + ";\n";
   try {
     signal?.throwIfAborted();
-    const stdout = await runCli(executable, name + "const jobs = " + JSON.stringify(jobs) + ";\n" + browserRead, 45000, signal);
+    const input = "const jobs = " + JSON.stringify(jobs) + ";\nconst driveLabels = " + JSON.stringify(PANHUNT_DRIVES) + ";\n";
+    const stdout = await runEgoCli(executable, name + input + browserRead, 45000, signal);
     const row = stdout.split(/\r?\n/).find((line) => line.startsWith(marker));
     if (!row) throw new Error("没有收到页面读取结果");
     const results = z.array(outcome).length(jobs.length).parse(JSON.parse(row.slice(marker.length)));
@@ -149,22 +152,14 @@ async function runBrowser(executable: string, jobs: Job[], signal?: AbortSignal)
     const message = reason === "ENOENT" ? "找不到 Ego 可执行文件。" : "Ego 本次未返回有效的页面读取结果。";
     return jobs.map(({url}) => ({url, via: "ego" as const, status: "unchecked" as const, error: message}));
   } finally {
-    await runCli(executable, name + `const entry=(await listTaskSpaces()).find(s=>s.name===space);
+    await runEgoCli(executable, name + `const entry=(await listTaskSpaces()).find(s=>s.name===space);
 if(entry?.ownership==="agent") {const task=await useTaskSpace(space);await task.finish({keep:[]});}`, 6000).catch(() => {});
   }
 }
 
 async function read(executable: string, jobs: Job[], signal?: AbortSignal) {
-  const own = ownAddresses();
-  const targets = new Map(await Promise.all([...new Set(jobs.map((job) => new URL(job.url).hostname))].map(async (host) => {
-    const timeout = AbortSignal.timeout(3500);
-    const deadline = signal ? AbortSignal.any([signal, timeout]) : timeout;
-    const addresses = await withinSignal(resolveTarget(host), deadline).catch(() => []);
-    // Only fixed, HTTPS media routes may use the browser's configured TUN fake-IP range. The HTTP probe stays pinned to public addresses.
-    const allowed = addresses.length > 0 && addresses.every(({address}) => !listed(own, address) &&
-      (addressClass(address, own) === "public" || /^198\.(18|19)\./.test(address)));
-    return [host, allowed] as const;
-  })));
+  const hosts = [...new Set(jobs.map((job) => new URL(job.url).hostname))];
+  const targets = new Map(await Promise.all(hosts.map(async (host) => [host, await egoPublicHost(host, signal)] as const)));
   const allowed = jobs.filter((job) => targets.get(new URL(job.url).hostname));
   const results = allowed.length ? await runBrowser(executable, allowed, signal) : [];
   const byUrl = new Map(results.map((result) => [result.url, result]));
@@ -178,9 +173,9 @@ export function checkEgoMediaPages(executable: string, urls: string[], episode?:
   return read(executable, urls.map((url) => ({ kind: "page", url, episode })), signal);
 }
 
-export function searchEgoMedia(executable: string, sources: Array<"online" | "drives">, query: string, signal?: AbortSignal) {
+export function searchEgoMedia(executable: string, sources: Array<"online" | "drives">, query: string, signal?: AbortSignal, driveType?: PanHuntDrive) {
   return read(executable, sources.map((kind) => ({
-    kind, url: kind === "online" ? "https://projext.run/search/" + encodeURIComponent(query) :
+    kind, ...(kind === "drives" && driveType && { driveType }), url: kind === "online" ? "https://projext.run/search/" + encodeURIComponent(query) :
       "https://panhunt.com/search?" + new URLSearchParams({ q: query }),
   })), signal);
 }

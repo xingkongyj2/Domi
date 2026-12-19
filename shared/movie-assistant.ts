@@ -53,7 +53,7 @@ const DEFAULT_RESOURCE_PROMPT = [
   "网盘只检查分享内容是否仍在：分享页能看到文件或文件夹就标「内容仍在」并结束检查；页面明确提示删除、取消、过期或目录为空时照实标明。只看到站点外壳、登录或提取码提示时写「内容未确认」，网络超时就说明本次超时。网盘标题的集数可注明是来源标注。无需逐层打开目录、核对单集、转存、下载或试播。",
 ].join("\n");
 
-export const MOVIE_ASSISTANT_PROMPT = [
+const PAGE_CHECK_PROMPT = [
   DEFAULT_RESOURCE_PROMPT,
   MEDIA_RECORD_PROMPT.replace(LEGACY_POSTER_INSTRUCTION, "展示影视信息时省略海报、剧照和图片地址。只有用户明确索要图片时，才用 images 查询和展示。"),
   [
@@ -62,9 +62,16 @@ export const MOVIE_ASSISTANT_PROMPT = [
   ].join("\n"),
 ].join("\n\n");
 
+const DRIVE_TYPE_PROMPT = PAGE_CHECK_PROMPT + "\n\n" +
+  "用户指定网盘时，resources 的 query 只传作品名，drive_type 指定平台。例如「我要仙逆的阿里网盘资源」传 query=仙逆、drive_type=aliyun。追问换网盘时沿用上一部作品的片名。只给指定平台的候选和检查结果。reportedTotal 和 countsByDrive 是网站报告的总数和各平台数量，items 只是本次给你的预览。普通预览里没出现目标平台时，按平台查询后再答。把找到候选、分享已失效和请求超时分别说清。";
+
+export const MOVIE_ASSISTANT_PROMPT = DRIVE_TYPE_PROMPT
+  .replace("页面明确提示删除、取消、过期或目录为空时照实标明", "分享已删除、取消、过期、违规禁访或目录为空时直接过滤，无需列出链接")
+  + "\n网盘候选里的 shareStatus=present 表示分享内容仍在，unconfirmed 表示本次未确认。filteredInvalid 是已经剔除的无效分享数，回复省略这些链接。用户让你打开链接时，取上文网址直接调用 request_ego_browser 的 url，在 Ego 中为用户保留页面。";
+
 export function movieAssistantSoul(soul: string): string {
   if (soul.includes(MOVIE_ASSISTANT_PROMPT)) return soul;
-  const prior = LEGACY_MOVIE_PROMPTS.find((prompt) => soul.includes(prompt));
+  const prior = [DRIVE_TYPE_PROMPT, PAGE_CHECK_PROMPT, ...LEGACY_MOVIE_PROMPTS].find((prompt) => soul.includes(prompt));
   if (prior) return soul.replace(prior, MOVIE_ASSISTANT_PROMPT);
   return [soul.trim(), MOVIE_ASSISTANT_PROMPT].filter(Boolean).join("\n\n");
 }

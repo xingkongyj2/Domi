@@ -117,10 +117,13 @@ const APPLIES_OUTCOME = APPLIES_AT_ONCE + " It never raises another bot's execut
 const TOOL_DEFINITIONS = [
   {
     name: REQUEST_EGO_BROWSER_TOOL,
-    description: "Check Ego Lite for this browser task. If available, use the installed CLI. If installation or setup is needed, this tool posts a consent card. Wait for the answer only when it returns waitingForConsent.",
+    description: "Open the requested webpage in Ego Lite and leave the tab for the person. Pass url for open requests, including links from earlier messages. Runs on the host without a terminal or desktop tool. Omit url for status. Missing installation or setup posts a consent card.",
     inputSchema: {
       type: "object", additionalProperties: false,
-      properties: { reason: { type: "string", minLength: 1, maxLength: 200, description: "One sentence about the browser task, in the person's language." } },
+      properties: {
+        reason: { type: "string", minLength: 1, maxLength: 200, description: "One sentence about the browser task, in the person's language." },
+        url: { type: "string", maxLength: 2048, description: "Public HTTPS URL to open and keep in Ego for the user." },
+      },
       required: ["reason"],
     },
   },

@@ -1,5 +1,11 @@
 export const MEDIA_KINDS = ["movie", "tv"] as const;
 export const MEDIA_STATUSES = ["watchlist", "watching", "watched"] as const;
+export const PANHUNT_DRIVES = {
+  aliyun: "阿里", quark: "夸克", baidu: "百度", xunlei: "迅雷", uc: "UC", tianyi: "天翼",
+  "115": "115", "123": "123", guangya: "光鸭", mobile: "移动", others: "其他",
+} as const;
+export type PanHuntDrive = keyof typeof PANHUNT_DRIVES;
+export const PANHUNT_DRIVE_TYPES = Object.keys(PANHUNT_DRIVES) as PanHuntDrive[];
 export const MEDIA_LIBRARY_TOOL = "media_library";
 export const MEDIA_LIBRARY_MODULE = "/api/modules/media-resource-search";
 export const MEDIA_LIBRARY_INTERNAL = "/api/internal/assistant-workspaces/media";
@@ -65,7 +71,7 @@ export interface MediaLibrarySnapshot {
 export type MediaCommand =
   | { action: "list"; query?: string; status?: MediaStatus | "queried" }
   | { action: "search"; query: string; kind?: MediaKind; year?: number; language?: string }
-  | { action: "resources"; query: string }
+  | { action: "resources"; query: string; driveType?: PanHuntDrive }
   | { action: "check_pages"; urls: string[]; episode?: number }
   | { action: "browser_status" }
   | { action: "lookup"; ref: MediaRef; language?: string }
@@ -86,10 +92,11 @@ export interface MediaResource {
   url: string;
   provider: string;
   accessCode?: string;
+  shareStatus?: "present" | "unconfirmed";
 }
 
 export type MediaResourceSection =
-  | { status: "ready"; items: MediaResource[] }
+  | { status: "ready"; items: MediaResource[]; filteredInvalid?: number; reportedTotal?: number; countsByDrive?: Record<string, number> }
   | { status: "rateLimited" }
   | { status: "unavailable"; reason: "network"; networkCode?: string }
   | { status: "unavailable"; reason?: "timeout" | "response" }
@@ -100,17 +107,7 @@ export interface MediaResourceResults {
   drives: MediaResourceSection;
 }
 
-export function mediaResourceUrl(value: unknown): URL | null {
-  if (typeof value !== "string" || value.length > 2048) return null;
-  try {
-    const url = new URL(value);
-    const host = url.hostname.replace(/\.$/, "");
-    return url.protocol === "https:" && !url.username && !url.password && !url.port &&
-      host.includes(".") && !/(?:^|\.)(?:localhost|local|internal)$/.test(host) && !/^[\d.]+$/.test(host) ? url : null;
-  } catch {
-    return null;
-  }
-}
+export { publicBrowserUrl as mediaResourceUrl } from "./ego-browser.ts";
 
 export function mediaArtwork(path: string | null, size: "w342" | "w780" | "w1280" | "original"): string | null {
   return path && /^\/[\w-]+\.(?:jpg|jpeg|png|webp)$/i.test(path)

@@ -1,19 +1,32 @@
 import { parse, type DefaultTreeAdapterTypes as Html } from "parse5";
 import { z } from "zod";
-import { mediaResourceUrl, type MediaResource, type MediaResourceResults, type MediaResourceSection } from "../../shared/media-library.ts";
+import { mediaResourceUrl, type MediaResource, type MediaResourceResults, type MediaResourceSection, type PanHuntDrive } from "../../shared/media-library.ts";
 import { fetchPublicPage, pageText } from "../wait-probes.ts";
+import { mediaTitleKey } from "./tmdb.ts";
 
 const MAX_RESULTS = 40;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const SEARCH_TIMEOUT_MS = 9_000;
+const PANHUNT_TIMEOUT_MS = 18_000;
+const TRANSIENT_NETWORK_CODES = new Set(["ECONNRESET", "EAI_AGAIN", "UND_ERR_SOCKET"]);
+
+function networkCode(error: unknown): string | undefined {
+  const code = error instanceof Error ? (error.cause as NodeJS.ErrnoException | undefined)?.code : undefined;
+  return typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code) ? code : undefined;
+}
 
 const panItem = z.object({
+  type: z.string().optional(),
   title: z.string().trim().min(1),
   url: z.string(),
   password: z.string().nullish(),
   time: z.string().nullish(),
 });
-const panResponse = z.object({ ok: z.literal(true), items: z.array(z.unknown()) });
+const panResponse = z.object({
+  ok: z.literal(true), items: z.array(z.unknown()),
+  total: z.int().nonnegative().optional(), counts: z.record(z.string(), z.int().nonnegative()).optional(),
+});
+type ResourcePage = Omit<Extract<MediaResourceSection, { status: "ready" }>, "status">;
 
 function* nodes(root: Html.Node): Generator<Html.Node> {
   const pending = [root];
@@ -108,20 +121,21 @@ function onlineResults(html: string): MediaResource[] {
   return firstResults([...sites, ...videoLinks]);
 }
 
-function driveResults(text: string): MediaResource[] {
-  const { items } = panResponse.parse(JSON.parse(text));
+function driveResults(text: string, query: string, driveType?: PanHuntDrive): ResourcePage {
+  const { items, counts, total } = panResponse.parse(JSON.parse(text));
+  const titleKey = mediaTitleKey(query);
   const results = items.flatMap((raw) => {
     const parsed = panItem.safeParse(raw);
-    if (!parsed.success) return [];
+    if (!parsed.success || (driveType && parsed.data.type !== driveType)) return [];
     const { title, url: value, password, time } = parsed.data;
     const url = mediaResourceUrl(value);
     if (!url) return [];
     const accessCode = password?.trim().slice(0, 32);
     const resource: MediaResource = { title: title.slice(0, 240), url: url.href, provider: url.hostname, ...(accessCode ? { accessCode } : {}) };
-    return [{ resource, time: time ? Date.parse(time) || 0 : 0 }];
+    return [{ resource, titleMatch: Boolean(driveType && mediaTitleKey(title).includes(titleKey)), time: time ? Date.parse(time) || 0 : 0 }];
   });
-  results.sort((a, b) => b.time - a.time);
-  return firstResults(results.map(({ resource }) => resource));
+  results.sort((a, b) => Number(b.titleMatch) - Number(a.titleMatch) || b.time - a.time);
+  return { items: firstResults(results.map(({ resource }) => resource)), reportedTotal: total, countsByDrive: counts };
 }
 
 async function responseText(response: Response): Promise<string> {
@@ -143,36 +157,37 @@ async function responseText(response: Response): Promise<string> {
 }
 
 export function createMediaResourceSearch(fetcher: typeof fetch = fetch, fixtureOrigin?: string) {
-  async function load(url: URL, accept: string, parseResults: (text: string) => MediaResource[], caller?: AbortSignal): Promise<MediaResourceSection> {
-    const timeout = AbortSignal.timeout(SEARCH_TIMEOUT_MS);
+  async function load(url: URL, accept: string, parseResults: (text: string) => ResourcePage, timeoutMs: number, caller?: AbortSignal): Promise<MediaResourceSection> {
+    const timeout = AbortSignal.timeout(timeoutMs);
     const signal = caller ? AbortSignal.any([caller, timeout]) : timeout;
     let response: Response | undefined;
+    const request = () => fetcher(url, { redirect: "manual", headers: { accept }, signal });
     try {
-      response = await fetcher(url, { redirect: "manual", headers: { accept }, signal });
+      response = await request().catch((error: unknown) => {
+        if (signal.aborted || !TRANSIENT_NETWORK_CODES.has(networkCode(error) ?? "")) throw error;
+        return request();
+      });
       if (!response.ok) {
         void response.body?.cancel().catch(() => {});
         return response.status === 429
           ? { status: "rateLimited" }
           : { status: "unavailable", reason: "http", httpStatus: response.status };
       }
-      return { status: "ready", items: parseResults(await responseText(response)) };
+      return { status: "ready", ...parseResults(await responseText(response)) };
     } catch (error) {
       const reason = timeout.aborted ? "timeout" : response ? "response" : "network";
-      if (reason === "network" && error instanceof Error) {
-        const code = (error.cause as NodeJS.ErrnoException | undefined)?.code;
-        if (typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code)) return { status: "unavailable", reason, networkCode: code };
-      }
+      if (reason === "network") return { status: "unavailable", reason, networkCode: networkCode(error) };
       return { status: "unavailable", reason };
     }
   }
 
-  return async (query: string, signal?: AbortSignal): Promise<MediaResourceResults> => {
+  return async (query: string, signal?: AbortSignal, driveType?: PanHuntDrive): Promise<MediaResourceResults> => {
     const projext = new URL("/search/" + encodeURIComponent(query), fixtureOrigin ?? "https://projext.run");
     const panhunt = new URL("/api/pansou/search", fixtureOrigin ?? "https://panhunt.com");
     panhunt.searchParams.set("q", query);
     const [online, drives] = await Promise.all([
-      load(projext, "text/html", onlineResults, signal),
-      load(panhunt, "application/json", driveResults, signal),
+      load(projext, "text/html", (html) => ({ items: onlineResults(html) }), SEARCH_TIMEOUT_MS, signal),
+      load(panhunt, "application/json", (text) => driveResults(text, query, driveType), PANHUNT_TIMEOUT_MS, signal),
     ]);
     return { online, drives };
   };
