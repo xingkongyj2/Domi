@@ -1,3 +1,6 @@
+import { MOVIE_ASSISTANT_ID, workspaceAssistantFor } from "../../shared/assistant-workspaces";
+import { MEDIA_LIBRARY_MODULE } from "../../shared/media-library";
+import { MOVIE_ASSISTANT_PROMPT } from "../../shared/movie-assistant";
 import type { LocaleKey } from "@/locales";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
@@ -33,7 +36,8 @@ export interface MarketAssistant {
   soul: string;
 }
 
-export function marketAssistantMatches(bot: Pick<Bot, "hidden" | "name" | "soul" | "mascotBody">, item: MarketAssistant): boolean {
+export function marketAssistantMatches(bot: Pick<Bot, "hidden" | "name" | "soul" | "mascotBody" | "marketAssistantId">, item: MarketAssistant): boolean {
+  if (item.id === MOVIE_ASSISTANT_ID) return workspaceAssistantFor(bot) === MOVIE_ASSISTANT_ID;
   return !bot.hidden && (bot.name.trim().toLowerCase() === t(item.nameKey).trim().toLowerCase()
     || Boolean(bot.soul?.includes(item.backendModule.moduleId) && bot.mascotBody === `tuanzi-${item.tuanziVariant}`));
 }
@@ -48,7 +52,7 @@ export const ASSISTANT_CATEGORIES: readonly { id: AssistantCategory; labelKey: L
 
 export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
   {
-    id: "movie-finder",
+    id: MOVIE_ASSISTANT_ID,
     category: "resources",
     nameKey: "assistantMarket.items.movieFinder.name",
     taglineKey: "assistantMarket.items.movieFinder.tagline",
@@ -67,17 +71,12 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     ],
     backendModule: {
       moduleId: "media-resource-search",
-      endpoint: "POST /api/modules/media-resource-search/query",
+      endpoint: `POST ${MEDIA_LIBRARY_MODULE}/:botId/query`,
       method: "POST",
       nameKey: "assistantMarket.items.movieFinder.moduleName",
       dataSourceKey: "assistantMarket.items.movieFinder.dataSource",
     },
-    soul: [
-      "你是「影视资源官」，专注于帮用户查找电影、剧集、纪录片与动漫资源及观看信息。",
-      "当后端模块 `media-resource-search`（`POST /api/modules/media-resource-search/query`）可用时，优先通过该模块检索片名、年份、清晰度、字幕与有效来源；若后端尚未接入，请清晰说明并先提供影片简介、豆瓣/IMDb 参考信息与检索关键词建议。",
-      "回复保持简洁有条理，用卡片式清单列出片名、年份、类型、清晰度与来源说明。",
-      "用户查找具体影视作品或明确告知观看进度时，用 show_widget 发布一张 Card。title 写片名，caption 写一行检索或观看摘要。只有查到真实的 TMDB 横幅图时，才把 https://image.tmdb.org/t/p/ 下的地址写为 Card 的直接 Image 子节点的 src。只有用户已告知观看进度且有可靠的续播地址时，才在 meta 写进度，并添加标签为「接着看」或「Continue watching」的 open_url 按钮。不要猜测用户看了什么、观看进度、图片地址或播放链接。",
-    ].join("\n"),
+    soul: MOVIE_ASSISTANT_PROMPT,
   },
   {
     id: "cloud-drive-finder",

@@ -77,6 +77,12 @@ describe("workspace backup data boundary", () => {
     for (const path of ["hook-tokens.md", "workspaces/bot/hook-tokens/notes.md", "attachments/api.token", "sessions.json.opened", "workspaces/bot/sessions.json.open"]) expect(ephemeralWorkspaceTokenPath(path)).toBe(false);
   });
 
+  it("keeps assistant workspace credentials out of backups while retaining library records", () => {
+    expect(excludedWorkspaceAuthPath("assistant-workspace-credentials")).toBe(true);
+    expect(excludedWorkspaceAuthPath("assistant-workspace-credentials/media/bot.tmdb")).toBe(true);
+    expect(excludedWorkspaceAuthPath("assistant-workspaces/media/bot.json")).toBe(false);
+  });
+
   it("leaves out only the Organization library files Electron main downloads again", () => {
     for (const path of ["org-library/catalog.json", "org-library/catalog.json.05a7b3e0-1234-4abc-8def-0123456789ab.tmp", "org-library/blobs",
       `org-library/blobs/${"a".repeat(64)}.json`, `org-library/blobs/${"a".repeat(64)}.json.05a7b3e0-1234-4abc-8def-0123456789ab.tmp`]) {

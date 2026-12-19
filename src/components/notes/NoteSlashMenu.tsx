@@ -1,3 +1,4 @@
+import { $isHeadingNode } from "@lexical/rich-text";
 import { addComposerChild$, lexical, realmPlugin, rootEditor$, useCellValue } from "@mdxeditor/editor";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -18,7 +19,8 @@ function $slashTrigger(): Trigger | null {
   if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
   const node = selection.anchor.getNode();
   const block = node.getParent();
-  if (!$isTextNode(node) || !$isParagraphNode(block) || block.getChildrenSize() !== 1 || !lexical.$isRootNode(block.getParent())) return null;
+  const title = $isHeadingNode(block) && block.getTag() === "h1" && !block.getPreviousSibling();
+  if (!$isTextNode(node) || (!$isParagraphNode(block) && !title) || block.getChildrenSize() !== 1 || !lexical.$isRootNode(block.getParent())) return null;
   const text = node.getTextContent();
   return /^\/[^\s/]{0,28}$/.test(text) && selection.anchor.offset === text.length
     ? { key: node.getKey(), query: text.slice(1) }
@@ -89,9 +91,10 @@ function NoteSlashMenu() {
       if (!trigger || trigger.key !== menu.key) return;
       const node = lexical.$getNodeByKey(trigger.key);
       if (!$isTextNode(node)) return;
-      const paragraph = node.getParentOrThrow();
+      const block = node.getParentOrThrow();
       node.remove();
-      if ($replaceNoteParagraph(paragraph, format)) return;
+      if ($replaceNoteParagraph(block, format)) return;
+      const paragraph = $isParagraphNode(block) ? block : block.replace(lexical.$createParagraphNode());
       const selection = paragraph.selectStart();
       if (format.type === "inline") selection.toggleFormat(format.value);
       else applyAfterUpdate = true;

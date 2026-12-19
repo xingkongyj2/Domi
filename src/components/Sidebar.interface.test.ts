@@ -55,6 +55,7 @@ describe("the full sidebar", () => {
     await draw();
     const home = document.querySelector("[data-sidebar-inbox]")!;
     expect(home.parentElement?.nextElementSibling?.querySelector('[data-sidebar-nav="automations"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-sidebar-nav="todos"]')).toHaveLength(1);
     expect(document.querySelectorAll('[data-sidebar-nav="automations"]')).toHaveLength(1);
     expect(document.querySelector('[data-sidebar-nav="published-apps"]')).toBeNull();
   });

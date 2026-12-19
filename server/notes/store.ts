@@ -1,12 +1,18 @@
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from "node:fs";
-import { join } from "node:path";
-import { MAX_NOTE_BYTES, type NoteDocument, type NoteSummary } from "../../shared/notes.ts";
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, rmdirSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import {
+  MAX_NOTE_BYTES, MAX_NOTE_FOLDER_DEPTH, MAX_NOTE_TITLE_LENGTH, noteFolderKey, noteListingKeys,
+  validNoteFolderName, validNoteFolderPath, validNoteTitle,
+  type NoteDocument, type NoteFolderPath, type NoteListing, type NoteSummary,
+} from "../../shared/notes.ts";
 import { plainPreviewText } from "../../shared/plain-preview.ts";
-import { writeFileAtomic } from "../atomic.ts";
+import { renameWithRetry, writeFileAtomic } from "../atomic.ts";
 
 export const NOTE_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const TITLE_READ_BYTES = 4096;
+const ORDER_FILE = ".order.json";
+export const ORDER_LIMIT = 4 * 1024 * 1024;
 
 function missing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException).code === "ENOENT";
@@ -17,12 +23,65 @@ function noteTitle(markdown: string): string {
     if (/^\s*(?:`{3,}|~{3,}|:{3,})/.test(line)) continue;
     if (/^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(line)) continue;
     const title = plainPreviewText(line).replace(/==(?=\S)(.*?\S)==/g, "$1");
-    if (title) return title.slice(0, 160);
+    if (title) return title.slice(0, MAX_NOTE_TITLE_LENGTH);
   }
   return "";
 }
 
-function readNote(path: string, limit: number, preview = false) {
+function withTitle(markdown: string, title: string) {
+  const heading = "# " + title.trim().replace(/[\\`*_[\]#~|]/g, "\\$&");
+  const firstHeading = /^((?:[ \t]*\r?\n)* {0,3})#(?=[ \t\r\n]|$)[^\r\n]*/;
+  if (firstHeading.test(markdown)) return markdown.replace(firstHeading, (_, indent) => indent + heading);
+  const newline = markdown.includes("\r\n") ? "\r\n" : "\n";
+  return markdown.trim() ? heading + newline + newline + markdown : heading;
+}
+
+function readOrder(directory: string): string[] | undefined {
+  const file = readTextFile(join(directory, ORDER_FILE), ORDER_LIMIT);
+  if (!file) return;
+  try {
+    const order: unknown = JSON.parse(file.markdown);
+    if (Array.isArray(order) && order.every((key) => typeof key === "string")) return order;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+}
+
+function writeOrder(directory: string, order: string[]) {
+  const json = JSON.stringify(order);
+  if (Buffer.byteLength(json) > ORDER_LIMIT) throw new Error("Note order is too large");
+  writeFileAtomic(join(directory, ORDER_FILE), json, { mode: 0o600 });
+}
+
+function withOrderSlot<T>(directory: string, key: string, apply: () => T, previousKey?: string): T {
+  const order = readOrder(directory);
+  if (!order || previousKey === key) return apply();
+  const next = order.filter((item) => item !== key);
+  const position = previousKey ? next.indexOf(previousKey) : -1;
+  if (position < 0) next.push(key);
+  else next[position] = key;
+  writeOrder(directory, next);
+  try {
+    return apply();
+  } catch (error) {
+    writeOrder(directory, order);
+    throw error;
+  }
+}
+
+function relocate(source: string, target: string, key?: string, previousKey?: string) {
+  const existing = lstatSync(target, { throwIfNoEntry: false });
+  if (existing) {
+    const original = lstatSync(source);
+    if (!original.isDirectory() || existing.dev !== original.dev || existing.ino !== original.ino) return "exists";
+  }
+  const move = () => renameWithRetry(source, target);
+  if (key) withOrderSlot(dirname(target), key, move, previousKey);
+  else move();
+  return "ok";
+}
+
+function readTextFile(path: string, limit: number, preview = false) {
   let fd: number | undefined;
   try {
     if (!lstatSync(path).isFile()) return null;
@@ -46,23 +105,32 @@ function readNote(path: string, limit: number, preview = false) {
 }
 
 export function createNotesStore(dataDir: string) {
-  const folder = join(dataDir, "notes");
-  const notePath = (id: string) => join(folder, `${id}.md`);
+  const root = join(dataDir, "notes");
+  const notePath = (directory: string, id: string) => join(directory, `${id}.md`);
 
-  function folderReady(create = false): boolean {
-    if (create) mkdirSync(folder, { recursive: true, mode: 0o700 });
+  function isDirectory(path: string): boolean {
     try {
-      if (!lstatSync(folder).isDirectory()) throw new Error("Notes folder must be a directory");
-      return true;
+      return lstatSync(path).isDirectory();
     } catch (error) {
-      if (!create && missing(error)) return false;
+      if (missing(error)) return false;
       throw error;
     }
   }
 
-  function read(id: string): NoteDocument | null {
-    if (!NOTE_ID.test(id) || !folderReady()) return null;
-    const file = readNote(notePath(id), MAX_NOTE_BYTES);
+  function existingDirectory(parts: NoteFolderPath, createRoot = false): string | null {
+    if (!validNoteFolderPath(parts)) return null;
+    if (createRoot) mkdirSync(root, { recursive: true, mode: 0o700 });
+    if (!isDirectory(root)) return null;
+    let directory = root;
+    for (const part of parts) {
+      directory = join(directory, part);
+      if (!isDirectory(directory)) return null;
+    }
+    return directory;
+  }
+
+  function readFrom(directory: string, id: string): NoteDocument | null {
+    const file = readTextFile(notePath(directory, id), MAX_NOTE_BYTES);
     return file && {
       id,
       title: noteTitle(file.markdown.slice(0, TITLE_READ_BYTES)),
@@ -71,35 +139,139 @@ export function createNotesStore(dataDir: string) {
     };
   }
 
-  function write(id: string, markdown: string): NoteDocument {
-    writeFileAtomic(notePath(id), markdown, { mode: 0o600 });
-    const note = read(id);
+  function write(directory: string, id: string, markdown: string): NoteDocument {
+    writeFileAtomic(notePath(directory, id), markdown, { mode: 0o600 });
+    const note = readFrom(directory, id);
     if (!note) throw new Error("Could not reopen the saved note");
     return note;
   }
 
+  function trash(directory: string, name: string) {
+    const trashRoot = join(directory, ".trash");
+    mkdirSync(trashRoot, { recursive: true, mode: 0o700 });
+    if (!isDirectory(trashRoot)) return null;
+    const token = randomUUID();
+    const slot = join(trashRoot, token);
+    mkdirSync(slot, { mode: 0o700 });
+    renameWithRetry(join(directory, name), join(slot, name));
+    return { token };
+  }
+
+  function list(parts: NoteFolderPath = []): NoteListing | null {
+    const directory = existingDirectory(parts);
+    if (!directory) return parts.length === 0 ? { folders: [], notes: [] } : null;
+    const folders: string[] = [];
+    const notes: NoteSummary[] = [];
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (parts.length < MAX_NOTE_FOLDER_DEPTH && entry.isDirectory() && validNoteFolderName(entry.name)) folders.push(entry.name);
+      const id = entry.name.slice(0, -3);
+      if (!entry.isFile() || !entry.name.endsWith(".md") || !NOTE_ID.test(id)) continue;
+      const file = readTextFile(notePath(directory, id), TITLE_READ_BYTES, true);
+      if (file) notes.push({ id, title: noteTitle(file.markdown), updatedAt: file.updatedAt });
+    }
+    folders.sort((a, b) => a.localeCompare(b));
+    notes.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+    const saved = readOrder(directory);
+    if (!saved) return { folders, notes };
+    const remaining = new Set(noteListingKeys({ folders, notes }));
+    const order = saved.filter((key) => remaining.delete(key));
+    order.push(...remaining);
+    return { folders, notes, order };
+  }
+
   return {
-    list(): NoteSummary[] {
-      if (!folderReady()) return [];
-      const notes: NoteSummary[] = [];
-      for (const entry of readdirSync(folder, { withFileTypes: true })) {
-        const id = entry.name.slice(0, -3);
-        if (!entry.isFile() || !entry.name.endsWith(".md") || !NOTE_ID.test(id)) continue;
-        const file = readNote(notePath(id), TITLE_READ_BYTES, true);
-        if (file) notes.push({ id, title: noteTitle(file.markdown), updatedAt: file.updatedAt });
+    list,
+    reorder(parts: NoteFolderPath, order: string[], previous?: string[]) {
+      const directory = existingDirectory(parts);
+      if (!directory) return null;
+      const listing = list(parts);
+      if (!listing) return null;
+      const keys = new Set(noteListingKeys(listing));
+      if (keys.size !== order.length || !order.every((key) => keys.delete(key))) return "conflict";
+      if (listing.order?.every((key, index) => key === order[index])) return "ok";
+      if (JSON.stringify(listing.order) !== JSON.stringify(previous)) return "conflict";
+      writeOrder(directory, order);
+      return "ok";
+    },
+    createFolder(parts: NoteFolderPath, name: string): "created" | "exists" | null {
+      if (parts.length >= MAX_NOTE_FOLDER_DEPTH || !validNoteFolderName(name)) return null;
+      const directory = existingDirectory(parts, parts.length === 0);
+      if (!directory) return null;
+      try {
+        withOrderSlot(directory, noteFolderKey(name), () => mkdirSync(join(directory, name), { mode: 0o700 }));
+        return "created";
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "EEXIST") return "exists";
+        throw error;
       }
-      return notes.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
     },
-    create(markdown: string): NoteDocument {
-      folderReady(true);
-      return write(randomUUID(), markdown);
+    renameFolder(parts: NoteFolderPath, name: string) {
+      if (!parts.length || !validNoteFolderName(name)) return null;
+      const source = existingDirectory(parts);
+      return source ? relocate(source, join(dirname(source), name), noteFolderKey(name), noteFolderKey(basename(source))) : null;
     },
-    read,
-    save(id: string, markdown: string, revision: string): NoteDocument | "conflict" | null {
-      const current = read(id);
+    deleteFolder(parts: NoteFolderPath) {
+      if (!parts.length || !existingDirectory(parts)) return null;
+      return trash(join(root, ...parts.slice(0, -1)), parts[parts.length - 1]!);
+    },
+    deleteNote(id: string, parts: NoteFolderPath) {
+      const directory = NOTE_ID.test(id) ? existingDirectory(parts) : null;
+      if (!directory || !lstatSync(notePath(directory, id), { throwIfNoEntry: false })?.isFile()) return null;
+      return trash(directory, `${id}.md`);
+    },
+    restore(parts: NoteFolderPath, token: string) {
+      const directory = NOTE_ID.test(token) ? existingDirectory(parts) : null;
+      if (!directory) return null;
+      const trashRoot = join(directory, ".trash");
+      const slot = join(trashRoot, token);
+      if (!isDirectory(trashRoot) || !isDirectory(slot)) return null;
+      const entries = readdirSync(slot, { withFileTypes: true });
+      const entry = entries[0];
+      if (!entry || entries.length !== 1) return null;
+      const folder = entry.isDirectory() && validNoteFolderName(entry.name) && parts.length < MAX_NOTE_FOLDER_DEPTH;
+      const note = entry.isFile() && entry.name.endsWith(".md") && NOTE_ID.test(entry.name.slice(0, -3));
+      if (!folder && !note) return null;
+      const result = relocate(join(slot, entry.name), join(directory, entry.name));
+      if (result === "ok") {
+        try { rmdirSync(slot); } catch {}
+      }
+      return result;
+    },
+    create(markdown: string, parts: NoteFolderPath = []): NoteDocument | null {
+      const directory = existingDirectory(parts, parts.length === 0);
+      if (!directory) return null;
+      const id = randomUUID();
+      return withOrderSlot(directory, id, () => write(directory, id, markdown));
+    },
+    read(id: string, parts: NoteFolderPath = []): NoteDocument | null {
+      const directory = NOTE_ID.test(id) ? existingDirectory(parts) : null;
+      return directory ? readFrom(directory, id) : null;
+    },
+    move(id: string, parts: NoteFolderPath, destination: NoteFolderPath) {
+      const directory = NOTE_ID.test(id) ? existingDirectory(parts) : null;
+      const target = existingDirectory(destination);
+      if (!directory || !target) return null;
+      const note = readFrom(directory, id);
+      if (!note || directory === target) return note;
+      const result = relocate(notePath(directory, id), notePath(target, id), id);
+      return result === "ok" ? note : result;
+    },
+    rename(id: string, parts: NoteFolderPath, title: string) {
+      const directory = NOTE_ID.test(id) ? existingDirectory(parts) : null;
+      if (!directory || !validNoteTitle(title)) return null;
+      const note = readFrom(directory, id);
+      if (!note || note.title === title.trim()) return note;
+      const markdown = withTitle(note.markdown, title);
+      if (Buffer.byteLength(markdown) > MAX_NOTE_BYTES) return "too-large";
+      return write(directory, id, markdown);
+    },
+    save(id: string, markdown: string, revision: string, parts: NoteFolderPath = []): NoteDocument | "conflict" | null {
+      const directory = NOTE_ID.test(id) ? existingDirectory(parts) : null;
+      if (!directory) return null;
+      const current = readFrom(directory, id);
       if (!current || current.markdown === markdown) return current;
       if (current.revision !== revision) return "conflict";
-      return write(id, markdown);
+      return write(directory, id, markdown);
     },
   };
 }

@@ -1,3 +1,4 @@
+import { marketWorkspaceAssistantId, workspaceAssistantFor } from "../shared/assistant-workspaces";
 import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { ChevronLeft, Menu } from "lucide-react";
 import { openBot, StoreProvider, useStore, type AppState } from "@/state/store";
@@ -18,8 +19,8 @@ import { useFeedThreadFull } from "@/components/room-feed/feed-fit";
 import { PHONE_LAYOUT, SIDEBAR_AND_BOT_PANEL_FIT, SIDEBAR_AND_PANEL_FIT, SIDEBAR_INLINE, TWO_SIDE_PANELS_FIT, useMediaQuery } from "@/lib/use-media-query";
 import { anySidePanel, botPanelFloats, panelsMovingSidebar, type OpenSidePanels } from "@/lib/sidebar-fold";
 import {
-  ActivityPanel, AppPreviewPanel, BotSettingsDialog, ComputerPanel, EmptyChatShell, FilePreviewPanel, FirstConversationTour, ForkPanel,
-  GroupView, GuidedTour, InboxPanel, KeyboardShortcutsModal, DomiWelcome, NoEngines, NotesPage, NotificationRail,
+  ActivityPanel, AppPreviewPanel, AssistantWorkspacePage, BotSettingsDialog, ComputerPanel, EmptyChatShell, FilePreviewPanel, FirstConversationTour, ForkPanel,
+  GroupView, GuidedTour, InboxPanel, KeyboardShortcutsModal, DomiWelcome, NoEngines, NotesPage, NotificationRail, TodosPage,
   NotificationsPanel, preloadScreens, ProfileOnboardingGate, RemoteAgentSettingsPanel, RoomFeedView,
   RoomPanel, SettingsModal, SkillBurgersPage, TriggersPage, WebPanelPage, WelcomeGate,
 } from "@/components/lazy-screens";
@@ -143,6 +144,7 @@ const ShellTopBar = memo(function ShellTopBar({
   inboxOpen,
   roomPanelOpen,
   notifications,
+  sidebarOnly,
   page,
 }: {
   botId: string | undefined;
@@ -151,6 +153,7 @@ const ShellTopBar = memo(function ShellTopBar({
   inboxOpen: boolean;
   roomPanelOpen: boolean;
   notifications: boolean;
+  sidebarOnly: boolean;
   page?: ComponentProps<typeof AppTopBar>["page"];
 }) {
   const { bot, newChat, group } = useStoreSelector((s) => ({
@@ -171,6 +174,7 @@ const ShellTopBar = memo(function ShellTopBar({
       inboxOpen={inboxOpen}
       roomPanelOpen={roomPanelOpen}
       notifications={notifications}
+      sidebarOnly={sidebarOnly}
       page={page}
     />
   );
@@ -287,6 +291,7 @@ function Shell() {
       groupDm: group?.dm,
       groupThreadId: group?.threadId,
       botId: bot?.id,
+      assistantWorkspace: bot?.id === s.selectedId && bot ? workspaceAssistantFor(bot) : undefined,
       botThreadId: activeBotThreadId,
       settingsBotId: settingsBot?.id,
     };
@@ -315,7 +320,7 @@ function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const previousViewRef = useRef(shell.activeView);
-  const calendarOriginRef = useRef<"chat" | "web-panel">("chat");
+  const calendarOriginRef = useRef<"chat" | "web-panel" | "notes" | "todos" | "assistant-workspace">("chat");
   const loading = loadingLine({ connected: shell.connected, hydrated: shell.hydrated && shell.configLoaded, developer: import.meta.env.DEV });
   const { open: drawerOpen, show: openDrawer, hide: hideDrawer, noteAction: noteDrawerAction } = useBotListDrawer({
     selectedId: shell.selectedId,
@@ -356,6 +361,11 @@ function Shell() {
   }, [settingsOpen]);
   const inboxFullPage = unifiedTopBar && inboxPanel.open && inboxSupport !== "no";
   const notesPageOpen = shell.activeView === "notes";
+  const todosPageOpen = shell.activeView === "todos";
+  const assistantWorkspace = shell.activeView === "assistant-workspace" ? marketWorkspaceAssistantId(shell.assistantWorkspace) : undefined;
+  const assistantWorkspaceOpen = Boolean(assistantWorkspace);
+  const toolWorkspace = unifiedTopBar && !settingsOpen && !inboxFullPage && (notesPageOpen || todosPageOpen || assistantWorkspaceOpen || shell.activeView === "routines");
+  const toolCaption = toolWorkspace && capabilities.windowChrome === "win-caption";
   const notesVisible = notesPageOpen && !inboxFullPage && !settingsOpen;
   const [notesOpened, setNotesOpened] = useState(false);
   useEffect(() => { if (notesVisible) setNotesOpened(true); }, [notesVisible]);
@@ -476,18 +486,31 @@ function Shell() {
 
   useEffect(() => {
     if (shell.activeView === "routines" && previousViewRef.current !== "routines") {
-      calendarOriginRef.current = previousViewRef.current === "web-panel" ? previousViewRef.current : "chat";
+      const origin = previousViewRef.current;
+      calendarOriginRef.current = origin === "web-panel" || origin === "notes" || origin === "todos" || origin === "assistant-workspace" ? origin : "chat";
     }
     previousViewRef.current = shell.activeView;
   }, [shell.activeView]);
 
   const closeCalendar = useCallback(() => {
+    if (calendarOriginRef.current === "assistant-workspace" && shell.assistantWorkspace) {
+      dispatch({ type: "showAssistantWorkspace", botId: shell.selectedId });
+      return;
+    }
+    if (calendarOriginRef.current === "todos") {
+      dispatch({ type: "showTodos" });
+      return;
+    }
+    if (calendarOriginRef.current === "notes") {
+      dispatch({ type: "showNotes" });
+      return;
+    }
     if (calendarOriginRef.current === "web-panel" && shell.webPanelId) {
       dispatch({ type: "showWebPanel", id: shell.webPanelId });
       return;
     }
     dispatch({ type: "select", id: shell.selectedId });
-  }, [dispatch, shell.selectedId, shell.webPanelId]);
+  }, [dispatch, shell.selectedId, shell.webPanelId, shell.assistantWorkspace]);
   const openCalendarRoom = useCallback((id: string) => {
     dispatch({ type: "select", id });
   }, [dispatch]);
@@ -543,7 +566,9 @@ function Shell() {
   );
 
   return (
-    <div data-look="app" data-app-shell={unifiedTopBar ? "unified" : undefined} className={cn("relative flex h-full flex-col", (framed || inboxFullPage) && "bg-frame")}
+    <div data-look="app" data-app-shell={unifiedTopBar ? "unified" : undefined}
+      data-tool-workspace={toolWorkspace ? "" : undefined} data-tool-caption={toolCaption ? "" : undefined}
+      className={cn("relative flex h-full flex-col", (framed || inboxFullPage) && "bg-frame")}
       onFocusCapture={settingsOpen ? undefined : (event) => { workspaceFocus.current = event.target; }}
       onClickCapture={drawerOpen && !settingsOpen ? noteDrawerAction : undefined} onKeyDownCapture={drawerOpen && !settingsOpen ? noteDrawerAction : undefined}>
       <ShellEffects
@@ -563,6 +588,7 @@ function Shell() {
           inboxOpen={inboxFullPage}
           roomPanelOpen={roomPanelOpen}
           notifications={notificationTray}
+          sidebarOnly={toolWorkspace}
           page={settingsOpen ? { title: t("settings.title"), closeLabel: t("settings.close"), onClose: closeSettings } : undefined}
         />
       ) : (
@@ -609,12 +635,16 @@ function Shell() {
       {(notesOpened || notesVisible) && <NotesPage visible={notesVisible && shell.configLoaded} />}
       {!shell.configLoaded ? loadingMain : inboxFullPage ? (
         <InboxPanel fullPage />
+      ) : todosPageOpen ? (
+        <TodosPage />
+      ) : assistantWorkspace && shell.botId ? (
+        <AssistantWorkspacePage botId={shell.botId} workspace={assistantWorkspace} reserveCaption={toolCaption} />
       ) : notesPageOpen ? null : shell.activeView === "web-panel" ? (
         <WebPanelPage />
       ) : shell.activeView === "skill-burgers" && skillBurger ? (
         <SkillBurgersPage />
       ) : shell.activeView === "routines" ? (
-        <TriggersPage onBack={closeCalendar} onOpenRoom={openCalendarRoom} />
+        <TriggersPage onBack={closeCalendar} onOpenRoom={openCalendarRoom} reserveCaption={toolCaption} />
       ) : chiefStep ? (
         <EmptyChatShell />
       ) : shell.groupId ? (
@@ -635,8 +665,8 @@ function Shell() {
       {!inboxFullPage && shell.computerOpen && shell.botId && (
         <SelectedComputerView botId={shell.botId} />
       )}
-      {!inboxFullPage && !notesPageOpen && appPreview !== null && <AppPreviewPanel />}
-      {!inboxFullPage && !notesPageOpen && filePreview !== null && <FilePreviewPanel threadId={activeThreadId} />}
+      {!inboxFullPage && !notesPageOpen && !todosPageOpen && !assistantWorkspaceOpen && appPreview !== null && <AppPreviewPanel />}
+      {!inboxFullPage && !notesPageOpen && !todosPageOpen && !assistantWorkspaceOpen && filePreview !== null && <FilePreviewPanel threadId={activeThreadId} />}
       {!inboxFullPage && shell.forkPanel && sidebarInline && !feedThreadFull && <ForkPanel />}
       {!inboxFullPage && !shell.forkPanel && !shell.settingsOpen && roomPanelOpen && shell.groupId && (
         <SelectedRoomPanel groupId={shell.groupId} overlay={notificationFeed && shell.notificationsOpen && !twoSidePanelsFit} />

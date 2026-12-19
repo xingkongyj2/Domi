@@ -1,3 +1,5 @@
+import { MEDIA_LIBRARY_TOOL } from "../../shared/media-library.ts";
+import { callMediaTool } from "./agents-media-tool.ts";
 // Runs one agents tool: check arguments, call the harness, render the model's text. Stateless;
 // per-turn limits are the harness's, since one proxy can serve many turns of a warm engine.
 import { agentsCallMember, resolveAgentsCall } from "../../shared/agents-tool-names.ts";
@@ -222,6 +224,10 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   }
   if (CARD_TOOL_NAMES.has(name)) return callCardTool(name, args, context);
   if (HELPER_TOOL_NAMES.has(name)) return callHelperTool(name, args, context);
+  if (name === MEDIA_LIBRARY_TOOL) {
+    const result = await callMediaTool(args, context);
+    return result.isError ? result : { text: await capResult(result.text, context) };
+  }
   if (name === WHAT_CHANGED_TOOL) return callWhatChangedTool(args, context);
   if (IMAGE_TOOL_NAMES.has(name)) return callImageTool(name, args, context);
   if (MEETING_TOOL_NAMES.has(name)) return callMeetingTool(name, args, context);

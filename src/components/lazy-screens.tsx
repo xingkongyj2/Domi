@@ -1,3 +1,4 @@
+import { ASSISTANT_WORKSPACES, type MarketWorkspaceAssistantId } from "../../shared/assistant-workspaces";
 import { createElement, memo, useEffect, useState, type ComponentType, type MemoExoticComponent, type ReactNode } from "react";
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { createPortal } from "react-dom";
@@ -88,6 +89,16 @@ export const TriggersPage = pureScreen(lazyScreen("TriggersPage", async () => (a
 export const SettingsModal = pureScreen(lazyScreen("SettingsModal", async () => (await import("./SettingsModal")).SettingsModal));
 export const SkillBurgersPage = lazyScreen("SkillBurgersPage", async () => (await import("./skill-burger/SkillBurgersPage")).SkillBurgersPage);
 export const InboxPanel = lazyScreen("InboxPanel", async () => (await import("./inbox/InboxPanel")).InboxPanel);
+export const TodosPage = lazyScreen("TodosPage", async () => (await import("./todos/TodosPage")).TodosPage);
+const assistantWorkspaceScreens = {
+  media: lazyScreen("MediaLibraryPage", async () => (await import("./assistant-workspaces/media/MediaLibraryPage")).MediaLibraryPage),
+};
+
+export function AssistantWorkspacePage({ botId, workspace, reserveCaption }: { botId: string; workspace: MarketWorkspaceAssistantId; reserveCaption: boolean }) {
+  const Page = assistantWorkspaceScreens[ASSISTANT_WORKSPACES[workspace].page];
+  return <Page key={botId} botId={botId} reserveCaption={reserveCaption} />;
+}
+
 export const NotesPage = lazyScreen("NotesPage", async () => (await import("./notes/NotesPage")).NotesPage);
 export const ShareTemplateDialog = lazyScreen("ShareTemplateDialog", async () => (await import("./ShareTemplateDialog")).ShareTemplateDialog);
 export const ImportDialog = lazyScreen("ImportDialog", async () => (await import("./ImportDialog")).ImportDialog);

@@ -3285,9 +3285,9 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
     }
     [data-look="app"][data-app-shell="unified"] main:not([data-home-workspace]),
     [data-look="app"][data-app-shell="unified"] aside:not([data-sidebar], [data-notice], [data-cloud-setup], [data-cloud-setup-ready], [data-testid="peer-exchange"], .top-1\/2, main aside) {
-      margin-top: 0;
+      margin-top: var(--workspace-top-gap, 0px);
       margin-bottom: 8px;
-      height: calc(100% - 8px);
+      height: calc(100% - 8px - var(--workspace-top-gap, 0px));
     }
     [data-look="app"][data-app-shell="unified"] aside:not([data-sidebar], main aside).md\:shadow-2xl {
       top: 0;
@@ -3665,6 +3665,14 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   }
 }
 @media (min-width: 768px) {
+  [data-look="app"][data-tool-workspace] {
+    --app-top-bar-height: 38px;
+    --workspace-top-gap: 8px;
+  }
+  [data-tool-workspace]:has(> [data-tool-rail-bar]) { --app-top-bar-height: 54px; }
+  [data-tool-workspace]:has(> [data-tool-rail-bar="mac"]) { --app-top-bar-height: 82px; }
+  [data-tool-workspace] > div aside[data-sidebar] { padding-top: var(--app-top-bar-height); }
+
   :root[data-skin="midnight"] aside[data-sidebar] {
     background-color: transparent;
     border-right-width: 0;
@@ -3677,10 +3685,10 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   }
   :root[data-skin="midnight"] [data-look="app"][data-app-shell="unified"] main:not([data-home-workspace]),
   :root[data-skin="midnight"] [data-look="app"][data-app-shell="unified"] aside:not([data-sidebar], [data-notice], [data-cloud-setup], [data-cloud-setup-ready], [data-testid="peer-exchange"], .top-1\/2, main aside) {
-    margin-top: 0;
+    margin-top: var(--workspace-top-gap, 0px);
     margin-bottom: 8px;
     margin-inline-end: 8px;
-    height: calc(100% - 8px);
+    height: calc(100% - 8px - var(--workspace-top-gap, 0px));
     border-radius: 16px;
     overflow: hidden;
   }

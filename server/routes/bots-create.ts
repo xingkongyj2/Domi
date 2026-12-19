@@ -1,3 +1,5 @@
+import { marketWorkspaceAssistantId, MOVIE_ASSISTANT_ID } from "../../shared/assistant-workspaces.ts";
+import { movieAssistantSoul } from "../../shared/movie-assistant.ts";
 import type { BotCreateResponse, WireBot } from "../../shared/wire.ts";
 import { freshLook } from "../bot-look.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
@@ -103,7 +105,10 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       }
       const deferSeed = initialGreeting === "defer" || initialGreeting === "auto";
       const template = resolveBotCreationDefaults(cfg.newBotDefaults, body);
+      const marketAssistantId = marketWorkspaceAssistantId(body.marketAssistantId);
+      if (body.marketAssistantId !== undefined && !marketAssistantId) return json(res, 400, { error: "Unknown marketplace assistant workspace" });
       const settings = template.profile;
+      if (marketAssistantId === MOVIE_ASSISTANT_ID) settings.soul = movieAssistantSoul(settings.soul ?? "");
       if (body.preset !== undefined && (typeof body.preset !== "string" || !/^[\w-]{1,64}$/.test(body.preset))) {
         return json(res, 400, { error: "preset must be a preset id from New bot" });
       }
@@ -169,7 +174,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
       }
       if (kept.id && "error" in keptBotIds(kept, store)) return json(res, 409, { error: "a bot with this id already exists here" });
       const look = kept.id || settings.color || settings.mascotBody ? undefined : freshLook(store.bots);
-      const bot = store.createBot({ ...profile.patch, soul: settings.soul, section, modelSelection: selection,
+      const bot = store.createBot({ ...profile.patch, soul: settings.soul, marketAssistantId, section, modelSelection: selection,
         toolScope: settings.toolScope ?? undefined, color: settings.color ?? look?.color, mascotBody: settings.mascotBody ?? look?.mascotBody }, { ...(kept.id ? { ...kept, seedMessages: false } : deferSeed ? { seedMessages: false } : {}), settle: (made) => {
         const { chiefOfStaff: _chief, managedSections: _managed, toolScope: _toolScope, ...ordinary } = settings;
         store.patchBot(made.id, {

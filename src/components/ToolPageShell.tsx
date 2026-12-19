@@ -15,21 +15,23 @@ export function ToolPage({ label, embedded = false, children }: { label?: string
   return <Page aria-label={label} className="flex h-full min-w-0 flex-1 flex-col bg-app animate-workspace-in">{children}</Page>;
 }
 
-/** `besideSidebar` is false while the page has the whole window (the calendar), so the title clears the Mac window
- * buttons instead of the phone's drawer button. */
-export function ToolPageHeader({ backLabel, onBack, backRef, besideSidebar = true, children }: {
+/** A full-width header clears the macOS traffic lights. A header beside a sidebar clears the phone's drawer button. */
+export function ToolPageHeader({ backLabel, onBack, backRef, besideSidebar = true, reserveCaption = false, tourId, children }: {
   backLabel: string;
   onBack: () => void;
   backRef?: Ref<HTMLButtonElement>;
   besideSidebar?: boolean;
+  reserveCaption?: boolean;
+  tourId?: string;
   children: ReactNode;
 }) {
   const { capabilities } = useDesktopCapabilities();
   const macInset = useMacInset();
   const { dragProps, noDragStyle } = captionChrome(capabilities.windowChrome);
-  const winInset = capabilities.windowChrome === "win-caption" && !windowFramed(capabilities) && !besideSidebar;
+  const winInset = reserveCaption || (capabilities.windowChrome === "win-caption" && !windowFramed(capabilities) && !besideSidebar);
   return (
     <header
+      data-tour={tourId}
       className={cn(
         "shrink-0 border-b border-ink/[0.06] bg-app py-3",
         winInset ? "pr-[140px]" : "pr-4",

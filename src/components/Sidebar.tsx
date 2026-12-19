@@ -1,3 +1,5 @@
+import { workspaceAssistantFor } from "../../shared/assistant-workspaces";
+import { AssistantWorkspaceLink } from "./assistant-workspaces/AssistantWorkspaceLink";
 import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch } from "react";
 import { createPortal } from "react-dom";
 import { Archive, Check, ChevronRight, ClipboardCopy, Crown, FolderPlus, Loader2, MoreHorizontal, Pencil, Plus, Search, SquarePlus, TextQuote, Trash2, X } from "lucide-react";
@@ -68,6 +70,7 @@ import { useFeature } from "@/lib/use-feature";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
+import { SidebarTodosRow } from "./todos/SidebarTodosRow";
 import { SidebarNotesRow } from "./notes/SidebarNotesRow";
 import { SidebarInboxRow } from "./SidebarInboxRow"; import { SidebarActiveThreads } from "./SidebarActiveThreads"; import { setAttentionPinned, useAttentionPinned } from "./inbox/attention-pinned"; import { closeInbox, useInboxPanel, useInboxSupport } from "@/state/inbox";
 import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
@@ -648,7 +651,7 @@ export function BotThreadList({ bot, selected, drafting, query, pendingQueued, r
 
 export interface BotRowProps {
   bot: Bot;
-  selected: boolean; drafting?: boolean;
+  selected: boolean; drafting?: boolean; workspaceActive?: boolean;
   deleting: boolean;
   mascotMotion: AppState["mascotMotion"];
   reveal: AppState["revealThread"];
@@ -679,6 +682,7 @@ export function botRowProps<State extends Pick<AppState, "activeView" | "selecte
     ...layout,
     bot,
     selected, drafting: state.newChat?.botId === bot.id,
+    workspaceActive: state.activeView === "assistant-workspace" && state.selectedId === bot.id,
     deleting: state.deletingBots[bot.id] === true,
     mascotMotion: selected && state.mascotMotion?.botId === bot.id ? state.mascotMotion : null,
     reveal: reveal && (bot.threadId === reveal.threadId || bot.tasks?.some((task) => task.threadId === reveal.threadId)) ? reveal : null,
@@ -715,6 +719,7 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
   useEffect(() => { if (iconOnly) setRenaming(false); }, [iconOnly]);
   const simpleRow = !advanced && !showThreads && density === "comfortable", fillOnLabel = useFillOnLabel(bot, props.drafting) && simpleRow && !hideSidebarThreads, rowSelected = selected && !fillOnLabel;
   const heroCard = hero && !iconOnly;
+  const hasWorkspace = !deleting && Boolean(workspaceAssistantFor(bot));
   const avatarSize = iconOnly ? 30 : heroCard ? 32 : 28;
   const tooltip = [props.held ? t("pause.badge") : "", botTooltip(bot, instances)].filter(Boolean).join(" · ");
   const visible = useVisibleMessages(bot);
@@ -732,6 +737,9 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
               ? "pl-2.5 pr-2.5 group-hover:pr-[5.25rem] group-focus-within:pr-[5.25rem] max-md:pr-9 touch:pr-[5.25rem]"
               : "pl-2.5 pr-2.5 group-hover:pr-9 group-focus-within:pr-9 max-md:pr-9 touch:pr-9",
         ),
+    hasWorkspace && !iconOnly && (showSidebarThreads
+      ? "pr-[5.75rem] group-hover:pr-[7.25rem] group-focus-within:pr-[7.25rem] max-md:pr-[4.25rem]"
+      : "pr-[4.25rem] group-hover:pr-[4.75rem] group-focus-within:pr-[4.75rem]"),
     rowSelected ? rowSelectedSurface : "hover:bg-ink/[0.045]",
     rowSurface(rowSelected),
   );
@@ -826,7 +834,7 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
 
   return (
     <>
-    <div className={cn("group relative", iconOnly && "flex w-full justify-center py-0.5", botRowDropClass(drop, dragging))} data-bot-drop={drop ?? undefined} {...(drag && !renaming ? drag.row(bot.id) : {})}
+    <div className={cn("group relative", iconOnly && "flex w-full flex-col items-center justify-center py-0.5", botRowDropClass(drop, dragging))} data-bot-drop={drop ?? undefined} {...(drag && !renaming ? drag.row(bot.id) : {})}
       title={iconOnly ? tooltip : undefined}><BotDropLine place={drop} />
       {iconOnly && rowSelected && <span data-sidebar-rail-indicator="" aria-hidden="true" className="absolute start-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-e-full bg-ink" />}
       {/* Keep this wrapper mounted: replacing it remounts RenameTitle and leaves the row stuck in rename mode. */}
@@ -867,6 +875,10 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
       ><ChevronRight aria-hidden="true" size={12} className={cn("transition-transform", threadsOpen && "rotate-90")} /></button>}
       {!renaming && iconOnly && unread && (
         <span className="pointer-events-none absolute right-1.5 top-1 size-2 rounded-full bg-accent ring-[1.5px] ring-panel" />
+      )}
+      {!renaming && hasWorkspace && (
+        <AssistantWorkspaceLink bot={bot} dispatch={dispatch} active={props.workspaceActive} compact
+          className={iconOnly ? "mt-0.5" : cn("absolute top-1/2 -translate-y-1/2", showSidebarThreads ? "right-[5.125rem] max-md:right-[2.5rem]" : "right-[2.5rem]")} />
       )}
       {!renaming && !deleting && !iconOnly && <>
         {showSidebarThreads && <button type="button" aria-label={t("task.newShort")} title={t("task.newShort")} onClick={() => { setThreadsOpen(true); dispatch({ type: "newTask", botId: bot.id }); }}
@@ -1072,7 +1084,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   const sectionIds = withUnreadSection(layout.sectionIds, unreadBots.length > 0);
   const showPinnedCircleThreads = !simpleDesk && !rail && !(threadTabs && !phone) && pinnedCircleThreadListVisible(pinnedCircles, density, pinnedBots.length);
   const managerBots = (simpleDesk || rail) ? [...(primary ? [primary] : []), ...pinnedBots] : [];
-  const selectedBot = state.activeView === "chat" ? state.bots.find((candidate) => candidate.id === state.selectedId) : undefined;
+  const selectedBot = state.activeView === "chat" || state.activeView === "assistant-workspace" ? state.bots.find((candidate) => candidate.id === state.selectedId) : undefined;
   const selectedGroup = state.activeView === "chat" ? state.groups.find((candidate) => candidate.id === state.selectedId) : undefined;
   const studioOpen = rail && !phone && !inboxPage && Boolean((selectedBot && !threadTabs) || selectedGroup);
   const compactNavigation = density === "icons" && !studioOpen;
@@ -1190,7 +1202,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
         if (!(event.target instanceof Element) || event.target instanceof HTMLInputElement) return;
         if (inboxPage && event.target.closest("[data-sidebar-bot-row], [data-sidebar-group-row], [data-sidebar-thread-row], [data-sidebar-chat-row], [data-sidebar-hero]")) closeInbox();
         // The phone's list covers the whole screen: choosing the bot that is already open has to dismiss it too.
-        if (phone && open && event.target.closest("[data-sidebar-bot-row], [data-sidebar-hero]")) onClose();
+        if (phone && open && event.target.closest("[data-sidebar-bot-row], [data-sidebar-hero], [data-assistant-workspace-link]")) onClose();
       }}
       style={{ "--sidebar-width": `${sizing.width}px`, "--sidebar-max": sidePanelOpen ? (studioOpen ? "316px" : "280px") : "calc(100vw - 320px)" } as CSSProperties}
       className={cn(
@@ -1218,11 +1230,11 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
         <>
           <SidebarStudioRail
             lights={lights} phone={phone} framed={framed} topBar={topBar} searchOpen={searchOpen} createOpen={createHubOpen} inboxRunning={inboxRunning}
-            bots={railBots} groups={railGroups} memberLookupBots={state.bots} selectedId={state.selectedId} activeView={inboxPage ? "inbox" : state.activeView} botRow={botRow}
+            bots={railBots} groups={railGroups} memberLookupBots={state.bots} showBotWorkspaceLinks={!studioOpen} selectedId={state.selectedId} activeView={inboxPage ? "inbox" : state.activeView} botRow={botRow}
             onToggleMode={toggleCollapsed} onSearch={topBar ? openCommandPalette : railSearch} onCreate={openCreateModal} onSelectGroup={(groupId) => { const target = state.groups.find((candidate) => candidate.id === groupId); if (target) selectGroupDefaultChat(dispatch, target, state.bots); else dispatch({ type: "select", id: groupId }); }}
             onRoomMenu={setRoomMenu} plusControl={plusControl} archived={archivedEntry} windowDragStyle={windowDragStyle} windowNoDragStyle={windowNoDragStyle}
           />
-          {studioOpen && <SidebarStudioPane bot={selectedBot} group={selectedGroup} drafting={state.newChat?.botId === selectedBot?.id} pendingQueued={state.pendingQueued} instances={state.instances} />}
+          {studioOpen && <SidebarStudioPane bot={selectedBot} workspaceActive={state.activeView === "assistant-workspace"} group={selectedGroup} drafting={state.newChat?.botId === selectedBot?.id} pendingQueued={state.pendingQueued} instances={state.instances} />}
           {resizeHandle}
         </>
       ) : (
@@ -1290,6 +1302,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
       {!q && !(topBar && !phone && density === "icons") && (
         <div className={density === "icons" ? "space-y-1 pb-1" : "space-y-1 px-3 pb-1"}>
           <SidebarNotesRow iconsOnly={density === "icons"} onOpened={phone ? onClose : undefined} />
+          <SidebarTodosRow iconsOnly={density === "icons"} onOpened={phone ? onClose : undefined} />
           <SidebarAutomationsRow iconsOnly={density === "icons"} onOpened={phone ? onClose : undefined} />
         </div>
       )}

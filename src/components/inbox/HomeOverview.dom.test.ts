@@ -137,6 +137,7 @@ describe("HomeOverview Golden Bento dashboard", () => {
   it("renders full-bleed movie backdrop, last search badge, continue watching action, and balanced Golden Bento spans", async () => {
     const movieBot = {
       id: "movie-bot",
+      marketAssistantId: "movie-finder",
       name: t("assistantMarket.items.movieFinder.name"),
       color: "purple",
       threadId: "t-movie",

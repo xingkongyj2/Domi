@@ -18,13 +18,13 @@ import { FixButton, StatusMark } from "./automations/parts";
 import { RoutineEditor } from "./RoutineCalendarPage";
 import { Select } from "./Select";
 import { Switch } from "./SettingsPrimitives";
-import { TOOL_PAGE_TITLE, ToolPage, ToolPageActions, ToolPageHeader } from "./ToolPageShell";
+import { ToolPage, ToolPageActions, ToolPageHeader } from "./ToolPageShell";
 
 /** The bot filter earns its place only on a long list shared by several bots. */
 const FILTER_FROM = 9;
 const NO_BOTS: Bot[] = [];
 
-export function TriggersPage({ onBack, onOpenRoom }: { onBack: () => void; onOpenRoom: (id: string) => void }) {
+export function TriggersPage({ onBack, onOpenRoom, reserveCaption = false }: { onBack: () => void; onOpenRoom: (id: string) => void; reserveCaption?: boolean }) {
   const state = useStoreSelector((s) => ({
     routinesFocus: s.routinesFocus, routines: s.routines, routineRuns: s.routineRuns,
     routinesUnreadable: s.config?.routinesUnreadable, routinesLoadState: s.routinesLoadState, hydrated: s.hydrated,
@@ -58,9 +58,8 @@ export function TriggersPage({ onBack, onOpenRoom }: { onBack: () => void; onOpe
   const editRoutine = editing?.id ? state.routines.find((routine) => routine.id === editing.id) : undefined;
 
   return (
-    <ToolPage>
-      <ToolPageHeader backLabel={t("automations.back")} onBack={onBack} backRef={backButtonRef} besideSidebar={view === "list"}>
-          <h1 data-tour="automations-page" className={TOOL_PAGE_TITLE}>{t("automations.title")}</h1>
+    <ToolPage label={t("automations.title")}>
+      <ToolPageHeader backLabel={t("automations.back")} onBack={onBack} backRef={backButtonRef} besideSidebar={view === "list"} reserveCaption={reserveCaption} tourId="automations-page">
           <ToolPageActions>
             {showFilter && view === "list" && (
               <Select size="sm" aria-label={t("automations.allBots")} value={botFilter} onChange={(event) => setBotFilter(event.target.value)} className="max-w-[180px]">

@@ -1,3 +1,5 @@
+import { closeInbox } from "@/state/inbox";
+import { marketWorkspaceAssistantId, workspaceAssistantFor } from "../../../../shared/assistant-workspaces";
 import { useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Check, Plus, Search, Server, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -91,7 +93,7 @@ function AssistantDetailModal({
               ))}
             </div>
 
-            <div className="flex flex-col gap-2.5 rounded-xl bg-inset p-3.5">
+            {!marketWorkspaceAssistantId(item.id) && <div className="flex flex-col gap-2.5 rounded-xl bg-inset p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-[12px] font-medium text-ink">
                   <Server size={14} aria-hidden="true" className="text-ink-secondary" />
@@ -113,7 +115,7 @@ function AssistantDetailModal({
                 <dt className="text-ink-tertiary">{t("assistantMarket.detail.dataSource")}</dt>
                 <dd className="text-ink-secondary">{t(item.backendModule.dataSourceKey)}</dd>
               </dl>
-            </div>
+            </div>}
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink-secondary">
@@ -214,26 +216,11 @@ export function AssistantMarketPage() {
           section,
           useDefaults: false,
           initialGreeting: "defer",
-          settings: { soul: item.soul },
+          marketAssistantId: marketWorkspaceAssistantId(item.id),
+          settings: { soul: item.soul, mascotBody: `tuanzi-${item.tuanziVariant}`, color: item.botColor },
         }),
       });
-      let bot = created.bot;
-      try {
-        const patched = await api<{ bot: Bot }>(`/api/bots/${encodeURIComponent(bot.id)}`, {
-          method: "PATCH",
-          body: JSON.stringify({
-            mascotBody: `tuanzi-${item.tuanziVariant}`,
-            color: item.botColor,
-            description,
-            soul: item.soul,
-            section,
-          }),
-        });
-        if (patched?.bot) bot = { ...bot, ...patched.bot };
-      } catch {
-        // Keep the created bot even if appearance patch falls back to defaults.
-      }
-      dispatch({ type: "botAdded", bot, preserveSelection: true });
+      dispatch({ type: "botAdded", bot: created.bot, preserveSelection: true });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("assistantMarket.addFailed"));
     } finally {
@@ -245,6 +232,12 @@ export function AssistantMarketPage() {
     setDetail(null);
     dispatch({ type: "select", id: bot.id });
     dispatch({ type: "toggleAppSettings", open: false });
+  };
+
+  const handleOpenWorkspace = (bot: Bot) => {
+    setDetail(null);
+    closeInbox();
+    dispatch({ type: "showAssistantWorkspace", botId: bot.id });
   };
 
   return (
@@ -370,13 +363,15 @@ export function AssistantMarketPage() {
                 </button>
 
                 <div className="mt-auto flex items-center justify-between gap-2 border-t-[0.5px] border-(--settings-edge) pt-3">
-                  <span
+                  {installedBot && workspaceAssistantFor(installedBot) ? (
+                    <button type="button" onClick={() => handleOpenWorkspace(installedBot)} className="ui-button ui-button-sm ui-button-pill">{t("mediaLibrary.nav")}</button>
+                  ) : <span
                     className="flex min-w-0 items-center gap-1.5 text-[11px] text-ink-tertiary"
                     title={item.backendModule.endpoint}
                   >
                     <Server size={12} aria-hidden="true" className="shrink-0" />
                     <span className="truncate">{t(item.backendModule.nameKey)}</span>
-                  </span>
+                  </span>}
 
                   {installedBot ? (
                     <button

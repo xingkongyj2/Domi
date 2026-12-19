@@ -1,3 +1,4 @@
+import { assistantWorkspaceChanged, openUtilityView } from "./assistant-workspaces";
 import { reusableEmptyGroupTask } from "@/lib/room-threads";
 import { api, ApiError, retryRequest, snapshotArrays } from "./api"; import { serverFetch } from "@/lib/relay-server";
 import { currentInbox, refreshInbox, refreshInboxLive } from "./inbox";
@@ -271,7 +272,7 @@ export interface TaskUsage {
   context?: { tokens: number; window?: number };
 }
 
-export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" | "mascotBodyColor" | "mascotMaterial"> {
+export interface Bot extends DefaultBotFields, Pick<WireBot, "mascotFaceColor" | "mascotBodyColor" | "mascotMaterial" | "marketAssistantId"> {
   toolScope?: ToolScope;
   waitingForTeammates?: boolean;
   id: string;
@@ -490,7 +491,7 @@ export interface AppState {
   modelVariantSessions: Record<string, ModelVariantSession>;
   config: ConfigStatus | null;
   selectedId: string;
-  activeView: "chat" | "routines" | "web-panel" | "skill-burgers" | "notes";
+  activeView: "chat" | "routines" | "web-panel" | "skill-burgers" | "notes" | "todos" | "assistant-workspace";
   webPanelId?: string;
   routines: Routine[]; routineRunLimits?: RoutineRunLimits;
   routineRuns: RoutineRun[];
@@ -570,7 +571,8 @@ export type Action =
   | { type: "botsOrdered"; botIds: string[] } | { type: "groupsOrdered"; groupIds: string[] }
   | { type: "sectionDeleted"; section: string; sections: string[] }
   | { type: "showRoutines"; section?: "schedule" | "logs"; view?: "calendar" | "list"; botId?: string; routineId?: string; runStatus?: RoutineRunStatusFilter }
-  | { type: "showSkillBurgers" } | { type: "showWebPanel"; id: string } | { type: "showNotes" }
+  | { type: "showAssistantWorkspace"; botId: string }
+  | { type: "showSkillBurgers" } | { type: "showWebPanel"; id: string } | { type: "showNotes" } | { type: "showTodos" }
   | { type: "showChat" }
   | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number; runLimits?: RoutineRunLimits }
   | { type: "routinesLoadFailed" } | { type: "routineRunsLoaded"; runs: RoutineRun[]; from?: number; to?: number }
@@ -913,14 +915,8 @@ function reduceApp(state: AppState, action: Action): AppState {
     case "forkMessage": case "openForkPanel": case "forkPanelLoaded": case "forkPanelLoadFailed":
     case "forkPanelMessage": case "forkPanelActive": case "closeForkPanel":
       return reduceForkPanel(state, action);
-    case "showWebPanel": case "showSkillBurgers": case "showNotes":
-      return {
-        ...state,
-        activeView: action.type === "showWebPanel" ? "web-panel" : action.type === "showNotes" ? "notes" : "skill-burgers",
-        webPanelId: action.type === "showWebPanel" ? action.id : state.webPanelId,
-        ...(action.type === "showNotes" ? { forkPanel: null } : {}),
-        settingsOpen: false, settingsBotId: null, computerOpen: false, inspectorOpen: false, activityOpen: false, appSettingsOpen: false, mcpServersOpen: false,
-      };
+    case "showAssistantWorkspace": case "showWebPanel": case "showSkillBurgers": case "showNotes": case "showTodos":
+      return openUtilityView(state, action);
     case "routinesHydrated":
       return { ...state, routines: action.routines, routineRuns: trimRoutineRuns(action.runs), routineRunsSince: action.since ?? null, routinesLoadState: "ready", routineRunLimits: action.runLimits };
     case "routinesLoadFailed":
@@ -1063,7 +1059,8 @@ function reduceApp(state: AppState, action: Action): AppState {
       const selectedId =
         state.selectedId === action.botId ? (bots.find((b) => !b.hidden)?.id ?? bots[0]?.id ?? "") : state.selectedId;
       const { [action.botId]: _deleted, ...deletingBots } = state.deletingBots;
-      return reconcileModelVariantSessions({ ...state, bots, selectedId, deletingBots });
+      return reconcileModelVariantSessions({ ...state, bots, selectedId, deletingBots,
+        activeView: state.activeView === "assistant-workspace" && state.selectedId === action.botId ? "chat" : state.activeView });
     }
     case "botDeletionPending": {
       if (action.on) {
@@ -2174,7 +2171,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
 
     const wrapped: React.Dispatch<Action> = (action) => {
-      store.flushFrames(); if (["select", "newTask", "switchTask", "newGroupTask", "switchGroupTask", "showChat", "showRoutines", "showWebPanel", "showSkillBurgers", "showNotes"].includes(action.type)) selectionRevision.current++;
+      store.flushFrames(); if (["select", "newTask", "switchTask", "newGroupTask", "switchGroupTask", "showChat", "showRoutines", "showWebPanel", "showSkillBurgers", "showNotes", "showTodos", "showAssistantWorkspace"].includes(action.type)) selectionRevision.current++;
       // Pin before any await or optimistic state change.
       action = pinBotThreadAction(action, stateRef.current.bots); holdMarkedUnread(action, stateRef.current); const fed = feedThreadAction(action, stateRef.current); if (!fed) return; action = fed;
       if (runNewChat(action)) return;
@@ -3122,6 +3119,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "window-pref": applyWindowPref(frame); break;
         case "theme": applyThemeFrame(frame); break;
+        case "assistant.workspace.changed": assistantWorkspaceChanged(frame.botId); break;
         case "config": forgetSharedSession();
           rawDispatch({
             type: "configStatus",

@@ -10,19 +10,19 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 it("reopens the Markdown file from a fresh store and derives the list title", () => {
   const store = createNotesStore(dir);
-  expect(store.list()).toEqual([]);
-  const created = store.create("");
+  expect(store.list()).toEqual({ folders: [], notes: [] });
+  const created = store.create("")!;
   const markdown = "# 我的笔记\n\n- [ ] 第一项\n";
   const saved = store.save(created.id, markdown, created.revision);
   expect(readFileSync(join(dir, "notes", `${created.id}.md`), "utf8")).toBe(markdown);
   const reopened = createNotesStore(dir);
   expect(reopened.read(created.id)).toEqual(saved);
-  expect(reopened.list()).toEqual([{ id: created.id, title: "我的笔记", updatedAt: reopened.read(created.id)?.updatedAt }]);
+  expect(reopened.list()?.notes).toEqual([{ id: created.id, title: "我的笔记", updatedAt: reopened.read(created.id)?.updatedAt }]);
 });
 
 it("accepts an identical retry and preserves a newer disk edit against a stale save", () => {
   const store = createNotesStore(dir);
-  const first = store.create("First");
+  const first = store.create("First")!;
   const saved = store.save(first.id, "Second", first.revision);
   expect(store.save(first.id, "Second", first.revision)).toEqual(saved);
   writeFileSync(join(dir, "notes", `${first.id}.md`), "External edit");
@@ -33,13 +33,132 @@ it("accepts an identical retry and preserves a newer disk edit against a stale s
 
 it("uses the text of a formatted heading after a callout marker as the title", () => {
   const store = createNotesStore(dir);
-  const note = store.create(":::note\n### **==[阅读](https://example.invalid)==**\n:::");
-  expect(store.list()[0]?.title).toBe("阅读");
+  const note = store.create(":::note\n### **==[阅读](https://example.invalid)==**\n:::")!;
+  expect(store.list()?.notes[0]?.title).toBe("阅读");
   expect(store.read(note.id)?.title).toBe("阅读");
 });
 
 it("leaves an empty table untitled", () => {
   const store = createNotesStore(dir);
   store.create("|   |   |\n| - | - |\n|   |   |");
-  expect(store.list()[0]?.title).toBe("");
+  expect(store.list()?.notes[0]?.title).toBe("");
+});
+
+it("keeps root notes readable while storing nested notes in their directories", () => {
+  const store = createNotesStore(dir);
+  const rootNote = store.create("根笔记")!;
+  expect(store.createFolder([], "工作")).toBe("created");
+  expect(store.createFolder(["工作"], "计划")).toBe("created");
+  expect(store.createFolder(["工作"], "计划")).toBe("exists");
+  const folder = ["工作", "计划"];
+  const nested = store.create("初稿", folder)!;
+  expect(store.save(nested.id, "# 定稿", nested.revision, folder)).toMatchObject({ title: "定稿" });
+  expect(readFileSync(join(dir, "notes", ...folder, `${nested.id}.md`), "utf8")).toBe("# 定稿");
+
+  const reopened = createNotesStore(dir);
+  expect(reopened.list()?.folders).toEqual(["工作"]);
+  expect(reopened.list(["工作"])).toEqual({ folders: ["计划"], notes: [] });
+  expect(reopened.list(folder)?.notes.map((note) => note.title)).toEqual(["定稿"]);
+  expect(reopened.read(rootNote.id)?.markdown).toBe("根笔记");
+  expect(reopened.read(nested.id)).toBeNull();
+  expect(reopened.list(["不存在"])).toBeNull();
+  expect(reopened.createFolder([], "新建/子目录")).toBeNull();
+});
+
+it("moves existing Markdown intact and renames the heading without losing a body-only first paragraph", () => {
+  const store = createNotesStore(dir);
+  store.createFolder([], "工作");
+  const original = "第一段\r\n\r\n- [ ] 第二段\r\n";
+  const note = store.create(original)!;
+  expect(store.move(note.id, [], ["工作"])).toEqual(note);
+  expect(store.read(note.id)).toBeNull();
+  expect(store.rename(note.id, ["工作"], "标题")).toMatchObject({ title: "标题", markdown: "# 标题\r\n\r\n" + original });
+  expect(store.rename(note.id, ["工作"], "第一版 $1")).toMatchObject({ title: "第一版 $1", markdown: "# 第一版 $1\r\n\r\n" + original });
+  expect(store.move(note.id, ["工作"], [])).toMatchObject({ title: "第一版 $1" });
+  expect(store.save(note.id, "Stale", note.revision)).toBe("conflict");
+  expect(store.read(note.id)?.markdown).toBe("# 第一版 $1\r\n\r\n" + original);
+});
+
+it("keeps the whole folder together across rename, deletion and undo, including nested notes", () => {
+  const store = createNotesStore(dir);
+  store.createFolder([], "项目");
+  store.createFolder(["项目"], "本周");
+  const note = store.create("# 进度", ["项目", "本周"])!;
+  expect(store.renameFolder(["项目"], "工作")).toBe("ok");
+  expect(store.list(["项目"])).toBeNull();
+  const deleted = store.deleteFolder(["工作"])!;
+  expect(store.list()).toEqual({ folders: [], notes: [] });
+  expect(store.read(note.id, ["工作", "本周"])).toBeNull();
+  const reopened = createNotesStore(dir);
+  expect(reopened.restore([], deleted.token)).toBe("ok");
+  expect(reopened.restore([], deleted.token)).toBeNull();
+  expect(reopened.read(note.id, ["工作", "本周"])).toEqual(note);
+  const file = reopened.deleteNote(note.id, ["工作", "本周"])!;
+  expect(reopened.list(["工作", "本周"])).toEqual({ folders: [], notes: [] });
+  expect(reopened.restore(["工作", "本周"], file.token)).toBe("ok");
+  expect(reopened.read(note.id, ["工作", "本周"])).toEqual(note);
+});
+
+it("keeps both originals on a name collision during move, rename or undo", () => {
+  const store = createNotesStore(dir);
+  store.createFolder([], "一");
+  store.createFolder([], "二");
+  const note = store.create("原文", ["一"])!;
+  writeFileSync(join(dir, "notes", "二", `${note.id}.md`), "另一篇");
+  expect(store.move(note.id, ["一"], ["二"])).toBe("exists");
+  expect(store.renameFolder(["一"], "二")).toBe("exists");
+  const deletion = store.deleteFolder(["一"])!;
+  store.createFolder([], "一");
+  expect(store.restore([], deletion.token)).toBe("exists");
+  expect(store.renameFolder(["一"], "三")).toBe("ok");
+  expect(store.restore([], deletion.token)).toBe("ok");
+  expect(store.read(note.id, ["一"])).toEqual(note);
+  expect(store.read(note.id, ["二"])?.markdown).toBe("另一篇");
+  expect(store.deleteFolder([])).toBeNull();
+  expect(store.renameFolder([], "三")).toBeNull();
+  expect(store.move(note.id, ["一"], [".."])).toBeNull();
+});
+
+it("persists a mixed order per directory through edits, renames, moves, creation and undo", () => {
+  const store = createNotesStore(dir);
+  store.createFolder([], "Work");
+  store.createFolder([], "Other");
+  const first = store.create("# First")!;
+  const second = store.create("# Second")!;
+  const order = [second.id, "folder:Work", first.id, "folder:Other"];
+  expect(store.reorder([], order)).toBe("ok");
+  expect(createNotesStore(dir).list()?.order).toEqual(order);
+  store.save(first.id, "# Edited", first.revision);
+  store.rename(second.id, [], "Renamed");
+  expect(store.list()?.order).toEqual(order);
+
+  store.createFolder(["Work"], "A");
+  const child = store.create("Child", ["Work"])!;
+  expect(store.reorder(["Work"], [child.id, "folder:A"])).toBe("ok");
+  expect(store.renameFolder(["Work"], "Projects")).toBe("ok");
+  expect(store.move(first.id, [], ["Projects"])).toMatchObject({ id: first.id });
+  expect(store.list(["Projects"])?.order).toEqual([child.id, "folder:A", first.id]);
+  const next = store.create("New")!;
+  expect(store.list()?.order).toEqual([second.id, "folder:Projects", "folder:Other", next.id]);
+  const deleted = store.deleteFolder(["Projects"])!;
+  expect(store.list()?.order).toEqual([second.id, "folder:Other", next.id]);
+  expect(store.restore([], deleted.token)).toBe("ok");
+  expect(store.list()?.order).toEqual([second.id, "folder:Projects", "folder:Other", next.id]);
+  expect(store.list(["Projects"])?.order).toEqual([child.id, "folder:A", first.id]);
+});
+
+it("rejects incomplete, duplicate and stale order changes and accepts identical retries", () => {
+  const store = createNotesStore(dir);
+  const a = store.create("A")!;
+  const b = store.create("B")!;
+  const first = [a.id, b.id];
+  const next = [b.id, a.id];
+  expect(store.reorder([], first)).toBe("ok");
+  expect(store.reorder([], [a.id], first)).toBe("conflict");
+  expect(store.reorder([], [a.id, a.id], first)).toBe("conflict");
+  expect(store.reorder([], ["folder:missing", b.id], first)).toBe("conflict");
+  expect(store.reorder([], next, first)).toBe("ok");
+  expect(store.reorder([], next, first)).toBe("ok");
+  expect(store.reorder([], first, first)).toBe("conflict");
+  expect(store.list()?.order).toEqual(next);
 });

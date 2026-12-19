@@ -1,3 +1,4 @@
+import { AssistantWorkspaceLink } from "./assistant-workspaces/AssistantWorkspaceLink";
 import { Loader2, Pin, Plus, Search, X } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 
@@ -19,11 +20,13 @@ const STUDIO_PANE_CARD =
 
 function BotStudioPane({
   bot,
+  workspaceActive,
   drafting,
   pendingQueued,
   instances,
 }: {
   bot: Bot;
+  workspaceActive: boolean;
   drafting: boolean;
   pendingQueued: AppState["pendingQueued"];
   instances: AppState["instances"];
@@ -63,7 +66,7 @@ function BotStudioPane({
     ];
   }, [needle, groups.open, searchable, recentMessages, instances]);
 
-  const activeThreadId = !drafting ? (bot.switchingTo ?? bot.threadId) : "";
+  const activeThreadId = !drafting && !workspaceActive ? (bot.switchingTo ?? bot.threadId) : "";
 
   const startRename = (task: BotChatTask) => {
     if (task.sharedChat) return;
@@ -202,6 +205,7 @@ function BotStudioPane({
         >
           <div className="truncate text-[16px] font-semibold leading-6 text-ink">{bot.name}</div>
         </button>
+        <AssistantWorkspaceLink bot={bot} dispatch={dispatch} active={workspaceActive} />
         <button
           type="button"
           data-studio-new-chat=""
@@ -326,18 +330,20 @@ function GroupStudioPane({ group }: { group: Group }) {
 export const SidebarStudioPane = memo(function SidebarStudioPane({
   bot,
   group,
+  workspaceActive = false,
   drafting,
   pendingQueued,
   instances,
 }: {
   bot?: Bot;
   group?: Group;
+  workspaceActive?: boolean;
   drafting: boolean;
   pendingQueued: AppState["pendingQueued"];
   instances: AppState["instances"];
 }) {
   if (bot) {
-    return <BotStudioPane bot={bot} drafting={drafting} pendingQueued={pendingQueued} instances={instances} />;
+    return <BotStudioPane bot={bot} workspaceActive={workspaceActive} drafting={drafting} pendingQueued={pendingQueued} instances={instances} />;
   }
   if (group) {
     return <GroupStudioPane group={group} />;

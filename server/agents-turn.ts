@@ -4,12 +4,13 @@
 // when it calls it.
 import { AGENTS_PROXY_ENV } from "./agents-bridge-switch.ts";
 import { roleToolEnv } from "./chief-level.ts";
+import { ASSISTANT_WORKSPACES, workspaceAssistantFor, type MarketWorkspaceAssistantId } from "../shared/assistant-workspaces.ts";
 import { TOOLS_OFF_ENV } from "../shared/tool-groups.ts";
 
 /** The facts of a conversation that decide its agents tools. A settings change may change them; a turn never does. */
 export interface AgentsConversation {
   threadId: string;
-  bot: NonNullable<Parameters<typeof roleToolEnv>[0]> & { id: string; computer?: string; memoryEnabled?: boolean; xResearch?: boolean; toolsOff?: readonly string[] };
+  bot: NonNullable<Parameters<typeof roleToolEnv>[0]> & { id: string; computer?: string; marketAssistantId?: MarketWorkspaceAssistantId; soul?: string; hidden?: boolean; memoryEnabled?: boolean; xResearch?: boolean; toolsOff?: readonly string[] };
   /** A room's thread: rooms refuse widgets, pages and a computer pick. */
   room: boolean;
   /** The bot works on its team's cloud computer, so it has no computer of its own to pick. */
@@ -35,8 +36,10 @@ const flag = (on: boolean) => (on ? "1" : "0");
 
 export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTurn, bearer: (turn: AgentsTurn) => string, harnessUrl: string): Record<string, string> {
   const { bot, host } = conversation;
+  const workspace = !conversation.room && !conversation.botDriven ? workspaceAssistantFor(bot) : undefined;
   return {
     ...AGENTS_PROXY_ENV,
+    ...(workspace ? { OMB_ASSISTANT_WORKSPACE: ASSISTANT_WORKSPACES[workspace].page } : {}),
     OMB_HARNESS_URL: harnessUrl,
     OMB_BOT_ID: bot.id,
     OMB_THREAD_ID: conversation.threadId,

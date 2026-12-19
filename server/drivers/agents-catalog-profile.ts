@@ -5,6 +5,7 @@ import { toolsOffFromEnv, type ToolGroup } from "../../shared/tool-groups.ts";
 /** Which tools a conversation is shown, the same on every one of its turns. Presentation only: the server still
  * authenticates and scopes every call. */
 export interface CatalogProfile {
+  assistantWorkspace?: "media";
   skillAuthoring: boolean;
   /** Skill Burgers are on here: run_workflow and workflow_edit are mounted. Absent means on. */
   skillBurger?: boolean;
@@ -64,6 +65,7 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
     computerSelection: env.OMB_COMPUTER_SELECTION === "1",
     localVm: env.OMB_LOCAL_VM !== "0",
     room: env.OMB_ROOM === "1",
+    ...(env.OMB_ASSISTANT_WORKSPACE === "media" ? { assistantWorkspace: "media" } : {}),
     imageGeneration: env.OMB_IMAGE_GENERATION === "1",
     meetings: env.OMB_MEETINGS === "1",
     appHosting: env.OMB_APP_HOSTING === "1",

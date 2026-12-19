@@ -5,6 +5,7 @@ import { writeFileAtomic } from "./atomic.ts"; import { BOTS_FILE, JsonRegistry,
 import { commitRegistryChange, deferrablePatch, keptRevocation, saveRegistryFor, touchesPermissions } from "./registry-save.ts";
 import { parseToolScope, toolScopeWidens } from "../shared/tool-scope.ts"; import { grantScopedApps } from "../shared/connector-scopes.ts";
 import { reorderInPlace } from "../shared/bot-order.ts"; import { trimOutboundPolicy } from "../shared/outbound.ts";
+import { workspaceAssistantFor } from "../shared/assistant-workspaces.ts";
 import { reshowWhenMoved } from "../shared/default-bot.ts";
 import { ensureSections, readSections, changeEmptySection, reorderSectionNames } from "./section-context.ts";
 import { removeBotFolder, soulFile, soulHash, writeSoulMirror } from "./bot-folder.ts";
@@ -332,6 +333,11 @@ export class Store {
     const chiefSectionsSeen = new Set<string>();
     let groupsMigrated = false;
     for (const b of this.bots) {
+      const workspace = workspaceAssistantFor(b);
+      if (workspace && b.marketAssistantId !== workspace) {
+        b.marketAssistantId = workspace;
+        botsMigrated = true;
+      }
       if (b.busy || (b.activity !== undefined && b.activity !== "idle")) botsMigrated = true;
       b.busy = false;
       b.activity = "idle"; if (grantScopedApps(b)) botsMigrated = true; if (trimOutboundPolicy(b)) botsMigrated = true;
@@ -1302,7 +1308,7 @@ export class Store {
     profile: Partial<
       Pick<
         BotRecord,
-        "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "mascotBody" | "mascotFaceColor" | "mascotBodyColor" | "mascotMaterial" | "modelSelection" | "section" | "cwd" | "toolScope"
+        "name" | "title" | "description" | "soul" | "color" | "mascotExpression" | "mascotBody" | "mascotFaceColor" | "mascotBodyColor" | "mascotMaterial" | "modelSelection" | "section" | "cwd" | "toolScope" | "marketAssistantId"
       >
     > = {},
     opts: {
@@ -1324,6 +1330,7 @@ export class Store {
       description: profile.description ?? "",
       soul: profile.soul ?? "",
       soulHash: soulHash(profile.soul ?? ""),
+      ...(profile.marketAssistantId ? { marketAssistantId: profile.marketAssistantId } : {}),
       notifications: true,
       color: profile.color ?? autoLook?.color ?? rotationColor(this.bots.length), mascotFaceColor: profile.mascotFaceColor ?? undefined, mascotBodyColor: profile.mascotBodyColor ?? undefined, mascotMaterial: profile.mascotMaterial ?? undefined,
       ...(profile.mascotExpression ? { mascotExpression: profile.mascotExpression } : {}),

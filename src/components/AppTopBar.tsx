@@ -49,6 +49,7 @@ export function AppTopBar({
   inboxOpen = false,
   roomPanelOpen,
   notifications = false,
+  sidebarOnly = false,
   page,
 }: {
   bot?: Bot;
@@ -57,6 +58,7 @@ export function AppTopBar({
   inboxOpen?: boolean;
   roomPanelOpen: boolean;
   notifications?: boolean;
+  sidebarOnly?: boolean;
   page?: { title: string; closeLabel: string; onClose: () => void };
 }) {
   useActiveLocale();
@@ -84,6 +86,8 @@ export function AppTopBar({
   const studioOpen = !advanced && split && !inboxOpen && activeView === "chat" && Boolean((bot && !threadTabs) || group);
   const railOnly = split && !studioOpen;
   const macRailOnly = macInset && railOnly;
+  const toolRail = sidebarOnly && railOnly;
+  const sidebarButtonClass = toolRail ? cn(TOP_BAR_ICON_BUTTON, "size-6") : TOP_BAR_ICON_BUTTON;
 
   const sidebarMode: SidebarMode = split ? "split" : "single";
   const sidebarModeLabel = t(split ? "sidebar.expandToList" : "sidebar.collapseToRail");
@@ -100,7 +104,7 @@ export function AppTopBar({
       aria-label={sidebarModeLabel}
       title={sidebarModeLabel}
       aria-pressed={split}
-      className={TOP_BAR_ICON_BUTTON}
+      className={sidebarButtonClass}
     >
       <SidebarModeIcon size={16} mode={sidebarMode} />
     </button>
@@ -119,28 +123,25 @@ export function AppTopBar({
   const activeWebPanel = activeView === "web-panel" && webPanelId
     ? webPanels.find((panel) => panel.id === webPanelId)
     : undefined;
-  const viewTitle =
-    activeView === "routines" ? t("sidebar.nav.automations")
-        : activeView === "skill-burgers" ? t("skillBurger.list.title")
-          : activeView === "notes" ? t("notes.title")
-            : activeWebPanel ? activeWebPanel.name
-              : null;
+  const viewTitle = activeView === "skill-burgers" ? t("skillBurger.list.title") : activeWebPanel?.name;
 
   return (
     <header
       data-app-top-bar=""
       data-app-top-bar-tabs={showTopTabs ? "" : undefined}
+      data-tool-rail-bar={toolRail ? (mac ? "mac" : "") : undefined}
       {...dragProps}
       className={cn(
-        "flex h-[38px] shrink-0 select-none items-center",
+        "flex h-[var(--app-top-bar-height,38px)] shrink-0 select-none items-center",
         framed ? "bg-frame" : "bg-panel",
+        sidebarOnly && "absolute start-0 top-0 z-[3]",
         showTopTabs && "relative z-[2]",
       )}
     >
       <div
         data-top-bar-left=""
         style={{
-          width: macRailOnly
+          width: macRailOnly && !sidebarOnly
             ? "max(var(--app-sidebar-width, 56px), 76px)"
             : railOnly
               ? "var(--app-sidebar-width, 56px)"
@@ -149,17 +150,27 @@ export function AppTopBar({
         className={cn(
           "flex h-full shrink-0 items-center transition-[width] duration-200 motion-reduce:transition-none",
           railOnly ? "justify-center px-1" : "justify-center px-3",
+          sidebarOnly && mac && (toolRail ? "pt-7" : "ps-20"),
         )}
       >
-        {!railOnly && (
+        {toolRail ? (
+          <div className="flex flex-col items-center gap-0.5" style={noDragStyle}>
+            <NavHistoryButtons buttonClassName={sidebarButtonClass} />
+            <div className="flex items-center gap-0.5">
+              {sidebarModeButton}
+              {notifications && <NotificationBell bar={sidebarButtonClass} />}
+            </div>
+          </div>
+        ) : !railOnly && (
           <div className={cn("relative start-1 flex items-center", split ? "gap-0.5" : "gap-1.5")} style={noDragStyle}>
             <NavHistoryButtons buttonClassName={TOP_BAR_ICON_BUTTON} />
             {sidebarModeButton}
+            {sidebarOnly && notifications && <NotificationBell bar={TOP_BAR_ICON_BUTTON} />}
           </div>
         )}
       </div>
 
-      <div
+      {!sidebarOnly && <div
         data-top-bar-right=""
         className={cn(
           showTopTabs
@@ -333,7 +344,7 @@ export function AppTopBar({
             </button>
           )}
         </div>
-      </div>
+      </div>}
     </header>
   );
 }

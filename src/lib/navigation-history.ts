@@ -1,3 +1,4 @@
+import { workspaceAssistantFor } from "../../shared/assistant-workspaces";
 import { useCallback, useEffect, useRef, useSyncExternalStore, type Dispatch } from "react";
 
 import type { RoutineRunStatusFilter } from "@/lib/routines";
@@ -19,6 +20,8 @@ export type NavEntry =
     }
   | { kind: "skill-burgers" }
   | { kind: "notes" }
+  | { kind: "todos" }
+  | { kind: "assistant-workspace"; botId: string }
   | { kind: "web-panel"; webPanelId: string }
   | { kind: "group"; groupId: string; threadId?: string }
   | { kind: "bot"; botId: string; threadId?: string; drafting?: boolean };
@@ -88,6 +91,15 @@ export function snapshotFromApp({
     return { key: "skill-burgers", entry: { kind: "skill-burgers" } };
   }
 
+  if (state.activeView === "assistant-workspace") {
+    const bot = state.bots.find((candidate) => candidate.id === state.selectedId);
+    return bot && workspaceAssistantFor(bot) ? { key: `assistant-workspace:${bot.id}`, entry: { kind: "assistant-workspace", botId: bot.id } } : null;
+  }
+
+  if (state.activeView === "todos") {
+    return { key: "todos", entry: { kind: "todos" } };
+  }
+
   if (state.activeView === "notes") {
     return { key: "notes", entry: { kind: "notes" } };
   }
@@ -132,6 +144,9 @@ export function isNavEntryValid(
 ): boolean {
   if (entry.kind === "bot") {
     return state.bots.some((candidate) => candidate.id === entry.botId && !candidate.hidden);
+  }
+  if (entry.kind === "assistant-workspace") {
+    return state.bots.some((candidate) => candidate.id === entry.botId && workspaceAssistantFor(candidate));
   }
   if (entry.kind === "group") {
     return state.groups.some((candidate) => candidate.id === entry.groupId);
@@ -227,6 +242,16 @@ export function applyNavEntry(
 
   if (target.kind === "skill-burgers") {
     dispatch({ type: "showSkillBurgers" });
+    return;
+  }
+
+  if (target.kind === "assistant-workspace") {
+    dispatch({ type: "showAssistantWorkspace", botId: target.botId });
+    return;
+  }
+
+  if (target.kind === "todos") {
+    dispatch({ type: "showTodos" });
     return;
   }
 

@@ -425,7 +425,12 @@ import { createSkillShareRoutes } from "./routes/skill-share.ts";
 import { createTeamContextRoutes } from "./routes/team-context.ts";
 import { createDeciderRoutes } from "./routes/decider.ts";
 import { createTimeZoneRoutes } from "./routes/time-zone.ts";
+import { createTodoRoutes } from "./routes/todos.ts";
 import { createNotesRoutes } from "./routes/notes.ts";
+import { createMediaService } from "./assistant-workspaces/media-service.ts";
+import { createTmdbProvider } from "./assistant-workspaces/tmdb.ts";
+import { MOVIE_ASSISTANT_ID, workspaceAssistantFor } from "../shared/assistant-workspaces.ts";
+import { movieAssistantSoul } from "../shared/movie-assistant.ts";
 import { createInternalSignInRoutes } from "./routes/sign-in.ts";
 import { createInternalAppSettingsRoutes, createWindowPrefs } from "./routes/app-settings.ts"; import { createCustomDomainRoutes } from "./routes/custom-domain.ts"; import { createThemeRoutes } from "./themes/routes.ts"; import { createThemeStore } from "./themes/store.ts"; import { createThemeTool } from "./themes/tool.ts";
 import { createAppSettings } from "./app-settings/host.ts"; import { createPictureFiles } from "./app-settings/picture-file.ts";
@@ -1851,7 +1856,7 @@ function previewSystemPrompt(bot: BotRecord) {
     destination: previewComputer,
   });
   const privateWorkspace = instance && supportsWorkspaceFiles(instance.driverKind);
-  const built = buildSystemPrompt(persona, bot.soul ?? "", [
+  const built = buildSystemPrompt(persona, assistantWorkspaceSoul(bot), [
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
     replyLanguagePart(threadLanguage(bot.threadId) ?? personLanguages.forPlace()),
     {
@@ -5861,7 +5866,7 @@ async function beginTurn(
       applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, providerConfigs(), registry.lastSnapshot(instance.instanceId), cwd));
       const confined = proactive.fence.confines(threadId), apiFenced = botApiThread(threadId); if (confined || apiFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(apiFenced ? BOT_API_TOOLS : READ_AND_DRAFT_TOOLS).has(key)) delete integrations[key];
       const memoryOpts = { managedWrites: Boolean(integrations.agents), fileTools: worksInWorkspace && !apiFenced, enabled: bot.memoryEnabled !== false, writesRefused: false };
-      setup.lap("sync"); const prompt = buildSystemPrompt(persona, liveBot?.soul ?? bot.soul ?? "", [
+      setup.lap("sync"); const prompt = buildSystemPrompt(persona, integrations.agents && !confined && !apiFenced ? assistantWorkspaceSoul(liveBot ?? bot) : (liveBot ?? bot).soul ?? "", [
         { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
         replyLanguagePart(threadLanguage(threadId) ?? personLanguages.forPlace()),
         { id: "setup", label: "Setup", text: setupSystemPrompt(setupMode, {
@@ -9142,7 +9147,23 @@ ROUTES.push(createDataRoutes({
   exportRoots: dataExportRoots,
 }));
 
-ROUTES.push(createNotesRoutes(DATA_DIR));
+function assistantWorkspaceSoul(bot: BotRecord) {
+  const soul = bot.soul ?? "";
+  return workspaceAssistantFor(bot) === MOVIE_ASSISTANT_ID ? movieAssistantSoul(soul) : soul;
+}
+
+const fixtureTmdb = process.env.OMB_TEST_INTERNAL_CAPABILITY_KEY ? process.env.OMB_TEST_TMDB_URL : undefined;
+const mediaWorkspace = createMediaService({
+  dataDir: DATA_DIR,
+  bot: (id) => store.bot(id),
+  changed: (botId) => broadcast({ kind: "assistant.workspace.changed", botId }, { adminOnly: true }),
+  ...(fixtureTmdb && /^http:\/\/127\.0\.0\.1:\d{1,5}\/3$/.test(fixtureTmdb) ? { provider: createTmdbProvider(fetch, fixtureTmdb) } : {}),
+});
+ROUTES.push(createNotesRoutes(DATA_DIR), createTodoRoutes(DATA_DIR), mediaWorkspace.routes);
+store.onChange((change) => {
+  if (change.type !== "bot.deleted") return;
+  try { mediaWorkspace.discard(change.botId); } catch { console.warn("Could not remove deleted assistant's media data"); }
+});
 
 const toolResults = new ToolResults();
 const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
@@ -9399,6 +9420,15 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       };
       const botFolders = async () => ({ roots: messageFileRootsForThread(internalSender.id, internalCapability.threadId).filter((root) => root !== ATTACHMENTS_DIR), vmWorkspace: null });
       if (await internalToolRoutes({ method, path, url, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, requireActive: requireActiveInternalCapability }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await meetingsHost.internal({ method, path, res, json, readBody: readInternalBody, bot: internalSender, threadId: internalCapability.threadId, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await imageTools.internal({ method, path, res, json, readBody: readInternalBody, folders: botFolders, threadId: internalCapability.threadId, requireActive: requireActiveInternalCapability, personTurn: turnOrigin(internalCapability).kind === "user" }) !== PASS || await share.tool({ method, path, res, json, readBody: readInternalBody, bot: internalSender, threadId: internalCapability.threadId, roots: messageFileRootsForThread(internalSender.id, internalCapability.threadId).filter((root) => root !== ATTACHMENTS_DIR), personMessage: turnOrigin(internalCapability).kind === "user" ? store.messagesFor(internalCapability.threadId).find((line) => line.role === "user" && line.id === directRequestOwners.get(internalCapability.threadId)?.messageId)?.text ?? null : null, post: (text, template) => { const source = connectorThread(internalSender.id, internalCapability.threadId); return source ? store.appendMessage(internalCapability.threadId, { role: "bot", kind: "text", text, template, ...(source.group ? { from: { botId: internalSender.id, name: internalSender.name, color: internalSender.color } } : {}) }).id : null; } }) !== PASS) return; const callSignal = turnCallSignals.signal(internalCapability, res);
+      if (await mediaWorkspace.internal({ method, path, res, json, botId: internalSender.id, read: readInternalBody, active: requireActiveInternalCapability, signal: callSignal,
+        allowed: () => {
+          const threadId = internalCapability.threadId;
+          const task = store.taskByThread(internalSender.id, threadId);
+          return workspaceAssistantFor(internalSender) === MOVIE_ASSISTANT_ID && Boolean(task) && !botDrivenConversation(task)
+            && internalCapability.depth === 0 && !internalCapability.roomHandoffId && turnOrigin(internalCapability).kind === "user"
+            && !cloudGuestDriven(threadId) && !outsideDrivenThread(threadId) && !outsideWorkStaysHere(threadId);
+        },
+      }) !== PASS) return;
       const delegatedThisTurn = (taskId: string) => {
         (internalCapability.delegatedThisTurn ??= new Set()).add(taskId);
       };

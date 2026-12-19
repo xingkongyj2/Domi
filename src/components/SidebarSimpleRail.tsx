@@ -1,3 +1,4 @@
+import { AssistantWorkspaceLink } from "./assistant-workspaces/AssistantWorkspaceLink";
 import { Crown, Search, SquarePlus } from "lucide-react";
 import { memo, type CSSProperties, type ReactNode } from "react";
 
@@ -15,6 +16,7 @@ import { SidebarPlaceStatus, SidebarSettingsButton, useSimplePlace } from "./Sid
 import { SidebarUpdateButton } from "./SidebarUpdateButton";
 import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
 import { SidebarInboxRow } from "./SidebarInboxRow";
+import { SidebarTodosRow } from "./todos/SidebarTodosRow";
 import { SidebarNotesRow } from "./notes/SidebarNotesRow";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
 import { WorkspaceAvatar } from "./SidebarSimpleGroupCard";
@@ -250,6 +252,7 @@ export function SidebarRailTopBar({
           )}
           <SidebarInboxRow icons={false} large={false} rail running={inboxRunning} />
           <SidebarNotesRow iconsOnly />
+          <SidebarTodosRow iconsOnly />
           <SidebarAutomationsRow iconsOnly />
         </div>
       </div>
@@ -267,6 +270,7 @@ export function SidebarStudioRail({
   bots,
   groups,
   memberLookupBots,
+  showBotWorkspaceLinks = false,
   selectedId,
   activeView,
   botRow,
@@ -289,6 +293,7 @@ export function SidebarStudioRail({
   inboxRunning: boolean;
   bots: Bot[];
   groups: Group[];
+  showBotWorkspaceLinks?: boolean;
   memberLookupBots?: readonly Bot[];
   selectedId: string | null;
   activeView: string;
@@ -321,9 +326,13 @@ export function SidebarStudioRail({
       />
       <div className={cn("min-h-0 w-full flex-1 overflow-y-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", !topBar && "mt-1")}>
         <div className="flex flex-col items-center gap-1">
-          {bots.map((bot) => (
-            <SidebarRailBotItem key={bot.id} {...botRow(bot)} />
-          ))}
+          {bots.map((bot) => {
+            const row = botRow(bot);
+            return <div key={bot.id} className="flex w-full flex-col items-center">
+              <SidebarRailBotItem {...row} />
+              {showBotWorkspaceLinks && !row.deleting && <AssistantWorkspaceLink bot={bot} dispatch={row.dispatch} active={row.workspaceActive} compact />}
+            </div>;
+          })}
           {groups.length > 0 && (
             <div className="mt-2 flex w-full flex-col items-center gap-1">
               {groups.map((group) => (

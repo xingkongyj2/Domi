@@ -1,3 +1,4 @@
+import { AssistantWorkspaceLink } from "./assistant-workspaces/AssistantWorkspaceLink";
 import { Crown, Loader2, MoreHorizontal, Pin, Plus } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
@@ -67,7 +68,8 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
   const [threadDraft, setThreadDraft] = useState("");
   const finishingRename = useRef(false);
 
-  const focused = selected;
+  const workspaceActive = props.workspaceActive === true;
+  const focused = selected || workspaceActive;
 
   useEffect(() => {
     if (!renamingBot) setBotDraft(bot.name);
@@ -137,6 +139,10 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
 
   const selectBot = () => {
     if (renamingBot) return;
+    if (workspaceActive) {
+      dispatch({ type: "select", id: bot.id });
+      return;
+    }
     if (focused) {
       if (!threadTabs && hasSubRows) setCollapsedManually((prev) => !prev);
       return;
@@ -224,7 +230,7 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
   );
 
   const renderChatRow = (task: BotChatTask) => {
-    const isCurrent = focused && !drafting && task.threadId === activeThreadId;
+    const isCurrent = selected && !drafting && task.threadId === activeThreadId;
     const displayTitle = localizedTaskTitle(task.title || t("task.newShort"));
     const stamp = shortChatTime(threadRecency(task), now);
     const isRenaming = renamingThreadId === task.threadId;
@@ -308,7 +314,7 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
 
   if (expanded && chatGroups) {
     const isAnyListedCurrent = !drafting && chatGroups.open.some((task) => task.threadId === activeThreadId);
-    const headerSelfActive = hasSubRows && !isAnyListedCurrent;
+    const headerSelfActive = selected && hasSubRows && !isAnyListedCurrent;
 
     return (
       <div
@@ -326,7 +332,7 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
           data-sidebar-bot-row={bot.id}
           data-bot-self-active={headerSelfActive ? "" : undefined}
           data-look="sidebar-bot"
-          aria-current="page"
+          aria-current={selected ? "page" : undefined}
           onContextMenu={(event) => openBotContextMenu(onMenu, bot.id, event)}
           className={cn(
             "group flex w-full items-center gap-1 rounded-[10px] px-1.5 transition-colors [--row:var(--color-composer)]",
@@ -380,6 +386,7 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
               >
                 <MoreHorizontal size={15} aria-hidden="true" />
               </button>
+              <AssistantWorkspaceLink bot={bot} dispatch={dispatch} active={workspaceActive} />
               <button
                 type="button"
                 data-bot-new-thread={bot.id}
@@ -418,7 +425,7 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
     >
       <BotDropLine place={drop} />
       <div
-        aria-current={focused && !renamingBot ? "page" : undefined}
+        aria-current={selected && !renamingBot ? "page" : undefined}
         aria-busy={deleting || undefined}
         data-sidebar-bot-row={bot.id}
         data-sidebar-manager={manager ? "" : undefined}
@@ -470,6 +477,7 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
         )}
         {!renamingBot && !deleting && (
           <div className="flex shrink-0 items-center">
+            <AssistantWorkspaceLink bot={bot} dispatch={dispatch} active={workspaceActive} />
             {!threadTabs && !unread && !waiting && chatCount > 1 && (
               <span className="pe-1 text-[11px] tabular-nums text-ink-tertiary/75 group-hover:hidden group-focus-within:hidden">
                 {chatCount}

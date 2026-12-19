@@ -1,5 +1,5 @@
 import { ApiError } from "@/state/api";
-import type { NoteDocument, NoteSummary } from "../../../shared/notes";
+import type { NoteDocument, NoteFolderPath, NoteSummary } from "../../../shared/notes";
 import { notesApi } from "./notes-api";
 
 const SAVE_DELAY_MS = 400;
@@ -11,12 +11,12 @@ export class NoteDraft {
   private persisted: string;
   private revision: string;
   private status: SaveStatus = "saved";
-  private inFlight = false;
+  private inFlight?: Promise<void>;
   private uncertain = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly listeners = new Set<() => void>();
 
-  constructor(note: NoteDocument, private readonly onSaved: (summary: NoteSummary) => void) {
+  constructor(note: NoteDocument, private readonly onSaved: (summary: NoteSummary) => void, readonly folder: NoteFolderPath) {
     this.id = note.id;
     this.text = this.persisted = note.markdown;
     this.revision = note.revision;
@@ -51,14 +51,23 @@ export class NoteDraft {
       this.setStatus("saved");
       return;
     }
-    void this.save(this.text);
+    const text = this.text;
+    this.inFlight = this.save(text).finally(() => {
+      this.inFlight = undefined;
+      if (this.text !== text && this.status !== "conflict") this.flush();
+    });
   };
 
+  async finishSaving() {
+    this.flush();
+    while (this.inFlight) await this.inFlight;
+    return this.status === "saved";
+  }
+
   private async save(text: string) {
-    this.inFlight = true;
     this.setStatus("pending");
     try {
-      const { revision, ...summary } = await notesApi.save(this.id, text, this.revision);
+      const { revision, ...summary } = await notesApi.save(this.id, text, this.revision, this.folder);
       this.persisted = text;
       this.revision = revision;
       this.uncertain = false;
@@ -68,9 +77,6 @@ export class NoteDraft {
       const status = error instanceof ApiError ? error.status : undefined;
       this.uncertain ||= status === undefined || status >= 500;
       this.setStatus(status === 404 || status === 409 ? "conflict" : status === 413 ? "too-large" : "error");
-    } finally {
-      this.inFlight = false;
-      if (this.text !== text && this.status !== "conflict") this.flush();
     }
   }
 }
