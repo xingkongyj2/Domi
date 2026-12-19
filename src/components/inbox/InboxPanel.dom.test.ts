@@ -28,7 +28,7 @@ vi.mock("../../state/api", () => ({
 
 import { initialState, StoreContext, type AppState, type Bot, type Group } from "@/state/store";
 import { BOT_BUTTON, botButtonTone } from "@/lib/bot-button";
-import { closeInbox, currentInbox, currentInboxPanel, inboxVersion, openInbox, setInboxView, useInboxLoader } from "@/state/inbox";
+import { closeInbox, currentInbox, currentInboxPanel, inboxVersion, openInbox, setHomeTab, setInboxView, useInboxLoader } from "@/state/inbox";
 import { approvalRow, INBOX_NOW, inboxView, messageRow, questionRow, reportRow, settledRow } from "@/testing/inbox-fixture";
 import type { InboxRow, InboxView } from "../../../shared/inbox";
 import { InboxCardSlot } from "./InboxCard";
@@ -283,7 +283,7 @@ describe("the inbox's bot and status filters", () => {
     expect(cards).toHaveLength(2);
     expect(cards[0]?.textContent).toContain("Ada asking");
     expect(cards[1]?.textContent).toContain("Reviewed the draft and highlighted three edits.");
-    expect(document.querySelector("details")?.open).toBe(true);
+    expect(document.querySelector("[data-home-activity-panel]")).toBeNull();
     await click('[data-home-assistant="ada"]');
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ threadId: "ada-ask" }));
     expect(currentInboxPanel().open).toBe(false);
@@ -327,7 +327,7 @@ describe("the inbox's bot and status filters", () => {
   });
 
   it("renders prominent summary card titles with custom Tuanzi status emblems and toggles scope on click", async () => {
-    openInbox();
+    openInbox({ tab: "activity" });
     await mount(createElement(InboxPanel, { fullPage: true }), [ada, ben]);
     const names = ["waiting", "working", "finished"] as const;
     for (const name of names) {
@@ -355,7 +355,7 @@ describe("the inbox's bot and status filters", () => {
       ],
     } as unknown as Bot;
     shown(inboxView([approvalRow, questionRow, settledRow]));
-    openInbox();
+    openInbox({ tab: "activity" });
     await mount(createElement(InboxPanel, { fullPage: true }), [botWithUnread]);
 
     expect(document.querySelector("[data-inbox-filter-popover]")).toBeNull();
@@ -443,7 +443,7 @@ describe("the inbox's bot and status filters", () => {
     } as unknown as Group;
 
     shown(inboxView([]));
-    openInbox();
+    openInbox({ tab: "activity" });
     await mount(createElement(InboxPanel, { fullPage: true }), [devA, devB], [teamRoom, soloRoom, emptyRoom]);
 
     const teamRow = document.querySelector<HTMLElement>('[data-workbench-thread="py-main"]')!;
@@ -471,5 +471,20 @@ describe("the inbox's bot and status filters", () => {
     const emptySource = document.querySelector<HTMLElement>('[data-workbench-source="group:empty-room"]')!;
     expect(emptySource.querySelector("[data-workspace-avatar]")).toBeNull();
     expect(emptySource.querySelector("svg")).not.toBeNull();
+  });
+
+  it("switches between Workspace and Activity home tabs cleanly", async () => {
+    openInbox();
+    await mount(createElement(InboxPanel, { fullPage: true }), [ada, ben]);
+    expect(document.querySelector("[data-home-greeting]")).not.toBeNull();
+    expect(document.querySelector("[data-home-activity-panel]")).toBeNull();
+
+    await act(async () => { setHomeTab("activity"); });
+    expect(document.querySelector("[data-home-greeting]")).toBeNull();
+    expect(document.querySelector("[data-home-activity-panel]")).not.toBeNull();
+
+    await act(async () => { setHomeTab("workspace"); });
+    expect(document.querySelector("[data-home-greeting]")).not.toBeNull();
+    expect(document.querySelector("[data-home-activity-panel]")).toBeNull();
   });
 });

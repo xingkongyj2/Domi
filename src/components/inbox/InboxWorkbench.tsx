@@ -1,5 +1,5 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
-import { ArrowUpRight, Check, CheckCircle2, ChevronDown, Layers, Pin, PinOff, Search, Users } from "lucide-react";
+import { ArrowUpRight, Check, CheckCircle2, Layers, Pin, PinOff, Search, Users } from "lucide-react";
 import type { InboxRow } from "../../../shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -7,6 +7,7 @@ import { localizedTaskTitle } from "@/lib/task-title";
 import type { LocaleKey } from "@/locales";
 import type { QuickAction } from "./inbox-view";
 import { HomeOverview } from "./HomeOverview";
+import { HomeTopTabs } from "./HomeTopTabs";
 import { InboxReading } from "./InboxReading";
 import { InboxRowItem } from "./InboxRow";
 import { setAttentionPinned, useAttentionPinned } from "./attention-pinned";
@@ -19,6 +20,7 @@ import {
   type WorkbenchReadFilter,
   type WorkbenchScope,
 } from "./inbox-workbench";
+import { useHomeTab } from "@/state/inbox";
 import { Select } from "../Select";
 import { BotAvatar } from "../Avatar";
 import { WORKSPACE_CARD } from "./home-card";
@@ -325,13 +327,13 @@ export function InboxWorkbench({
   const [showAllFinished, setShowAllFinished] = useState(false);
   const [showDoneRows, setShowDoneRows] = useState(false);
   const pinnedActive = useAttentionPinned();
+  const homeTab = useHomeTab();
 
   const activeWaitingCount = activeEntries.filter((entry) => threadStatus(entry.task) === "waiting").length;
   const activeWorkingCount = activeEntries.filter((entry) => threadStatus(entry.task) === "working").length;
   const activeFinishedCount = activeEntries.filter((entry) => threadStatus(entry.task) === "finished").length;
 
   const totalWaiting = inboxRows.length + activeWaitingCount;
-  const pending = waitingHeaderCount + activeWaitingCount;
   const totalWorking = activeWorkingCount;
   const totalFinished = activeFinishedCount + finishedEntries.length + doneRows.length;
   const totalUnread =
@@ -405,16 +407,14 @@ export function InboxWorkbench({
           </div>
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <div className="@container mx-auto flex min-h-full w-full max-w-[1080px] flex-col gap-6 px-4 pb-12 pt-6 md:px-6 xl:px-8">
-              <HomeOverview now={now} entries={[...pinnedRows, ...activeEntries, ...finishedEntries]} rows={inboxRows} onJump={onJumpThread} onOpen={onOpenRow} />
-              {(hasAnyContent || query.trim()) && (
-                <details className="group/activity" open={pending > 0}>
-                  <summary className="flex min-h-10 cursor-pointer list-none items-center gap-3 border-t border-hairline py-4 text-[17px] font-semibold tracking-[-0.01em] text-ink focus-visible:outline-focus">
-                    {t("home.activity")}
-                    {pending > 0 && <span className="text-[13px] font-medium text-ink-secondary">{t("home.pending", { count: pending })}</span>}
-                    <ChevronDown size={16} aria-hidden="true" className="ms-auto text-ink-secondary group-open/activity:rotate-180" />
-                  </summary>
-                <div className="flex flex-col gap-5">
+            <div className="@container mx-auto flex min-h-full w-full max-w-[1080px] flex-col gap-5 px-4 pb-12 pt-2.5 md:px-4 xl:px-6">
+              <div className="flex justify-center pt-2 md:hidden">
+                <HomeTopTabs />
+              </div>
+              {homeTab === "workspace" ? (
+                <HomeOverview now={now} entries={[...pinnedRows, ...activeEntries, ...finishedEntries]} rows={inboxRows} onJump={onJumpThread} onOpen={onOpenRow} />
+              ) : (hasAnyContent || query.trim()) ? (
+                <div data-home-activity-panel="" className="flex flex-col gap-5">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <SummaryCard
                       testAttr="waiting"
@@ -800,7 +800,10 @@ export function InboxWorkbench({
                     )}
                   </div>
                 </div>
-                </details>
+              ) : (
+                <div data-home-activity-empty="" className={cn(WORKSPACE_CARD, "flex min-h-56 flex-col items-center justify-center gap-2 px-6 py-12 text-center")}>
+                  <p className="text-[14px] font-medium text-ink-secondary">{t("home.activity.empty")}</p>
+                </div>
               )}
             </div>
           </div>

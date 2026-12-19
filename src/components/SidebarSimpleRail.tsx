@@ -15,6 +15,7 @@ import { SidebarPlaceStatus, SidebarSettingsButton, useSimplePlace } from "./Sid
 import { SidebarUpdateButton } from "./SidebarUpdateButton";
 import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
 import { SidebarInboxRow } from "./SidebarInboxRow";
+import { SidebarNotesRow } from "./notes/SidebarNotesRow";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
 import { WorkspaceAvatar } from "./SidebarSimpleGroupCard";
 import { DomiMark, SIMPLE_ROW_FOCUS, SidebarModeToggle, shortcutPrefix } from "./SidebarSimpleTop";
@@ -248,6 +249,7 @@ export function SidebarRailTopBar({
             </button>
           )}
           <SidebarInboxRow icons={false} large={false} rail running={inboxRunning} />
+          <SidebarNotesRow iconsOnly />
           <SidebarAutomationsRow iconsOnly />
         </div>
       </div>

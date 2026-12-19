@@ -88,6 +88,7 @@ export const TriggersPage = pureScreen(lazyScreen("TriggersPage", async () => (a
 export const SettingsModal = pureScreen(lazyScreen("SettingsModal", async () => (await import("./SettingsModal")).SettingsModal));
 export const SkillBurgersPage = lazyScreen("SkillBurgersPage", async () => (await import("./skill-burger/SkillBurgersPage")).SkillBurgersPage);
 export const InboxPanel = lazyScreen("InboxPanel", async () => (await import("./inbox/InboxPanel")).InboxPanel);
+export const NotesPage = lazyScreen("NotesPage", async () => (await import("./notes/NotesPage")).NotesPage);
 export const ShareTemplateDialog = lazyScreen("ShareTemplateDialog", async () => (await import("./ShareTemplateDialog")).ShareTemplateDialog);
 export const ImportDialog = lazyScreen("ImportDialog", async () => (await import("./ImportDialog")).ImportDialog);
 

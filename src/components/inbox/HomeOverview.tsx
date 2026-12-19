@@ -135,22 +135,15 @@ function NextAutomationCard({ now, sampleEnabled }: { now: number; sampleEnabled
           <Zap size={16} aria-hidden="true" className="shrink-0 text-success" />
           <span className="truncate">{t("home.automation.next")}</span>
         </h2>
-        <div className="flex shrink-0 items-center gap-1">
-          {showingSample && (
-            <span className="rounded-full bg-ink/[0.05] px-2 py-0.5 text-[11px] font-medium text-ink-tertiary">
-              {t("home.sample.badge")}
-            </span>
-          )}
-          <button
-            type="button"
-            aria-label={t("sidebar.nav.automations")}
-            title={t("sidebar.nav.automations")}
-            className="ui-icon-button size-7 shrink-0 rounded-full"
-            onClick={() => open()}
-          >
-            <ArrowUpRight size={16} aria-hidden="true" className="rtl:-scale-x-100" />
-          </button>
-        </div>
+        <button
+          type="button"
+          aria-label={t("sidebar.nav.automations")}
+          title={t("sidebar.nav.automations")}
+          className="ui-icon-button size-7 shrink-0 rounded-full"
+          onClick={() => open()}
+        >
+          <ArrowUpRight size={16} aria-hidden="true" className="rtl:-scale-x-100" />
+        </button>
       </div>
       {items.length ? (
         <ul className="flex flex-col gap-2">

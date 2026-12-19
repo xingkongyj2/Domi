@@ -68,6 +68,7 @@ import { useFeature } from "@/lib/use-feature";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
+import { SidebarNotesRow } from "./notes/SidebarNotesRow";
 import { SidebarInboxRow } from "./SidebarInboxRow"; import { SidebarActiveThreads } from "./SidebarActiveThreads"; import { setAttentionPinned, useAttentionPinned } from "./inbox/attention-pinned"; import { closeInbox, useInboxPanel, useInboxSupport } from "@/state/inbox";
 import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
@@ -1287,7 +1288,8 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
       )}
       {!q && !(topBar && !phone && density === "icons") && <SidebarInboxRow icons={density === "icons"} large={!advanced} compact={!phone && density !== "icons"} rail={density === "icons"} running={inboxRunning} onOpened={phone ? onClose : undefined} />}
       {!q && !(topBar && !phone && density === "icons") && (
-        <div className={density === "icons" ? "pb-1" : "px-3 pb-1"}>
+        <div className={density === "icons" ? "space-y-1 pb-1" : "space-y-1 px-3 pb-1"}>
+          <SidebarNotesRow iconsOnly={density === "icons"} onOpened={phone ? onClose : undefined} />
           <SidebarAutomationsRow iconsOnly={density === "icons"} onOpened={phone ? onClose : undefined} />
         </div>
       )}

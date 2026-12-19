@@ -16,12 +16,18 @@ export function useNotes(visible: boolean) {
   const fetchNote = useRef<AbortController | null>(null);
   const creation = useRef(false);
   const selectionVersion = useRef(0);
+  const listVersion = useRef(0);
 
   useEffect(() => {
     if (!visible) return;
     const request = new AbortController();
+    const version = listVersion.current;
     void notesApi.list(request.signal).then(({ notes }) => {
       if (request.signal.aborted) return;
+      if (version !== listVersion.current) {
+        reloadList((n) => n + 1);
+        return;
+      }
       setItems(notes);
       setListStatus("ready");
     }, () => { if (!request.signal.aborted) setListStatus("error"); });
@@ -45,6 +51,7 @@ export function useNotes(visible: boolean) {
   }, [visible, flushAll]);
 
   function putSummary(note: NoteSummary) {
+    listVersion.current += 1;
     setItems((current) => [...current.filter(({ id }) => id !== note.id), note]
       .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)));
   }

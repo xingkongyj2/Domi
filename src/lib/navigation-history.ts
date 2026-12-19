@@ -18,6 +18,7 @@ export type NavEntry =
       runStatus?: RoutineRunStatusFilter;
     }
   | { kind: "skill-burgers" }
+  | { kind: "notes" }
   | { kind: "web-panel"; webPanelId: string }
   | { kind: "group"; groupId: string; threadId?: string }
   | { kind: "bot"; botId: string; threadId?: string; drafting?: boolean };
@@ -85,6 +86,10 @@ export function snapshotFromApp({
 
   if (state.activeView === "skill-burgers") {
     return { key: "skill-burgers", entry: { kind: "skill-burgers" } };
+  }
+
+  if (state.activeView === "notes") {
+    return { key: "notes", entry: { kind: "notes" } };
   }
 
   if (state.activeView === "web-panel") {
@@ -222,6 +227,11 @@ export function applyNavEntry(
 
   if (target.kind === "skill-burgers") {
     dispatch({ type: "showSkillBurgers" });
+    return;
+  }
+
+  if (target.kind === "notes") {
+    dispatch({ type: "showNotes" });
     return;
   }
 

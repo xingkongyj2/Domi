@@ -1,4 +1,4 @@
-import { House, Users, X } from "lucide-react";
+import { Users, X } from "lucide-react";
 import { useEffect, useMemo } from "react";
 
 import { sayFrameDrawn } from "@/lib/chrome-rail";
@@ -19,6 +19,7 @@ import { rememberComputerPanelOpen } from "@/lib/computer-panel-focus";
 import { BotAvatar } from "./Avatar";
 import { captionChrome, useDesktopCapabilities, windowFrameable, windowFramed } from "./DesktopCapabilities";
 import { HeaderThreadTabs, useThreadTabsShown } from "./HeaderThreadTabs";
+import { HomeTopTabs } from "./inbox/HomeTopTabs";
 import { NavHistoryButtons } from "./NavHistoryButtons";
 import { NotificationBell } from "./NotificationsPanel";
 import { SidePanelIcon, SidebarModeIcon, type SidebarMode } from "./SidePanelIcon";
@@ -121,8 +122,9 @@ export function AppTopBar({
   const viewTitle =
     activeView === "routines" ? t("sidebar.nav.automations")
         : activeView === "skill-burgers" ? t("skillBurger.list.title")
-          : activeWebPanel ? activeWebPanel.name
-            : null;
+          : activeView === "notes" ? t("notes.title")
+            : activeWebPanel ? activeWebPanel.name
+              : null;
 
   return (
     <header
@@ -176,14 +178,17 @@ export function AppTopBar({
         {showTopTabs && bot ? (
           <HeaderThreadTabs bot={bot} />
         ) : (
-        <div className="col-start-2 flex min-w-0 max-w-full items-center justify-self-center" style={noDragStyle}>
+        <div
+          className={cn(
+            "col-start-2 flex min-w-0 max-w-full justify-self-center",
+            !page && inboxOpen ? "h-full items-end" : "items-center",
+          )}
+          style={noDragStyle}
+        >
           {page ? (
             <span data-top-bar-title="" className="truncate px-2 text-[13.5px] font-medium leading-5 text-ink">{page.title}</span>
           ) : inboxOpen ? (
-            <span data-top-bar-title="" className="flex min-w-0 items-center gap-2 px-2 text-[13.5px] font-medium leading-5 text-ink">
-              <House size={15} strokeWidth={2} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-              <span className="truncate">{t("inbox.panel.title")}</span>
-            </span>
+            <HomeTopTabs />
           ) : activeView === "chat" && bot ? (
             <button
               type="button"

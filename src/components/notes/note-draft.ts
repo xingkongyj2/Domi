@@ -12,6 +12,7 @@ export class NoteDraft {
   private revision: string;
   private status: SaveStatus = "saved";
   private inFlight = false;
+  private uncertain = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly listeners = new Set<() => void>();
 
@@ -46,7 +47,7 @@ export class NoteDraft {
   flush = () => {
     clearTimeout(this.timer);
     if (this.inFlight || this.status === "conflict") return;
-    if (this.text === this.persisted && this.status !== "error") {
+    if (this.text === this.persisted && !this.uncertain) {
       this.setStatus("saved");
       return;
     }
@@ -60,10 +61,12 @@ export class NoteDraft {
       const { revision, ...summary } = await notesApi.save(this.id, text, this.revision);
       this.persisted = text;
       this.revision = revision;
+      this.uncertain = false;
       this.onSaved(summary);
       if (this.text === text) this.setStatus("saved");
     } catch (error) {
       const status = error instanceof ApiError ? error.status : undefined;
+      this.uncertain ||= status === undefined || status >= 500;
       this.setStatus(status === 404 || status === 409 ? "conflict" : status === 413 ? "too-large" : "error");
     } finally {
       this.inFlight = false;

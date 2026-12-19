@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from "node:fs";
 import { join } from "node:path";
 import { MAX_NOTE_BYTES, type NoteDocument, type NoteSummary } from "../../shared/notes.ts";
+import { plainPreviewText } from "../../shared/plain-preview.ts";
 import { writeFileAtomic } from "../atomic.ts";
 
 export const NOTE_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -13,8 +14,10 @@ function missing(error: unknown): boolean {
 
 function noteTitle(markdown: string): string {
   for (const line of markdown.split(/\r?\n/)) {
-    const title = line.trim().replace(/^(?:#{1,6}\s+|>\s*|(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s*)?)/, "").trim();
-    if (title && !/^(?:#{1,6}|`{3,}.*|~{3,}.*|[-*_]{3,})$/.test(title)) return title.slice(0, 160);
+    if (/^\s*(?:`{3,}|~{3,}|:{3,})/.test(line)) continue;
+    if (/^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(line)) continue;
+    const title = plainPreviewText(line).replace(/==(?=\S)(.*?\S)==/g, "$1");
+    if (title) return title.slice(0, 160);
   }
   return "";
 }

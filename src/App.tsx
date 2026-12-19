@@ -19,7 +19,7 @@ import { PHONE_LAYOUT, SIDEBAR_AND_BOT_PANEL_FIT, SIDEBAR_AND_PANEL_FIT, SIDEBAR
 import { anySidePanel, botPanelFloats, panelsMovingSidebar, type OpenSidePanels } from "@/lib/sidebar-fold";
 import {
   ActivityPanel, AppPreviewPanel, BotSettingsDialog, ComputerPanel, EmptyChatShell, FilePreviewPanel, FirstConversationTour, ForkPanel,
-  GroupView, GuidedTour, InboxPanel, KeyboardShortcutsModal, DomiWelcome, NoEngines, NotificationRail,
+  GroupView, GuidedTour, InboxPanel, KeyboardShortcutsModal, DomiWelcome, NoEngines, NotesPage, NotificationRail,
   NotificationsPanel, preloadScreens, ProfileOnboardingGate, RemoteAgentSettingsPanel, RoomFeedView,
   RoomPanel, SettingsModal, SkillBurgersPage, TriggersPage, WebPanelPage, WelcomeGate,
 } from "@/components/lazy-screens";
@@ -355,6 +355,10 @@ function Shell() {
     wasSettingsOpen.current = settingsOpen;
   }, [settingsOpen]);
   const inboxFullPage = unifiedTopBar && inboxPanel.open && inboxSupport !== "no";
+  const notesPageOpen = shell.activeView === "notes";
+  const notesVisible = notesPageOpen && !inboxFullPage && !settingsOpen;
+  const [notesOpened, setNotesOpened] = useState(false);
+  useEffect(() => { if (notesVisible) setNotesOpened(true); }, [notesVisible]);
   const appPreview = useAppPreview();
   const filePreview = useFilePreview();
   const preview = shell.activeView === "chat" && (appPreview !== null || filePreview !== null);
@@ -602,9 +606,10 @@ function Shell() {
       <LiveConnectionStrip connected={shell.connected} hydrated={shell.hydrated} />
       {settingsOpen && <SettingsModal navigation={settingsNavigation} topBar={unifiedTopBar || framed || forceFrameBar} />}
       <Activity mode={settingsOpen ? "hidden" : "visible"}>
+      {(notesOpened || notesVisible) && <NotesPage visible={notesVisible && shell.configLoaded} />}
       {!shell.configLoaded ? loadingMain : inboxFullPage ? (
         <InboxPanel fullPage />
-      ) : shell.activeView === "web-panel" ? (
+      ) : notesPageOpen ? null : shell.activeView === "web-panel" ? (
         <WebPanelPage />
       ) : shell.activeView === "skill-burgers" && skillBurger ? (
         <SkillBurgersPage />
@@ -630,8 +635,8 @@ function Shell() {
       {!inboxFullPage && shell.computerOpen && shell.botId && (
         <SelectedComputerView botId={shell.botId} />
       )}
-      {!inboxFullPage && appPreview !== null && <AppPreviewPanel />}
-      {!inboxFullPage && filePreview !== null && <FilePreviewPanel threadId={activeThreadId} />}
+      {!inboxFullPage && !notesPageOpen && appPreview !== null && <AppPreviewPanel />}
+      {!inboxFullPage && !notesPageOpen && filePreview !== null && <FilePreviewPanel threadId={activeThreadId} />}
       {!inboxFullPage && shell.forkPanel && sidebarInline && !feedThreadFull && <ForkPanel />}
       {!inboxFullPage && !shell.forkPanel && !shell.settingsOpen && roomPanelOpen && shell.groupId && (
         <SelectedRoomPanel groupId={shell.groupId} overlay={notificationFeed && shell.notificationsOpen && !twoSidePanelsFit} />
