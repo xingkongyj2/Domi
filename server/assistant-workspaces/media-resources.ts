@@ -1,6 +1,7 @@
 import { parse, type DefaultTreeAdapterTypes as Html } from "parse5";
 import { z } from "zod";
 import { mediaResourceUrl, type MediaResource, type MediaResourceResults, type MediaResourceSection } from "../../shared/media-library.ts";
+import { fetchPublicPage, pageText } from "../wait-probes.ts";
 
 const MAX_RESULTS = 40;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
@@ -30,6 +31,40 @@ const element = (node: Html.Node): node is Html.Element => "tagName" in node;
 const titleText = (node: Html.Node) => Array.from(nodes(node))
   .flatMap((child) => "value" in child ? [child.value] : [])
   .join("").replace(/\s+/g, " ").trim().slice(0, 240);
+
+export async function checkMediaPage(url: string, episode?: number, fetchPage = fetchPublicPage) {
+  const page = await fetchPage(url, { timeoutMs: 6_000, maxBytes: 384 * 1024 });
+  if (!page.ok) return { url, status: page.refused ? "unchecked" : "unreachable", error: page.error, httpStatus: page.status };
+  const finalUrl = page.url.href;
+  const type = page.headers["content-type"]?.toLowerCase() ?? "";
+  if (type && !type.includes("html") && !type.startsWith("text/")) return { url, finalUrl, status: "reachable", contentType: type };
+
+  const body = page.body.toString("utf8");
+  const document = parse(body);
+  const elements = Array.from(nodes(document)).filter(element);
+  const title = elements.find((item) => item.tagName === "title");
+  const text = pageText(body);
+  const result = { url, finalUrl, status: "reachable", title: title ? titleText(title) : "", excerpt: text.slice(0, 300) };
+  if (!episode) return result;
+  const pattern = new RegExp(`(?<![0-9])0*${episode}(?![0-9])`, "g");
+  const mentions: string[] = [];
+  for (const match of text.matchAll(pattern)) {
+    mentions.push(text.slice(Math.max(0, match.index - 35), match.index + match[0].length + 35));
+    if (mentions.length === 3) break;
+  }
+  const episodeLinks: Array<{ label: string; url: string }> = [];
+  const labelPattern = new RegExp(`^(?:第|EP(?:isode)?)?\\s*0*${episode}\\s*(?:集|话|話|期)?(?:\\s*VIP)?$`, "i");
+  for (const tag of elements) {
+    if (tag.tagName !== "a") continue;
+    const href = attr(tag, "href")?.trim();
+    const label = titleText(tag);
+    if (!href || href.startsWith("#") || !labelPattern.test(label) || !URL.canParse(href, finalUrl)) continue;
+    const link = mediaResourceUrl(new URL(href, finalUrl).href);
+    if (link && !episodeLinks.some((item) => item.url === link.href)) episodeLinks.push({ label, url: link.href });
+    if (episodeLinks.length === 3) break;
+  }
+  return { ...result, mentions, episodeLinks };
+}
 
 function firstResults(rows: Iterable<MediaResource>): MediaResource[] {
   const seen = new Set<string>();

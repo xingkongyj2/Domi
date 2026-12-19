@@ -6,6 +6,7 @@ import type { ConnectorToolGrant } from "../shared/wire.ts";
 import { isConversational, type ReplyStyle } from "../shared/reply-style.ts";
 import { languageName } from "./language.ts";
 import { replyHabitsPrompt } from "./reply-habits.ts";
+import { BROWSER_DEFAULT_MEMORY } from "../shared/ego-browser.ts";
 
 const vaultNameKey = (name: string): string => name.trim().toLowerCase();
 const theirComputer = (_lent?: ReadonlyArray<unknown>) => ({ theirs: "their computer", device: "computer" });
@@ -113,6 +114,7 @@ export function buildSystemPrompt(
     { id: "tool-bridge", label: "Tool search", text: agentsToolBridged(agents) ? AGENTS_TOOL_BRIDGE_PROMPT : "" },
     { id: "reply-style", label: "Reply style", text: replyStylePrompt(opts?.replyStyle) },
     ...parts,
+    { id: "browser-defaults", label: "默认浏览器规则", text: `\n\n${BROWSER_DEFAULT_MEMORY}` },
     // Only a turn with the agents tools, Pages and apps on, has publish_page.
     { id: "reply-habits", label: "How to reply", text: replyHabitsPrompt(Boolean(agents) && opts?.pagesOff !== true) },
   ];
@@ -160,7 +162,7 @@ const COMPUTER_PARAGRAPH: Record<ComputerPromptKind, string> = {
   vps:
     " You have your own self-hosted remote Linux computer through the official Cua tools. This is the user's own VPS; using it does not require a Boat API key. Its filesystem is disposable: everything on it is wiped whenever its container is recreated, so keep long-lived work somewhere durable — push it to a remote, or hand the results back in chat — instead of leaving it only on that computer. Inspect the desktop state before acting, prefer accessibility targets over raw coordinates, and act carefully." + SANDBOX_DESKTOP_INPUT,
   local:
-    " You can act on the user's computer through the computer tools. Discover the target app/window and inspect its state first. Prefer window-targeted accessibility actions with background delivery so the user can keep working in another app; do not bring Domi or another app to the front just to inspect it. Use Domi's configuration and proposal tools for bot setup. For online research, use web search and page reading. For browser automation, use an installed Skill backed by ego(lite) when available. Full-desktop input, app activation, and foreground delivery can move the real cursor, change focus, or switch desktops: use them only when the user asked for foreground control or agrees after background control reports it cannot perform the action. Do not silently retry a background refusal as foreground input, including through shell scripts, AppleScript/System Events, or another automation tool. If a background action unexpectedly changes focus, report it and stop that route rather than continuing to interrupt the user. Never promise that arbitrary desktop actions can run in the background.",
+    " You can act on the user's desktop apps through the mounted computer tools. Follow the shared Ego Lite rules for web tasks. Discover the target app/window and inspect its state first. Prefer window-targeted accessibility actions with background delivery so the user can keep working in another app; do not bring Domi or another app to the front just to inspect it. Use Domi's configuration and proposal tools for bot setup. Full-desktop input, app activation, and foreground delivery can move the real cursor, change focus, or switch desktops: use them only when the user asked for foreground control or agrees after background control reports it cannot perform the action. Do not silently retry a background refusal as foreground input, including through shell scripts, AppleScript/System Events, or another automation tool. If a background action unexpectedly changes focus, report it and stop that route rather than continuing to interrupt the user. Never promise that arbitrary desktop actions can run in the background.",
 };
 
 

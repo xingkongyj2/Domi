@@ -1,7 +1,7 @@
 import { accessSync, constants, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import { findCliCandidates, sealedFixture } from "../env-path.ts";
+import { findCliCandidates, sealedFixture } from "./env-path.ts";
 
 function isFile(path: string, mode = constants.F_OK): boolean {
   try {
@@ -21,7 +21,7 @@ function windowsLaunchers(application: string): string[] {
   }
 }
 
-export function mediaBrowserStatus() {
+export function egoBrowserStatus() {
   const { platform, env } = process;
   if (platform !== "darwin" && platform !== "win32") return "unsupported";
 

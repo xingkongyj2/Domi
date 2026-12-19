@@ -430,6 +430,8 @@ import { createTodoRoutes } from "./routes/todos.ts";
 import { createNotesRoutes } from "./routes/notes.ts";
 import { createMediaService } from "./assistant-workspaces/media-service.ts";
 import { createMediaResourceSearch } from "./assistant-workspaces/media-resources.ts";
+import { EGO_BROWSER_REQUEST_PATH } from "../shared/ego-browser.ts";
+import { egoBrowserStatus } from "./ego-browser-status.ts";
 import { createTmdbProvider } from "./assistant-workspaces/tmdb.ts";
 import { sharedTmdbToken } from "./assistant-workspaces/tmdb-credentials.ts";
 import { MOVIE_ASSISTANT_ID, workspaceAssistantFor } from "../shared/assistant-workspaces.ts";
@@ -9425,6 +9427,37 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
           throw Object.assign(new Error(TURN_ENDED_REFUSAL), { status: 401 });
         }
       };
+      if (method === "POST" && path === EGO_BROWSER_REQUEST_PATH) {
+        const { threadId, generation } = internalCapability;
+        if (internalCapability.depth !== 0 || internalCapability.roomHandoffId || turnOrigin(internalCapability).kind !== "user" ||
+          botApiThread(threadId) || cloudGuestDriven(threadId) || outsideDrivenThread(threadId) ||
+          !connectorThread(internalSender.id, threadId)) {
+          return json(res, 403, { error: "只有用户直接发起的任务可以询问 Ego Lite 授权。" });
+        }
+        const parsed = z.strictObject({ reason: z.string().trim().min(1).max(200) }).safeParse(await readInternalBody());
+        if (!parsed.success) return json(res, 400, { error: "请简短说明需要浏览器完成的任务。" });
+        requireActiveInternalCapability();
+        const status = egoBrowserStatus();
+        if (status !== "notInstalled" && status !== "setupRequired") return json(res, 200, { status });
+
+        const requestId = `ego-browser-${generation}`;
+        const previous = store.activePath(threadId).find((message) => message.card?.requestId?.startsWith("ego-browser-") &&
+          (message.card.requestId === requestId || (!message.card.answered && !message.card.dismissed)));
+        if (previous) return json(res, 200, { status, waitingForConsent: !previous.card?.answered && !previous.card?.dismissed });
+        const install = status === "notInstalled";
+        const question = install ? "是否授权安装 Ego Lite？" : "是否授权完成 Ego Lite 设置？";
+        const subtitle = `${parsed.data.reason}\nEgo Lite 可能访问所选浏览器档案中已登录的网站。`;
+        const message = store.appendMessage(threadId, {
+          role: "bot", kind: "options", text: question,
+          ...(store.groupByThread(threadId) ? { from: { botId: internalSender.id, name: internalSender.name, color: internalSender.color } } : {}),
+          card: {
+            title: question, subtitle, requestId, requestType: "question", fixedOptions: true,
+            options: [install ? "授权安装并用于本次任务" : "授权完成设置并用于本次任务", "暂不授权"],
+          },
+        });
+        handoffs.authored(threadId, generation, message.id);
+        return json(res, 201, { status, waitingForConsent: true });
+      }
       const botFolders = async () => ({ roots: messageFileRootsForThread(internalSender.id, internalCapability.threadId).filter((root) => root !== ATTACHMENTS_DIR), vmWorkspace: null });
       if (await internalToolRoutes({ method, path, url, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, folders: botFolders, requireActive: requireActiveInternalCapability }) !== PASS || await waitRoutes({ method, path, res, json, botId: internalSender.id, threadId: internalCapability.threadId, readBody: readInternalBody, ...waitTurnChecks(internalCapability, internalSender) }) !== PASS || await meetingsHost.internal({ method, path, res, json, readBody: readInternalBody, bot: internalSender, threadId: internalCapability.threadId, active: () => internalCapabilityIsActive(internalCapability) }) !== PASS || await imageTools.internal({ method, path, res, json, readBody: readInternalBody, folders: botFolders, threadId: internalCapability.threadId, requireActive: requireActiveInternalCapability, personTurn: turnOrigin(internalCapability).kind === "user" }) !== PASS || await share.tool({ method, path, res, json, readBody: readInternalBody, bot: internalSender, threadId: internalCapability.threadId, roots: messageFileRootsForThread(internalSender.id, internalCapability.threadId).filter((root) => root !== ATTACHMENTS_DIR), personMessage: turnOrigin(internalCapability).kind === "user" ? store.messagesFor(internalCapability.threadId).find((line) => line.role === "user" && line.id === directRequestOwners.get(internalCapability.threadId)?.messageId)?.text ?? null : null, post: (text, template) => { const source = connectorThread(internalSender.id, internalCapability.threadId); return source ? store.appendMessage(internalCapability.threadId, { role: "bot", kind: "text", text, template, ...(source.group ? { from: { botId: internalSender.id, name: internalSender.name, color: internalSender.color } } : {}) }).id : null; } }) !== PASS) return; const callSignal = turnCallSignals.signal(internalCapability, res);
       if (await mediaWorkspace.internal({ method, path, res, json, botId: internalSender.id, read: readInternalBody, active: requireActiveInternalCapability, signal: callSignal,

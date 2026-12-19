@@ -1,5 +1,6 @@
 // The agents tool catalog and which tools a turn sees: definitions only, no environment, no calls.
 import { CREDENTIAL_TARGETS } from "../../shared/credential-request.ts";
+import { REQUEST_EGO_BROWSER_TOOL } from "../../shared/ego-browser.ts";
 import { OPTIONS_CARD_LIMITS, WATCHER_OPTIONS_CARD_BOT_ID } from "../../shared/options-card.ts";
 import { FILE_MAX_BYTES, limitMegabytes } from "../../shared/upload-limits.ts";
 import { agentToolAnnotations } from "../agent-tool-policy.ts";
@@ -114,6 +115,15 @@ const APPLIES_OUTCOME = APPLIES_AT_ONCE + " It never raises another bot's execut
 
 
 const TOOL_DEFINITIONS = [
+  {
+    name: REQUEST_EGO_BROWSER_TOOL,
+    description: "Check Ego Lite for this browser task. If available, use the installed CLI. If installation or setup is needed, this tool posts a consent card. Wait for the answer only when it returns waitingForConsent.",
+    inputSchema: {
+      type: "object", additionalProperties: false,
+      properties: { reason: { type: "string", minLength: 1, maxLength: 200, description: "One sentence about the browser task, in the person's language." } },
+      required: ["reason"],
+    },
+  },
   {
     name: "create_options_card",
     description:

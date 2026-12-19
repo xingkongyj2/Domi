@@ -66,6 +66,7 @@ export type MediaCommand =
   | { action: "list"; query?: string; status?: MediaStatus | "queried" }
   | { action: "search"; query: string; kind?: MediaKind; year?: number; language?: string }
   | { action: "resources"; query: string }
+  | { action: "check_pages"; urls: string[]; episode?: number }
   | { action: "browser_status" }
   | { action: "lookup"; ref: MediaRef; language?: string }
   | { action: "refresh"; id: string; language?: string }

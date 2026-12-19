@@ -1,4 +1,5 @@
 import { MEDIA_LIBRARY_TOOL } from "../../shared/media-library.ts";
+import { EGO_BROWSER_REQUEST_PATH, REQUEST_EGO_BROWSER_TOOL } from "../../shared/ego-browser.ts";
 import { callMediaTool } from "./agents-media-tool.ts";
 // Runs one agents tool: check arguments, call the harness, render the model's text. Stateless;
 // per-turn limits are the harness's, since one proxy can serve many turns of a warm engine.
@@ -224,6 +225,14 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   }
   if (CARD_TOOL_NAMES.has(name)) return callCardTool(name, args, context);
   if (HELPER_TOOL_NAMES.has(name)) return callHelperTool(name, args, context);
+  if (name === REQUEST_EGO_BROWSER_TOOL) {
+    const { ok, body } = await apiResponse(EGO_BROWSER_REQUEST_PATH, {
+      method: "POST", body: JSON.stringify({ reason: args.reason }),
+    });
+    if (!ok) return { text: String(body.error ?? "无法检查 Ego Lite。"), isError: true };
+    if (body.waitingForConsent) return { text: "已经发出 Ego Lite 授权询问卡。结束本轮并等待用户回答。收到明确授权后按 ego-browser 技能继续当前任务。不要重复发卡。" };
+    return { text: JSON.stringify(body) };
+  }
   if (name === MEDIA_LIBRARY_TOOL) {
     const result = await callMediaTool(args, context);
     return result.isError ? result : { text: await capResult(result.text, context) };

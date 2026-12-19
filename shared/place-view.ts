@@ -185,7 +185,7 @@ export const PLACE_EN = {
   "place.action.clearPin": "Clear this conversation's place",
   "place.action.usePlace": "Use {place}",
   "place.action.changeRoutine": "Change where it runs",
-  "place.action.openComputerPanel": "Open the Screen panel",
+  "place.action.openComputerPanel": "Open bot sidebar",
   "place.askAdmin": "Ask an Admin to change it.",
   "place.backOnAuto": "This conversation is back on Auto.",
 } as const;
@@ -198,9 +198,9 @@ export const PLACE_WORDS: Record<PlaceActionId, string> = {
   "choose-model": "Choose another model in {bot}'s settings.",
   "open-tools": "Change what {bot} can use in its settings.",
   "sign-in": "Sign in to {engine} in Settings.",
-  start: "Start it from the Screen panel.",
-  wake: "Wake it from the Screen panel.",
-  watch: "Watch it from the Screen panel.",
+  start: "Check whether this computer can start.",
+  wake: "Check whether this computer can resume.",
+  watch: "The computer is preparing.",
   "see-plan": "See your plan on the Plan page.",
   "manage-computers": "Manage your cloud desktops in Settings → Desktops → Desktops.",
   "try-again": "Try again.",
@@ -210,7 +210,7 @@ export const PLACE_WORDS: Record<PlaceActionId, string> = {
   "open-vm-settings": "Check it in Settings → Desktops → Desktops.",
   "clear-pin": "Clear this conversation's place in the composer to continue.",
   "change-routine": "Change where this routine runs.",
-  "open-computer-panel": "Check it in the Screen panel.",
+  "open-computer-panel": "Check the computer configuration and try again.",
 };
 
 /** The words a person reads, in some language: the app passes its t(), the

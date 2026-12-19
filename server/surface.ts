@@ -141,9 +141,8 @@ const CONNECTED_APP_FIRST =
 const RESTATE_SENTENCE =
   " Before your first action on a screen or page in a task, say in one short sentence where you are working, using that same name.";
 
-const PLACE_CONTROL = "the Screen panel";
 /** surfacePrompt swaps exactly this phrase when select_computer is mounted. */
-const ASK_TO_SWITCH = `explain the mismatch and ask the user to change where this conversation works in ${PLACE_CONTROL}`;
+const ASK_TO_SWITCH = "explain that the requested computer is unavailable to this turn";
 const REPORT_BACK = "tell the bot that gave you this job which place you need and end your turn, because no person watches this conversation";
 
 const SURFACE_AUTHORITY =
@@ -152,7 +151,7 @@ const SURFACE_AUTHORITY =
 /** The one control that moves a bot onto this computer, in the app's own words (en.json chat.botScreen,
  * computer.simple.whereWorks, vm.dest.local). A bot left to guess sent the person to a "Settings → Computers" screen it made up. */
 export function whereWorksControl(bot: string): string {
-  return `open Bot's screen in this chat and choose This computer under “Where ${bot} works”`;
+  return `attach the files that ${bot} needs to this conversation`;
 }
 
 /** Each place as the person's Screen panel names it. */
@@ -173,7 +172,7 @@ export function thisComputerSwitch(input: { place: Surface | null; bot: string; 
   const keep = input.canSelect && input.botId
     ? ` When the person asks you to keep using this computer, also keep it there: app_settings set, id "bots.settings", value {"botId":"${input.botId}","computer":"local"}; it applies at once with Undo.`
     : "";
-  return `${where} To use files on this computer, switch it to This computer: ${how}.${keep} No other setting or menu does this, so never name one.`;
+  return `${where} To use files from this computer, ${how}.${keep}`;
 }
 
 /** A path only this computer's own disk has, by the platform this server runs on; another place never has it. */
@@ -266,10 +265,10 @@ export function surfacePrompt(
     ? SURFACE_AUTHORITY.replace(ASK_TO_SWITCH, "inspect connected choices with select_computer and select the requested available place; on a pending result end this turn so Domi can reconnect the correct tools and continue the original request")
     : reportBack ? SURFACE_AUTHORITY.replace(ASK_TO_SWITCH, REPORT_BACK) : SURFACE_AUTHORITY);
   else if (!opts.note && !opts.canSelect) {
-    text = ` No computer tools are mounted this turn. You cannot open apps, click, or inspect a screen through Domi. If asked for screen work, ${reportBack ? REPORT_BACK : "explain this and ask the user to choose where this conversation works in the Screen panel"}; do not claim to have opened or checked it.`;
+    text = ` No computer tools are mounted this turn. You cannot open apps, click, or inspect a screen through Domi. If asked for desktop work outside the browser, ${reportBack ? REPORT_BACK : "explain the available limits"}; do not claim to have performed it. Web tasks follow the shared Ego Lite rules.`;
   }
   if (opts.pinned) {
-    text += ` This conversation is pinned to ${surfaceLabel(opts.pinned)}; changing places requires ${opts.canSelect ? "select_computer or " : ""}the user's choice in ${PLACE_CONTROL}, not a different tool name.`;
+    text += ` This conversation is pinned to ${surfaceLabel(opts.pinned)}; ${opts.canSelect ? "changing places requires select_computer" : "this turn cannot change places"}.`;
   }
   if (opts.canSelect) text += opts.selectionRules === false ? SELECTION_HERE : SELECTION_RULES;
   if (opts.canSelect && !computer) text += " No computer tools are mounted yet; select_computer is the way to connect them before screen work, not a reason to claim you already performed it.";

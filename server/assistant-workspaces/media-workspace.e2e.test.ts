@@ -6,6 +6,8 @@ import { expect, it } from "vitest";
 import { launchVerificationServer, runControlOmb } from "../../scripts/control-domi.ts";
 import { MOVIE_ASSISTANT_ID } from "../../shared/assistant-workspaces.ts";
 import { MOVIE_ASSISTANT_PROMPT } from "../../shared/movie-assistant.ts";
+import { BROWSER_DEFAULT_MEMORY, REQUEST_EGO_BROWSER_TOOL } from "../../shared/ego-browser.ts";
+import type { OptionCardData } from "../../shared/wire.ts";
 import { MEDIA_LIBRARY_INTERNAL, MEDIA_LIBRARY_MODULE, MEDIA_LIBRARY_TOOL, type MediaEntry, type MediaLibrarySnapshot } from "../../shared/media-library.ts";
 
 const tv = {
@@ -78,6 +80,7 @@ it("shares movie records between the installed assistant's real MCP turn and its
   try {
     fixture = await launchVerificationServer({
       ...process.env, FAKE_CLAUDE_TOOL_CALLS_FILE: calls, OMB_TEST_INTERNAL_CAPABILITY_KEY: "movie-workspace-isolated-fixture",
+      FAKE_CLAUDE_TEXT_DUMP: join(scratch, "text-run.json"),
       OMB_TEST_TMDB_TOKEN: token, OMB_TEST_TMDB_URL: `http://127.0.0.1:${address.port}/3`,
       OMB_TEST_MEDIA_RESOURCES_ORIGIN: `http://127.0.0.1:${address.port}`,
     });
@@ -89,14 +92,17 @@ it("shares movie records between the installed assistant's real MCP turn and its
       });
       return { status: response.status, body: await response.json() as T };
     }
-    async function say(botId: string, text: string, input: Record<string, unknown>) {
-      writeFileSync(calls, JSON.stringify([{ server: "agents", name: MEDIA_LIBRARY_TOOL, input }]));
+    async function say(botId: string, text: string, input: Record<string, unknown>, name: string = MEDIA_LIBRARY_TOOL) {
+      writeFileSync(calls, JSON.stringify([{ server: "agents", name, input }]));
       await runControlOmb(["send", "--bot", botId, "--text", text, "--url", url]);
       expect(await runControlOmb(["wait", "--bot", botId, "--timeout", "25", "--url", url])).toMatchObject({ status: "settled" });
     }
 
     const addBot = (body: Record<string, unknown>) => api<{ bot: { id: string; threadId: string } }>("POST", "/api/bots", body);
-    const originalPrompt = MOVIE_ASSISTANT_PROMPT.split("\n\n").slice(1).join("\n\n");
+    const originalPrompt = MOVIE_ASSISTANT_PROMPT.split("\n\n")[1]!.replace(
+      "展示影视信息时省略海报、剧照和图片地址。只有用户明确索要图片时，才用 images 查询和展示。",
+      "用户要看海报时，竖图使用 poster，横图使用 backdrop，需要更多图片时用 images。把工具真实返回的路径拼到 https://image.tmdb.org/t/p/w780 后面。有会话卡片工具时可把横图展示在卡片里。",
+    );
     const customPrompt = "影视讨论可以提前问我是否接受剧透。";
     const movie = await addBot({ marketAssistantId: MOVIE_ASSISTANT_ID, name: "影视助手", initialGreeting: "defer",
       useDefaults: false, settings: { mascotBody: "tuanzi-sprout-cool", color: "purple", soul: originalPrompt + "\n\n" + customPrompt } });
@@ -151,16 +157,42 @@ it("shares movie records between the installed assistant's real MCP turn and its
     const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as { systemPrompt: string };
     expect(dump.systemPrompt).toContain(customPrompt);
     expect(dump.systemPrompt).toContain(MOVIE_ASSISTANT_PROMPT);
-    expect(dump.systemPrompt).toContain("是否授权在这台电脑上安装 Ego Lite");
-    expect(dump.systemPrompt).toContain("不要让用户去「屏幕」面板为这次 Ego 任务选环境");
-    expect(dump.systemPrompt.split(originalPrompt)).toHaveLength(2);
+    expect(dump.systemPrompt).toContain(BROWSER_DEFAULT_MEMORY);
+    expect(dump.systemPrompt).toContain("以可点击链接发出来");
+    expect(dump.systemPrompt).toContain("默认只检查页面访问和集数");
+    expect(dump.systemPrompt).toContain("最新已播集");
+    expect(dump.systemPrompt).toContain("能看到文件或文件夹就标「内容仍在」并结束检查");
+    expect(dump.systemPrompt).not.toContain("Screen panel");
+    expect(dump.systemPrompt).not.toContain(originalPrompt);
     expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toEqual(initial);
     expect((await api("POST", root + "/query", { action: "browser_status" })).status).toBe(403);
+    const missingPage = "https://domi-media-fixture.invalid/series";
+    await say(id, "检查这个候选页有没有第 200 集", { action: "check_pages", urls: [missingPage, missingPage], episode: 200 });
+    const pageTranscript = await api<typeof resourceTranscript.body>("GET", `/api/threads/${threadId}/messages?limit=100`);
+    const pageOutput = pageTranscript.body.messages.findLast(({ tool }) => tool?.name === MEDIA_LIBRARY_TOOL)?.tool?.output;
+    expect(JSON.parse(pageOutput!)[0].text.pages).toEqual([expect.objectContaining({ url: missingPage, status: expect.stringMatching(/^(unreachable|unchecked)$/) })]);
 
     const setupDir = process.platform === "darwin"
       ? join(fixture.info.dataDir, "Applications", "ego lite.app", "Contents")
       : join(fixture.info.dataDir, "AppData", "Local", "Citro Labs", "ego lite", "Application");
+    const ordinary = await addBot({ name: "普通助手", initialGreeting: "defer", useDefaults: false });
+    const ordinaryTranscript = `/api/threads/${ordinary.body.bot.threadId}/messages?limit=100`;
     if (["darwin", "win32"].includes(process.platform)) {
+      writeFileSync(calls, JSON.stringify([{ server: "agents", name: REQUEST_EGO_BROWSER_TOOL, input: { reason: "在公开网站核验页面" } }]));
+      await runControlOmb(["send", "--bot", ordinary.body.bot.id, "--text", "用浏览器核验公开网页", "--url", url]);
+      const card = async () => (await api<{ messages: Array<{ card?: OptionCardData }> }>("GET", ordinaryTranscript)).body.messages
+        .find(({ card }) => card?.requestId?.startsWith("ego-browser-"))?.card;
+      await expect.poll(card).toMatchObject({ title: "是否授权安装 Ego Lite？", requestType: "question",
+        options: ["授权安装并用于本次任务", "暂不授权"], fixedOptions: true });
+      const { requestId } = (await card())!;
+      const ordinaryDump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as { systemPrompt: string };
+      expect(ordinaryDump.systemPrompt).toContain(BROWSER_DEFAULT_MEMORY);
+      writeFileSync(calls, "[]");
+      expect(await api("POST", `/api/threads/${ordinary.body.bot.threadId}/respond`,
+        { requestId, behavior: "answer", message: "暂不授权" })).toMatchObject({ status: 200, body: { outcome: "answered" } });
+      expect(await card()).toMatchObject({ answered: "answer", answeredText: "暂不授权" });
+      await runControlOmb(["wait", "--bot", ordinary.body.bot.id, "--timeout", "25", "--url", url]);
+
       mkdirSync(setupDir, { recursive: true });
       writeFileSync(join(setupDir, process.platform === "darwin" ? "Info.plist" : "ego.exe"), "");
       await say(id, "先检查 Ego 安装好了没有", { action: "browser_status" });
@@ -176,9 +208,17 @@ it("shares movie records between the installed assistant's real MCP turn and its
       const statuses = availableTranscript.body.messages.flatMap(({ tool }) => tool?.name === MEDIA_LIBRARY_TOOL
         ? [JSON.parse(tool.output)[0].text.egoBrowser] : []);
       expect(statuses).toContain("available");
+      await say(ordinary.body.bot.id, "再用已安装的浏览器核验", { reason: "核验公开网页" }, REQUEST_EGO_BROWSER_TOOL);
+      const { body: { messages } } = await api<{ messages: Array<{ card?: OptionCardData; tool?: { name: string; output: string } }> }>("GET", ordinaryTranscript);
+      expect(messages.filter(({ card }) => card?.requestId?.startsWith("ego-browser-"))).toHaveLength(1);
+      expect(messages.findLast(({ tool }) => tool?.name === REQUEST_EGO_BROWSER_TOOL)?.tool?.output).toContain("available");
     }
 
     await say(id, "查一下《吞噬星空》的海报和更新进度", { action: "search", query: "吞噬星空" });
+    const afterSearch = await api<typeof resourceTranscript.body>("GET", `/api/threads/${threadId}/messages?limit=100`);
+    const searchOutput = afterSearch.body.messages.findLast(({ tool }) => tool?.name === MEDIA_LIBRARY_TOOL)?.tool?.output;
+    expect(searchOutput).toContain("吞噬星空");
+    expect(searchOutput).not.toMatch(/portrait\.jpg|landscape\.jpg/);
     const library = await api<MediaLibrarySnapshot>("GET", root + "/query");
     const entry = library.body.entries.find((candidate) => candidate.work.tmdbId === tv.id)!;
     expect(entry.demo).toBeUndefined();
@@ -220,7 +260,6 @@ it("shares movie records between the installed assistant's real MCP turn and its
     expect(resourceQueries.slice(-2)).toEqual(["星际穿越", "星际穿越"]);
     expect((await api<MediaLibrarySnapshot>("GET", root + "/query")).body.entries).toEqual(watchlist);
 
-    const ordinary = await addBot({ name: "影视助手", initialGreeting: "defer", useDefaults: false });
     expect(await api("GET", `${MEDIA_LIBRARY_MODULE}/${ordinary.body.bot.id}/query`)).toMatchObject({ status: 404 });
     expect((await api("GET", `${MEDIA_LIBRARY_MODULE}/${ordinary.body.bot.id}/resources?q=fixture`)).status).toBe(404);
     expect(resourceQueries).toHaveLength(12);

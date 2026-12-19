@@ -1,17 +1,17 @@
 ---
 name: ego-browser
-description: Use Ego Lite for browser tasks that need an existing sign-in or a separate browser Space. Ask the user before using it or installing it.
+description: Use Ego Lite for Domi browser automation. For requested public-page work, use the installed browser directly. Ask before installation or unapproved use of signed-in accounts.
 ---
 
 # Ego Lite
 
 Use this skill when the person calls `/ego-browser`, asks for Ego Lite, or a browser task would benefit from their signed-in session in an Ego Space. Ego runs on the same computer as its command. Check that your shell reaches the intended Mac or Windows desktop before offering to install or use it. For a remote or unsupported runtime, explain the limitation and use an available alternative if it fits the task.
 
-## Ask before using Ego
+## Locate Ego and ask before installation
 
 1. Check whether `ego-browser` is available with `command -v ego-browser` on macOS (also check `~/.local/bin/ego-browser`) or `Get-Command ego-browser.exe -CommandType Application` on Windows. This lookup should only locate the executable.
-2. Use the conversation's question tool to ask the person in their language. For an available browser, ask whether to use Ego Lite for this task. If the command is missing, ask whether to set up Ego Lite if needed and then use it for the task. Name the task and tell the person that Ego can access accounts signed in to the selected profile. For a setup-only request, ask for permission to set up the browser. If there is no question tool, ask in chat and wait for a reply.
-3. Proceed only after the person explicitly agrees. Ask again for a new task. The slash command and automatic tool approval do not supply this consent. If the person declines, skip Ego for this task.
+2. If the executable is available, use it for the requested public-page work in a separate Space without another consent question. When the task needs a signed-in account, use it only within what the person authorized, and check the account before accessing private data.
+3. If setup or installation is needed, use Domi's `request_ego_browser` tool to show the native consent card. If it is unavailable, ask through the conversation's question tool or in chat. Name the task and explain that Ego can access accounts signed in to the selected profile. Proceed only after the person explicitly agrees. The slash command and automatic tool approval do not supply this consent. If the person declines, use ordinary HTTP requests to read public information where possible.
 
 ## Set up after approval
 

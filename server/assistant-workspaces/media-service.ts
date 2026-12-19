@@ -7,8 +7,8 @@ import { mediaCommandSchema } from "./media-schema.ts";
 import { createMediaStore } from "./media-store.ts";
 import { createTmdbProvider, MediaError, mediaTitleKey } from "./tmdb.ts";
 import { matchingDemoWorks, mediaDemoFor } from "./media-demo.ts";
-import { createMediaResourceSearch } from "./media-resources.ts";
-import { mediaBrowserStatus } from "./media-browser.ts";
+import { checkMediaPage, createMediaResourceSearch } from "./media-resources.ts";
+import { egoBrowserStatus } from "../ego-browser-status.ts";
 
 function manualWork(title: string, kind: MediaKind, year?: number): MediaWork {
   return { title, kind, year: year ?? null, tmdbId: null, overview: "", poster: null, backdrop: null, totalEpisodes: null, lastEpisode: null, nextEpisode: null };
@@ -89,9 +89,14 @@ export function createMediaService(deps: {
         check();
         if (!internal) return results;
         const preview = (section: MediaResourceSection) => section.status === "ready" ? { ...section, items: section.items.slice(0, 8) } : section;
-        return { online: preview(results.online), drives: preview(results.drives), egoBrowser: mediaBrowserStatus() };
+        return { online: preview(results.online), drives: preview(results.drives), egoBrowser: egoBrowserStatus() };
       }
-      case "browser_status": return { egoBrowser: mediaBrowserStatus() };
+      case "browser_status": return { egoBrowser: egoBrowserStatus() };
+      case "check_pages": {
+        const pages = await Promise.all([...new Set(command.urls)].map((url) => checkMediaPage(url, command.episode)));
+        check();
+        return { pages };
+      }
       case "lookup": {
         const work = await metadata((key) => tmdb.lookup(key, command.ref, command.language, signal), () => mediaDemoFor(command.ref)?.work);
         check();
@@ -119,6 +124,7 @@ export function createMediaService(deps: {
       const parsed = mediaCommandSchema.safeParse(input);
       if (!parsed.success) throw new MediaError(400, "invalid", "Invalid media library command. Check the action and its fields.");
       if (!internal && parsed.data.action === "browser_status") throw new MediaError(403, "forbidden", "Browser status is available to the movie assistant in its direct conversation.");
+      if (!internal && parsed.data.action === "check_pages") throw new MediaError(403, "forbidden", "Page checks are available to the movie assistant in its direct conversation.");
       if (internal && (parsed.data.action === "remove" || parsed.data.action === "restore" || parsed.data.action === "clearDemo")) {
         throw new MediaError(403, "forbidden", "Use the media workspace to remove or restore a record.");
       }
