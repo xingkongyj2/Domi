@@ -34,6 +34,11 @@ lists them. The rest rely on review.
 7. **Borrow the feel, never the form.** Another product can inspire the
    finish. Don't copy its signature parts; build ours.
 
+The first-run profile screen pairs a branded illustration with a short
+form. Its artwork, hand-lettered greeting and local colour tokens stay
+consistent across skins. Only the illustration may loop here. Provide
+a pause control and a still composition for reduced motion.
+
 ## 2. Where things go
 
 The app has three places: the **sidebar** (bots and conversations), the

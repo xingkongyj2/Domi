@@ -159,10 +159,10 @@ test("the tray and startup screen use Simplified Chinese", () => {
   assert.match(html, /class="brand-wordmark"/);
   assert.match(html, /role="progressbar" aria-label="正在打开工作空间…"/);
   assert.match(html, /class="status" role="status" aria-live="polite"/);
-  assert.equal(html.match(/<div class="paper /g)?.length, 3);
-  assert.equal(html.match(/<div class="friend /g)?.length, 5);
-  assert.match(html, /class="mochi"/);
-  assert.equal(html.match(/<img src="data:image\/webp;base64,UklG/g)?.length, 9);
+  assert.equal(html.match(/<div class="bubble /g)?.length, 8);
+  assert.equal(html.match(/<div class="bubble clear/g)?.length, 4);
+  assert.match(html, /class="bubble mochi"/);
+  assert.equal(html.match(/<img src="data:image\/webp;base64,UklG/g)?.length, 4);
   assert.match(html, /prefers-reduced-motion: reduce/);
   assert.doesNotMatch(html, /class="loader-bar"|<script|onclick=/);
   assert.ok(encodeURIComponent(html).length < 1_000_000);
@@ -175,7 +175,7 @@ test("the tray and startup screen use Simplified Chinese", () => {
   assert.match(fallbackHtml, /<meta name="color-scheme" content="light">/);
 });
 
-test("the splash fits small displays and keeps the paper scene aspect ratio", () => {
+test("the splash fits small displays and keeps the bubble scene aspect ratio", () => {
   for (const [workArea, width, height] of [
     [{width: 1440, height: 900}, 900, 560],
     [{width: 720, height: 580}, 677, 421],

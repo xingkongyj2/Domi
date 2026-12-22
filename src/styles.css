@@ -4101,202 +4101,267 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
     inset 0 0 0 1px rgb(255 255 255 / 0.08);
 }
 
-/* Profile onboarding: live slow-flowing aurora behind vertical fluted glass and a soft smoked veil. */
-@keyframes onboarding-flow-a {
-  0% { transform: translate3d(-24%, -14%, 0) scale(0.95) rotate(-8deg); }
-  50% { transform: translate3d(32%, 18%, 0) scale(1.18) rotate(14deg); }
-  100% { transform: translate3d(-24%, -14%, 0) scale(0.95) rotate(-8deg); }
-}
-@keyframes onboarding-flow-b {
-  0% { transform: translate3d(26%, 16%, 0) scale(1.1) rotate(10deg); }
-  50% { transform: translate3d(-34%, -18%, 0) scale(0.92) rotate(-14deg); }
-  100% { transform: translate3d(26%, 16%, 0) scale(1.1) rotate(10deg); }
-}
-@keyframes onboarding-flow-c {
-  0% { transform: translate3d(-28%, 16%, 0) scale(0.9); }
-  50% { transform: translate3d(34%, -20%, 0) scale(1.22); }
-  100% { transform: translate3d(-28%, 16%, 0) scale(0.9); }
-}
-@keyframes onboarding-caustic-sweep {
-  0% { transform: translate3d(-36%, 0, 0) skewX(-14deg); opacity: 0.42; }
-  50% { transform: translate3d(36%, 0, 0) skewX(-14deg); opacity: 0.72; }
-  100% { transform: translate3d(-36%, 0, 0) skewX(-14deg); opacity: 0.42; }
-}
 .onboarding-stage {
-  background-color: var(--color-panel);
+  --color-app: #fffdf9;
+  --color-ink: #221e23;
+  --color-ink-secondary: #514944;
+  --color-ink-tertiary: #74695f;
+  --color-focus: #aa5e0c;
+  --color-danger: #a72b1a;
+  --meet-sun: #ffa900;
+  --meet-field: #ffffffdb;
+  --meet-background: #faf6ed;
+  --meet-edge: #37250a24;
+  --meet-shadow: #77451921;
+  --meet-size: clamp(104px, min(16.5vh, 18vw), 148px);
+  --meet-unit: min(1vw, 1.6vh);
+  color-scheme: light;
+  color: var(--color-ink);
+  background: var(--meet-background);
 }
-.onboarding-ribbon {
+.onboarding-stage[data-profile-onboarding="sunlight"] {
+  --color-ink: #251c15;
+  --meet-sun: #f67418;
+  --meet-field: #fffdf5c7;
+  --meet-background: #ffed9d;
+}
+.first-meet-brand {
+  top: clamp(42px, 5vh, 58px);
+  left: clamp(22px, 3vw, 54px);
+  width: clamp(64px, 6vw, 82px);
+  rotate: -4deg;
+  color: var(--meet-sun);
+}
+[data-profile-onboarding="sunlight"] .first-meet-brand { color: var(--color-app) }
+.first-meet-content {
+  padding-block: max(80px, 9vh) max(72px, 9vh);
+}
+[data-profile-onboarding="sunlight"] .first-meet-content {
+  margin-left: 50%;
+}
+.first-meet-form {
+  max-width: clamp(282px, 31vw, 320px);
+  gap: 0;
+}
+.first-meet-title {
+  font-size: clamp(34px, min(3.1vw, 5.3vh), 48px);
+  line-height: 1.22;
+}
+.first-meet-title img { width: 4.76em; height: auto }
+.first-meet-title svg { left: 98%; top: -.34em; width: .86em; color: var(--meet-sun); rotate: 6deg }
+.first-meet-portrait {
+  width: var(--meet-size);
+  height: var(--meet-size);
+  margin-block: clamp(22px, 4vh, 38px) clamp(27px, 4.8vh, 46px);
+}
+.first-meet-portrait:has(+ .first-meet-zoom) { margin-bottom: 18px }
+[data-profile-avatar-stage] {
+  display: block;
+  padding: 5px;
+  background: var(--color-app);
+  box-shadow: 0 18px 35px -14px #b2713173, 0 3px 8px var(--meet-shadow), inset 0 -2px 1px #6433080b;
+}
+[data-profile-avatar-stage] span { background: var(--meet-background) }
+.first-meet-tool {
+  width: 38px; height: 38px;
+  border-radius: 50%; display: grid; place-items: center;
+  color: var(--color-ink);
+  background: var(--color-app);
+  box-shadow: 0 4px 13px var(--meet-shadow), 0 1px 3px var(--meet-edge);
+}
+.first-meet-tool:hover {
+  background: color-mix(in srgb, var(--color-app) 93%, var(--color-ink));
+}
+.first-meet-pause {
+  z-index: 1;
+  top: clamp(42px, 5vh, 58px);
+  right: clamp(22px, 3vw, 54px);
+  background: color-mix(in srgb, var(--color-app) 65%, transparent);
+  box-shadow: inset 0 0 0 1px var(--meet-field);
+}
+.first-meet-form button:focus-visible, .first-meet-pause:focus-visible, .first-meet-zoom:focus-visible {
+  outline: 2px solid var(--color-focus); outline-offset: 4px;
+}
+.first-meet-form .onboarding-name-input, .first-meet-form .ui-button {
+  height: clamp(48px, 6.4vh, 56px);
+  font-size: 17px;
+}
+.first-meet-form .ui-button {
+  font-weight: 500;
+  box-shadow: 0 8px 18px -7px #372a2152, inset 0 1px 1px var(--meet-field);
+}
+:root[data-skin] .first-meet-form .ui-button-primary:disabled {
+  color: var(--color-app);
+  background: var(--color-ink);
+  opacity: .9;
+}
+.first-meet-form .onboarding-name-input {
+  color: var(--color-ink); background: var(--meet-field);
+  box-shadow: inset 0 0 0 1px var(--meet-edge), 0 2px 4px #3a261208;
+  outline: none;
+}
+.first-meet-form .onboarding-name-input::placeholder { color: var(--color-ink-tertiary) }
+.first-meet-form .onboarding-name-input:hover { background: var(--color-app) }
+.first-meet-form .onboarding-name-input:focus {
+  background: var(--color-app);
+  box-shadow: inset 0 0 0 1.5px var(--meet-sun), 0 0 0 4px #ffc32724;
+}
+.first-meet-scene {
+  background:
+    radial-gradient(ellipse 38% 70% at 50% 40%, #fffefa 2%, #fdfaf5c9 57%, transparent),
+    radial-gradient(ellipse 42% 64% at 7% 23%, #d9ebf9, #e3f2fb4a 60%, transparent 95%),
+    radial-gradient(ellipse 35% 60% at 12% 80%, #ffcd75, #ffe0ab52 62%, transparent),
+    radial-gradient(ellipse 38% 63% at 96% 21%, #ffc4c6, #ffcbc140 59%, transparent 95%),
+    radial-gradient(ellipse 35% 58% at 97% 90%, #bef5de, #dff8dc80 60%, transparent 95%), var(--meet-background);
+}
+.first-meet-friend {
   position: absolute;
-  border-radius: 9999px;
-  filter: blur(38px);
-  will-change: transform;
-  transition: background 800ms ease;
+  width: calc(var(--size) * var(--meet-unit));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  rotate: var(--angle);
+  color: #251622;
 }
-.onboarding-ribbon-a {
-  left: -2%;
-  top: -8%;
-  width: min(54vw, 560px);
-  height: min(44vw, 440px);
-  background: radial-gradient(
-    ellipse 84% 64% at 45% 48%,
-    color-mix(in srgb, var(--orb-core, #5f44ff) 72%, transparent) 0%,
-    color-mix(in srgb, var(--orb-mid, #c272f8) 44%, transparent) 46%,
-    transparent 74%
-  );
-  animation: onboarding-flow-a 12s ease-in-out infinite;
+.first-meet-friend::before {
+  content: "";
+  position: absolute; inset: 24% 17% -8%;
+  background: radial-gradient(ellipse closest-side, var(--shadow), transparent);
 }
-.onboarding-ribbon-b {
-  right: -4%;
-  bottom: -10%;
-  width: min(56vw, 600px);
-  height: min(46vw, 480px);
-  background: radial-gradient(
-    ellipse 80% 66% at 54% 52%,
-    color-mix(in srgb, var(--orb-mid, #32dc92) 74%, transparent) 0%,
-    color-mix(in srgb, var(--orb-rim, #9aeec0) 46%, transparent) 48%,
-    transparent 74%
-  );
-  animation: onboarding-flow-b 15s ease-in-out infinite;
+.first-meet-friend img, .first-meet-friend svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.first-meet-blush { fill: #ff574999; filter: blur(5px) }
+.first-meet-glint { fill: var(--color-app) }
+.first-meet-eyes { transform-origin: 0 -7px; filter: drop-shadow(0 1px 1.3px #401e225c) }
+.first-meet-expression { translate: var(--face) }
+.first-meet-mochi {
+  --size: 61; --angle: 20deg; --face: 17px -14px; --delay: -.8s;
+  --shadow: #73290e54;
+  top: calc(100% - 11 * var(--meet-unit));
+  left: min(8vw, 50vw - 168px - 25 * var(--meet-unit));
 }
-.onboarding-ribbon-c {
-  left: 24%;
-  top: 20%;
-  width: min(44vw, 460px);
-  height: min(36vw, 360px);
-  background: radial-gradient(
-    ellipse 88% 60% at 50% 50%,
-    color-mix(in srgb, var(--orb-deep, #e33f14) 48%, transparent) 0%,
-    color-mix(in srgb, var(--orb-core, #ff5d24) 36%, transparent) 42%,
-    transparent 72%
-  );
-  animation: onboarding-flow-c 10s ease-in-out infinite;
+.first-meet-star {
+  --size: 25; --angle: -17deg; --face: 9px 7px; --delay: -3.9s;
+  --shadow: #28538e61;
+  top: max(154px, 18 * var(--meet-unit));
+  left: min(18vw, 50vw - 155px - 10 * var(--meet-unit));
 }
-.onboarding-caustic {
+.first-meet-bloom {
+  --size: 39; --angle: -23deg; --face: -9px 6px; --delay: -2.2s;
+  --shadow: #73290e4f;
+  top: max(135px, 12.5 * var(--meet-unit));
+  left: max(92vw, 50vw + 155px + 16 * var(--meet-unit));
+}
+.first-meet-square {
+  --size: 37; --angle: -21deg; --face: -10px -10px; --delay: -6.2s;
+  --shadow: #205c4488;
+  top: calc(100% - 12.5 * var(--meet-unit));
+  left: max(93vw, 50vw + 165px + 15 * var(--meet-unit));
+}
+[data-profile-onboarding="sunlight"] .first-meet-scene {
+  background:
+    radial-gradient(ellipse 56% 64% at 72% 42%, #fffcecaa, transparent),
+    radial-gradient(ellipse 60% 67% at 22% 82%, #ffb705, #ffcf31a1 47%, transparent 89%),
+    linear-gradient(121deg, #ffca33, #ffe988 36%, #ffed9d 57%, #fff1b3);
+}
+[data-profile-onboarding="sunlight"] .first-meet-scene::before {
+  content: "";
   position: absolute;
-  inset: -12% -25%;
-  background: linear-gradient(
-    90deg,
-    transparent 24%,
-    color-mix(in srgb, var(--color-composer) 46%, transparent) 46%,
-    color-mix(in srgb, var(--orb-light, #ffffff) 62%, transparent) 50%,
-    color-mix(in srgb, var(--color-composer) 42%, transparent) 54%,
-    transparent 76%
-  );
-  filter: blur(22px);
-  will-change: transform, opacity;
-  animation: onboarding-caustic-sweep 11s ease-in-out infinite;
+  inset: -18%;
+  background: linear-gradient(122deg, transparent 3%, #d46c002b 12%, #c671011e 27%, #ffe99815 28%, #fffbd88a 34%, #cd730018 34.45%, #d872011f 35.6%, #fffbd497 36%, #ffffe443 44%, #ce811318 44.3%, #db7d1004 56%, #fff9d414 64%, #fff4b11c 87%, #f5a32234 92%);
+  filter: blur(21px);
 }
-/* Pure CSS vertical fluted-glass refraction without full-screen backdrop-filter so Chromium never caches or freezes underlying motion. */
-.onboarding-fluted-veil {
-  background-image:
-    radial-gradient(ellipse 70% 66% at 50% 46%, color-mix(in srgb, var(--color-panel) 44%, transparent) 0%, color-mix(in srgb, var(--color-panel) 14%, transparent) 100%),
-    repeating-linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--color-composer) 42%, transparent) 0px,
-      color-mix(in srgb, var(--color-composer) 10%, transparent) 12px,
-      color-mix(in srgb, var(--color-ink) 4.5%, transparent) 22px,
-      color-mix(in srgb, var(--color-composer) 38%, transparent) 34px
-    );
+[data-profile-onboarding="sunlight"] .first-meet-mochi {
+  --size: 85.42; --angle: -10deg; --face: 14px -13px;
+  top: calc(100% - 10 * var(--meet-unit));
+  left: 17.5%;
 }
-.onboarding-orb-halo {
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-composer) 90%, transparent),
-    0 6px 18px rgb(0 0 0 / 0.06),
-    0 22px 44px -14px color-mix(in srgb, var(--orb-core, #0b0b0c) 44%, transparent);
-  transition: box-shadow 500ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+[data-profile-onboarding="sunlight"] .first-meet-mochi::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 9% 2.4% at 65.5% 21.2%, #c65c0088, transparent);
 }
-.onboarding-card {
-  background-color: color-mix(in srgb, var(--color-composer) 90%, transparent);
-  -webkit-backdrop-filter: blur(20px);
-  backdrop-filter: blur(20px);
-  box-shadow:
-    0 1px 3px rgb(0 0 0 / 0.04),
-    0 18px 48px -12px rgb(0 0 0 / 0.1),
-    inset 0 1px 0 color-mix(in srgb, var(--color-composer) 92%, transparent),
-    inset 0 0 0 0.5px color-mix(in srgb, var(--color-ink) 7%, transparent);
+[data-profile-onboarding="sunlight"] .first-meet-star {
+  --size: 23.75; --angle: 0deg; --face: 4px 3px; --shadow: #d27b0840;
+  top: calc(100% - 44 * var(--meet-unit));
+  left: calc(17.5% + 8.75 * var(--meet-unit));
 }
-.onboarding-name-input {
-  border: 0;
-  background-color: color-mix(in srgb, var(--color-panel) 84%, transparent);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.03);
-  transition: background-color 180ms ease, box-shadow 220ms ease;
+.first-meet-fog {
+  opacity: 0;
+  background: color-mix(in srgb, var(--meet-background) 17%, transparent);
+  backdrop-filter: blur(9px);
 }
-.onboarding-name-input:hover {
-  background-color: var(--color-panel);
+.onboarding-stage:has(.onboarding-name-input:focus) .first-meet-fog { opacity: 1 }
+@media (max-width: 920px) {
+  .onboarding-stage { --meet-size: 120px }
+  .first-meet-tool { width: 34px; height: 34px }
 }
-.onboarding-name-input:focus {
-  background-color: var(--color-composer);
-  box-shadow:
-    0 2px 12px rgb(0 0 0 / 0.055),
-    0 0 0 3px color-mix(in srgb, var(--orb-core, #5f44ff) 14%, transparent);
-}
-:root[data-skin="midnight"] .onboarding-name-input {
-  background-color: color-mix(in srgb, var(--color-inset) 88%, transparent);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25);
-}
-:root[data-skin="midnight"] .onboarding-name-input:focus {
-  background-color: var(--color-raised);
-  box-shadow:
-    0 4px 16px rgb(0 0 0 / 0.3),
-    0 0 0 3px color-mix(in srgb, var(--orb-core, #7fc0ff) 24%, transparent);
-}
-:root[data-skin="midnight"] .onboarding-ribbon-a,
-:root[data-skin="midnight"] .onboarding-ribbon-b,
-:root[data-skin="midnight"] .onboarding-ribbon-c {
-  opacity: 0.78;
-}
-:root[data-skin="midnight"] .onboarding-caustic {
-  background: linear-gradient(
-    90deg,
-    transparent 26%,
-    rgb(255 255 255 / 0.07) 48%,
-    rgb(255 255 255 / 0.12) 50%,
-    rgb(255 255 255 / 0.06) 52%,
-    transparent 74%
-  );
-}
-:root[data-skin="midnight"] .onboarding-fluted-veil {
-  background-image:
-    radial-gradient(ellipse 72% 68% at 50% 46%, color-mix(in srgb, var(--color-panel) 54%, transparent) 0%, color-mix(in srgb, var(--color-panel) 24%, transparent) 100%),
-    repeating-linear-gradient(
-      90deg,
-      rgb(255 255 255 / 0.035) 0px,
-      rgb(255 255 255 / 0.01) 12px,
-      rgb(0 0 0 / 0.18) 22px,
-      rgb(255 255 255 / 0.03) 34px
-    );
-}
-:root[data-skin="midnight"] .onboarding-card {
-  background-color: color-mix(in srgb, var(--color-composer) 86%, transparent);
-  box-shadow:
-    0 4px 16px rgb(0 0 0 / 0.4),
-    0 24px 60px -12px rgb(0 0 0 / 0.62),
-    inset 0 1px 0 rgb(255 255 255 / 0.07),
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.09);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-home-stage] {
-    transition: none !important;
+@media (max-width: 619px), (max-aspect-ratio: 11/10) {
+  [data-profile-onboarding="sunlight"] {
+    --meet-size: 106px;
+    --meet-unit: min(1.45vw, max(.2px, (100vh - 450px) / 56));
   }
-  .home-silk-glow,
-  .home-orb,
-  .onboarding-ribbon,
-  .onboarding-caustic {
-    animation: none !important;
+  [data-profile-onboarding="sunlight"] .first-meet-content {
+    margin-left: 0; align-items: start; padding-top: max(88px, 12vh);
   }
-  .onboarding-ribbon,
-  .onboarding-orb-halo {
-    transition: none !important;
+  [data-profile-onboarding="sunlight"] .first-meet-portrait { margin-block: 18px 20px }
+  [data-profile-onboarding="sunlight"] .first-meet-mochi { left: 37%; top: calc(100% - 6 * var(--meet-unit)) }
+  [data-profile-onboarding="sunlight"] .first-meet-star { left: calc(37% + 8.75 * var(--meet-unit)); top: calc(100% - 40 * var(--meet-unit)) }
+}
+@media (max-width: 619px), (max-aspect-ratio: 4/5) {
+  .first-meet-mochi { top: 96%; left: 11% }
+  .first-meet-star { top: 18%; left: 17%; --size: 37 }
+  .first-meet-bloom { top: 16%; left: 92%; --size: 42 }
+  .first-meet-square { top: 96%; left: 94% }
+  .first-meet-brand, .first-meet-pause { top: 40px }
+  .first-meet-form { max-width: 286px }
+}
+@media (max-height: 620px) {
+  .onboarding-stage { --meet-size: 104px }
+  .first-meet-portrait { margin-block: 16px 24px }
+  .first-meet-content { padding-block: 88px 40px }
+  .first-meet-portrait:has(+ .first-meet-zoom) { margin-bottom: 8px }
+  .first-meet-brand, .first-meet-pause { top: 40px }
+}
+@media (max-height: 620px) and (max-width: 619px) {
+  .first-meet-friend { opacity: .23; filter: blur(5px) }
+}
+@keyframes first-meet-drift {
+  0%, 100% { transform: translate(-1%, -2%) rotate(-3deg) }
+  45% { transform: translate(3%, 3%) rotate(4deg) }
+  76% { transform: translate(1%, -1%) rotate(-1deg) }
+}
+@keyframes first-meet-blink {
+  0%, 42%, 47%, 100% { transform: none }
+  44.5% { transform: scaleY(.1) }
+}
+@keyframes first-meet-bounce {
+  0%, 100% { transform: translateY(3%) scale(1.05, .94); animation-timing-function: cubic-bezier(.2,.42,.57,1) }
+  50% { transform: translateY(-26%) rotate(20deg); animation-timing-function: cubic-bezier(.43,0,.8,.58) }
+}
+@keyframes first-meet-cushion {
+  0%, 100% { transform: translateY(.8%) scale(1.01,.984) }
+  16%, 84% { transform: none }
+  50% { transform: translateY(-.35%) }
+}
+@keyframes first-meet-contact {
+  0%, 100% { opacity: .9 }
+  40%, 60% { opacity: .12 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion="true"]) .onboarding-stage {
+    .first-meet-fog { transition: opacity .6s cubic-bezier(.22, 1, .36, 1) }
+    .first-meet-friend { animation: first-meet-drift 9s ease-in-out var(--delay) infinite }
+    .first-meet-eyes { animation: first-meet-blink 4s ease-in-out var(--delay) infinite }
+    &[data-profile-onboarding="sunlight"] {
+      .first-meet-star { animation: first-meet-bounce 3s linear -.75s infinite }
+      .first-meet-mochi { animation: first-meet-cushion 3s ease-in-out -.75s infinite }
+      .first-meet-mochi::after { animation: first-meet-contact 3s ease-in-out -.75s infinite }
+    }
+    &[data-paused="true"] .first-meet-scene :is(.first-meet-friend, .first-meet-eyes),
+    &[data-paused="true"] .first-meet-scene .first-meet-mochi::after {
+      animation-play-state: paused;
+    }
   }
-}
-:root[data-reduced-motion="true"] .onboarding-ribbon,
-:root[data-reduced-motion="true"] .onboarding-caustic {
-  animation: none !important;
-  transition: none !important;
-}
-:root[data-reduced-motion="true"] .onboarding-orb-halo {
-  transition: none !important;
 }
 
 :root[data-skin="sheetmate"] body {

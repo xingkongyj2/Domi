@@ -9,34 +9,29 @@ const { DEFAULT_SKIN, isKnownSkin, skinIsLight } = skinOverlay;
 const BRAND_NAME = "Domi";
 const attribute = (value) => String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
 
-const paperImage = (name) => {
-  const path = new URL(`./resources/paper-startup/${name}.webp`, import.meta.url);
-  return `<img src="data:image/webp;base64,${readFileSync(path).toString("base64")}" alt="" draggable="false">`;
+const imageUrl = (name) => {
+  const path = new URL(`./resources/bubble-startup/${name}.webp`, import.meta.url);
+  return `data:image/webp;base64,${readFileSync(path).toString("base64")}`;
 };
 
-function paperScene() {
-  const friend = (name) => `<div class="friend ${name}">${paperImage(name)}</div>`;
-  const wave = (depth) => `<div class="paper ${depth}">${paperImage("paper-" + depth)}</div>`;
+function bubble(x, y, radius, vx, vy, name = "clear") {
+  const image = name === "clear" ? "" : `<img src="${imageUrl(name)}" alt="" draggable="false">`;
+  const style = `width:${radius * 2 / 9}vw;transform:translate3d(${(x - radius) / 9}vw,${(y - radius) / 5.6}vh,0)`;
+  return `<div class="bubble ${name}" style="${style}" data-x="${x}" data-y="${y}" data-radius="${radius}" data-vx="${vx}" data-vy="${vy}">
+    <div class="film">${image}</div>
+  </div>`;
+}
+
+function bubbleScene() {
   return `<div class="scene" aria-hidden="true">
-    ${friend("square")}${friend("spark")}${friend("bloom")}
-    ${wave("back")}
-    ${friend("tomato")}${friend("peak")}
-    ${wave("middle")}
-    <div class="lead"><div class="mochi">${paperImage("mochi")}
-      <svg class="face" viewBox="-132 -132 264 264">
-        <path class="lids" d="M-34 -11Q-24 0 -14 -11M14 -11Q24 0 34 -11"/>
-        <g class="eyes"><g class="blink">
-          <ellipse cx="-24" cy="-9" rx="10.3" ry="19.5"/><ellipse cx="24" cy="-9" rx="10.3" ry="19.5"/>
-          <g fill="#fffdf1">
-            <ellipse cx="-26" cy="-18" rx="2.8" ry="3.8"/><ellipse cx="22" cy="-18" rx="2.8" ry="3.8"/>
-            <circle cx="-22.7" cy="-21" r=".95"/><circle cx="25.3" cy="-21" r=".95"/>
-          </g>
-        </g></g>
-        <path class="smile" d="M-18 17Q-1 41 18 14"/>
-        <ellipse class="yawn" cy="20" rx="5" ry="6"/>
-      </svg>
-    </div></div>
-    ${wave("front")}
+    ${bubble(157, 343, 119, 12, -16, "mochi")}
+    ${bubble(256, 130, 65, -9, 20, "bloom")}
+    ${bubble(728, 194, 102, -13, 15, "star")}
+    ${bubble(780, 400, 69, -9, -17, "square")}
+    ${bubble(79, 152, 31, 8, 12)}
+    ${bubble(589, 218, 25, 16, -6)}
+    ${bubble(419, 490, 33, -15, -10)}
+    ${bubble(556, 66, 17, 9, 11)}
   </div>`;
 }
 
@@ -46,13 +41,14 @@ export function startupScreenHtml(_iconPath, { t = nativeText.t, lang = nativeTe
   const badgeHtml = updatedTo ? `<div class="updated-pill"><span>${attribute(`v${updatedTo}`)}</span></div>` : "";
   const resolvedSkin = typeof skin === "string" && isKnownSkin(skin) ? skin : DEFAULT_SKIN;
   const colorScheme = skinIsLight(resolvedSkin) ? "light" : "dark";
-  const css = readFileSync(new URL("./paper-startup.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("./bubble-startup.css", import.meta.url), "utf8");
   return `<!doctype html><html lang="${attribute(lang)}" data-skin="${resolvedSkin}"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="${colorScheme}">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
-  <title>${appName}</title><style>${css}</style></head><body><main>
-  <div role="progressbar" aria-label="${loadingAria}">${paperScene()}</div>
+  <title>${appName}</title><style>:root { --night:url("${imageUrl("night")}"); --film:url("${imageUrl("film")}") }
+  ${css}</style></head><body><main>
+  <div role="progressbar" aria-label="${loadingAria}">${bubbleScene()}</div>
   <h1 class="brand" aria-label="${BRAND_NAME}">${DOMI_WORDMARK_SVG}
     <svg class="brand-smile" viewBox="0 0 141 16" aria-hidden="true">
       <path d="M8 1 Q65 27 135 -1" stroke="#ffc426" fill="none" stroke-linecap="round" stroke-width="5"/>

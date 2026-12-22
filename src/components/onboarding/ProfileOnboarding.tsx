@@ -1,48 +1,43 @@
 import {
   useCallback,
   useEffect,
-  useId,
   useRef,
   useState,
-  type CSSProperties,
   type DragEvent,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { ArrowRight, Camera, Loader2, RefreshCw } from "lucide-react";
+import { ArrowRight, Camera, Loader2, Pause, Play, Shuffle } from "lucide-react";
 
 import { usePrefersReducedMotion } from "@/components/mascot-clock";
 import { profilePhotoFileProblem, profilePhotoSizeProblem } from "@/components/ProfileSettings";
-import { DomiMark, DomiWordmark } from "@/components/SidebarSimpleTop";
+import { DomiWordmark } from "@/components/SidebarSimpleTop";
 import { WindowOverlayChrome } from "@/components/WindowCaptionButtons";
 import { cn } from "@/lib/cn";
 import { imageAttachmentFromFile } from "@/lib/composer-attachments";
 import { t } from "@/lib/i18n";
 import { firstRunPatch, showWelcome } from "@/lib/onboarding";
-import {
-  createTimestampOrbAvatar,
-  cropPhotoToAvatarFile,
-  renderTimestampOrbFile,
-  type TimestampOrbAvatar,
-} from "@/lib/profile-avatar-presets";
+import { cropPhotoToAvatarFile, renderPresetAvatarFile } from "@/lib/profile-avatar-presets";
 import { isProfileComplete, profileOnboardingDue } from "@/lib/profile-onboarding";
 import type { WelcomeViewer } from "@/lib/onboarding";
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { botAvatarUrlFromStoredPath } from "../../../shared/bot-avatar";
+import { FirstMeetScene, type FirstMeetTheme } from "./FirstMeetScene";
+import firstMeet from "./art/first-meet.svg";
+
+const portraits = Object.values(import.meta.glob<string>("./art/avatar*.webp", { eager: true, import: "default" }));
 
 type PhotoDraft = {
   file: File;
   previewUrl: string;
-  width: number;
-  height: number;
   zoom: number;
 };
 
 type AvatarSource =
-  | { kind: "orb"; orb: TimestampOrbAvatar }
-  | { kind: "existing"; url: string; ambient: TimestampOrbAvatar }
-  | { kind: "photo"; draft: PhotoDraft; ambient: TimestampOrbAvatar };
+  | { kind: "preset"; index: number }
+  | { kind: "existing"; url: string }
+  | { kind: "photo"; draft: PhotoDraft };
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -55,7 +50,7 @@ function trapTab(event: ReactKeyboardEvent<HTMLElement>, root: HTMLElement | nul
   if (!focusable.length) return;
   const first = focusable[0]!;
   const last = focusable[focusable.length - 1]!;
-  if (event.shiftKey && document.activeElement === first) {
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === root)) {
     event.preventDefault();
     last.focus();
   } else if (!event.shiftKey && document.activeElement === last) {
@@ -85,36 +80,33 @@ async function readPhotoDimensions(file: File): Promise<{ width: number; height:
 }
 
 function initialAvatarSource(avatarUrl: string | undefined): AvatarSource {
-  const orb = createTimestampOrbAvatar(Date.now());
-  const trimmed = avatarUrl?.trim() ?? "";
-  return trimmed ? { kind: "existing", url: trimmed, ambient: orb } : { kind: "orb", orb };
+  const url = avatarUrl?.trim();
+  return url ? { kind: "existing", url } : { kind: "preset", index: 0 };
 }
 
 export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
-  useActiveLocale();
+  const locale = useActiveLocale();
   const { state, dispatch } = useStore();
   const reduced = usePrefersReducedMotion();
   const initialProfile = state.config?.profile;
 
   const [name, setName] = useState(() => initialProfile?.name?.trim() ?? "");
   const [avatar, setAvatar] = useState<AvatarSource>(() => initialAvatarSource(initialProfile?.avatarUrl));
-  const [spinCount, setSpinCount] = useState(0);
+  const [theme] = useState<FirstMeetTheme>(() => Math.random() < 0.5 ? "sunlight" : "group");
+  const [paused, setPaused] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const nameInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
-
-  const zoomId = useId();
 
   useEffect(() => showWelcome(), []);
 
   useEffect(() => {
-    nameInputRef.current?.focus({ preventScroll: true });
+    rootRef.current?.focus({ preventScroll: true });
   }, []);
 
   useEffect(
@@ -124,32 +116,24 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
     [],
   );
 
-  const ambientOrb = avatar.kind === "orb" ? avatar.orb : avatar.ambient;
-
-  const rerollOrb = useCallback(() => {
+  const nextAvatar = () => {
     setError(null);
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = null;
     }
-    setSpinCount((count) => count + 1);
-    setAvatar((current) => {
-      const prevTs = current.kind === "orb" ? current.orb.timestamp : current.ambient.timestamp;
-      const nextTs = Math.max(Date.now(), prevTs + 137);
-      return { kind: "orb", orb: createTimestampOrbAvatar(nextTs) };
-    });
-  }, []);
+    setAvatar((current) => ({
+      kind: "preset",
+      index: current.kind === "preset" ? (current.index + 1) % portraits.length : 0,
+    }));
+  };
 
-  const setPhotoDraft = useCallback((next: PhotoDraft) => {
-    if (previewUrlRef.current && previewUrlRef.current !== next.previewUrl) {
+  const setPhotoDraft = useCallback((draft: PhotoDraft) => {
+    if (previewUrlRef.current && previewUrlRef.current !== draft.previewUrl) {
       URL.revokeObjectURL(previewUrlRef.current);
     }
-    previewUrlRef.current = next.previewUrl;
-    setAvatar((current) => ({
-      kind: "photo",
-      draft: next,
-      ambient: current.kind === "orb" ? current.orb : current.ambient,
-    }));
+    previewUrlRef.current = draft.previewUrl;
+    setAvatar({ kind: "photo", draft });
   }, []);
 
   const handlePickFile = useCallback(
@@ -168,7 +152,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
             setError(t(sizeProblem));
             return;
           }
-          setPhotoDraft({ file, previewUrl: URL.createObjectURL(file), width, height, zoom: 1 });
+          setPhotoDraft({ file, previewUrl: URL.createObjectURL(file), zoom: 1 });
         },
         () => setError(t("settings.profile.avatar.invalidType")),
       );
@@ -192,7 +176,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
         const avatarFile =
           avatar.kind === "photo"
             ? await cropPhotoToAvatarFile(avatar.draft.file, avatar.draft.zoom)
-            : await renderTimestampOrbFile(avatar.orb);
+            : await renderPresetAvatarFile(portraits[avatar.index]);
         const uploaded = await imageAttachmentFromFile(avatarFile);
         const storedUrl = uploaded ? botAvatarUrlFromStoredPath(uploaded.path) : null;
         if (!storedUrl) throw new Error("avatar-upload-failed");
@@ -236,7 +220,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
     event.preventDefault();
     setDragActive(false);
     const file = event.dataTransfer.files?.[0];
-    if (file) handlePickFile(file);
+    if (file && !saving) handlePickFile(file);
   };
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -247,13 +231,8 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
     trapTab(event, rootRef.current);
   };
 
-  const stageStyle = {
-    "--orb-core": ambientOrb.palette.core,
-    "--orb-mid": ambientOrb.palette.mid,
-    "--orb-rim": ambientOrb.palette.rim,
-    "--orb-deep": ambientOrb.palette.deep,
-    "--orb-light": ambientOrb.palette.light,
-  } as CSSProperties;
+const portrait = avatar.kind === "photo" ? avatar.draft.previewUrl : avatar.kind === "existing" ? avatar.url : portraits[avatar.index];
+  const pauseLabel = paused ? t("profileOnboarding.play") : t("profileOnboarding.pause");
 
   return (
     <div
@@ -262,128 +241,95 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
       aria-modal="true"
       aria-label={t("profileOnboarding.title")}
       tabIndex={-1}
-      data-profile-onboarding=""
-      style={stageStyle}
+      data-profile-onboarding={theme}
+      data-paused={paused || reduced}
       onKeyDown={handleKeyDown}
-      className={cn(
-        "onboarding-stage fixed inset-0 z-50 overflow-y-auto outline-none",
-        leaving && "pointer-events-none",
-      )}
+      className={cn("onboarding-stage fixed inset-0 z-50 overflow-y-auto outline-none", leaving && "pointer-events-none")}
     >
       <WindowOverlayChrome />
-      {/* Animated drifting aurora behind vertical fluted glass */}
-      <div aria-hidden="true" data-profile-onboarding-backdrop="" className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="onboarding-ribbon onboarding-ribbon-a" />
-        <div className="onboarding-ribbon onboarding-ribbon-b" />
-        <div className="onboarding-ribbon onboarding-ribbon-c" />
-        <div className="onboarding-caustic" />
-        <div className="onboarding-fluted-veil absolute inset-0" />
-        <div className="home-wallpaper-grain absolute inset-0" />
+      <FirstMeetScene theme={theme} />
+      <div data-profile-onboarding-brand="" className="first-meet-brand absolute select-none">
+        <DomiWordmark className="block w-full" />
+        <svg className="w-full overflow-visible" viewBox="0 0 141 16" aria-hidden="true">
+          <path d="M8 1Q65 27 135 -1" stroke="currentColor" strokeWidth="5" strokeLinecap="round" fill="none" />
+        </svg>
       </div>
-
-      <div className="relative mx-auto flex min-h-full w-full max-w-[460px] flex-col items-center justify-center px-5 pb-10 pt-[max(52px,6vh)]">
-        {/* Large sculptural brand lockup */}
-        <div
-          data-profile-onboarding-brand=""
-          className="mb-8 flex select-none items-center justify-center gap-3.5"
+      {!reduced && (
+        <button
+          type="button"
+          aria-label={pauseLabel}
+          title={pauseLabel}
+          onClick={() => setPaused((current) => !current)}
+          className="first-meet-pause first-meet-tool absolute"
         >
-          <DomiMark className="size-[42px]" />
-          <DomiWordmark className="h-[34px]" />
-        </div>
-
-        {/* Minimal frosted card: sphere avatar, name input, primary action */}
+          {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+        </button>
+      )}
+      <div className="first-meet-content relative grid min-h-full place-items-center px-5">
         <form
           onSubmit={(event) => void handleSubmit(event)}
-          className="onboarding-card animate-pop-in w-full max-w-[368px] rounded-[28px] px-7 pb-7 pt-9"
+          className="first-meet-form flex w-full flex-col items-center text-center"
         >
-          <div className="flex flex-col items-center">
-            <div className="relative">
-              <button
-                type="button"
-                data-profile-avatar-stage=""
-                aria-label={t("profileOnboarding.uploadAria")}
-                onClick={() => fileInputRef.current?.click()}
-                onDragOver={(event) => {
-                  if (event.dataTransfer.types.includes("Files")) {
-                    event.preventDefault();
-                    setDragActive(true);
-                  }
-                }}
-                onDragLeave={() => setDragActive(false)}
-                onDrop={handleDrop}
-                className={cn(
-                  "onboarding-orb-halo group relative flex size-[112px] items-center justify-center overflow-hidden rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus",
-                  dragActive && "scale-[1.03] ring-2 ring-ink ring-offset-2 ring-offset-composer",
-                )}
-              >
-                {avatar.kind === "photo" ? (
-                  <img
-                    src={avatar.draft.previewUrl}
-                    alt=""
-                    className="size-full object-cover"
-                    style={{ transform: `scale(${avatar.draft.zoom})` }}
-                  />
-                ) : avatar.kind === "existing" ? (
-                  <img src={avatar.url} alt="" className="size-full object-cover" />
-                ) : (
-                  <img
-                    src={avatar.orb.previewUrl}
-                    alt=""
-                    data-profile-orb-seed={avatar.orb.timestamp}
-                    className="size-full object-cover"
-                  />
-                )}
-              </button>
-
-              <button
-                type="button"
-                data-profile-orb-reroll=""
-                aria-label={t("profileOnboarding.rerollOrb")}
-                title={t("profileOnboarding.rerollOrb")}
-                onClick={rerollOrb}
-                className="absolute -bottom-0.5 -start-1 flex size-8 items-center justify-center rounded-full bg-composer text-ink-secondary shadow-(--shadow-float) ring-[0.5px] ring-ink/[0.1] transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
-                <RefreshCw
-                  size={14}
-                  aria-hidden="true"
-                  className="transition-transform duration-300 motion-reduce:transition-none"
-                  style={reduced ? undefined : { transform: `rotate(${spinCount * 180}deg)` }}
+          <h1 className="first-meet-title relative font-semibold tracking-[-0.01em]">
+            {locale === "zh" ? <img src={firstMeet} alt={t("profileOnboarding.greeting")} /> : t("profileOnboarding.greeting")}
+            <svg viewBox="0 0 40 40" fill="none" className="absolute" aria-hidden="true">
+              <path d="M5 20Q5 12 9 6M15 23Q19 16 26 13M21 32Q26 29 34 30" stroke="currentColor" strokeWidth="4.7" strokeLinecap="round" />
+            </svg>
+          </h1>
+          <div className="first-meet-portrait relative">
+            <button
+              type="button"
+              data-profile-avatar-stage=""
+              aria-label={t("profileOnboarding.uploadAria")}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={saving}
+              onDragOver={(event) => {
+                if (event.dataTransfer.types.includes("Files")) {
+                  event.preventDefault();
+                  setDragActive(true);
+                }
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={handleDrop}
+              className={cn("size-full rounded-full", dragActive && "ring-2 ring-focus")}
+            >
+              <span key={portrait} className="block size-full overflow-hidden rounded-full">
+                <img
+                  src={portrait}
+                  draggable={false}
+                  alt=""
+                  className="size-full object-cover"
+                  style={avatar.kind === "photo" ? { transform: `scale(${avatar.draft.zoom})` } : undefined}
                 />
-              </button>
-
-              <button
-                type="button"
-                data-profile-avatar-upload=""
-                aria-label={t("profileOnboarding.uploadAria")}
-                title={t("profileOnboarding.uploadAria")}
-                onClick={() => fileInputRef.current?.click()}
-                className="absolute -bottom-0.5 -end-1 flex size-8 items-center justify-center rounded-full bg-composer text-ink-secondary shadow-(--shadow-float) ring-[0.5px] ring-ink/[0.1] transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
-                <Camera size={14} aria-hidden="true" />
-              </button>
-            </div>
-
-            {avatar.kind === "photo" && (
-              <div className="mt-4 flex w-full max-w-[200px] items-center gap-2.5">
-                <input
-                  id={zoomId}
-                  type="range"
-                  aria-label={t("profileOnboarding.zoomLabel")}
-                  min="1"
-                  max="2.5"
-                  step="0.05"
-                  value={avatar.draft.zoom}
-                  onChange={(event) => setPhotoDraft({ ...avatar.draft, zoom: Number(event.target.value) })}
-                  className="w-full accent-ink"
-                />
-              </div>
-            )}
-
+              </span>
+            </button>
+            <button
+              type="button"
+              data-profile-avatar-next=""
+              aria-label={t("profileOnboarding.nextAvatar")}
+              title={t("profileOnboarding.nextAvatar")}
+              onClick={nextAvatar}
+              disabled={saving}
+              className="first-meet-tool absolute bottom-1 -start-1.5"
+            >
+              <Shuffle size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-profile-avatar-upload=""
+              aria-label={t("profileOnboarding.uploadAria")}
+              title={t("profileOnboarding.uploadAria")}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={saving}
+              className="first-meet-tool absolute bottom-1 -end-1.5"
+            >
+              <Camera size={18} aria-hidden="true" />
+            </button>
             <input
               ref={fileInputRef}
               type="file"
               accept="image/png,image/jpeg,image/gif,image/webp"
-              className="sr-only"
+              hidden
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.currentTarget.value = "";
@@ -391,46 +337,54 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
               }}
             />
           </div>
-
-          <div className="mt-7">
+          {avatar.kind === "photo" && (
             <input
-              ref={nameInputRef}
-              dir="auto"
-              type="text"
-              autoComplete="name"
-              maxLength={80}
-              aria-label={t("profileOnboarding.nameLabel")}
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                setError(null);
-              }}
-              placeholder={t("profileOnboarding.namePlaceholder")}
-              className="onboarding-name-input h-11 w-full rounded-2xl px-4 text-center text-[15px] font-medium leading-5 text-ink placeholder:font-normal placeholder:text-ink-tertiary focus:outline-none"
+              type="range"
+              aria-label={t("profileOnboarding.zoomLabel")}
+              min="1"
+              max="2.5"
+              step="0.05"
+              disabled={saving}
+              value={avatar.draft.zoom}
+              onChange={(event) => setPhotoDraft({ ...avatar.draft, zoom: Number(event.target.value) })}
+              className="first-meet-zoom mb-4 w-36 accent-ink"
             />
-          </div>
-
+          )}
+          <input
+            dir="auto"
+            type="text"
+            autoComplete="name"
+            maxLength={80}
+            aria-label={t("profileOnboarding.nameLabel")}
+            value={name}
+            readOnly={saving}
+            onChange={(event) => {
+              setName(event.target.value);
+              setError(null);
+            }}
+            placeholder={t("profileOnboarding.namePlaceholder")}
+            className="onboarding-name-input w-full rounded-full px-5 text-center font-medium placeholder:font-normal"
+          />
           {error && (
             <p role="alert" className="mt-3 text-center text-[12px] leading-4 text-danger">
               {error}
             </p>
           )}
-
           <button
             type="submit"
             data-profile-onboarding-submit=""
             disabled={!canSubmit}
-            className="ui-button ui-button-lg ui-button-pill ui-button-primary mt-5 h-11 w-full justify-center gap-1.5"
+            className="ui-button ui-button-lg ui-button-pill ui-button-primary mt-3.5 w-full justify-center gap-2"
           >
             {saving ? (
               <>
-                <Loader2 size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                <Loader2 size={17} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
                 <span>{t("profileOnboarding.saving")}</span>
               </>
             ) : (
               <>
                 <span>{t("profileOnboarding.submit")}</span>
-                <ArrowRight size={15} className="rtl:-scale-x-100" aria-hidden="true" />
+                <ArrowRight size={19} className="rtl:-scale-x-100" aria-hidden="true" />
               </>
             )}
           </button>
@@ -439,6 +393,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
     </div>
   );
 }
+
 
 /**
  * Evaluates profile completeness at app startup (after WelcomeGate settles):
