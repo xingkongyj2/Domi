@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { noteForExport, noteMarkdown, splitNote } from "../../shared/notes.ts";
 import { createNotesStore } from "./store.ts";
 
 let dir: string;
@@ -17,7 +18,69 @@ it("reopens the Markdown file from a fresh store and derives the list title", ()
   expect(readFileSync(join(dir, "notes", `${created.id}.md`), "utf8")).toBe(markdown);
   const reopened = createNotesStore(dir);
   expect(reopened.read(created.id)).toEqual(saved);
-  expect(reopened.list()?.notes).toEqual([{ id: created.id, title: "我的笔记", updatedAt: reopened.read(created.id)?.updatedAt }]);
+  expect(reopened.list()?.notes).toEqual([{ id: created.id, title: "我的笔记", updatedAt: reopened.read(created.id)?.updatedAt,
+    createdAt: created.createdAt, sizeBytes: Buffer.byteLength(markdown) }]);
+});
+
+it.each(["第一段\n\n第二段", "# 正文中的一级标题\n\n内容", "- [ ] 记录\n- [x] 整理"])(
+  "keeps a cleared title empty through save, reopen and rename with body %s", (body) => {
+    const store = createNotesStore(dir);
+    const note = store.create("# 标题\n\n" + body)!;
+    const fields = splitNote(note.markdown);
+    const edited = noteMarkdown(fields, "", fields.body);
+    expect(store.save(note.id, edited, note.revision)).toMatchObject({ title: "" });
+    const reopened = createNotesStore(dir);
+    expect(reopened.list([], true)?.notes[0]).toMatchObject({ title: "", preview: body });
+    const saved = reopened.read(note.id)!;
+    expect(splitNote(saved.markdown)).toMatchObject({ title: "", body });
+    expect(noteForExport(saved.markdown)).toBe(body);
+    expect(reopened.rename(note.id, [], "新标题")).toMatchObject({ markdown: "# 新标题\n\n" + body });
+  },
+);
+
+it("keeps the original Markdown heading and metadata when only the body is deleted", () => {
+  const header = '---\r\ntags: [work]\r\n---\r\n<div align="center">\r\n\r\n# **周记**\r\n\r\n</div>';
+  const fields = splitNote(header + "\r\n\r\n正文");
+  expect(fields).toMatchObject({ title: "周记", body: "正文", alignment: "center" });
+  expect(noteMarkdown(fields, fields.title, "")).toBe(header);
+  expect(noteMarkdown(fields, "新标题", fields.body)).toBe(header.replace("**周记**", "新标题") + "\r\n\r\n正文");
+});
+
+it("does not promote body text to a title when creating an untitled note", () => {
+  const fields = splitNote("");
+  const body = "# 章节\n\n**保留格式**";
+  const markdown = noteMarkdown(fields, "", body);
+  expect(splitNote(markdown)).toMatchObject({ title: "", body });
+  expect(noteMarkdown(splitNote(markdown), "", "")).toBe("");
+  expect(splitNote("第一行\n\n第二行")).toMatchObject({ title: "", body: "第一行\n\n第二行" });
+});
+
+it.each(["1. 第一天", "- 旅行", "> 标记", "标题 **原样**", "C#"])("keeps literal title text %s on reopen", (title) => {
+  const markdown = noteMarkdown(splitNote(""), title, "第一段");
+  expect(splitNote(markdown)).toMatchObject({ title, body: "第一段" });
+});
+
+it("reports the entire UTF-8 file size and keeps creation dates across edits, moves and restore", () => {
+  const store = createNotesStore(dir);
+  const note = store.create("")!;
+  expect(note.sizeBytes).toBe(0);
+  expect(note.createdAt).toBeGreaterThan(0);
+  const body = "海浪🌊".repeat(1200);
+  store.save(note.id, "# 观察\n\n" + body, note.revision);
+  const renamed = store.rename(note.id, [], "岸边观察");
+  const metadata = { createdAt: note.createdAt, sizeBytes: Buffer.byteLength("# 岸边观察\n\n" + body) };
+  expect(renamed).toMatchObject(metadata);
+  store.createFolder([], "手记");
+  const folderCreated = store.list([], true)?.covers?.[0].createdAt;
+  expect(folderCreated).toBeGreaterThan(0);
+  store.move(note.id, [], ["手记"]);
+  const { token } = store.deleteNote(note.id, ["手记"])!;
+  store.restore(["手记"], token);
+  store.renameFolder(["手记"], "归档");
+  const reopened = createNotesStore(dir);
+  expect(reopened.list([], true)?.covers?.[0]).toMatchObject({ count: 1, createdAt: folderCreated });
+  expect(reopened.list(["归档"], true)?.notes[0]).toMatchObject(metadata);
+  expect(reopened.read(note.id, ["归档"])).toMatchObject(metadata);
 });
 
 it("accepts an identical retry and preserves a newer disk edit against a stale save", () => {
@@ -42,6 +105,16 @@ it("leaves an empty table untitled", () => {
   const store = createNotesStore(dir);
   store.create("|   |   |\n| - | - |\n|   |   |");
   expect(store.list()?.notes[0]?.title).toBe("");
+});
+
+it("keeps alignment markup out of gallery text and preserves it when renaming", () => {
+  const store = createNotesStore(dir);
+  const markdown = '<div align="center">\n\n# 标题\n\n</div>\n\n<div align="right">\n\n正文\n\n</div>';
+  const note = store.create(markdown)!;
+  expect(store.list([], true)?.notes[0]).toMatchObject({ title: "标题", preview: "正文" });
+  expect(store.rename(note.id, [], "新标题")).toMatchObject({
+    title: "新标题", markdown: markdown.replace("# 标题", "# 新标题"),
+  });
 });
 
 it("keeps root notes readable while storing nested notes in their directories", () => {

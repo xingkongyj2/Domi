@@ -253,8 +253,9 @@ phone layouts can adjust the values.
   and keep open strokes such as chevrons unfilled. Status indicators and
   solid buttons inherit the control colour. Controls own disabled opacity.
 - Use `NavigationIcon` for shared actions. Back and forward use paired
-  chevrons, the creation menu uses a circled plus, new conversations in assistant rows use a round speech bubble, notes use a folded sticky note, and
-  automations use connected nodes.
+  chevrons, the creation menu uses a circled plus, and new conversations in
+  assistant rows use a round speech bubble. My Notes uses a feather,
+  individual notes use a folded sticky note, and automations use connected nodes.
   Each settings page declares one icon in `SETTINGS_PAGES` for both the
   navigation list and search results. Custom API providers use a plug.
 - Preserve the two title-bar panel controls (`SidebarModeIcon` and

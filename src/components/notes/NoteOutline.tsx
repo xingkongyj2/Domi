@@ -22,16 +22,20 @@ export function NoteOutline({ container }: { container: RefObject<HTMLDivElement
     const frame = container.current;
     if (!frame) return;
     const update = () => {
-      const headings = [...frame.querySelectorAll<HTMLElement>(".notes-prose > :is(h1,h2,h3,h4,h5,h6)")];
+      const headings = [...frame.querySelectorAll<HTMLElement>(".notes-title, .notes-prose > :is(h1,h2,h3,h4,h5,h6)")];
       const list = headings.map((element) => ({
-        element, title: element.textContent?.trim() ?? "", depth: Number(element.tagName[1]),
+        element,
+        title: element instanceof HTMLTextAreaElement ? element.value.trim() : element.textContent.trim(),
+        depth: element instanceof HTMLTextAreaElement ? 1 : Number(element.tagName[1]),
       })).filter(({ title }) => title);
       setItems(list);
     };
     update();
     const watcher = new MutationObserver(update);
     watcher.observe(frame, { characterData: true, childList: true, subtree: true });
-    return () => watcher.disconnect();
+    const title = frame.querySelector(".notes-title");
+    title?.addEventListener("input", update);
+    return () => { watcher.disconnect(); title?.removeEventListener("input", update); };
   }, [container]);
   useEffect(() => {
     if (!open || !items.length) return;

@@ -97,27 +97,15 @@ importers:
       lucide-react:
         specifier: ^0.539.0
         version: 0.539.0(react@19.2.8)
-      mdast-util-directive:
-        specifier: 3.2.1
-        version: 3.2.1
       mdast-util-from-markdown:
         specifier: ^2.0.3
         version: 2.0.3
-      mdast-util-highlight-mark:
-        specifier: 1.2.2
-        version: 1.2.2
       mdast-util-math:
         specifier: 3.0.0
         version: 3.0.0
       mermaid:
         specifier: ^12.1.0
         version: 12.1.0
-      micromark-extension-directive:
-        specifier: 3.0.2
-        version: 3.0.2
-      micromark-extension-highlight-mark:
-        specifier: 1.2.0
-        version: 1.2.0
       micromark-extension-math:
         specifier: 3.1.0
         version: 3.1.0

@@ -1,5 +1,5 @@
 import {
-  ChevronLeft, ChevronRight, CircleCheckBig, CirclePlus, House,
+  ChevronLeft, ChevronRight, CircleCheckBig, CirclePlus, Feather, House,
   Inbox, Layers2, MessageCircle, Plug, Search, Settings, StickyNote, Workflow,
 } from "lucide-react";
 
@@ -10,7 +10,8 @@ const icons = {
   create: CirclePlus,
   conversation: MessageCircle,
   home: House,
-  notes: StickyNote,
+  notes: Feather,
+  note: StickyNote,
   todos: CircleCheckBig,
   automations: Workflow,
   workspace: Layers2,

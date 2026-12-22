@@ -1,5 +1,6 @@
-import { FileText, Folder } from "lucide-react";
+import { Folder } from "lucide-react";
 import { useEffect, useState } from "react";
+import { NavigationIcon } from "@/components/NavigationIcon";
 import { t } from "@/lib/i18n";
 import { NOTE_IMAGE_PATH, type NoteListing, type NoteSummary } from "../../../shared/notes";
 import { plainPreviewText } from "../../../shared/plain-preview";
@@ -47,7 +48,7 @@ export function NoteCard({ entry, cover, note }: {
   const name = entry.name || t("notes.untitled");
   return <span className={directory ? "notes-card notes-folder" : "notes-card"} aria-hidden="true">
     <span className="notes-sheets">
-      {note ? <Paper note={note} /> : directory ? <Folder size={24} /> : <FileText size={24} />}
+      {note ? <Paper note={note} /> : directory ? <Folder size={24} /> : <NavigationIcon name="note" size={24} />}
     </span>
     {directory && <span className="notes-folder-front">
       <strong dir="auto">{name}</strong>

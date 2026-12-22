@@ -1,54 +1,17 @@
-import { TOOL_PAGE_FILTER } from "@/components/ToolPageShell";
 import { Plus, X } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
+import { TOOL_PAGE_FILTER, TOOL_PAGE_TITLE } from "@/components/ToolPageShell";
+import { TuanziMascot } from "@/components/tuanzi/TuanziMascot";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { TODO_LIMITS, type TodoDraft, type TodoStep } from "../../../shared/todos";
+import { TODO_LIMITS, type TodoDraft } from "../../../shared/todos";
+import { TUANZI_PRESETS } from "../../../shared/tuanzi-bodies";
 import { Importance, TodoCheck } from "./TodoControls";
+import { TodoProperties, type Property } from "./TodoProperties";
 import type { Days } from "./todo-list";
 import type { useTodos } from "./use-todos";
-
-const field = "min-w-0 w-full rounded-lg border border-hairline bg-inset px-3 text-[13px] text-ink placeholder:text-ink-tertiary focus:border-focus";
-
-function Steps({ steps, onChange }: { steps: TodoStep[]; onChange: (steps: TodoStep[]) => void }) {
-  const fields = useRef<HTMLDivElement>(null);
-  const rows = steps.length < TODO_LIMITS.steps ? [...steps, { title: "", done: false }] : steps;
-  function focus(index: number) {
-    requestAnimationFrame(() => fields.current?.querySelectorAll("input")[index]?.focus());
-  }
-
-  return <div ref={fields}>
-    {rows.map((step, index) => {
-      const last = index === steps.length;
-      const update = (patch: Partial<TodoStep>) => {
-        const next = steps.slice();
-        next[index] = { ...step, ...patch };
-        onChange(next);
-      };
-      return (
-        <div key={index} className="flex items-center gap-1">
-          {last ? <span className="flex w-8 shrink-0 justify-center text-ink-secondary"><Plus size={16} aria-hidden="true" /></span>
-            : <TodoCheck title={step.title} checked={step.done} onChange={() => update({ done: !step.done })} />}
-          <input dir="auto" aria-label={t("todos.step", { number: index + 1 })} placeholder={t("todos.addStep")}
-            className={cn("h-9 min-w-0 flex-1 rounded-lg px-1 placeholder:text-ink-tertiary", step.done && "text-ink-secondary line-through")}
-            maxLength={TODO_LIMITS.title} value={step.title} onChange={(event) => update({ title: event.target.value })}
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              if (step.title.trim()) focus(index + 1);
-            }} />
-          {!last && <button type="button" className="ui-icon-button shrink-0" aria-label={t("todos.removeStep", { title: step.title })}
-            title={t("common.delete")} onClick={() => {
-              onChange(steps.filter((_, i) => i !== index));
-              focus(index);
-            }}><X size={16} aria-hidden="true" /></button>}
-        </div>
-      );
-    })}
-  </div>;
-}
 
 export function TodoEditor({ initial, editing, days, lists, saving, failure, onSave, onClose }: {
   initial: TodoDraft;
@@ -62,16 +25,46 @@ export function TodoEditor({ initial, editing, days, lists, saving, failure, onS
 }) {
   const modal = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLInputElement>(null);
-  const heading = useId();
-  const suggestions = useId();
+  const fields = useRef<HTMLDivElement>(null);
+  const stepsId = useId();
   const [draft, setDraft] = useState(initial);
+  const [property, setProperty] = useState<Property>();
+  const habit = !!draft.checkIns;
+  const character = habit ? TUANZI_PRESETS.habits : draft.due ? TUANZI_PRESETS.sun : TUANZI_PRESETS.travel;
+  const label = habit ? t(editing ? "todos.editHabit" : "todos.newHabit") : t(editing ? "todos.edit" : "todos.new");
   const copy = editing && failure === "todos.conflict";
   const close = () => { if (!saving) onClose(); };
-  useModalDialog(modal, close);
+  useModalDialog(modal, () => {
+    if (!property) return close();
+    modal.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus({ preventScroll: true });
+    setProperty(undefined);
+  });
   useEffect(() => { title.current?.focus(); }, []);
+  useLayoutEffect(() => {
+    if (property) modal.current?.querySelector(".todo-picker")?.scrollIntoView?.({ block: "nearest" });
+  }, [property]);
 
   function update(patch: Partial<TodoDraft>) {
     setDraft((current) => ({ ...current, ...patch }));
+  }
+  function focusStep(index: number) {
+    requestAnimationFrame(() => {
+      const inputs = fields.current?.querySelectorAll("input");
+      (inputs?.[index] ?? inputs?.[index - 1] ?? title.current)?.focus();
+    });
+  }
+  function addStep() {
+    const { steps } = draft;
+    setProperty(undefined);
+    const empty = steps.findIndex((step) => !step.title.trim());
+    if (empty !== -1) return focusStep(empty);
+    if (steps.length === TODO_LIMITS.steps) return;
+    update({ steps: [...steps, { title: "", done: false }] });
+    focusStep(steps.length);
+  }
+  function removeStep(index: number) {
+    update({ steps: draft.steps.filter((_, i) => i !== index) });
+    focusStep(index);
   }
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -83,55 +76,64 @@ export function TodoEditor({ initial, editing, days, lists, saving, failure, onS
   return createPortal(
     <div className="todo-modal ui-scrim fixed inset-0 z-[70] flex items-center justify-center p-4 animate-fade-in motion-reduce:animate-none"
       onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
-      <div ref={modal} role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby={heading} aria-busy={saving}
-        className="ui-modal w-full max-w-lg animate-pop-in overflow-hidden text-[13px] text-ink motion-reduce:animate-none">
-        <form onSubmit={submit} className="flex max-h-[90dvh] flex-col">
-          <div className="flex items-center justify-between gap-2 px-5 pt-4">
-            <h2 id={heading} className="truncate text-[20px] font-semibold tracking-[-0.01em]">{t(editing ? "todos.edit" : "todos.new")}</h2>
-            <button type="button" className="ui-icon-button" aria-label={t("common.close")} onClick={close} disabled={saving}>
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
-          <fieldset disabled={saving} className="min-h-0 min-w-0 space-y-4 overflow-y-auto px-5 py-4">
-            <div className="flex items-center gap-2">
-              <input ref={title} dir="auto" className={cn(field, "h-9 font-medium")} aria-label={t("todos.name")}
-                placeholder={t("todos.placeholder")} maxLength={TODO_LIMITS.title} value={draft.title}
+      <div ref={modal} role="dialog" tabIndex={-1} aria-modal="true" aria-label={label} aria-busy={saving}
+        className="ui-modal todo-editor w-full max-w-lg animate-pop-in overflow-hidden text-[13px] text-ink motion-reduce:animate-none">
+        <form onSubmit={submit} className="flex max-h-[90dvh] flex-col" onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            event.currentTarget.requestSubmit();
+          }
+        }}>
+          <fieldset disabled={saving} className="todo-editor-body min-h-0 min-w-0 overflow-y-auto">
+            <div className="todo-editor-heading">
+              <TuanziMascot key={character} variant={character} size={44} animated={false} trackPointer={false}
+                mood={draft.important ? "happy" : "idle"} className="animate-fade-in motion-reduce:animate-none" />
+              <input ref={title} dir="auto" className={cn(TOOL_PAGE_TITLE, "todo-title-input")} aria-label={t("todos.name")}
+                placeholder={t(habit ? "todos.habitName" : "todos.taskTitle")} maxLength={TODO_LIMITS.title} value={draft.title}
                 onChange={(event) => update({ title: event.target.value })} />
-              <Importance checked={draft.important} onChange={() => update({ important: !draft.important })} />
+              {!habit && <Importance checked={draft.important} onChange={() => update({ important: !draft.important })} />}
             </div>
-            <div className="space-y-2">
-              <div className="text-ink-secondary">{t("todos.due")}</div>
-              <div className="flex flex-wrap items-center gap-2">
-                {(["today", "tomorrow"] as const).map((day) => (
-                  <button key={day} className={TOOL_PAGE_FILTER} type="button" aria-pressed={draft.due === days[day]}
-                    onClick={() => update({ due: days[day] })}>{t(`todos.${day}`)}</button>
-                ))}
-                <input type="date" aria-label={t("todos.due")} value={draft.due ?? ""} min="0001-01-01" max="9999-12-31"
-                  className={cn(field, "h-8 w-auto min-w-32 flex-1 [color-scheme:var(--code-color-scheme)]")}
-                  onChange={(event) => update({ due: event.target.value || null })} />
-                {draft.due && <button type="button" className="ui-icon-button" title={t("todos.clearDate")} aria-label={t("todos.clearDate")}
-                  onClick={() => update({ due: null })}><X size={16} aria-hidden="true" /></button>}
-              </div>
-            </div>
-            <label className="flex flex-col gap-2 text-ink-secondary">
-              <span>{t("todos.list")}</span>
-              <input list={suggestions} dir="auto" value={draft.list} className={cn(field, "block h-9")} placeholder={t("todos.listHint")}
-                maxLength={TODO_LIMITS.list} onChange={(event) => update({ list: event.target.value })} />
-              <datalist id={suggestions}>{lists.map((list) => <option key={list} value={list} />)}</datalist>
-            </label>
-            <label className="flex flex-col gap-2 text-ink-secondary">
-              <span>{t("todos.notes")}</span>
-              <textarea className={cn(field, "block min-h-20 resize-y py-2")} dir="auto" maxLength={TODO_LIMITS.notes}
-                value={draft.notes} onChange={(event) => update({ notes: event.target.value })} />
-            </label>
-            <div className="space-y-1">
-              <div className="text-ink-secondary">{t("todos.steps")}</div>
-              <Steps steps={draft.steps} onChange={(steps) => update({ steps })} />
-            </div>
+            <textarea className="todo-notes-input" dir="auto" rows={1} maxLength={TODO_LIMITS.notes}
+              aria-label={t("todos.notes")} placeholder={t("todos.addNotes")} value={draft.notes}
+              onChange={(event) => update({ notes: event.target.value })} />
+            {!habit && <div id={stepsId} ref={fields} className="todo-steps">
+              {draft.steps.map((step, index) => {
+                const change = (patch: Partial<typeof step>) => update({
+                  steps: draft.steps.map((entry, i) => index === i ? { ...entry, ...patch } : entry),
+                });
+                return <div className="todo-step animate-msg-in motion-reduce:animate-none" key={index}>
+                  <TodoCheck title={step.title} checked={step.done} onChange={() => change({ done: !step.done })} />
+                  <input dir="auto" aria-label={t("todos.step", { number: index + 1 })} placeholder={t("todos.addStep")}
+                    className={cn("min-w-0 flex-1 bg-transparent placeholder:text-ink-tertiary", step.done && "text-ink-secondary line-through")}
+                    maxLength={TODO_LIMITS.title} value={step.title} onChange={(event) => change({ title: event.target.value })}
+                    onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing || event.metaKey || event.ctrlKey) return;
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        if (step.title.trim()) {
+                          if (index === draft.steps.length - 1) addStep();
+                          else focusStep(index + 1);
+                        }
+                      }
+                      if (event.key === "Backspace" && !step.title) {
+                        event.preventDefault();
+                        removeStep(index);
+                      }
+                    }} />
+                  <button type="button" className="ui-icon-button shrink-0" aria-label={t("todos.removeStep", { title: step.title })}
+                    title={t("common.delete")} onClick={() => removeStep(index)}><X size={16} aria-hidden="true" /></button>
+                </div>;
+              })}
+            </div>}
+            <TodoProperties draft={draft} days={days} lists={lists} active={property} onOpen={setProperty} update={update} />
           </fieldset>
           {failure && <p role="alert" className="px-5 pb-2 text-danger">{t(failure)}</p>}
-          <div className="flex justify-end gap-2 px-5 pb-5 pt-1">
-            <button type="button" className="ui-button" onClick={close} disabled={saving}>{t("common.cancel")}</button>
+          <div className="todo-editor-actions">
+            {!habit && draft.steps.length < TODO_LIMITS.steps && <button type="button" className={cn(TOOL_PAGE_FILTER, "todo-add-step")}
+              onClick={addStep} aria-controls={stepsId} disabled={saving}>
+              <Plus size={16} aria-hidden="true" /><span>{t("todos.addStep")}</span>
+            </button>}
+            <button type="button" className="ui-button ms-auto" onClick={close} disabled={saving}>{t("common.cancel")}</button>
             <button type="submit" className="ui-button ui-button-primary" disabled={saving || !draft.title.trim()}>
               {t(copy ? "todos.copy" : editing ? "common.save" : "common.add")}
             </button>

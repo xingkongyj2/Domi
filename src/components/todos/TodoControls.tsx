@@ -4,6 +4,14 @@ import { t } from "@/lib/i18n";
 
 type ToggleProps = { checked: boolean; disabled?: boolean; onChange: () => void };
 
+export function TodoNotesPreview({ notes }: { notes: string }) {
+  const text = notes.trim();
+  if (!text) return null;
+  return <span dir="auto" className="todo-notes-preview mt-1 line-clamp-2 text-xs font-normal leading-[18px] whitespace-pre-line text-ink-secondary [overflow-wrap:anywhere]">
+    {text}
+  </span>;
+}
+
 export function Importance({ checked, disabled, onChange }: ToggleProps) {
   const label = t(checked ? "todos.unstar" : "todos.star");
   return (

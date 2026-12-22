@@ -92,8 +92,8 @@ export function NoteActionDialog({ dialog, source, actions, onClose }: {
     }
     setError("");
     try {
-      if (dialog.type === "move") await actions.move(dialog.entry, destination);
-      else await actions.rename(dialog.entry, value);
+      if (dialog.type === "move") await actions.move(dialog.entry, destination, source);
+      else await actions.rename(dialog.entry, value, source);
       onClose();
     } catch (cause) {
       if (cause instanceof UnsavedNoteError) setError(t("notes.unsaved"));

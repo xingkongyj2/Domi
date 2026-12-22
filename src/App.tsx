@@ -43,6 +43,7 @@ import { DesktopCapabilitiesProvider, useCaptionChrome, useDesktopCapabilities, 
 import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
 import { WindowFrameBar } from "@/components/WindowFrameBar";
 import { AppTopBar } from "@/components/AppTopBar";
+import { TodoReminders } from "@/components/todos/TodoReminders";
 import { navigateBack, navigateForward, useNavigationHistoryTracker } from "@/lib/navigation-history";
 import { useSettingsContext } from "@/components/settings/settings-context";
 import { cn } from "@/lib/cn";
@@ -621,6 +622,7 @@ function Shell() {
         onNavigationSlot={settingsOpen && !phoneLayout ? setSettingsNavigation : undefined}
       />}
       <LiveConnectionStrip connected={shell.connected} hydrated={shell.hydrated} />
+      {shell.configLoaded && shell.connected && <TodoReminders />}
       {settingsOpen && <SettingsModal navigation={settingsNavigation} topBar={unifiedTopBar || framed || forceFrameBar} />}
       <Activity mode={settingsOpen ? "hidden" : "visible"}>
       {(notesOpened || notesVisible) && <NotesPage visible={notesVisible && shell.configLoaded} />}

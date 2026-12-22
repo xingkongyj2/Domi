@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Todo } from "../../shared/todos.ts";
+import type { TodoSnapshot } from "../../shared/todos.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createTodoRoutes } from "./todos.ts";
 
@@ -20,8 +20,8 @@ const draft = () => ({
   due: "2028-02-29", important: true, list: "Work",
 });
 
-async function call(body?: unknown, auth = owner) {
-  const url = new URL("http://localhost/api/todos");
+async function call(body?: unknown, auth = owner, query = "") {
+  const url = new URL(`http://localhost/api/todos${query}`);
   const json = vi.fn<(response: ServerResponse, code: number, result: unknown) => void>();
   const res = { setHeader: vi.fn() } as unknown as ServerResponse;
   await createTodoRoutes(dir)({
@@ -29,12 +29,13 @@ async function call(body?: unknown, auth = owner) {
     method: body === undefined ? "GET" : "POST", readBody: async () => body, json,
   });
   const [, status, result] = json.mock.calls[0]!;
-  return { status, items: (result as { items: Todo[] }).items };
+  const snapshot = result as TodoSnapshot;
+  return { status, items: snapshot.items, groups: snapshot.groups };
 }
 
 describe("workspace to-dos", () => {
   it("persists edits, completion and reopening across route instances", async () => {
-    expect(await call()).toEqual({ status: 200, items: [] });
+    expect(await call()).toEqual({ status: 200, items: [], groups: [] });
     const { items: [item] } = await call([{ type: "save", item: draft() }]);
     expect(item).toMatchObject({ title: "Write", due: "2028-02-29", steps: [{ title: "Outline", done: true }] });
     const done = await call([{ type: "save", item: { ...item, title: "Publish", completedAt: 2 } }]);
@@ -70,5 +71,40 @@ describe("workspace to-dos", () => {
     writeFileSync(file, "{}");
     await expect(call([{ type: "save", item: draft() }])).rejects.toThrow();
     expect(readFileSync(file, "utf8")).toBe("{}");
+  });
+
+  it("keeps legacy rows and empty groups, and rejects stale group changes atomically", async () => {
+    const item = { ...draft(), revision: randomUUID(), title: "Legacy" };
+    writeFileSync(join(dir, "todos.json"), JSON.stringify([item]));
+    expect(await call()).toEqual({ status: 200, items: [item], groups: [] });
+    await call([{ type: "groups", before: [], after: ["Work", "Personal"] }]);
+    const snapshot = await call();
+    expect(snapshot.groups).toEqual(["Work", "Personal"]);
+    const renamed = { type: "save", item: { ...item, list: "Projects" } };
+    expect((await call([renamed, { type: "groups", before: ["Work"], after: ["Projects"] }])).status).toBe(409);
+    expect(await call()).toEqual(snapshot);
+    await call([renamed, { type: "groups", before: snapshot.groups, after: ["Projects", "Personal"] }]);
+    expect(await call()).toMatchObject({ groups: ["Projects", "Personal"], items: [{ list: "Projects", title: "Legacy" }] });
+  });
+
+  it("persists local times and daily history and limits reminders to enabled open items", async () => {
+    const habit = { ...draft(), time: "09:05", checkIns: ["2028-02-29", "2028-03-01"], remind: true, showInList: false };
+    const repeating = { ...draft(), time: "16:00", repeat: "weekdays", order: 3 };
+    const closed = { ...draft(), time: "09:05", remind: true, completedAt: 2 };
+    const rows = await call([habit, repeating, closed].map((item) => ({ type: "save", item })));
+    expect(rows.status).toBe(200);
+    expect(await call()).toEqual(rows);
+    expect((await call(undefined, owner, "?reminders")).items).toEqual([rows.items[0]]);
+    expect((await call(undefined, service, "?reminders")).status).toBe(403);
+  });
+
+  it("rejects invalid times, duplicate check-ins, invalid schedule combinations and duplicate groups", async () => {
+    for (const invalid of [
+      { time: "24:00" }, { time: "09:10:00" }, { time: "12:00", due: null }, { remind: true },
+      { checkIns: [], due: null }, { checkIns: ["2028-02-28"] }, { checkIns: ["2028-02-29", "2028-02-29"] },
+      { repeat: "weekly", checkIns: [] }, { repeat: "annual" }, { order: -1 }, { showInList: false },
+    ]) expect((await call([{ type: "save", item: { ...draft(), ...invalid } }])).status).toBe(400);
+    expect((await call([{ type: "groups", before: [], after: ["Home", " Home "] }])).status).toBe(400);
+    expect((await call()).items).toEqual([]);
   });
 });

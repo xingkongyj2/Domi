@@ -14,8 +14,8 @@ function isOrder(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-function summary({ id, title, updatedAt }: NoteDocument): NoteSummary {
-  return { id, title, updatedAt };
+function summary({ id, title, updatedAt, createdAt, sizeBytes }: NoteDocument): NoteSummary {
+  return { id, title, updatedAt, createdAt, sizeBytes };
 }
 
 export function createNotesRoutes(dataDir: string): RouteHandler {

@@ -1,9 +1,11 @@
-import { ChevronDown, Ellipsis, FolderPlus, LayoutGrid, List, PanelLeft, Plus, Upload } from "lucide-react";
+import { Ellipsis, FolderPlus, LayoutGrid, List, PanelLeft, Plus, Upload } from "lucide-react";
 import { NavigationIcon } from "../NavigationIcon";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ToolPage } from "@/components/ToolPageShell";
 import { t } from "@/lib/i18n";
 import { MAX_NOTE_BYTES, MAX_NOTE_FOLDER_DEPTH, type NoteFolderPath } from "../../../shared/notes";
+import { TUANZI_PRESETS } from "../../../shared/tuanzi-bodies";
+import { TuanziMascot } from "../tuanzi/TuanziMascot";
 import { NewNoteFolder } from "./NewNoteFolder";
 import { NoteWorkspace } from "./NoteWorkspace";
 import { NoteNavigation } from "./NoteLinks";
@@ -12,7 +14,7 @@ import { NoteActionDialog, type NoteDialog } from "./NoteActionDialog";
 import { importMarkdown } from "./note-media";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
 import { NoteList } from "./NoteList";
-import { NoteTabs } from "./NoteTabs";
+import { NoteTree } from "./NoteTree";
 import { NoteDivider } from "./NoteDivider";
 import type { NoteDraft } from "./note-draft";
 import { NotesBreadcrumb } from "./NotesBreadcrumb";
@@ -42,13 +44,15 @@ function NoteSaveError({ draft, creating, onCopy }: { draft: NoteDraft; creating
 }
 
 export function NotesPage({ visible }: { visible: boolean }) {
-  const { listing, folder, openFolder, createFolder, listStatus, selection, tabs, closeTab, creating, createFailed, select, create, clearSelection, retryList, actions } = useNotes(visible);
+  const notes = useNotes(visible);
+  const { listing, folder, openFolder, createFolder, listStatus, selection, creating, createFailed, select, create, clearSelection, retryList, actions } = notes;
   const { notes: items, folders } = listing;
-  const scrollPositions = useRef(new Map<string, number>());
+  const [scrollPositions] = useState(() => new Map<string, number>());
   const [folderForm, setFolderForm] = useState(false);
-  const folderFormId = useId();
-  const folderButton = useRef<HTMLButtonElement>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileList, setMobileList] = useState(false);
+  const openList = useRef<HTMLButtonElement>(null);
+  const closeList = useRef<HTMLButtonElement>(null);
   const [gallery, setGallery] = useState(() => {
     try { return localStorage.getItem("domi.notes.view") !== "list"; }
     catch { return true; }
@@ -59,6 +63,16 @@ export function NotesPage({ visible }: { visible: boolean }) {
   const [importing, setImporting] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const listId = useId();
+  const atRoot = folder.length === 0;
+  const empty = !items.length && !folders.length;
+  const hasEntries = !selection && !empty && listStatus === "ready";
+  const canPick = atRoot && hasEntries;
+  const showFolder = !atRoot && hasEntries;
+  useEffect(() => {
+    if (!mobileList) return;
+    if (!canPick || !visible) setMobileList(false);
+    else closeList.current?.focus({ preventScroll: true });
+  }, [mobileList, canPick, visible]);
   useEffect(() => {
     if (!visible) return;
     const key = (event: KeyboardEvent) => {
@@ -74,7 +88,10 @@ export function NotesPage({ visible }: { visible: boolean }) {
   const title = t("notes.title");
   const draft = selection?.draft;
   const noteTitle = items.find((note) => note.id === selection?.id)?.title || t("notes.untitled");
-  const empty = !items.length && !folders.length;
+  function dismissList() {
+    setMobileList(false);
+    requestAnimationFrame(() => openList.current?.focus({ preventScroll: true }));
+  }
   const busy = creating || importing || actions.reordering || listStatus === "loading";
   const folderDisabled = busy || folder.length >= MAX_NOTE_FOLDER_DEPTH;
   const open = (next: NoteFolderPath) => {
@@ -82,6 +99,10 @@ export function NotesPage({ visible }: { visible: boolean }) {
     openFolder(next);
   };
   const importFile = () => fileInput.current?.click();
+  function changeView(cards: boolean) {
+    setGallery(cards);
+    try { localStorage.setItem("domi.notes.view", cards ? "gallery" : "list"); } catch {}
+  }
   async function load(file: File) {
     setFileError("");
     setImporting(true);
@@ -92,70 +113,72 @@ export function NotesPage({ visible }: { visible: boolean }) {
     } catch { setFileError(t("notes.importError")); }
     finally { setImporting(false); }
   }
-  function showFolderForm() {
-    setCollapsed(false);
-    setFolderForm(true);
-    if (window.matchMedia("(max-width: 767px)").matches) clearSelection();
-  }
   const list = {
     listing, folder, selectedId: selection?.id, onSelect: select, onOpen: open, actions,
     disabled: busy || folderForm || Boolean(selection && !draft && !selection.failed),
   };
-  const folderFormView = folderForm && <NewNoteFolder id={folderFormId} key={JSON.stringify(folder)} onCreate={createFolder}
-    onClose={() => { setFolderForm(false); folderButton.current?.focus(); }} />;
-  const header = (tools?: ReactNode) => (<>
+  const backLabel = t(atRoot ? "notes.title" : selection ? "notes.list" : "notes.parent");
+  const header = (tools?: ReactNode) => (
     <div className="notes-document-header">
-      {selection && <button type="button" className="ui-icon-button notes-list-back" aria-label={t("notes.list")}
-        title={t("notes.list")} onClick={clearSelection}><NavigationIcon name="back" className="rtl:rotate-180" /></button>}
+      {canPick && <button ref={openList} type="button" className="ui-icon-button notes-mobile-toggle"
+        aria-label={t("notes.expand")} title={t("notes.expand")} aria-expanded={mobileList} aria-controls={listId}
+        onClick={() => setMobileList(true)}>
+        <PanelLeft size={16} aria-hidden="true" />
+      </button>}
+      {(selection || !atRoot) && <button type="button" className="ui-icon-button notes-list-back" aria-label={backLabel}
+        title={backLabel} onClick={selection ? clearSelection : () => open(folder.slice(0, -1))}>
+        <NavigationIcon name="back" className="rtl:rotate-180" />
+      </button>}
       {collapsed && <button type="button" className="ui-icon-button notes-show-sidebar" title={t("notes.expand")}
         aria-label={t("notes.expand")} aria-controls={listId} aria-expanded={false} onClick={() => setCollapsed(false)}>
         <PanelLeft size={16} aria-hidden="true" />
       </button>}
       <NotesBreadcrumb folder={folder} title={selection ? noteTitle : undefined} onOpen={open} />
       <div className="notes-header-actions">
+        {showFolder && <div className="notes-view-switch" role="group" aria-label={t("notes.display")}>
+          <button type="button" aria-pressed={gallery} aria-label={t("notes.gallery")} title={t("notes.gallery")}
+            onClick={() => changeView(true)}><LayoutGrid size={15} aria-hidden="true" /></button>
+          <button type="button" aria-pressed={!gallery} aria-label={t("notes.list")} title={t("notes.list")}
+            onClick={() => changeView(false)}><List size={16} aria-hidden="true" /></button>
+        </div>}
         <button type="button" className="ui-icon-button" disabled={busy} onClick={() => void create()} title={t("notes.new")} aria-label={t("notes.new")}>
           <Plus size={17} aria-hidden="true" />
         </button>
-        {!selection && <button type="button" className="ui-icon-button" aria-label={t(gallery ? "notes.list" : "notes.gallery")}
-          title={t(gallery ? "notes.list" : "notes.gallery")} onClick={() => {
-            setGallery(!gallery);
-            try { localStorage.setItem("domi.notes.view", gallery ? "list" : "gallery"); } catch {}
-          }}>
-          {gallery ? <List size={16} aria-hidden="true" /> : <LayoutGrid size={16} aria-hidden="true" />}
-        </button>}
         <button type="button" className="ui-icon-button" aria-label={t("notes.search")} title={t("notes.search")} onClick={() => setSearch({})}>
           <NavigationIcon name="search" />
         </button>
         {tools ?? <SidebarPopoverMenu ariaLabel={t("notes.options")} triggerTitle={t("notes.options")} placement="below" align="end"
           triggerClassName="ui-icon-button" renderTrigger={() => <Ellipsis size={16} aria-hidden="true" />}
           items={[
-            { key: "folder", label: t("notes.newFolder"), icon: <FolderPlus size={16} aria-hidden="true" />, disabled: folderDisabled, onSelect: showFolderForm },
+            { key: "folder", label: t("notes.newFolder"), icon: <FolderPlus size={16} aria-hidden="true" />, disabled: folderDisabled, onSelect: () => setFolderForm(true) },
             { key: "import", label: t("notes.import"), icon: <Upload size={16} aria-hidden="true" />, disabled: busy, onSelect: importFile },
           ]} />}
       </div>
     </div>
-    {selection && <NoteTabs active={selection.id} tabs={tabs} select={select}
-      close={(id) => { scrollPositions.current.delete(id); closeTab(id); }} />}
-  </>);
+  );
 
   return <ToolPage label={title}>
     <div className="notes-page" data-collapsed={collapsed || undefined} data-note-open={selection ? "" : undefined}
-      inert={actions.changing || importing}>
-      <div id={listId} className="notes-list" hidden={collapsed}>
+      data-mobile-list={mobileList && canPick ? "" : undefined}
+      inert={actions.changing || importing || folderForm}>
+      <div id={listId} className="notes-list" onKeyDown={(event) => {
+        if (mobileList && event.key === "Escape" && !event.defaultPrevented) dismissList();
+      }}>
         <div className="notes-list-header">
-          <button type="button" ref={folderButton} className="ui-icon-button" aria-expanded={folderForm}
-            aria-controls={folderForm ? folderFormId : undefined} aria-label={t("notes.newFolder")} title={t("notes.newFolder")}
-            disabled={folderDisabled} onClick={() => setFolderForm(!folderForm)}><FolderPlus size={16} aria-hidden="true" /></button>
-          <button type="button" className="ui-icon-button" aria-label={t("notes.collapse")} aria-expanded={true} aria-controls={listId}
-            title={t("notes.collapse")} onClick={() => { setFolderForm(false); setCollapsed(true); }}><PanelLeft size={16} aria-hidden="true" /></button>
+          <button ref={closeList} type="button" className="ui-icon-button notes-mobile-toggle"
+            aria-label={t("notes.collapse")} onClick={dismissList}>
+            <NavigationIcon name="back" className="rtl:rotate-180" />
+          </button>
+          <span className="notes-mobile-title">{title}</span>
+          <button type="button" className="ui-icon-button" aria-haspopup="dialog" aria-label={t("notes.newFolder")}
+            title={t("notes.newFolder")} disabled={folderDisabled} onClick={() => setFolderForm(true)}>
+            <FolderPlus size={16} aria-hidden="true" />
+          </button>
+          <button type="button" className="ui-icon-button notes-hide-sidebar" aria-label={t("notes.collapse")} aria-expanded={true} aria-controls={listId}
+            title={t("notes.collapse")} onClick={() => setCollapsed(true)}><PanelLeft size={16} aria-hidden="true" /></button>
         </div>
-        <button type="button" className="notes-library-name" onClick={() => open(folder.slice(0, -1))}
-          title={folder.length ? t("notes.parent") : title}>
-          <span className="truncate" dir="auto">{folder.at(-1) || title}</span>
-          <ChevronDown size={12} aria-hidden="true" className={folder.length ? "rotate-90 rtl:-rotate-90" : ""} />
-        </button>
         <div className="min-h-0 overflow-y-auto px-3 pb-3">
-          <NoteList {...list} />
+          <NoteTree notes={notes} disabled={list.disabled} onOpen={open} />
         </div>
         <NoteDivider controls={listId} />
       </div>
@@ -166,7 +189,6 @@ export function NotesPage({ visible }: { visible: boolean }) {
             event.target.value = "";
             if (file) void load(file);
           }} />
-        {folderFormView}
         {createFailed && <p role="alert" className="notes-alert">{t("notes.createError")}</p>}
         {fileError && <Retry label={fileError} onRetry={importFile} />}
         {listStatus === "error" && <Retry label={t("notes.listError")} onRetry={retryList} />}
@@ -174,10 +196,8 @@ export function NotesPage({ visible }: { visible: boolean }) {
           <NoteNavigation value={(name) => setSearch({ initial: name, resolveTitle: true })}>
             <NoteWorkspace key={selection.editorKey ?? draft.id} draft={draft} title={noteTitle} header={header} scrollPositions={scrollPositions}
               feedback={<NoteSaveError draft={draft} creating={creating} onCopy={() => void create(draft.text, draft)} />}
-              backlinks={() => setSearch({ initial: "[[" + noteTitle + "]]" })}
               duplicate={() => void create(draft.text)} importFile={importFile}
-              move={() => setDialog({ type: "move", entry: { kind: "note", id: draft.id, name: noteTitle } })}
-              rename={() => setDialog({ type: "rename", entry: { kind: "note", id: draft.id, name: noteTitle } })} />
+              move={() => setDialog({ type: "move", entry: { kind: "note", id: draft.id, name: noteTitle } })} />
           </NoteNavigation>
         ) : <>
           {header()}
@@ -186,17 +206,18 @@ export function NotesPage({ visible }: { visible: boolean }) {
               {selection?.failed ? <Retry label={t("notes.readError")} onRetry={() => select(selection.id)} />
                 : <p role="status">{t("notes.loading")}</p>}
             </div>
-          ) : empty ? (
-            <div className="notes-empty-state">
-              <p>{t(folder.length ? "notes.emptyFolder" : "notes.empty")}</p>
-              <button type="button" className="ui-button ui-button-primary" disabled={busy} onClick={() => void create()}>
-                <NavigationIcon name="create" />{t("notes.new")}
-              </button>
+          ) : showFolder ? <div className="notes-browser" key={JSON.stringify(folder)}>
+            <NoteList {...list} view={gallery ? "gallery" : "list"} />
+          </div> : listStatus === "ready" && (
+            <div className="notes-empty-state notes-idle" role="status">
+              <TuanziMascot variant={TUANZI_PRESETS.notes} size={104} animated={false} trackPointer={false} shadow />
+              <span className="sr-only">{t(!atRoot ? "notes.emptyFolder" : empty ? "notes.empty" : "notes.selectNote")}</span>
             </div>
-          ) : <div className="notes-browser" key={JSON.stringify(folder)}><NoteList {...list} gallery={gallery} /></div>}
+          )}
         </>}
       </div>
     </div>
+    {folderForm && <NewNoteFolder folder={folder} onCreate={createFolder} onClose={() => setFolderForm(false)} />}
     {search && <NoteSearch {...search} close={() => setSearch(undefined)} select={select} />}
     {dialog && <NoteActionDialog dialog={dialog} source={folder} actions={actions} onClose={() => setDialog(null)} />}
   </ToolPage>;

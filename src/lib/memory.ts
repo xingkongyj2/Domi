@@ -1,6 +1,7 @@
 import type { MemoryModelStatus } from "../../shared/memory-model";
 import { ApiError, api } from "@/state/store";
 import { intlLocale, t } from "@/lib/i18n";
+import { formatBytes } from "./format-bytes";
 import { serverErrorText } from "@/lib/server-error";
 import { serverFetch } from "./relay-server";
 
@@ -205,9 +206,7 @@ export function openMemoryLocation(botId: string, target: MemoryOpenTarget): Pro
 }
 
 
-export function formatBytes(bytes: number): string {
-  return bytes < 1024 ? `${bytes} B` : `${new Intl.NumberFormat(intlLocale(), { useGrouping: false }).format(Math.round(bytes / 102.4) / 10)} KB`;
-}
+export { formatBytes };
 
 export function relativeTime(at: number, now = Date.now()): string {
   const seconds = Math.max(0, Math.round((now - at) / 1000));

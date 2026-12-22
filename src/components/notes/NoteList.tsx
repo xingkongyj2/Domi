@@ -1,7 +1,8 @@
-import { ArrowDown, ArrowUp, FileText, Folder, FolderInput, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Folder, FolderInput, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Fragment, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MENU_ITEM, MENU_SHEET } from "@/components/menu-recipe";
+import { NavigationIcon } from "@/components/NavigationIcon";
 import { useHeldMenuMotion } from "@/components/MenuMotion";
 import { modelMenuKey, modelMenuPointerMove } from "@/components/model-menu-keys";
 import { UndoToast, useUndoToast } from "@/components/UndoToast";
@@ -13,6 +14,7 @@ import { stepKey } from "@/lib/sidebar-bot-drop";
 import { ApiError } from "@/state/api";
 import type { NoteFolderPath, NoteListing } from "../../../shared/notes";
 import { NoteCard } from "./NoteGallery";
+import { NoteMetadata } from "./NoteMetadata";
 import { NoteActionDialog, type NoteDialog } from "./NoteActionDialog";
 import { notePopoverPosition } from "./note-popover";
 import type { NoteEntry } from "./notes-api";
@@ -107,8 +109,8 @@ function NoteMenu({ id, menu, order, onClose, onDialog, onDelete }: {
   );
 }
 
-export function NoteList({ gallery = false, listing, folder, selectedId, disabled, onSelect, onOpen, actions }: {
-  gallery?: boolean;
+export function NoteList({ view = "sidebar", listing, folder, selectedId, disabled, onSelect, onOpen, actions, branch }: {
+  view?: "sidebar" | "gallery" | "list";
   listing: NoteListing;
   folder: NoteFolderPath;
   selectedId?: string;
@@ -116,7 +118,15 @@ export function NoteList({ gallery = false, listing, folder, selectedId, disable
   onSelect: (id: string) => void;
   onOpen: (folder: NoteFolderPath) => void;
   actions: ReturnType<typeof useNotes>["actions"];
+  branch?: {
+    selected?: string;
+    expanded: (name: string) => boolean;
+    toggle: (name: string) => void;
+    children: (name: string) => ReactNode;
+  };
 }) {
+  const gallery = view === "gallery";
+  const detailed = view === "list";
   const [menu, setMenu] = useState<Menu | null>(null);
   const [dialog, setDialog] = useState<NoteDialog | null>(null);
   const [toast, setToast] = useUndoToast();
@@ -126,7 +136,7 @@ export function NoteList({ gallery = false, listing, folder, selectedId, disable
   const order = useNoteOrder(listing, folder, disabled, async (keys) => {
     setProblem(undefined);
     try {
-      return await actions.reorder(keys);
+      return await actions.reorder(keys, folder, listing.order);
     } catch (error) {
       setProblem({ text: t(error instanceof ApiError && error.status === 409 ? "notes.orderConflict" : "notes.orderError") });
       return false;
@@ -136,7 +146,7 @@ export function NoteList({ gallery = false, listing, folder, selectedId, disable
   async function remove(entry: NoteEntry) {
     setProblem(undefined);
     try {
-      const restore = await actions.remove(entry);
+      const restore = await actions.remove(entry, folder);
       const undo = () => {
         setProblem(undefined);
         void restore().catch(() => setProblem({ text: t("notes.restoreError"), retry: undo }));
@@ -150,10 +160,13 @@ export function NoteList({ gallery = false, listing, folder, selectedId, disable
   const notes = useMemo(() => new Map(listing.notes.map((note) => [note.id, note])), [listing]);
   const covers = useMemo(() => new Map(listing.covers?.map((cover) => [cover.name, cover])), [listing]);
 
-  function row(entry: NoteEntry) {
+  function row(entry: NoteEntry, index: number) {
     const directory = entry.kind === "folder";
     const cover = directory ? covers.get(entry.name) : undefined;
-    const active = !directory && selectedId === entry.id;
+    const note = directory ? undefined : notes.get(entry.id);
+    const detailsId = detailed && (note || cover) ? `${menuId}-details-${index}` : undefined;
+    const active = directory ? branch?.selected === entry.name : selectedId === entry.id;
+    const unfolded = directory && branch?.expanded(entry.name);
     const name = itemName(entry);
     const label = t("notes.actions", { name });
     const key = itemKey(entry);
@@ -167,13 +180,25 @@ export function NoteList({ gallery = false, listing, folder, selectedId, disable
         onContextMenu={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          const trigger = event.currentTarget.querySelector("button");
+          const trigger = event.currentTarget.querySelector<HTMLButtonElement>(".notes-list-row");
           if (trigger) show(trigger, new DOMRect(event.clientX, event.clientY));
         }}>
+        {directory && branch && <button type="button" className="notes-folder-toggle"
+          aria-expanded={unfolded} aria-label={t(unfolded ? "notes.foldFolder" : "notes.unfoldFolder", { name })}
+          onClick={() => branch.toggle(entry.name)}>
+          {unfolded ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronRight size={12} className="rtl:rotate-180" aria-hidden="true" />}
+        </button>}
         <button type="button" className="notes-list-row" title={name} aria-label={name} aria-current={active ? "true" : undefined}
+          aria-describedby={detailsId}
           draggable={order.enabled} aria-keyshortcuts={order.enabled ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
           onClick={() => directory ? onOpen([...folder, entry.name]) : onSelect(entry.id)}
           onKeyDown={(event) => {
+            if (directory && branch && (event.key === "ArrowRight" || event.key === "ArrowLeft")) {
+              event.preventDefault();
+              const open = (event.key === "ArrowRight") !== (getComputedStyle(event.currentTarget).direction === "rtl");
+              if (open !== unfolded) branch.toggle(entry.name);
+              return;
+            }
             const direction = stepKey(event);
             if (direction && order.enabled) {
               event.preventDefault();
@@ -184,10 +209,13 @@ export function NoteList({ gallery = false, listing, folder, selectedId, disable
             event.preventDefault();
             show(event.currentTarget);
           }}>
-          {gallery ? <NoteCard entry={entry} note={directory ? cover?.first : notes.get(entry.id)} cover={cover} /> : (
+          {gallery ? <NoteCard entry={entry} note={cover?.first ?? note} cover={cover} /> : (
             <>
-              {directory ? <Folder size={16} className="shrink-0" aria-hidden="true" /> : <FileText size={16} className="shrink-0" aria-hidden="true" />}
+              <span className="notes-row-icon">
+                {directory ? <Folder size={16} aria-hidden="true" /> : <NavigationIcon name="note" />}
+              </span>
               <span dir="auto" className="min-w-0 flex-1 truncate">{name}</span>
+              {detailsId && <NoteMetadata key={note?.updatedAt} id={detailsId} note={note} cover={cover} folder={folder} />}
             </>
           )}
         </button>
@@ -211,9 +239,15 @@ export function NoteList({ gallery = false, listing, folder, selectedId, disable
       )}
       {order.keys.length > 0 && (
         <ul className={gallery ? "notes-gallery" : "notes-rows"} aria-label={t(gallery ? "notes.gallery" : "notes.list")}>
-          {order.keys.map((key) => {
+          {order.keys.map((key, index) => {
             const entry = order.entries.get(key);
-            return entry && row(entry);
+            if (!entry) return null;
+            if (!branch || entry.kind !== "folder") return row(entry, index);
+            return <Fragment key={key}>
+              {row(entry, index)}
+              {branch.expanded(entry.name) && <li role="presentation" className="notes-tree-children"
+                style={{ paddingInlineStart: folder.length < 4 ? "0.875rem" : "0.25rem" }}>{branch.children(entry.name)}</li>}
+            </Fragment>;
           })}
         </ul>
       )}

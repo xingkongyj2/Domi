@@ -1,13 +1,14 @@
 import {
   AdmonitionDirectiveDescriptor, MDXEditor, addComposerChild$, codeBlockPlugin, codeMirrorPlugin, directivesPlugin,
+  createRootEditorSubscription$, type EditorSubscription,
   headingsPlugin, imagePlugin, insertMarkdown$, lexical, lexicalTheme, linkDialogPlugin, linkPlugin, listsPlugin,
   markdownShortcutPlugin, quotePlugin, realmPlugin, rootEditor$, tablePlugin, thematicBreakPlugin, useCellValue, useRealm,
 } from "@mdxeditor/editor";
 import { HIGHLIGHT, STRIKETHROUGH, registerMarkdownShortcuts } from "@lexical/markdown";
-import { $isHeadingNode } from "@lexical/rich-text";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
+import { MAX_NOTE_TITLE_LENGTH, noteMarkdown, splitNote } from "../../../shared/notes";
 import type { NoteDraft } from "./note-draft";
 import { previewImage, uploadNoteImage } from "./note-media";
 import { NoteSearch } from "./NoteSearch";
@@ -16,7 +17,7 @@ import { noteAlignmentPlugin } from "./NoteAlignment";
 import { NoteBlockTools } from "./NoteBlockTools";
 import { EquationNode, noteMathPlugin } from "./NoteMath";
 import { NoteImageDialog } from "./NoteImageDialog";
-import { noteHighlight, notePhrases } from "./NoteSource";
+import { noteHighlight, notePhrases } from "./note-code";
 import { noteSlashMenuPlugin } from "./NoteSlashMenu";
 import { noteSelectionToolbarPlugin } from "./NoteSelectionToolbar";
 import "@mdxeditor/editor/style.css";
@@ -30,22 +31,6 @@ function WritingTools() {
     if (lexical.$isRangeSelection(selection)) setLinkAt(selection.clone());
     return true;
   }, lexical.COMMAND_PRIORITY_NORMAL), [editor]);
-  useLayoutEffect(() => editor?.registerRootListener((element) => {
-    if (!element) return;
-    queueMicrotask(() => {
-      if (!element.isConnected || editor.getRootElement() !== element) return;
-      element.focus({ preventScroll: true });
-      editor.update(() => {
-        const root = lexical.$getRoot();
-        const title = root.getFirstChild();
-        if ($isHeadingNode(title) && title.getTag() === "h1" && title.isEmpty() && !title.getNextSibling()) {
-          root.append(lexical.$createParagraphNode());
-        }
-        root.selectStart();
-      }, { discrete: true, tag: lexical.SKIP_SCROLL_INTO_VIEW_TAG });
-    });
-  }), [editor]);
-
   useEffect(() => {
     if (!editor) return;
     const shortcuts = registerMarkdownShortcuts(editor, [HIGHLIGHT, STRIKETHROUGH, referenceShortcut, {
@@ -56,18 +41,6 @@ function WritingTools() {
         equation.selectNext();
       },
     }]);
-    const enter = editor.registerCommand(lexical.KEY_ENTER_COMMAND, (event) => {
-      if (!event || event.shiftKey || event.isComposing || editor.isComposing()) return false;
-      const selection = lexical.$getSelection();
-      if (!lexical.$isRangeSelection(selection) || !selection.isCollapsed()) return false;
-      const first = lexical.$getRoot().getFirstChild();
-      if (!$isHeadingNode(first) || first.getTag() !== "h1" || !first.getLastDescendant()?.is(selection.anchor.getNode())) return false;
-      const next = first.getNextSibling();
-      if (!lexical.$isParagraphNode(next) || !next.isEmpty() || selection.anchor.offset !== selection.anchor.getNode().getTextContentSize()) return false;
-      event.preventDefault();
-      next.selectStart();
-      return true;
-    }, lexical.COMMAND_PRIORITY_HIGH);
     const paste = editor.registerCommand(lexical.PASTE_COMMAND, (event) => {
       if (!("clipboardData" in event) || !event.clipboardData || event.clipboardData.files.length) return false;
       const markdown = event.clipboardData.getData("text/markdown");
@@ -79,7 +52,7 @@ function WritingTools() {
       realm.pub(insertMarkdown$, text);
       return true;
     }, lexical.COMMAND_PRIORITY_HIGH);
-    return () => { shortcuts(); enter(); paste(); };
+    return () => { shortcuts(); paste(); };
   }, [editor, realm]);
   return editor ? <>
     <NoteBlockTools editor={editor} />
@@ -92,7 +65,12 @@ function WritingTools() {
   </> : null;
 }
 
-const writingTools = realmPlugin({ init: (realm) => realm.pub(addComposerChild$, WritingTools) });
+const writingTools = realmPlugin<EditorSubscription>({
+  init(realm, subscribe) {
+    realm.pub(addComposerChild$, WritingTools);
+    if (subscribe) realm.pub(createRootEditorSubscription$, subscribe);
+  },
+});
 const PLUGINS = [
   headingsPlugin(), listsPlugin(), quotePlugin(), linkPlugin(), linkDialogPlugin({ showLinkTitleField: false }), tablePlugin(), thematicBreakPlugin(),
   directivesPlugin({ directiveDescriptors: [AdmonitionDirectiveDescriptor] }),
@@ -102,7 +80,7 @@ const PLUGINS = [
     json: "JSON", python: "Python", bash: "Shell", sql: "SQL", java: "Java", c: "C", cpp: "C++", go: "Go", rust: "Rust",
     swift: "Swift", php: "PHP", yaml: "YAML", xml: "XML", md: "Markdown", mermaid: "Mermaid",
   } }),
-  noteLinksPlugin(), noteMathPlugin(), noteAlignmentPlugin(), markdownShortcutPlugin(), noteSlashMenuPlugin(), noteSelectionToolbarPlugin(), writingTools(),
+  noteLinksPlugin(), noteMathPlugin(), noteAlignmentPlugin(), markdownShortcutPlugin(), noteSlashMenuPlugin(), noteSelectionToolbarPlugin(),
 ];
 const MARKDOWN_OPTIONS = { bullet: "-", listItemIndent: "one" } as const;
 const NOTE_THEME = { ...lexicalTheme, admonition: { ...lexicalTheme.admonition, note: "notes-callout" } };
@@ -142,10 +120,23 @@ const EDITOR_LABELS: Readonly<Partial<Record<string, LocaleKey>>> = {
   "table.textAlignment": "notes.table.align",
 };
 
-export function NoteEditor({ draft, fallback }: { draft: NoteDraft; fallback: () => void }) {
-  const initialText = useRef(draft.text.trim() ? draft.text : "#");
+export function NoteEditor({ draft }: { draft: NoteDraft }) {
+  const [note] = useState(() => splitNote(draft.text));
+  const title = useRef<HTMLTextAreaElement>(null);
+  const body = useRef(note.body);
+  const editor = useRef<lexical.LexicalEditor>(null);
+  const plainBody = useRef<HTMLTextAreaElement>(null);
+  const [plain, setPlain] = useState(() => /^ {0,3}\[[^\]]+\]:\s*/m.test(note.body));
+  useLayoutEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
+  function editBody(text: string) {
+    body.current = text;
+    draft.edit(noteMarkdown(note, title.current?.value ?? note.title, text));
+  }
   const [uploadFailed, setUploadFailed] = useState(false);
-  const plugins = useMemo(() => [...PLUGINS, imagePlugin({
+  const plugins = useMemo(() => [...PLUGINS, writingTools((root) => {
+    editor.current = root;
+    return () => { editor.current = null; };
+  }), imagePlugin({
     ImageDialog: NoteImageDialog,
     disableImageResize: true,
     imagePreviewHandler: previewImage,
@@ -155,23 +146,41 @@ export function NoteEditor({ draft, fallback }: { draft: NoteDraft; fallback: ()
       catch (error) { setUploadFailed(true); throw error; }
     },
   })], []);
-  return <div className="notes-editor-width" style={{
-    "--notes-title-placeholder": JSON.stringify(t("notes.titlePlaceholder")),
-    "--notes-body-placeholder": JSON.stringify(t("notes.placeholder")),
-  } as CSSProperties}>
+  return <div className="notes-editor-width">
+    <textarea ref={title} className="notes-title" rows={1} dir="auto" aria-label={t("notes.noteName")}
+      placeholder={t("notes.titlePlaceholder")} defaultValue={note.title} maxLength={MAX_NOTE_TITLE_LENGTH}
+      style={{ textAlign: note.alignment }} onBlur={draft.flush}
+      onChange={(event) => {
+        const field = event.currentTarget;
+        if (field.value.includes("\n")) field.value = field.value.replace(/\n+/g, " ");
+        draft.edit(noteMarkdown(note, field.value, body.current));
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        if (plainBody.current) {
+          plainBody.current.focus();
+          plainBody.current.setSelectionRange(0, 0);
+        } else if (editor.current) {
+          editor.current.getRootElement()?.focus({ preventScroll: true });
+          editor.current.update(() => { lexical.$getRoot().selectStart(); }, { discrete: true });
+        }
+      }} />
     {uploadFailed && <div role="alert" className="text-sm text-danger">{t("notes.imageError")}
       <button type="button" className="ui-button" onClick={() => setUploadFailed(false)}>{t("common.close")}</button>
     </div>}
-    <MDXEditor markdown={initialText.current} plugins={plugins} className="notes-editor" contentEditableClassName="notes-prose"
+    {plain ? <>
+      <p role="status" className="mb-2 text-[13px] text-ink-secondary">{t("notes.plainBody")}</p>
+      <textarea ref={plainBody} className="notes-plain-body" aria-label={t("notes.editor")} dir="auto"
+        defaultValue={body.current} onChange={(event) => editBody(event.currentTarget.value)} onBlur={draft.flush} />
+    </> : <MDXEditor markdown={note.body} plugins={plugins} className="notes-editor" contentEditableClassName="notes-prose"
       placeholder={t("notes.placeholder")} suppressHtmlProcessing
       toMarkdownOptions={MARKDOWN_OPTIONS} lexicalTheme={NOTE_THEME}
       translation={(key, fallback, params) => {
         const label = EDITOR_LABELS[key];
         return label ? t(label) : fallback.replace(/{{(\w+)}}/g, (token, name: string) => String(params?.[name] ?? token));
       }}
-      onChange={(markdown, initial) => {
-        if (!initial) draft.edit(markdown.replace(/^#(?:\n{2,}|$)/, ""));
-      }}
-      onError={() => queueMicrotask(fallback)} onBlur={draft.flush} />
+      onChange={(markdown, initial) => { if (!initial) editBody(markdown); }}
+      onError={() => queueMicrotask(() => setPlain(true))} onBlur={draft.flush} />}
   </div>;
 }

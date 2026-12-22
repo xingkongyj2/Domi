@@ -3,7 +3,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdi
 import { setImmediate } from "node:timers/promises";
 import { basename, dirname, join } from "node:path";
 import {
-  MAX_NOTE_BYTES, MAX_NOTE_FOLDER_DEPTH, MAX_NOTE_TITLE_LENGTH, noteFolderKey, noteFrontmatter, noteListingKeys, notePreview, type NoteMatch,
+  MAX_NOTE_BYTES, MAX_NOTE_FOLDER_DEPTH, MAX_NOTE_TITLE_LENGTH, noteFolderKey, noteListingKeys, noteMarkdown, notePreview, splitNote, type NoteMatch,
   validNoteFolderName, validNoteFolderPath, validNoteTitle,
   type NoteDocument, type NoteFolderPath, type NoteListing, type NoteSummary,
 } from "../../shared/notes.ts";
@@ -22,7 +22,9 @@ function missing(error: unknown): boolean {
 }
 
 function noteTitle(markdown: string): string {
-  for (const line of markdown.slice(noteFrontmatter(markdown).length).split(/\r?\n/)) {
+  const note = splitNote(markdown);
+  if (note.heading) return note.title.slice(0, MAX_NOTE_TITLE_LENGTH);
+  for (const line of note.body.split(/\r?\n/)) {
     if (/^<(?:div align="(?:left|center|right)"|\/div)>$/.test(line)) continue;
     if (/^\s*(?:`{3,}|~{3,}|:{3,})/.test(line)) continue;
     if (/^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(line)) continue;
@@ -30,17 +32,6 @@ function noteTitle(markdown: string): string {
     if (title) return title.slice(0, MAX_NOTE_TITLE_LENGTH);
   }
   return "";
-}
-
-function withTitle(markdown: string, title: string) {
-  const metadata = noteFrontmatter(markdown);
-  const body = markdown.slice(metadata.length);
-  const heading = "# " + title.trim().replace(/[\\`*_[\]#~|]/g, "\\$&");
-  const firstHeading = /^((?:<div align="(?:left|center|right)">\r?\n)?(?:[ \t]*\r?\n)* {0,3})#(?=[ \t\r\n]|$)[^\r\n]*/;
-  if (firstHeading.test(body)) return metadata + body.replace(firstHeading, (_, indent) => indent + heading);
-  const newline = markdown.includes("\r\n") ? "\r\n" : "\n";
-  const prefix = metadata && !metadata.endsWith("\n") ? metadata + newline : metadata;
-  return prefix + heading + (body.trim() ? newline + newline + body : "");
 }
 
 function readOrder(directory: string): string[] | undefined {
@@ -90,7 +81,9 @@ function relocate(source: string, target: string, key?: string, previousKey?: st
 
 function readTextFile(path: string, limit: number, preview = false) {
   const file = readBytes(path, limit, preview);
-  return file && { markdown: file.bytes.toString("utf8"), updatedAt: file.updatedAt };
+  if (!file) return null;
+  const { bytes, ...metadata } = file;
+  return { markdown: bytes.toString("utf8"), ...metadata };
 }
 
 function readBytes(path: string, limit: number, preview = false) {
@@ -107,7 +100,8 @@ function readBytes(path: string, limit: number, preview = false) {
       if (count === 0) break;
       length += count;
     }
-    return { bytes: bytes.subarray(0, length), updatedAt: stat.mtimeMs };
+    return { bytes: bytes.subarray(0, length), sizeBytes: stat.size, updatedAt: stat.mtimeMs,
+      createdAt: stat.birthtimeMs > 0 ? stat.birthtimeMs : stat.mtimeMs };
   } catch (error) {
     if (missing(error) || (error as NodeJS.ErrnoException).code === "ELOOP") return null;
     throw error;
@@ -118,6 +112,7 @@ function readBytes(path: string, limit: number, preview = false) {
 
 export function createNotesStore(dataDir: string) {
   const root = join(dataDir, "notes");
+  const created = join(root, ".created");
   const notePath = (directory: string, id: string) => join(directory, `${id}.md`);
 
   function isDirectory(path: string): boolean {
@@ -141,8 +136,16 @@ export function createNotesStore(dataDir: string) {
     return directory;
   }
 
+  function readNote(directory: string, id: string, preview = false) {
+    const file = readTextFile(notePath(directory, id), preview ? TITLE_READ_BYTES : MAX_NOTE_BYTES, preview);
+    if (!file || !isDirectory(created)) return file;
+    const timestamp = Number(readTextFile(join(created, id), 32)?.markdown);
+    if (Number.isFinite(timestamp) && timestamp > 0 && timestamp <= 8.64e15) file.createdAt = timestamp;
+    return file;
+  }
+
   function readFrom(directory: string, id: string): NoteDocument | null {
-    const file = readTextFile(notePath(directory, id), MAX_NOTE_BYTES);
+    const file = readNote(directory, id);
     return file && {
       id,
       title: noteTitle(file.markdown.slice(0, TITLE_READ_BYTES)),
@@ -151,7 +154,13 @@ export function createNotesStore(dataDir: string) {
     };
   }
 
-  function write(directory: string, id: string, markdown: string): NoteDocument {
+  function write(directory: string, id: string, markdown: string, createdAt?: number): NoteDocument {
+    if (createdAt !== undefined) {
+      mkdirSync(created, { recursive: true, mode: 0o700 });
+      if (!isDirectory(created)) throw new Error("Invalid note metadata directory");
+      const path = join(created, id);
+      if (!lstatSync(path, { throwIfNoEntry: false })) writeFileAtomic(path, String(createdAt), { mode: 0o600 });
+    }
     writeFileAtomic(notePath(directory, id), markdown, { mode: 0o600 });
     const note = readFrom(directory, id);
     if (!note) throw new Error("Could not reopen the saved note");
@@ -181,9 +190,9 @@ export function createNotesStore(dataDir: string) {
   }
 
   function summary(directory: string, id: string, preview: boolean): NoteSummary | undefined {
-    const file = readTextFile(notePath(directory, id), TITLE_READ_BYTES, true);
+    const file = readNote(directory, id, true);
     if (!file) return;
-    return { id, title: noteTitle(file.markdown), updatedAt: file.updatedAt,
+    return { id, title: noteTitle(file.markdown), updatedAt: file.updatedAt, createdAt: file.createdAt, sizeBytes: file.sizeBytes,
       ...(preview && { preview: notePreview(file.markdown) }) };
   }
 
@@ -193,7 +202,9 @@ export function createNotesStore(dataDir: string) {
     const { folders, ids } = entries(directory, parts.length + 1);
     const contained = new Set(ids);
     const id = readOrder(directory)?.find((key) => contained.has(key)) ?? ids[0];
-    return { name, count: folders.length + ids.length, first: id ? summary(directory, id, true) : undefined };
+    const { birthtimeMs } = lstatSync(directory);
+    return { name, count: folders.length + ids.length, createdAt: birthtimeMs > 0 ? birthtimeMs : undefined,
+      first: id ? summary(directory, id, true) : undefined };
   }
 
   async function search(query: string, cancelled: () => boolean, titles = false) {
@@ -345,9 +356,10 @@ export function createNotesStore(dataDir: string) {
       if (!directory || !validNoteTitle(title)) return null;
       const note = readFrom(directory, id);
       if (!note || note.title === title.trim()) return note;
-      const markdown = withTitle(note.markdown, title);
+      const fields = splitNote(note.markdown);
+      const markdown = noteMarkdown(fields, title, fields.body);
       if (Buffer.byteLength(markdown) > MAX_NOTE_BYTES) return "too-large";
-      return write(directory, id, markdown);
+      return write(directory, id, markdown, note.createdAt);
     },
     save(id: string, markdown: string, revision: string, parts: NoteFolderPath = []): NoteDocument | "conflict" | null {
       const directory = NOTE_ID.test(id) ? existingDirectory(parts) : null;
@@ -355,7 +367,7 @@ export function createNotesStore(dataDir: string) {
       const current = readFrom(directory, id);
       if (!current || current.markdown === markdown) return current;
       if (current.revision !== revision) return "conflict";
-      return write(directory, id, markdown);
+      return write(directory, id, markdown, current.createdAt);
     },
   };
 }
