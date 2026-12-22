@@ -15,7 +15,7 @@
 ## 个人品牌、IP 形象与统一视觉体系
 
 - **主 IP 形象**为 Domi 官网的黄色小团子，助手使用同一套立体造型和表情。
-- **代码位置**在 `src/components/tuanzi/`，形体、颜色、装饰和预设由 `shared/tuanzi-bodies.ts` 统一管理。新建助手默认随机搭配。已有头像编号仍然可读取，上传的照片单独保留。
+- **代码位置**在 `src/components/tuanzi/`，形体、颜色、装饰、材质和预设由 `shared/tuanzi-bodies.ts` 统一管理。新建助手默认随机搭配。材质可选光面和绒毛，切换预设或随机搭配会保留选中的材质。已有头像编号仍然可读取，上传的照片单独保留。
 - **设计约定**：后续新增空状态、加载态、引导页、应用图标或自定义 Bot 外观时，优先复用 `src/components/tuanzi/` 中的小团子形象体系。
 - **统一视觉体系（与 SheetMate 同系）**：本项目与 SheetMate 归属同一套个人产品家族，默认使用 `sheetmate` 主题（`src/lib/skins.ts`、`src/styles.css`、`electron/skin-overlay.cjs`）：
   - **画布与悬浮面板结构**：底层画布与左侧边栏为温润浅暖灰 `#f5f4f2`，右侧主内容区与侧边详情面板为悬浮圆角暖白面板（`#fdfdfc`、`rounded-[16px]`、无边框线、轻暖阴影），侧栏选中项为纯白浮卡（`#ffffff` + 轻阴影）。

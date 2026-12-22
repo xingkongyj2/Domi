@@ -148,7 +148,7 @@ test("the tray and startup screen use Simplified Chinese", () => {
     setContextMenu(value) { this.menu = value; }
     isDestroyed() { return false; }
   }
-  const tray = createSystemTray({ Tray, Menu: { buildFromTemplate: value => value }, nativeImage: { createFromPath: () => ({ resize: () => ({}) }) },
+  createSystemTray({ Tray, Menu: { buildFromTemplate: value => value }, nativeImage: { createFromPath: () => ({ resize: () => ({}) }) },
     iconPath, getWindow: () => null, onQuit: () => {}, t: text.t });
   assert.deepEqual(trayInstance.menu.map(item => item.label), ["打开Domi", undefined, "退出Domi"]);
   assert.equal(trayInstance.tooltip, "Domi");
@@ -156,11 +156,16 @@ test("the tray and startup screen use Simplified Chinese", () => {
   assert.match(html, /<html lang="zh-CN" data-skin="sheetmate">/);
   assert.match(html, /<button type="button" aria-label="关闭"/);
   assert.match(html, /<h1 class="brand" aria-label="Domi">/);
-  assert.match(html, /class="brand-mark"/);
   assert.match(html, /class="brand-wordmark"/);
-  assert.match(html, /class="backdrop-svg"/);
-  assert.doesNotMatch(html, /<img /);
-  assert.match(html, /<div class="loader" role="progressbar" aria-label="正在打开工作空间…"><span class="loader-bar" aria-hidden="true"><\/span><\/div><div class="status" role="status" aria-live="polite"><\/div>/);
+  assert.match(html, /role="progressbar" aria-label="正在打开工作空间…"/);
+  assert.match(html, /class="status" role="status" aria-live="polite"/);
+  assert.equal(html.match(/<div class="paper /g)?.length, 3);
+  assert.equal(html.match(/<div class="friend /g)?.length, 5);
+  assert.match(html, /class="mochi"/);
+  assert.equal(html.match(/<img src="data:image\/webp;base64,UklG/g)?.length, 9);
+  assert.match(html, /prefers-reduced-motion: reduce/);
+  assert.doesNotMatch(html, /class="loader-bar"|<script|onclick=/);
+  assert.ok(encodeURIComponent(html).length < 1_000_000);
   assert.doesNotMatch(html, />正在打开工作空间…</);
   const darkHtml = startupScreenHtml(iconPath, { t: text.t, lang: text.intlTag(), skin: "midnight" });
   assert.match(darkHtml, /<html lang="zh-CN" data-skin="midnight">/);
@@ -168,6 +173,25 @@ test("the tray and startup screen use Simplified Chinese", () => {
   const fallbackHtml = startupScreenHtml(iconPath, { skin: "unknown-skin" });
   assert.match(fallbackHtml, /data-skin="sheetmate"/);
   assert.match(fallbackHtml, /<meta name="color-scheme" content="light">/);
+});
+
+test("the splash fits small displays and keeps the paper scene aspect ratio", () => {
+  for (const [workArea, width, height] of [
+    [{width: 1440, height: 900}, 900, 560],
+    [{width: 720, height: 580}, 677, 421],
+    [{width: 960, height: 490}, 725, 451],
+  ]) {
+    const { splash } = fixture({ workArea });
+    const options = splash.window.options;
+    assert.deepEqual([options.width, options.height], [width, height]);
+    splash.dispose();
+  }
+});
+
+test("the splash escapes the version for the update badge and accessible progress name", () => {
+  const html = startupScreenHtml(iconPath, { updatedTo: '2.1"><b>' });
+  assert.ok(html.includes('v2.1&quot;>&lt;b>'));
+  assert.ok(!html.includes('v2.1"><b>'));
 });
 
 test("desktop prefs persist known skins for the startup screen and ignore unknown ones", () => {

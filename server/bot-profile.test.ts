@@ -105,7 +105,7 @@ describe("mascotBody", () => {
     });
   });
 
-  it.each(["tuanzi-blob", "tuanzi-indigo-nerd", "pumpkin", "laddu", "obj-mug"])("accepts the personal IP, festival, or object body %s", (mascotBody) => {
+  it.each(["tuanzi-blob", "tuanzi-mix-pink-bloom-plain-fur", "tuanzi-indigo-nerd", "pumpkin", "laddu", "obj-mug"])("accepts the personal IP, festival, or object body %s", (mascotBody) => {
     expect(parseBotProfilePatch({ mascotBody } as never, true)).toEqual({
       ok: true,
       patch: { mascotBody },
@@ -113,7 +113,7 @@ describe("mascotBody", () => {
   });
 
   it("maps an unknown body to a readable message", () => {
-    const expected = "mascotBody must be a known body ID or a valid tuanzi-mix-<color>-<shape>-<charm> combination";
+    const expected = "mascotBody must be a known body ID or a valid tuanzi-mix-<color>-<shape>-<charm>[-fur] combination";
     expect(parseBotProfilePatch({ mascotBody: "hexagram" } as never, true)).toEqual({
       ok: false,
       error: expected,

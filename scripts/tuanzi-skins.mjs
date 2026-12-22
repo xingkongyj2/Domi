@@ -29,7 +29,33 @@ function blur(source, n, rad) {
   }
   return tmp;
 }
-function skin(ch, n) {
+function flock(ctx, pixels, mask, normal, n, random) {
+  ctx.resetTransform();
+  ctx.lineCap = "round";
+  const step = round(n / 64);
+  for (let i = 0; i < n * n * 0.74; i++) {
+    const x = floor(random() * n);
+    const y = floor(random() * n);
+    const k = x + y * n;
+    if (mask[k] < 0.75) continue;
+    const nx = normal[k - step] - normal[k + step];
+    const ny = normal[k - step * n] - normal[k + step * n];
+    const curl = Math.sin(y * 0.18 + Math.cos(x * 0.37)) + 0.6 * Math.cos(x * 0.23 + y * 0.11);
+    const angle = Math.atan2(ny + 0.2, nx + 0.19 * curl) + (random() - 0.5) * 2.1;
+    const length = (0.7 + 3.1 * random() ** 2) * n / 256;
+    const dx = length * Math.cos(angle), dy = length * Math.sin(angle);
+    const light = (random() + random() - 0.92) * 102 + (dy < 0 ? 10 : 0);
+    const channel = (i) => round(clamp(pixels[4 * k + i] + light, 0, 255));
+    ctx.strokeStyle = `rgba(${channel(0)},${channel(1)},${channel(2)},${0.24 + random() * 0.42})`;
+    ctx.lineWidth = 0.41 + random() * 0.63;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + dx * 0.5 + 0.53, y + dy * 0.5 - 0.56, x + dx, y + dy);
+    ctx.stroke();
+  }
+}
+
+function skin(ch, n, fur) {
   const cv = surface(n, n),
     g = cv.getContext("2d"),
     d = n / 256;
@@ -85,23 +111,30 @@ function skin(ch, n) {
         let base = mix(palette[a][i], palette[a + 1][i], w);
         base = mix(base, palette[5][i], refl);
         base = mix(base, palette[0][i], flank * (0.24 + max(lum, 0) * 0.5));
+        if (fur) base = mix(base, 255, 0.024 + 0.21 * flank + 0.065 * max(lum, 0));
         buf[k * 4 + i] = base + grains;
       }
     }
   g.putImageData(data, 0, 0);
+  if (fur) flock(g, buf, mask, fine, n, noise);
   return cv;
 }
 
-const size = 240;
-for (const [shape, form] of Object.entries(silhouettes)) {
+function atlasFor(shape, form, fur) {
+  const size = fur ? 304 : 240;
   const atlas = surface(size * 5, size * 2);
   const ctx = atlas.getContext("2d");
   TUANZI_COLORS.forEach((key, i) => {
-    const tile = skin({ form, colors: pigments[key], polished: shape === "spark" || shape === "mochi" }, size);
+    const tile = skin({ form, colors: pigments[key], polished: shape === "spark" || shape === "mochi" }, size, fur);
     ctx.drawImage(tile, (i % 5) * size, Math.floor(i / 5) * size);
   });
   writeFileSync(
-    new URL("../src/components/tuanzi/skins/" + shape + ".webp", import.meta.url),
-    atlas.toBuffer("image/webp", 92),
+    new URL("../src/components/tuanzi/skins/" + shape + (fur ? "-fur.webp" : ".webp"), import.meta.url),
+    atlas.toBuffer("image/webp", fur ? 89 : 92),
   );
+}
+
+for (const [shape, form] of Object.entries(silhouettes)) {
+  if (!process.argv.includes("--fur-only")) atlasFor(shape, form, false);
+  atlasFor(shape, form, true);
 }

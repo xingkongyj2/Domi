@@ -179,6 +179,8 @@ export const TUANZI_CHARMS = [
   "stars",
   "beret",
 ] as const;
+export const TUANZI_MATERIALS = ["smooth", "fur"] as const;
+export type TuanziMaterial = (typeof TUANZI_MATERIALS)[number];
 export type TuanziColor = (typeof TUANZI_COLORS)[number];
 export type TuanziShape = (typeof TUANZI_SHAPES)[number];
 export type TuanziCharm = (typeof TUANZI_CHARMS)[number];
@@ -186,6 +188,7 @@ export interface TuanziLook {
   color: TuanziColor;
   shape: TuanziShape;
   charm: TuanziCharm;
+  material: TuanziMaterial;
 }
 
 type MixKey = `mix-${string}`;
@@ -193,8 +196,8 @@ type LegacyKey = (typeof LEGACY_KEYS)[number];
 export type TuanziVariantKey = LegacyKey | MixKey;
 export type TuanziBodyId = `${typeof TUANZI_BODY_PREFIX}${TuanziVariantKey}`;
 
-export function mixTuanzi({ color, shape, charm }: TuanziLook): MixKey {
-  return `mix-${color}-${shape}-${charm}`;
+export function mixTuanzi({ color, shape, charm, material }: TuanziLook): MixKey {
+  return `mix-${color}-${shape}-${charm}${material === "fur" ? "-fur" : ""}`;
 }
 
 export const TUANZI_PRESETS = {
@@ -229,15 +232,19 @@ export function tuanziBodyId(key: TuanziVariantKey): TuanziBodyId {
 }
 
 const looks = new Map<string, TuanziLook>();
-for (const color of TUANZI_COLORS) {
-  for (const shape of TUANZI_SHAPES) {
-    for (const charm of TUANZI_CHARMS) {
-      const look = { color, shape, charm };
-      looks.set(mixTuanzi(look), look);
+const combinations: Record<TuanziMaterial, MixKey[]> = { smooth: [], fur: [] };
+for (const material of TUANZI_MATERIALS) {
+  for (const color of TUANZI_COLORS) {
+    for (const shape of TUANZI_SHAPES) {
+      for (const charm of TUANZI_CHARMS) {
+        const look = { color, shape, charm, material };
+        const key = mixTuanzi(look);
+        combinations[material].push(key);
+        looks.set(key, look);
+      }
     }
   }
 }
-const combinations = Array.from(looks.keys()) as MixKey[];
 const marketAliases: Partial<Record<LegacyKey, MixKey>> = {
   blob: TUANZI_PRESETS.sun,
   "sprout-cool": TUANZI_PRESETS.cinema,
@@ -268,6 +275,7 @@ LEGACY_KEYS.forEach((key, index) => {
     alias
       ? looks.get(alias)!
       : {
+          material: "smooth",
           color: legacyColors[Math.floor(index / 9)],
           shape: TUANZI_SHAPES[(index * 7 + 3) % TUANZI_SHAPES.length],
           charm: key.includes("cool")
@@ -279,7 +287,10 @@ LEGACY_KEYS.forEach((key, index) => {
   );
 });
 
-export const TUANZI_VARIANT_KEYS: readonly TuanziVariantKey[] = [...combinations, ...LEGACY_KEYS];
+export const TUANZI_VARIANT_KEYS: readonly TuanziVariantKey[] = [
+  ...TUANZI_MATERIALS.flatMap((material) => combinations[material]),
+  ...LEGACY_KEYS,
+];
 export const TUANZI_BODY_IDS = TUANZI_VARIANT_KEYS.map(tuanziBodyId);
 
 export function isTuanziBody(value: unknown): value is TuanziBodyId {
@@ -333,7 +344,7 @@ const formerShapes = new Map<string, TuanziShape>([
 export function lookForColor(color: MausColor, body?: string | null): TuanziLook {
   const base = tuanziLook(fallback[color]);
   const shape = body && formerShapes.get(body);
-  return shape ? { color: base.color, shape, charm: "plain" } : base;
+  return shape ? { ...base, shape, charm: "plain" } : base;
 }
 
 export function displayedTuanzi({
@@ -357,8 +368,10 @@ export function freshTuanzi(
     const key = tuanziVariantFromBodyId(body);
     if (key) worn.add(mixTuanzi(tuanziLook(key)));
   }
-  const current = avoid ? mixTuanzi(tuanziLook(avoid)) : undefined;
-  const free = combinations.filter((key) => key !== current && !worn.has(key));
-  const pool = free.length ? free : combinations.filter((key) => key !== current);
+  const look = tuanziLook(avoid);
+  const current = avoid ? mixTuanzi(look) : undefined;
+  const choices = combinations[look.material];
+  const free = choices.filter((key) => key !== current && !worn.has(key));
+  const pool = free.length ? free : choices.filter((key) => key !== current);
   return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]!;
 }

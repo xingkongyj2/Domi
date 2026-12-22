@@ -40,7 +40,7 @@ export function marketAssistantMatches(bot: Pick<Bot, "hidden" | "name" | "soul"
   const variant = tuanziVariantFromBodyId(bot.mascotBody);
   if (item.id === MOVIE_ASSISTANT_ID) return workspaceAssistantFor(bot) === MOVIE_ASSISTANT_ID;
   return !bot.hidden && (bot.name.trim().toLowerCase() === t(item.nameKey).trim().toLowerCase()
-    || Boolean(bot.soul?.includes(item.backendModule.moduleId) && variant && mixTuanzi(tuanziLook(variant)) === item.tuanziVariant));
+    || Boolean(bot.soul?.includes(item.backendModule.moduleId) && variant && mixTuanzi({ ...tuanziLook(variant), material: "smooth" }) === item.tuanziVariant));
 }
 
 export const ASSISTANT_CATEGORIES: readonly { id: AssistantCategory; labelKey: LocaleKey }[] = [

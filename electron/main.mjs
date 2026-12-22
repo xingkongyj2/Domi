@@ -1651,6 +1651,7 @@ app.whenReady().then(async () => {
   launchRecord.setHidden(hiddenStart);
   startupScreen = hiddenStart ? null : createStartupScreen({
     BrowserWindow,
+    workArea: screen.getPrimaryDisplay().workArea,
     iconPath: resolvedWindowIcon(),
     log: slog,
     isQuitting: () => desktopShutdownStarted,

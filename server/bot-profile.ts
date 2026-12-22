@@ -118,7 +118,7 @@ export function parseBotProfilePatch(input: BotProfilePatchInput, strict = false
       return { ok: false, error: `avatarCrop must be ${options}` };
     }
     if (issue?.path[0] === "mascotBody") {
-      return { ok: false, error: "mascotBody must be a known body ID or a valid tuanzi-mix-<color>-<shape>-<charm> combination" };
+      return { ok: false, error: "mascotBody must be a known body ID or a valid tuanzi-mix-<color>-<shape>-<charm>[-fur] combination" };
     }
     if (issue?.path[0] === "mascotFaceColor") {
       return { ok: false, error: "mascotFaceColor must be white, black, or null" };

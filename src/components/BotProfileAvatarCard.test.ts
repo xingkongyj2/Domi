@@ -79,12 +79,18 @@ describe("BotProfileAvatarCard mascot editor", () => {
     }
   });
 
-  it("selects the saved preset and exposes the three independently editable parts", () => {
+  it("selects the saved preset and exposes all four independently editable parts", () => {
     const markup = renderCard(makeBot({mascotBody:"tuanzi-mix-green-square-specs"}));
-    for (const tab of ["presets", "color", "shape", "charm"]) {
+    for (const tab of ["presets", "color", "shape", "charm", "material"]) {
       expect(markup).toContain(`data-tuanzi-tab="${tab}"`);
     }
     expect(markup).toContain('data-tuanzi-shuffle');
     expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-tuanzi-option="mix-green-square-specs"/);
+  });
+
+  it("shows a saved plush look and keeps the preset selected", () => {
+    const markup = renderCard(makeBot({ mascotBody: "tuanzi-mix-green-square-specs-fur" }));
+    expect(markup).toContain('data-tuanzi-material="fur"');
+    expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-tuanzi-option="mix-green-square-specs-fur"/);
   });
 });

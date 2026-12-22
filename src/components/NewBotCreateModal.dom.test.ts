@@ -159,6 +159,15 @@ describe("NewBotCreateHost & NewBotCreateModal", () => {
     choose('[data-tuanzi-option="mix-orange-bunny-specs"]');
     expect(document.querySelector("[data-new-bot-create-modal] [data-tuanzi-variant]")?.getAttribute("data-tuanzi-variant")).toBe("mix-orange-bunny-specs");
 
+    choose('[data-tuanzi-tab="material"]');
+    choose('[data-tuanzi-option="mix-orange-bunny-specs-fur"]');
+    const mascot = () => document.querySelector("[data-new-bot-create-modal] [data-tuanzi-variant]");
+    expect(mascot()?.getAttribute("data-tuanzi-material")).toBe("fur");
+    expect(mascot()?.querySelector("image")?.getAttribute("href")).toContain("bunny-fur.webp");
+    choose('[data-tuanzi-tab="color"]');
+    choose('[data-tuanzi-option="mix-green-bunny-specs-fur"]');
+    choose('[data-tuanzi-option="mix-orange-bunny-specs-fur"]');
+
     // Enter name and pick the research role preset.
     const nameInput = document.body.querySelector<HTMLInputElement>("#new-bot-name-input")!;
     flushSync(() => {
@@ -191,7 +200,7 @@ describe("NewBotCreateHost & NewBotCreateModal", () => {
       name: "松间月",
       title: "资料研究员",
       soul: soulInput.value,
-      mascotBody: "tuanzi-mix-orange-bunny-specs",
+      mascotBody: "tuanzi-mix-orange-bunny-specs-fur",
       color: "orange",
       avatarCrop: "mascot",
     });

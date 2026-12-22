@@ -117,6 +117,8 @@ export const TuanziMascot = forwardRef<CursorAvatarHandle, TuanziMascotProps>(fu
   const style = variant ? mascotStyle(variant) : tuanziStyleForColor(color, bodyColor, legacyBody);
   const { shape, charm } = style;
   const tile = TUANZI_COLORS.indexOf(style.color);
+  const plush = style.material === "fur";
+  const skin = skins[`./skins/${shape}${plush ? "-fur" : ""}.webp`];
   const { transform, head, x, y } = placement(shape, charm);
   const custom = !variant && Boolean(bodyColor);
   const ink =
@@ -162,6 +164,7 @@ export const TuanziMascot = forwardRef<CursorAvatarHandle, TuanziMascotProps>(fu
       data-tuanzi-shape={shape}
       data-tuanzi-color={style.color}
       data-tuanzi-charm={charm}
+      data-tuanzi-material={style.material}
       className={[
         "shrink-0 overflow-visible select-none",
         canAnimate && effectiveMood === "working" && "tuanzi-bob",
@@ -197,16 +200,16 @@ export const TuanziMascot = forwardRef<CursorAvatarHandle, TuanziMascotProps>(fu
             overflow="hidden"
             viewBox={`${(tile % 5) * 256} ${Math.floor(tile / 5) * 256} 256 256`}
           >
-            <image href={skins["./skins/" + shape + ".webp"]} width="1280" height="512" />
+            <image href={skin} width="1280" height="512" />
           </svg>
         )}
-        {shape === "spark" && (
+        {!plush && shape === "spark" && (
           <g transform="translate(-14 -72) rotate(27)" fill="white">
             <ellipse rx="4.3" ry="10.6" opacity=".72" />
             <circle cy="18" r="3" opacity=".55" />
           </g>
         )}
-        {shape === "mochi" && (
+        {!plush && shape === "mochi" && (
           <g transform="translate(-49 -50) rotate(-38)" fill="white">
             <ellipse rx="11.6" ry="4.8" opacity=".77" />
             <circle cx="-20" r="3.4" opacity=".55" />

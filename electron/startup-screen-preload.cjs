@@ -1,6 +1,5 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { ipcRenderer } = require("electron");
 
-// This loading page has no app bridge, credentials or file access.
-contextBridge.exposeInMainWorld("startupScreen", {
-  close: () => ipcRenderer.send("startup-screen:close"),
-});
+window.addEventListener("DOMContentLoaded", () => {
+  document.querySelector("button").addEventListener("click", () => ipcRenderer.send("startup-screen:close"));
+}, { once: true });
