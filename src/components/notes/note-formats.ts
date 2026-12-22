@@ -1,11 +1,13 @@
 import { $createHeadingNode, $createQuoteNode, type HeadingTagType } from "@lexical/rich-text";
-import { applyListType$, convertSelectionToNode$, insertDecoratorNode$, openNewImageDialog$, insertCodeBlock$, insertDirective$, insertTable$, insertThematicBreak$, lexical, openLinkEditDialog$, useRealm } from "@mdxeditor/editor";
-import { FileSymlink, ImagePlus, Sigma, Radical, Underline, Pilcrow, Subscript, Superscript, Workflow, Bold, Braces, Code, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Italic, Link2, List, ListChecks, ListOrdered, Minus, Quote, SquarePen, Strikethrough, Table2, type LucideIcon } from "lucide-react";
+import { $createCodeBlockNode, applyListType$, convertSelectionToNode$, insertDecoratorNode$, openNewImageDialog$, insertCodeBlock$, insertDirective$, insertTable$, insertThematicBreak$, lexical, openLinkEditDialog$, useRealm } from "@mdxeditor/editor";
+import { AlignLeft, AlignCenter, AlignRight, FileSymlink, ImagePlus, Sigma, Radical, Underline, Pilcrow, Subscript, Superscript, Workflow, Bold, Braces, Code, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Italic, Link2, List, ListChecks, ListOrdered, Minus, Quote, SquarePen, Strikethrough, Table2, type LucideIcon } from "lucide-react";
+import type { Alignment } from "./note-alignment";
 import { chooseNoteLink } from "./NoteLinks";
 import { EquationNode } from "./NoteMath";
 import type { LocaleKey } from "@/locales";
 
 type FormatAction =
+  | { type: "align"; value: Alignment }
   | { type: "heading"; value: HeadingTagType }
   | { type: "list"; value: "bullet" | "number" | "check" }
   | { type: "inline"; value: lexical.TextFormatType }
@@ -27,6 +29,12 @@ const LINK = { id: "link", label: "notes.format.link", icon: Link2, type: "link"
 const MATH = { id: "math", label: "notes.format.math", icon: Radical, type: "math" } as const satisfies NoteFormat;
 export const SELECTION_FORMATS = [...INLINE_FORMATS, LINK, MATH];
 
+export const ALIGNMENTS = [
+  { id: "align-left", label: "notes.table.left", icon: AlignLeft, type: "align", value: "left" },
+  { id: "align-center", label: "notes.table.center", icon: AlignCenter, type: "align", value: "center" },
+  { id: "align-right", label: "notes.table.right", icon: AlignRight, type: "align", value: "right" },
+] as const satisfies readonly NoteFormat[];
+
 export const BASIC_FORMATS: readonly NoteFormat[] = [
   { id: "h1", label: "notes.format.heading1", icon: Heading1, type: "heading", value: "h1" },
   { id: "h2", label: "notes.format.heading2", icon: Heading2, type: "heading", value: "h2" },
@@ -43,7 +51,7 @@ export const BASIC_FORMATS: readonly NoteFormat[] = [
   LINK, ...INLINE_FORMATS,
   { id: "sup", label: "notes.format.sup", icon: Superscript, type: "inline", value: "superscript" },
   { id: "sub", label: "notes.format.sub", icon: Subscript, type: "inline", value: "subscript" },
-  MATH,
+  MATH, ...ALIGNMENTS,
 ];
 
 export const INSERT_FORMATS: readonly NoteFormat[] = [
@@ -68,6 +76,7 @@ export function useNoteFormat() {
   const realm = useRealm();
   return (editor: lexical.LexicalEditor, format: NoteFormat) => {
     switch (format.type) {
+      case "align": editor.dispatchCommand(lexical.FORMAT_ELEMENT_COMMAND, format.value); break;
       case "heading": realm.pub(convertSelectionToNode$, () => $createHeadingNode(format.value)); break;
       case "paragraph": realm.pub(convertSelectionToNode$, () => lexical.$createParagraphNode()); break;
       case "quote": realm.pub(convertSelectionToNode$, () => $createQuoteNode()); break;
@@ -85,7 +94,15 @@ export function useNoteFormat() {
       case "divider": realm.pub(insertThematicBreak$); break;
       case "link": realm.pub(openLinkEditDialog$); break;
       case "table": realm.pub(insertTable$, { rows: 3, columns: 3 }); break;
-      case "code-block": realm.pub(insertCodeBlock$, { code: "" }); break;
+      case "code-block": {
+        const code = editor.getEditorState().read(() => lexical.$getSelection()?.getTextContent() ?? "");
+        if (!code) realm.pub(insertCodeBlock$, { code: "" });
+        else editor.update(() => {
+          const selection = lexical.$getSelection();
+          if (lexical.$isRangeSelection(selection)) selection.insertNodes([$createCodeBlockNode({ code, language: "text" })]);
+        }, { tag: lexical.HISTORY_PUSH_TAG });
+        break;
+      }
       case "callout": realm.pub(insertDirective$, { type: "containerDirective", name: "note" }); break;
     }
   };

@@ -7,6 +7,7 @@ import { $replaceNoteParagraph, BASIC_FORMATS, INSERT_FORMATS, type NoteFormat, 
 import { notePopoverPosition, noteSelectionRect, watchNoteViewport } from "./note-popover";
 
 const GRID_COLUMNS = 6;
+export const showBlockMenu = lexical.createCommand<string>();
 const ALL_FORMATS = [...BASIC_FORMATS, ...INSERT_FORMATS];
 const BASIC_ROWS = Array.from({ length: Math.ceil(BASIC_FORMATS.length / GRID_COLUMNS) }, (_, row) =>
   BASIC_FORMATS.slice(row * GRID_COLUMNS, (row + 1) * GRID_COLUMNS));
@@ -45,6 +46,7 @@ function NoteSlashMenu() {
   const applyFormat = useNoteFormat();
   const menuId = useId();
   const dismissed = useRef<string | null>(null);
+  const insertAt = useRef<string | undefined>(undefined);
   const scrollMenu = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<(Trigger & { position: ReturnType<typeof notePopoverPosition> }) | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -56,8 +58,23 @@ function NoteSlashMenu() {
 
   useEffect(() => {
     if (!editor) return;
+    const show = editor.registerCommand(showBlockMenu, (key) => {
+      editor.getRootElement()?.focus({ preventScroll: true });
+      dismissed.current = null;
+      insertAt.current = key;
+      setSelected(null);
+      update(editor.getEditorState());
+      return true;
+    }, lexical.COMMAND_PRIORITY_NORMAL);
     const update = (state: lexical.EditorState) => {
       const root = editor.getRootElement();
+      const key = insertAt.current;
+      const target = key && editor.getElementByKey(key);
+      if (target) {
+        const rect = target.getBoundingClientRect();
+        setMenu({ key, query: "", position: notePopoverPosition(new DOMRect(rect.left, rect.bottom, 0, 0), 304, 456) });
+        return;
+      }
       const trigger = root === document.activeElement && !editor.isComposing() ? state.read($slashTrigger) : null;
       if (!trigger) dismissed.current = null;
       if (!trigger || !root || dismissed.current === trigger.key) {
@@ -74,11 +91,18 @@ function NoteSlashMenu() {
       update(editorState);
     });
     const unregisterBlur = editor.registerCommand(lexical.BLUR_COMMAND, () => {
+      insertAt.current = undefined;
       setMenu(null);
       return false;
     }, lexical.COMMAND_PRIORITY_LOW);
+    const dismiss = (event: Event) => {
+      if (!insertAt.current || scrollMenu.current?.contains(event.target as Node)) return;
+      insertAt.current = undefined;
+      setMenu(null);
+    };
+    document.addEventListener("pointerdown", dismiss, true);
     const unwatch = watchNoteViewport(() => update(editor.getEditorState()));
-    return () => { unregister(); unregisterBlur(); unwatch(); };
+    return () => { show(); unregister(); unregisterBlur(); unwatch(); document.removeEventListener("pointerdown", dismiss, true); };
   }, [editor]);
 
   function choose(format: NoteFormat) {
@@ -87,12 +111,18 @@ function NoteSlashMenu() {
     setMenu(null);
     let applyAfterUpdate = false;
     editor.update(() => {
-      const trigger = $slashTrigger();
-      if (!trigger || trigger.key !== menu.key) return;
-      const node = lexical.$getNodeByKey(trigger.key);
-      if (!$isTextNode(node)) return;
-      const block = node.getParentOrThrow();
-      node.remove();
+      const node = lexical.$getNodeByKey(menu.key);
+      if (!node) return;
+      let block: lexical.ElementNode;
+      if (insertAt.current === menu.key) {
+        insertAt.current = undefined;
+        block = lexical.$createParagraphNode();
+        node.insertAfter(block);
+      } else {
+        if (!$isTextNode(node) || $slashTrigger()?.key !== menu.key) return;
+        block = node.getParentOrThrow();
+        node.remove();
+      }
       if ($replaceNoteParagraph(block, format)) return;
       const paragraph = $isParagraphNode(block) ? block : block.replace(lexical.$createParagraphNode());
       const selection = paragraph.selectStart();
@@ -108,6 +138,11 @@ function NoteSlashMenu() {
       if (event.key === "Escape") {
         dismissed.current = menu.key;
         setMenu(null);
+        if (insertAt.current) insertAt.current = undefined;
+        else if (!menu.query) editor.update(() => {
+          const command = lexical.$getNodeByKey(menu.key);
+          if ($isTextNode(command) && command.getTextContent() === "/") command.remove();
+        });
       } else if (active && (event.key === "ArrowDown" || event.key === "ArrowUp" || (!query && (event.key === "ArrowLeft" || event.key === "ArrowRight")))) {
         const rows = query ? results.map((format) => [format]) : MENU_ROWS;
         const rtl = getComputedStyle(scrollMenu.current ?? document.body).direction === "rtl";
@@ -121,6 +156,10 @@ function NoteSlashMenu() {
       } else if (active && event.key === "Enter") {
         choose(active);
       } else {
+        if (insertAt.current) {
+          insertAt.current = undefined;
+          setMenu(null);
+        }
         return false;
       }
       event.preventDefault();

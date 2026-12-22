@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, GripVertical, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
+import { showBlockMenu } from "./NoteSlashMenu";
 import { t } from "@/lib/i18n";
 
 type Block = { key: string; element: HTMLElement; top: number; start: number; first: boolean; last: boolean };
@@ -54,15 +55,14 @@ export function NoteBlockTools({ editor }: { editor: lexical.LexicalEditor }) {
   if (!block || !block.element.isConnected) return null;
   function change(action: "add" | "up" | "down" | "delete") {
     if (!block) return;
+    if (action === "add") {
+      editor.dispatchCommand(showBlockMenu, block.key);
+      setBlock(undefined);
+      return;
+    }
     editor.update(() => {
       const node = lexical.$getNodeByKey(block.key);
       if (!node) return;
-      if (action === "add") {
-        const paragraph = lexical.$createParagraphNode();
-        node.insertAfter(paragraph);
-        paragraph.append(lexical.$createTextNode("/"));
-        paragraph.selectEnd();
-      }
       if (action === "delete") {
         node.remove();
         if (lexical.$getRoot().isEmpty()) lexical.$getRoot().append(lexical.$createParagraphNode());

@@ -39,7 +39,7 @@ export function noteFrontmatter(markdown: string) {
 
 export function notePreview(markdown: string) {
   const offset = noteFrontmatter(markdown).length;
-  const lines = markdown.slice(offset, offset + 1400).trimStart().split(/\r?\n/);
+  const lines = markdown.slice(offset, offset + 1400).replace(/^<div align="(?:left|center|right)">\r?$|^<\/div>\r?$/gm, "").trimStart().split(/\r?\n/);
   if (!/^(!\[|```|~~~|:::|\|)/.test(lines[0] ?? "")) lines.shift();
   return lines.join("\n").trim().slice(0, 800);
 }

@@ -4,6 +4,7 @@ import { NoteDraft } from "./note-draft";
 import { notesApi, type NoteEntry, type NoteFile } from "./notes-api";
 
 type NoteSelection = { id: string; draft?: NoteDraft; editorKey?: number; failed?: boolean } | null;
+export type NoteTab = { id: string; title: string; folder: NoteFolderPath };
 const EMPTY_LISTING: NoteListing = { notes: [], folders: [] };
 
 export class UnsavedNoteError extends Error {}
@@ -17,6 +18,7 @@ export function useNotes(visible: boolean) {
   const [listing, setListing] = useState<NoteListing>(EMPTY_LISTING);
   const [listStatus, setListStatus] = useState<"loading" | "ready" | "error">("loading");
   const [selection, setSelection] = useState<NoteSelection>(null);
+  const [tabs, setTabs] = useState<NoteTab[]>([]);
   const [creating, setCreating] = useState(false);
   const [changing, setChanging] = useState(false);
   const [reordering, setReordering] = useState(false);
@@ -62,6 +64,7 @@ export function useNotes(visible: boolean) {
   }, [visible, flushAll]);
 
   function putSummary({ id, title, updatedAt }: NoteSummary, directory: NoteFolderPath, markdown: string) {
+    setTabs((open) => open.map((tab) => tab.id === id && tab.title !== title ? { ...tab, title } : tab));
     if (folderKey(currentFolder.current) !== folderKey(directory)) return;
     listVersion.current += 1;
     setListing((current) => {
@@ -74,10 +77,18 @@ export function useNotes(visible: boolean) {
     });
   }
 
+  function show(draft: NoteDraft, title?: string) {
+    const { id, folder } = draft;
+    setTabs((open) => open.some((tab) => tab.id === id)
+      ? open.map((tab) => tab.id === id ? { id, folder, title: title ?? tab.title } : tab)
+      : [...open, { id, folder, title: title ?? "" }]);
+    setSelection({ id, draft, editorKey: ++selectionVersion.current });
+  }
+
   function activate(note: NoteDocument, directory = folder) {
     const draft = new NoteDraft(note, (summary, markdown) => putSummary(summary, directory, markdown), directory);
     drafts.current.set(draftKey(directory, note.id), draft);
-    setSelection({ id: note.id, draft, editorKey: ++selectionVersion.current });
+    show(draft, note.title);
   }
 
   function changeSelection() {
@@ -93,7 +104,7 @@ export function useNotes(visible: boolean) {
     else openFolder(directory);
     const draft = drafts.current.get(draftKey(directory, id));
     if (draft && draft.getStatus() !== "saved") {
-      setSelection({ id, draft });
+      show(draft, same ? listing.notes.find((note) => note.id === id)?.title : undefined);
       return;
     }
     setSelection({ id });
@@ -107,6 +118,15 @@ export function useNotes(visible: boolean) {
   function clearSelection() {
     changeSelection();
     setSelection(null);
+  }
+
+  function closeTab(id: string) {
+    const index = tabs.findIndex((tab) => tab.id === id);
+    setTabs((open) => open.filter((tab) => tab.id !== id));
+    if (selection?.id !== id) return;
+    const next = tabs[index + 1] ?? tabs[index - 1];
+    if (next) select(next.id, next.folder);
+    else clearSelection();
   }
 
   function openFolder(next: NoteFolderPath) {
@@ -155,7 +175,7 @@ export function useNotes(visible: boolean) {
     try {
       const affected = Array.from(drafts.current.values()).filter((draft) => {
         if (entry.kind === "note") return draft.id === entry.id && folderKey(draft.folder) === folderKey(folder);
-        return draft.folder[folder.length] === entry.name && folder.every((part, i) => draft.folder[i] === part);
+        return inFolder(draft.folder, entry.name);
       });
       const saved = await Promise.all(affected.map((draft) => draft.finishSaving()));
       if (saved.includes(false)) throw new UnsavedNoteError();
@@ -175,11 +195,15 @@ export function useNotes(visible: boolean) {
     if ("id" in result) {
       putSummary(result, folder, result.markdown);
       if (selection?.id === result.id) activate(result);
+    } else {
+      setTabs((open) => open.map((tab) => inFolder(tab.folder, entry.name)
+        ? { ...tab, folder: [...folder, result.name, ...tab.folder.slice(folder.length + 1)] } : tab));
     }
   }
 
   async function move(note: NoteFile, destination: NoteFolderPath) {
     const moved = await change(note, () => notesApi.move(note, folder, destination));
+    setTabs((open) => open.map((tab) => tab.id === moved.id ? { ...tab, folder: destination } : tab));
     if (selection?.id === note.id) {
       openFolder(destination);
       putSummary(moved, destination, moved.markdown);
@@ -210,16 +234,21 @@ export function useNotes(visible: boolean) {
     }
   }
 
+  function inFolder(path: NoteFolderPath, name: string) {
+    return path[folder.length] === name && folder.every((part, i) => path[i] === part);
+  }
+
   async function remove(entry: NoteEntry) {
     const { token } = await change(entry, () => notesApi.remove(entry, folder));
-    if (entry.kind === "note" && selection?.id === entry.id) clearSelection();
+    if (entry.kind === "note") closeTab(entry.id);
+    else setTabs((open) => open.filter((tab) => !inFolder(tab.folder, entry.name)));
     return async () => {
       await notesApi.restore(folder, token);
       if (folderKey(currentFolder.current) === folderKey(folder)) reloadList((n) => n + 1);
     };
   }
 
-  return { listing, folder, openFolder, createFolder, listStatus, selection, creating, createFailed, select, create, clearSelection,
+  return { listing, folder, openFolder, createFolder, listStatus, selection, tabs, closeTab, creating, createFailed, select, create, clearSelection,
     actions: { rename, move, remove, changing, reorder, reordering },
     retryList: () => { setListStatus("loading"); reloadList((n) => n + 1); } };
 }

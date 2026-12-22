@@ -12,6 +12,7 @@ import type { NoteDraft } from "./note-draft";
 import { previewImage, uploadNoteImage } from "./note-media";
 import { NoteSearch } from "./NoteSearch";
 import { chooseNoteLink, noteLinksPlugin, ReferenceNode, referenceShortcut } from "./NoteLinks";
+import { noteAlignmentPlugin } from "./NoteAlignment";
 import { NoteBlockTools } from "./NoteBlockTools";
 import { EquationNode, noteMathPlugin } from "./NoteMath";
 import { NoteImageDialog } from "./NoteImageDialog";
@@ -101,7 +102,7 @@ const PLUGINS = [
     json: "JSON", python: "Python", bash: "Shell", sql: "SQL", java: "Java", c: "C", cpp: "C++", go: "Go", rust: "Rust",
     swift: "Swift", php: "PHP", yaml: "YAML", xml: "XML", md: "Markdown", mermaid: "Mermaid",
   } }),
-  noteLinksPlugin(), noteMathPlugin(), markdownShortcutPlugin(), noteSlashMenuPlugin(), noteSelectionToolbarPlugin(), writingTools(),
+  noteLinksPlugin(), noteMathPlugin(), noteAlignmentPlugin(), markdownShortcutPlugin(), noteSlashMenuPlugin(), noteSelectionToolbarPlugin(), writingTools(),
 ];
 const MARKDOWN_OPTIONS = { bullet: "-", listItemIndent: "one" } as const;
 const NOTE_THEME = { ...lexicalTheme, admonition: { ...lexicalTheme.admonition, note: "notes-callout" } };

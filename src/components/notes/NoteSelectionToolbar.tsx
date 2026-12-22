@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
 import { ChevronDown, Type } from "lucide-react";
-import { BASIC_FORMATS, INLINE_FORMATS, SELECTION_FORMATS, type NoteFormat, useNoteFormat } from "./note-formats";
+import { BASIC_FORMATS, INSERT_FORMATS, INLINE_FORMATS, SELECTION_FORMATS, type NoteFormat, useNoteFormat } from "./note-formats";
 import { notePopoverPosition, noteSelectionRect, watchNoteViewport } from "./note-popover";
 
 function NoteSelectionToolbar() {
@@ -109,7 +109,7 @@ function NoteSelectionToolbar() {
         </button>
       ))}
       {blocks && <div className="notes-format-grid col-span-full border-t border-hairline pt-1">
-        {BASIC_FORMATS.filter((format) => ["list", "quote", "paragraph", "heading"].includes(format.type) ||
+        {[...BASIC_FORMATS, ...INSERT_FORMATS].filter((format) => ["align", "code-block", "list", "quote", "paragraph", "heading"].includes(format.type) ||
           format.id === "sub" || format.id === "sup").map((format) => (
           <button key={format.id} type="button" className="notes-format-grid-option" aria-label={t(format.label)} title={t(format.label)}
             onPointerDown={(event) => event.preventDefault()} onClick={() => apply(format)}><format.icon size={16} aria-hidden="true" /></button>

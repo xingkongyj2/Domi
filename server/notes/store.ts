@@ -23,6 +23,7 @@ function missing(error: unknown): boolean {
 
 function noteTitle(markdown: string): string {
   for (const line of markdown.slice(noteFrontmatter(markdown).length).split(/\r?\n/)) {
+    if (/^<(?:div align="(?:left|center|right)"|\/div)>$/.test(line)) continue;
     if (/^\s*(?:`{3,}|~{3,}|:{3,})/.test(line)) continue;
     if (/^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(line)) continue;
     const title = plainPreviewText(line).replace(/==(?=\S)(.*?\S)==/g, "$1");
@@ -35,7 +36,7 @@ function withTitle(markdown: string, title: string) {
   const metadata = noteFrontmatter(markdown);
   const body = markdown.slice(metadata.length);
   const heading = "# " + title.trim().replace(/[\\`*_[\]#~|]/g, "\\$&");
-  const firstHeading = /^((?:[ \t]*\r?\n)* {0,3})#(?=[ \t\r\n]|$)[^\r\n]*/;
+  const firstHeading = /^((?:<div align="(?:left|center|right)">\r?\n)?(?:[ \t]*\r?\n)* {0,3})#(?=[ \t\r\n]|$)[^\r\n]*/;
   if (firstHeading.test(body)) return metadata + body.replace(firstHeading, (_, indent) => indent + heading);
   const newline = markdown.includes("\r\n") ? "\r\n" : "\n";
   const prefix = metadata && !metadata.endsWith("\n") ? metadata + newline : metadata;

@@ -1359,6 +1359,8 @@
   "notes.backlinks": "反向链接",
   "notes.focus": "专注模式",
   "notes.endFocus": "退出专注模式",
+  "notes.openTabs": "打开的笔记",
+  "notes.closeTab": "关闭「{name}」",
   "notes.gallery": "卡片视图",
   "notes.count": "{count} 项",
   "notes.parent": "上一级目录",

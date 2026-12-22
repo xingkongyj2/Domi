@@ -12,6 +12,7 @@ import { noteFrontmatter } from "../../../shared/notes";
 import { MermaidDiagram } from "../ChatMarkdown";
 import { NoteLink, referenceParts } from "./NoteLinks";
 import { NoteImage } from "./NoteGallery";
+import { alignedParagraphs } from "./note-alignment";
 import { noteImageUrl } from "./note-media";
 
 type MarkdownNode = {
@@ -55,7 +56,7 @@ function decorate(node: MarkdownNode) {
 function noteSyntax(this: { data(): object }) {
   const data = this.data() as { micromarkExtensions?: unknown[]; fromMarkdownExtensions?: unknown[] };
   (data.micromarkExtensions ??= []).push(directive(), highlightMark());
-  (data.fromMarkdownExtensions ??= []).push(directiveFromMarkdown(), highlightMarkFromMarkdown);
+  (data.fromMarkdownExtensions ??= []).push(directiveFromMarkdown(), highlightMarkFromMarkdown, { transforms: [alignedParagraphs] });
   return decorate;
 }
 

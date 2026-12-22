@@ -1,6 +1,6 @@
 import type { EditorView } from "@codemirror/view";
 import { Focus, Link2, BookOpen, Check, Columns2, Copy, Download, Ellipsis, FileCode2, Files, FolderInput, PenLine, Replace, StretchHorizontal, TextCursorInput, Upload, X } from "lucide-react";
-import { useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { copyText } from "@/lib/copy-text";
 import { downloadMarkdownTranscript } from "@/lib/export-transcript";
 import { t } from "@/lib/i18n";
@@ -23,11 +23,12 @@ function sourceOnly(text: string) {
   return !!noteFrontmatter(text) || /^ {0,3}\[[^\]]+\]:\s*/m.test(text);
 }
 
-export function NoteWorkspace({ draft, title, header, feedback, backlinks, duplicate, move, rename, importFile }: {
+export function NoteWorkspace({ draft, title, header, feedback, scrollPositions, backlinks, duplicate, move, rename, importFile }: {
   draft: NoteDraft;
   title: string;
   header: (tools: ReactNode) => ReactNode;
   feedback: ReactNode;
+  scrollPositions: RefObject<Map<string, number>>;
   backlinks: () => void;
   duplicate: () => void;
   move: () => void;
@@ -45,6 +46,19 @@ export function NoteWorkspace({ draft, title, header, feedback, backlinks, dupli
   const editor = useRef<EditorView | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const withSource = mode === "source" || mode === "split";
+
+  useLayoutEffect(() => {
+    const pane = frame.current?.querySelector<HTMLElement>(".notes-document-scroll");
+    if (!pane || mode !== "rich") return;
+    const positions = scrollPositions.current;
+    const restore = requestAnimationFrame(() => { pane.scrollTop = positions.get(draft.id) ?? 0; });
+    const remember = () => positions.set(draft.id, pane.scrollTop);
+    pane.addEventListener("scroll", remember);
+    return () => {
+      cancelAnimationFrame(restore);
+      pane.removeEventListener("scroll", remember);
+    };
+  }, [draft.id, mode, scrollPositions]);
 
   function switchMode(next: Mode) {
     draft.flush();

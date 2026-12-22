@@ -1,4 +1,4 @@
-import { ChevronDown, Ellipsis, FolderPlus, LayoutGrid, List, PanelLeft, Upload } from "lucide-react";
+import { ChevronDown, Ellipsis, FolderPlus, LayoutGrid, List, PanelLeft, Plus, Upload } from "lucide-react";
 import { NavigationIcon } from "../NavigationIcon";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ToolPage } from "@/components/ToolPageShell";
@@ -12,6 +12,8 @@ import { NoteActionDialog, type NoteDialog } from "./NoteActionDialog";
 import { importMarkdown } from "./note-media";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
 import { NoteList } from "./NoteList";
+import { NoteTabs } from "./NoteTabs";
+import { NoteDivider } from "./NoteDivider";
 import type { NoteDraft } from "./note-draft";
 import { NotesBreadcrumb } from "./NotesBreadcrumb";
 import { useNotes } from "./use-notes";
@@ -40,13 +42,17 @@ function NoteSaveError({ draft, creating, onCopy }: { draft: NoteDraft; creating
 }
 
 export function NotesPage({ visible }: { visible: boolean }) {
-  const { listing, folder, openFolder, createFolder, listStatus, selection, creating, createFailed, select, create, clearSelection, retryList, actions } = useNotes(visible);
+  const { listing, folder, openFolder, createFolder, listStatus, selection, tabs, closeTab, creating, createFailed, select, create, clearSelection, retryList, actions } = useNotes(visible);
   const { notes: items, folders } = listing;
+  const scrollPositions = useRef(new Map<string, number>());
   const [folderForm, setFolderForm] = useState(false);
   const folderFormId = useId();
   const folderButton = useRef<HTMLButtonElement>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const [gallery, setGallery] = useState(true);
+  const [gallery, setGallery] = useState(() => {
+    try { return localStorage.getItem("domi.notes.view") !== "list"; }
+    catch { return true; }
+  });
   const [search, setSearch] = useState<{ initial?: string; resolveTitle?: boolean }>();
   const [dialog, setDialog] = useState<NoteDialog | null>(null);
   const [fileError, setFileError] = useState("");
@@ -97,7 +103,7 @@ export function NotesPage({ visible }: { visible: boolean }) {
   };
   const folderFormView = folderForm && <NewNoteFolder id={folderFormId} key={JSON.stringify(folder)} onCreate={createFolder}
     onClose={() => { setFolderForm(false); folderButton.current?.focus(); }} />;
-  const header = (tools?: ReactNode) => (
+  const header = (tools?: ReactNode) => (<>
     <div className="notes-document-header">
       {selection && <button type="button" className="ui-icon-button notes-list-back" aria-label={t("notes.list")}
         title={t("notes.list")} onClick={clearSelection}><NavigationIcon name="back" className="rtl:rotate-180" /></button>}
@@ -108,10 +114,13 @@ export function NotesPage({ visible }: { visible: boolean }) {
       <NotesBreadcrumb folder={folder} title={selection ? noteTitle : undefined} onOpen={open} />
       <div className="notes-header-actions">
         <button type="button" className="ui-icon-button" disabled={busy} onClick={() => void create()} title={t("notes.new")} aria-label={t("notes.new")}>
-          <NavigationIcon name="create" />
+          <Plus size={17} aria-hidden="true" />
         </button>
         {!selection && <button type="button" className="ui-icon-button" aria-label={t(gallery ? "notes.list" : "notes.gallery")}
-          title={t(gallery ? "notes.list" : "notes.gallery")} onClick={() => setGallery(!gallery)}>
+          title={t(gallery ? "notes.list" : "notes.gallery")} onClick={() => {
+            setGallery(!gallery);
+            try { localStorage.setItem("domi.notes.view", gallery ? "list" : "gallery"); } catch {}
+          }}>
           {gallery ? <List size={16} aria-hidden="true" /> : <LayoutGrid size={16} aria-hidden="true" />}
         </button>}
         <button type="button" className="ui-icon-button" aria-label={t("notes.search")} title={t("notes.search")} onClick={() => setSearch({})}>
@@ -125,7 +134,9 @@ export function NotesPage({ visible }: { visible: boolean }) {
           ]} />}
       </div>
     </div>
-  );
+    {selection && <NoteTabs active={selection.id} tabs={tabs} select={select}
+      close={(id) => { scrollPositions.current.delete(id); closeTab(id); }} />}
+  </>);
 
   return <ToolPage label={title}>
     <div className="notes-page" data-collapsed={collapsed || undefined} data-note-open={selection ? "" : undefined}
@@ -146,6 +157,7 @@ export function NotesPage({ visible }: { visible: boolean }) {
         <div className="min-h-0 overflow-y-auto px-3 pb-3">
           <NoteList {...list} />
         </div>
+        <NoteDivider controls={listId} />
       </div>
       <div className="notes-document">
         <input type="file" hidden accept=".md,.markdown,.mdown,.txt,text/markdown" ref={fileInput} aria-label={t("notes.import")}
@@ -160,7 +172,7 @@ export function NotesPage({ visible }: { visible: boolean }) {
         {listStatus === "error" && <Retry label={t("notes.listError")} onRetry={retryList} />}
         {draft ? (
           <NoteNavigation value={(name) => setSearch({ initial: name, resolveTitle: true })}>
-            <NoteWorkspace key={selection.editorKey ?? draft.id} draft={draft} title={noteTitle} header={header}
+            <NoteWorkspace key={selection.editorKey ?? draft.id} draft={draft} title={noteTitle} header={header} scrollPositions={scrollPositions}
               feedback={<NoteSaveError draft={draft} creating={creating} onCopy={() => void create(draft.text, draft)} />}
               backlinks={() => setSearch({ initial: "[[" + noteTitle + "]]" })}
               duplicate={() => void create(draft.text)} importFile={importFile}

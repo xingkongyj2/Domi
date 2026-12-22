@@ -1359,6 +1359,8 @@
   "notes.backlinks": "Backlinks",
   "notes.focus": "Focus mode",
   "notes.endFocus": "Exit focus mode",
+  "notes.openTabs": "Open notes",
+  "notes.closeTab": "Close {name}",
   "notes.gallery": "Card view",
   "notes.count": "{count} items",
   "notes.parent": "Parent folder",
