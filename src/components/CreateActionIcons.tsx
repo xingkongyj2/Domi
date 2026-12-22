@@ -13,7 +13,7 @@ export function CreateBotIcon({ size = 18, className }: IconProps) {
   return <Sparkles size={size} className={className} aria-hidden="true" />;
 }
 
-export function CreateWorkspaceIcon({ size = 18, className }: IconProps) {
+export function CreateGroupChatIcon({ size = 18, className }: IconProps) {
   return <Users size={size} className={className} aria-hidden="true" />;
 }
 

@@ -100,21 +100,21 @@ describe("the Room panel's card", () => {
     expect($("#room-panel-title")?.textContent).toBe("Desk HQ");
     expect($("[data-room-panel]")?.textContent).toContain("The recruiting desk");
     expect(rowValue('[data-panel-page="responder"]')).toBe("Desk Manager");
-    expect(rowValue('[data-panel-page="folder"]')).toBe("Its own folder");
-    expect($('[data-panel-edit="instructions"]')?.textContent).toBe("Workspace instructions");
+    expect(rowValue('[data-panel-page="folder"]')).toBe("它自己的文件夹");
+    expect($('[data-panel-edit="instructions"]')?.textContent).toBe("群聊说明");
     expect(rowValue('[data-panel-row="members"]')).toBe("4");
     expect($('[data-testid="room-more"]')).not.toBeNull();
   });
 
   it("names each way a room can answer, and the folder by its last part", () => {
     render(room({ defaultResponder: { kind: "auto", fallbackBotId: "lead" }, cwd: "/Users/ada/code/recruiting/" }));
-    expect(rowValue('[data-panel-page="responder"]')).toBe("Domi decides");
+    expect(rowValue('[data-panel-page="responder"]')).toBe("由Domi决定");
     expect(rowValue('[data-panel-page="folder"]')).toBe("recruiting");
     render(room({ defaultResponder: { kind: "everyone" } }));
-    expect(rowValue('[data-panel-page="responder"]')).toBe("Everyone");
+    expect(rowValue('[data-panel-page="responder"]')).toBe("所有人");
     render(room({ defaultResponder: { kind: "mentions" }, bulletin: "" }));
-    expect(rowValue('[data-panel-page="responder"]')).toBe("Only who I @mention");
-    expect($('[data-panel-edit="instructions"]')?.textContent).toBe("Workspace instructions");
+    expect(rowValue('[data-panel-page="responder"]')).toBe("只回复我 @ 的人");
+    expect($('[data-panel-edit="instructions"]')?.textContent).toBe("群聊说明");
   });
 });
 
@@ -130,9 +130,9 @@ describe("Who responds", () => {
       ["member:bench", "Vendor Bench", "false"],
       ["member:paper", "Paperwork", "false"],
       ["member:match", "Matcher", "false"],
-      ["auto", "Let Domi choose", "false"],
-      ["everyone", "Everyone", "false"],
-      ["mentions", "Only who I @mention", "false"],
+      ["auto", "让Domi选择", "false"],
+      ["everyone", "所有人", "false"],
+      ["mentions", "只回复我 @ 的人", "false"],
     ]);
     click($('[data-panel-choice="auto"]'));
     click($('[data-panel-choice="member:bench"]'));
@@ -152,7 +152,7 @@ describe("Who responds", () => {
     render(room({ defaultResponder: { kind: "auto", fallbackBotId: "paper" } }));
     click($('[data-panel-page="responder"]'));
     await settle();
-    expect($('[data-panel-choice="auto"]')?.textContent).toBe("Let Domi chooseThe decision model is off, so plain messages go to Paperwork; @mentions override this");
+    expect($('[data-panel-choice="auto"]')?.textContent).toBe("让Domi选择决策模型已关闭，因此普通消息会发给Paperwork；@提及会覆盖此设置");
     expect($('[data-panel-choice="auto"]')?.getAttribute("aria-checked")).toBe("true");
   });
 
@@ -178,7 +178,7 @@ describe("Working folder", () => {
     await settle();
     expect(page()).toBe("folder");
     expect($("[data-room-working-folder]")).not.toBeNull();
-    expect($('[data-panel-page-view="folder"] h3')?.textContent).toBe("Working folder");
+    expect($('[data-panel-page-view="folder"] h3')?.textContent).toBe("工作文件夹");
   });
 });
 
@@ -237,7 +237,7 @@ describe("Members", () => {
   it("opens Manage members", () => {
     render(room());
     click($('[data-panel-row="members"]'));
-    expect($('[role="dialog"][aria-label="Manage members of Desk HQ"]')).not.toBeNull();
+    expect($('[role="dialog"][aria-label="管理 Desk HQ 的成员"]')).not.toBeNull();
   });
 });
 
@@ -261,7 +261,7 @@ describe("Escape", () => {
 
   it("closes from the ✕ too", () => {
     render(room());
-    click($('[aria-label="Close settings"]'));
+    click($('[aria-label="关闭设置"]'));
     expect(seen.open).toBeNull();
     expect(document.activeElement).toBe(opener);
   });

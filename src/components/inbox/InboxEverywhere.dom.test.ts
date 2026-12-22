@@ -76,17 +76,17 @@ describe("the Inbox row", () => {
     setInboxView(placeView([approval, question, news, read, settled]));
     await mount(row());
     expect(document.querySelector("[data-inbox-count]")?.textContent).toBe("3");
-    expect(inboxButton()!.getAttribute("aria-label")).toBe("Home, 3 waiting");
+    expect(inboxButton()!.getAttribute("aria-label")).toBe("首页，3 项待处理");
     expect(waitingCount(placeView([approval, question, news, read, settled]))).toBe(3);
   });
 
   it("stays with no count when nothing waits, and before the list arrives", async () => {
     await mount(row());
-    expect(inboxButton()!.textContent).toContain("Home");
+    expect(inboxButton()!.textContent).toContain("首页");
     expect(document.querySelector("[data-inbox-count]")).toBeNull();
     setInboxView(placeView([read, settled]));
     await mount(row());
-    expect(inboxButton()!.getAttribute("aria-label")).toBe("Home");
+    expect(inboxButton()!.getAttribute("aria-label")).toBe("首页");
     expect(document.querySelector("[data-inbox-count]")).toBeNull();
   });
 
@@ -119,8 +119,8 @@ describe("an older server, with no inbox", () => {
     await refreshInbox();
     await mount(createElement("div", null, row(), createElement(SidebarActiveThreads, { entries: [], icons: false, phone: false, dispatch: vi.fn() })));
     expect(inboxButton(), "no row where there is no inbox").toBeNull();
-    await click('[aria-label="Active Threads"]');
-    expect(document.body.textContent).toContain("No active threads");
+    await click('[aria-label="进行中的对话"]');
+    expect(document.body.textContent).toContain("没有进行中的对话");
   });
 
   it("keeps the row when the server merely can't be reached", async () => {
@@ -142,12 +142,12 @@ describe("a place's inbox in the panel", () => {
   it("labels who a line is from, who that bot worked for, and which conversation it came from", async () => {
     await panel([approval, question, news]);
     const line = (id: string) => document.querySelector(`[data-inbox-row="${id}"]`)!;
-    expect(line("card-a").querySelector("[data-inbox-from]")!.textContent).toBe("Eli, working for Mira");
-    expect(line("card-a").querySelector("[data-inbox-place]")!.textContent).toContain("in Pricing work");
+    expect(line("card-a").querySelector("[data-inbox-from]")!.textContent).toBe("Eli，为Mira工作");
+    expect(line("card-a").querySelector("[data-inbox-place]")!.textContent).toContain("在 Pricing work");
     expect(line("card-q").querySelector("[data-inbox-from]")!.textContent).toBe("Eli");
-    expect(line("card-q").querySelector("[data-inbox-place]")!.textContent).toContain("in Launch work");
-    expect(senderLabel({ from: { name: "Eli" }, askedBy: { name: "Sam" } })).toBe("Eli, asked by Sam");
-    expect(senderLabel({ from: { name: "Eli" }, askedBy: { name: "" } })).toBe("Eli, asked by someone else");
+    expect(line("card-q").querySelector("[data-inbox-place]")!.textContent).toContain("在 Launch work");
+    expect(senderLabel({ from: { name: "Eli" }, askedBy: { name: "Sam" } })).toBe("Eli，由Sam提问");
+    expect(senderLabel({ from: { name: "Eli" }, askedBy: { name: "" } })).toBe("Eli，由其他人提问");
   });
 
   it("marks what waits on the person with a dot, on asks only", async () => {
@@ -184,7 +184,7 @@ describe("a place's inbox in the panel", () => {
         box.dispatchEvent(new Event("input", { bubbles: true }));
       });
       await act(async () => { box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true })); });
-      const send = [...document.querySelectorAll<HTMLElement>("[data-inbox-reading] form button")].find((button) => /send/i.test(button.getAttribute("aria-label") ?? button.textContent ?? ""));
+      const send = [...document.querySelectorAll<HTMLElement>("[data-inbox-reading] form button")].find((button) => /发送/.test(button.getAttribute("aria-label") ?? button.textContent ?? ""));
       if (!server.calls.some((call) => call.path === path)) await act(async () => { send?.click(); });
       expect(server.calls.find((call) => call.path === path), path).toMatchObject({ method: "POST", body: { text: "Thanks", threadId, replyToId: id } });
     }
@@ -222,6 +222,6 @@ describe("a place's inbox in the panel", () => {
     await act(async () => { [...section.querySelectorAll<HTMLElement>("button")].find((one) => one.textContent?.includes("Writing the page"))!.click(); });
     expect(dispatch).toHaveBeenCalledWith({ type: "switchTask", botId: "eli", threadId: "eli-work" });
     await click("[data-inbox-pin]");
-    expect(document.querySelector("[data-inbox-pin]")!.getAttribute("aria-label")).toBe("Unpin");
+    expect(document.querySelector("[data-inbox-pin]")!.getAttribute("aria-label")).toBe("取消置顶");
   });
 });

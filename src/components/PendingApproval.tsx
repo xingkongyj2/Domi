@@ -74,7 +74,7 @@ export function spokenApprovalPrompt(pending: Pending, requester: string): strin
     );
     return t("approval.voice.skill", {
       requester,
-      title: `${title}${/[.!?]$/.test(title) ? "" : "."}`,
+      title: `${title}${/[.!?。！？]$/.test(title) ? "" : "。"}`,
       action: t(updating ? "approval.voice.actionUpdate" : "approval.voice.actionEnable"),
     });
   }

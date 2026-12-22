@@ -1277,7 +1277,7 @@ let dataResetInFlight = false;
 ipcMain.handle("desktop:reset-all-data", localOnly("desktop:reset-all-data", async (event) => {
   requireMainWindowSender(event);
   if (desktopShutdownStarted || localSwitchInFlight || dataResetInFlight) {
-    throw new Error("Another workspace operation is in progress.");
+    throw new Error(nativeT("native.data.resetBusy"));
   }
   dataResetInFlight = true;
   try {

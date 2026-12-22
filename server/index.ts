@@ -37,7 +37,7 @@ import { escapeAttribute } from "../src/lib/composer-attachments.ts";
 import { signInCardResumePrompt, signInOutcome } from "../shared/sign-in-request.ts"; import { createHandoffRequests } from "./host/handoff-requests.ts";
 
 import { createRoomTurnLevels } from "./room-turn-level.ts";
-import { createSignInSettle } from "./host/sign-in-settle.ts"; import { createNoTerminal } from "./host/no-terminal.ts"; import "./server-line-packs.ts"; import { serverLine, setConversationLanguage } from "./server-lines.ts";
+import { createSignInSettle } from "./host/sign-in-settle.ts"; import { createNoTerminal } from "./host/no-terminal.ts"; import { conversationLanguage as threadLanguage, serverLine } from "./server-lines.ts";
 import { RoomMemberLock } from "./room-member-lock.ts";
 import { approvalHeldNote, approvalHeldReason, approvalModeForOrigin, autoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { readsOwnFiles } from "./own-file-reads.ts"; import { recordHeldReason, withHeldReason } from "./routine-held-reasons.ts";
 import { bindSafetyFloor, denyAtSafetyFloor, heldAtSafetyFloor, safetyFloorOn } from "./safety-floor-gate.ts";
@@ -500,8 +500,6 @@ const sessions = new SessionRegistry({
   recheckMs: 1_000,
 });
 const appLanguage = () => APP_LANGUAGE;
-const threadLanguage: (threadId: string) => string = appLanguage;
-setConversationLanguage(threadLanguage);
 const lendingEnabled = () => false;
 const ownerStartedRoutineRuns = new Set<string>();
 await startBotBoxAtBoot({ dataDir: DATA_DIR, port: PORT });
@@ -1866,7 +1864,7 @@ function previewSystemPrompt(bot: BotRecord) {
   const privateWorkspace = instance && supportsWorkspaceFiles(instance.driverKind);
   const built = buildSystemPrompt(persona, assistantWorkspaceSoul(bot), [
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
-    replyLanguagePart(APP_LANGUAGE),
+    replyLanguagePart(),
     {
       id: "setup",
       label: "Setup",
@@ -5876,7 +5874,7 @@ async function beginTurn(
       const memoryOpts = { managedWrites: Boolean(integrations.agents), fileTools: worksInWorkspace && !apiFenced, enabled: bot.memoryEnabled !== false, writesRefused: false };
       setup.lap("sync"); const prompt = buildSystemPrompt(persona, integrations.agents && !confined && !apiFenced ? assistantWorkspaceSoul(liveBot ?? bot) : (liveBot ?? bot).soul ?? "", [
         { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
-        replyLanguagePart(APP_LANGUAGE),
+        replyLanguagePart(),
         { id: "setup", label: "Setup", text: setupSystemPrompt(setupMode, {
           skills: skillAuthoring, chief: Boolean((liveBot ?? bot).chiefOfStaff),
           cwd: liveBot?.cwd ?? bot.cwd,
@@ -7219,7 +7217,7 @@ async function runClaimedGroupMemberTurn(
   applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, providerConfigs(), registry.lastSnapshot(instance.instanceId), cwd));
   const roomSystem = buildSystemPrompt(system, store.bot(bot.id)?.soul ?? bot.soul ?? "", [
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
-    replyLanguagePart(APP_LANGUAGE),
+    replyLanguagePart(),
     { id: "files", label: "File locations", text: workspace ? workspaceLocationsPrompt(bot.id, cwd, readyBot.cwd, { attachFile: Boolean(integrations.agents) }) : "" },
     { id: "shell", label: "Long-running commands", text: workspace ? longCommandsPrompt(roomComputerPromptKind) : "" },
     { id: "computer", label: "Computer", text: computerPrompt(roomComputerPromptKind) },
@@ -8894,7 +8892,7 @@ async function startInitialGreetingForBot(
   const seedFallback = (offerSetup: boolean) => {
     if (store.messagesFor(threadId).length > 0) return;
     store.appendMessage(threadId, {
-      ...initialGreetingMessage(current.name, () => language, offerSetup, cfg.profile?.name),
+      ...initialGreetingMessage(current.name, offerSetup, cfg.profile?.name),
       at: current.createdAt,
     });
     if (offerSetup) setupSuggestions.personalise(current.id);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { NavigationIcon } from "./NavigationIcon";
 import { cn } from "@/lib/cn";
 import type { InstanceInfo } from "@/state/store";
 import type { ProviderIconPreset } from "../../shared/provider-icon";
@@ -77,7 +77,7 @@ export function DeepSeekMark({ size = 16, className }: IconProps) {
 }
 
 export function CustomApiMark({ size = 16, className }: IconProps) {
-  return <SlidersHorizontal size={size} className={cn("text-ink-secondary", className)} aria-hidden="true" />;
+  return <NavigationIcon name="customApi" size={size} className={cn("text-ink-secondary", className)} />;
 }
 
 export function ProviderMark({ driverKind, size, className }: IconProps & { driverKind: string }) {

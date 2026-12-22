@@ -1,16 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import { locales } from "@/locales";
 
 import { RawMarkdownView, RawToggleAction } from "./RawMarkdownToggle";
-
-afterEach(() => {
-  setLocale("en");
-  delete locales["raw-toggle-test"];
-});
 
 describe("RawToggleAction", () => {
   it("renders with inactive label and styling when raw mode is off", () => {
@@ -21,8 +15,8 @@ describe("RawToggleAction", () => {
       }),
     );
 
-    expect(markup).toContain('aria-label="Show raw markdown"');
-    expect(markup).toContain('title="Show raw markdown"');
+    expect(markup).toContain('aria-label="显示原始 Markdown"');
+    expect(markup).toContain('title="显示原始 Markdown"');
     expect(markup).not.toContain("text-accent");
     expect(markup).toContain('type="button"');
     expect(markup).toContain('aria-pressed="false"');
@@ -36,21 +30,17 @@ describe("RawToggleAction", () => {
       }),
     );
 
-    expect(markup).toContain('aria-label="Show rendered markdown"');
-    expect(markup).toContain('title="Show rendered markdown"');
+    expect(markup).toContain('aria-label="显示渲染后的 Markdown"');
+    expect(markup).toContain('title="显示渲染后的 Markdown"');
     expect(markup).toContain("text-accent");
     expect(markup).toContain("bg-raised");
     expect(markup).toContain("opacity-100");
     expect(markup).toContain('aria-pressed="true"');
   });
 
-  it("uses the active language for both toggle states", () => {
-    locales["raw-toggle-test"] = {
-      "chat.showRawMarkdown": "Voir le Markdown brut",
-      "chat.showRenderedMarkdown": "Voir le Markdown rendu",
-    };
-    setLocale("raw-toggle-test");
-    for (const [active, label] of [[false, "Voir le Markdown brut"], [true, "Voir le Markdown rendu"]] as const) {
+  it("keeps both toggle states Chinese for an old English preference", () => {
+    setLocale("en");
+    for (const [active, label] of [[false, "显示原始 Markdown"], [true, "显示渲染后的 Markdown"]] as const) {
       const markup = renderToStaticMarkup(createElement(RawToggleAction, { active, onToggle: () => undefined }));
       expect(markup).toContain(`aria-label="${label}"`);
       expect(markup).toContain(`title="${label}"`);

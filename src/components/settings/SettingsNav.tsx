@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { ArrowUpRight, ChevronRight, Search } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
@@ -9,11 +9,8 @@ import { keySection, type KeyEntry } from "../keys/key-catalog";
 import { preloadSettingsPage } from "./pages/SettingsPageBody";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "../GlassScrollFrame";
 import { SIDEBAR_NAV_HOVER, SIDEBAR_NAV_SHAPE, SidebarNavRow } from "../SidebarNavRow";
-import { DomiMark, SidebarNavHeader, SidebarSimpleSearchBar } from "../SidebarSimpleTop";
-
-export function AppIcon({ size }: { size: number }) {
-  return <span className="inline-flex shrink-0" style={{ width: size, height: size }}><DomiMark className="size-full" /></span>;
-}
+import { NavigationIcon } from "../NavigationIcon";
+import { SidebarNavHeader, SidebarSimpleSearchBar } from "../SidebarSimpleTop";
 
 export function ownerLabel(owner: SettingsOwner, place: SettingsPlace, desktop: boolean): string {
   if (owner === "place") return place.name;
@@ -105,7 +102,7 @@ export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, 
       <GlassScrollFrame className="flex-1" fade>
         <GlassBar edge="top" className="z-20">
           {compact && onSearch ? (
-            <SidebarNavRow label={t("settings.searchAria")} iconsOnly icon={() => <Search size={16} aria-hidden="true" />}
+            <SidebarNavRow label={t("settings.searchAria")} iconsOnly icon={() => <NavigationIcon name="search" />}
               active={searchOpen} aria-current={undefined} aria-expanded={searchOpen} onClick={onSearch} />
           ) : narrow || searchOnly ? <div className="px-3 py-2">{searchField}</div> : (
             <SidebarNavHeader><div className="flex py-1">{searchField}</div></SidebarNavHeader>
@@ -120,7 +117,7 @@ export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, 
                 {group.map((page) => {
                   const { id, icon: Icon } = page;
                   return <PageItem key={id} page={id} label={pageLabel(page, ctx.desktop)}
-                    icon={(active) => id === "app" ? <AppIcon size={20} /> : Icon && <Icon size={16} aria-hidden="true" className={active ? "text-ink" : "text-ink-secondary"} />}
+                    icon={(active) => <Icon size={16} aria-hidden="true" className={active ? "text-ink" : "text-ink-secondary"} />}
                     current={currentPage === id} narrow={narrow} compact={compact} identity={id === "app"} onOpen={() => onOpen(id)} />;
                 })}
               </div>

@@ -1,4 +1,4 @@
-import { NotebookPen } from "lucide-react";
+import { NavigationIcon } from "@/components/NavigationIcon";
 import { SidebarNavRow } from "@/components/SidebarNavRow";
 import { t } from "@/lib/i18n";
 import { isOwnerOrAdmin, peekInitialSession } from "@/lib/session";
@@ -13,7 +13,7 @@ export function SidebarNotesRow({ iconsOnly = false, onOpened }: { iconsOnly?: b
   if (session && !isOwnerOrAdmin(session)) return null;
 
   return <SidebarNavRow id="notes" label={t("notes.title")} iconsOnly={iconsOnly} active={active && !homeOpen}
-    icon={(selected) => <NotebookPen size={16} aria-hidden="true" className={selected ? "text-ink" : "text-ink-secondary"} />}
+    icon={(selected) => <NavigationIcon name="notes" className={selected ? "text-ink" : "text-ink-secondary"} />}
     onClick={() => {
       closeInbox();
       dispatch({ type: "showNotes" });

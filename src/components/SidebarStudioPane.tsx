@@ -1,5 +1,6 @@
 import { AssistantWorkspaceLink } from "./assistant-workspaces/AssistantWorkspaceLink";
-import { Loader2, Pin, Plus, Search, X } from "lucide-react";
+import { Loader2, Pin, X } from "lucide-react";
+import { NavigationIcon } from "./NavigationIcon";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
@@ -214,13 +215,13 @@ function BotStudioPane({
           title={t("task.newShort")}
           className="flex size-[34px] shrink-0 items-center justify-center rounded-[11px] bg-ink text-app shadow-(--shadow-float) transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
+          <NavigationIcon name="conversation" />
         </button>
       </div>
 
       <div className="px-3.5 pb-2.5">
         <div className="flex h-[34px] items-center gap-2 rounded-[11px] bg-ink/[0.045] px-2.5 text-ink-secondary transition-colors focus-within:bg-composer focus-within:ring-1 focus-within:ring-focus">
-          <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
+          <NavigationIcon name="search" size={14} className="shrink-0 text-ink-tertiary" />
           <input
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
@@ -286,7 +287,7 @@ function GroupStudioPane({ group }: { group: Group }) {
             title={t("task.newShort")}
             className="flex size-[34px] shrink-0 items-center justify-center rounded-[11px] bg-ink text-app shadow-(--shadow-float) transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
-            <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
+            <NavigationIcon name="conversation" />
           </button>
         )}
       </div>

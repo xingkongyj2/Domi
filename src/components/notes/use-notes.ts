@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { NoteDocument, NoteFolderPath, NoteListing, NoteSummary } from "../../../shared/notes";
+import { notePreview, type NoteDocument, type NoteFolderPath, type NoteListing, type NoteSummary } from "../../../shared/notes";
 import { NoteDraft } from "./note-draft";
 import { notesApi, type NoteEntry, type NoteFile } from "./notes-api";
 
@@ -33,7 +33,7 @@ export function useNotes(visible: boolean) {
     if (!visible) return;
     const request = new AbortController();
     const version = listVersion.current;
-    void notesApi.list(folder, request.signal).then((next) => {
+    void notesApi.list(folder, request.signal, true).then((next) => {
       if (request.signal.aborted || currentFolder.current !== folder) return;
       if (version !== listVersion.current) {
         reloadList((n) => n + 1);
@@ -61,11 +61,11 @@ export function useNotes(visible: boolean) {
     };
   }, [visible, flushAll]);
 
-  function putSummary({ id, title, updatedAt }: NoteSummary, directory = folder) {
+  function putSummary({ id, title, updatedAt }: NoteSummary, directory: NoteFolderPath, markdown: string) {
     if (folderKey(currentFolder.current) !== folderKey(directory)) return;
     listVersion.current += 1;
     setListing((current) => {
-      const notes = [...current.notes.filter((note) => note.id !== id), { id, title, updatedAt }];
+      const notes = [...current.notes.filter((note) => note.id !== id), { id, title, updatedAt, preview: notePreview(markdown) }];
       if (current.order) {
         const order = current.order.includes(id) ? current.order : [...current.order, id];
         return { ...current, notes, order };
@@ -75,7 +75,7 @@ export function useNotes(visible: boolean) {
   }
 
   function activate(note: NoteDocument, directory = folder) {
-    const draft = new NoteDraft(note, (summary) => putSummary(summary, directory), directory);
+    const draft = new NoteDraft(note, (summary, markdown) => putSummary(summary, directory, markdown), directory);
     drafts.current.set(draftKey(directory, note.id), draft);
     setSelection({ id: note.id, draft, editorKey: ++selectionVersion.current });
   }
@@ -86,10 +86,12 @@ export function useNotes(visible: boolean) {
     selection?.draft?.flush();
   }
 
-  function select(id: string) {
-    if (selection?.id === id && !selection.failed) return;
-    changeSelection();
-    const draft = drafts.current.get(draftKey(folder, id));
+  function select(id: string, directory = folder) {
+    const same = folderKey(directory) === folderKey(folder);
+    if (same && selection?.id === id && !selection.failed) return;
+    if (same) changeSelection();
+    else openFolder(directory);
+    const draft = drafts.current.get(draftKey(directory, id));
     if (draft && draft.getStatus() !== "saved") {
       setSelection({ id, draft });
       return;
@@ -97,8 +99,8 @@ export function useNotes(visible: boolean) {
     setSelection({ id });
     const request = new AbortController();
     fetchNote.current = request;
-    void notesApi.read(id, folder, request.signal).then((note) => {
-      if (!request.signal.aborted) activate(note);
+    void notesApi.read(id, directory, request.signal).then((note) => {
+      if (!request.signal.aborted) activate(note, directory);
     }, () => { if (!request.signal.aborted) setSelection({ id, failed: true }); });
   }
 
@@ -125,16 +127,15 @@ export function useNotes(visible: boolean) {
     if (currentFolder.current === folder) openFolder([...folder, created.name]);
   }
 
-  async function create(source?: NoteDraft) {
+  async function create(markdown = "", source?: NoteDraft) {
     if (creation.current) return;
     creation.current = true;
     setCreating(true);
     setCreateFailed(false);
     const version = selectionVersion.current;
-    const markdown = source?.text ?? "";
     try {
       const note = await notesApi.create(markdown, folder);
-      putSummary(note);
+      putSummary(note, folder, note.markdown);
       if (version !== selectionVersion.current || (source && source.text !== markdown)) return;
       changeSelection();
       if (source) drafts.current.delete(draftKey(folder, source.id));
@@ -172,7 +173,7 @@ export function useNotes(visible: boolean) {
   async function rename(entry: NoteEntry, name: string) {
     const result = await change(entry, () => notesApi.rename(entry, folder, name));
     if ("id" in result) {
-      putSummary(result);
+      putSummary(result, folder, result.markdown);
       if (selection?.id === result.id) activate(result);
     }
   }
@@ -181,7 +182,7 @@ export function useNotes(visible: boolean) {
     const moved = await change(note, () => notesApi.move(note, folder, destination));
     if (selection?.id === note.id) {
       openFolder(destination);
-      putSummary(moved, destination);
+      putSummary(moved, destination, moved.markdown);
       activate(moved, destination);
     }
   }

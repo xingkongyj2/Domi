@@ -159,6 +159,11 @@ const PAIRS = [
   ["--color-accent-text", "--color-app", 4.5],
   ["--color-accent-text", "--color-panel", 4.5],
   ["--color-accent-text", "--color-card", 4.5],
+  ["--color-accent-text", "--color-composer", 4.5],
+  ["--color-danger", "--color-app", 4.5],
+  ["--color-danger", "--color-composer", 4.5],
+  ["--color-success", "--color-app", 4.5],
+  ["--color-success", "--color-composer", 4.5],
   ["--color-danger", "--color-card", 4.5],
   ["--color-success", "--color-card", 4.5],
   ["--color-warning", "--color-card", 4.5],
@@ -173,6 +178,8 @@ const PAIRS = [
   // surface is behind it. WCAG 1.4.11 asks 3:1 of a non-text indicator.
   ["--color-focus", "--color-app", 3],
   ["--color-focus", "--color-panel", 3],
+  ["--color-focus", "--color-composer", 3],
+  ["--color-focus", "--color-frame", 3],
   ["--color-focus", "--color-card", 3],
   // A focused text field paints its border in the ring colour, so the ring
   // must also clear the field fills.
@@ -194,14 +201,6 @@ const PAIRS = [
 ];
 
 const skins = parseSkins(css);
-// Midnight faithfully keeps two upstream contrast gaps. They may improve, but
-// must not get worse; every other below-target pair is a regression.
-const BASELINE_FLOORS = new Map([
-  ["midnight|--color-accent-ink|--color-accent", 3.65],
-  ["midnight|--color-danger-ink|--color-danger", 3.10],
-]);
-const BASELINE_DRIFT = 0.01;
-
 let failed = false;
 for (const [id, tokens] of skins) {
   const problems = [];
@@ -222,34 +221,23 @@ for (const [id, tokens] of skins) {
     measured++;
     if (ratio < min) problems.push({ fg, bg, ratio, min });
   }
-  let skinFailed = missing.length > 0 || unmeasurable.length > 0;
+  const skinFailed = missing.length > 0 || unmeasurable.length > 0 || problems.length > 0;
   if (missing.length) {
     console.log(`✗ ${id} — undefined token(s): ${[...new Set(missing)].join(", ")}`);
   }
   for (const { fg, bg, fgValue, bgValue } of unmeasurable) {
     console.log(`✗ ${id} — cannot measure ${fg} on ${bg} (${fgValue} on ${bgValue})`);
   }
-  if (problems.length === 0) {
-    if (!skinFailed) console.log(`✓ ${id} — ${measured} pairs, none below target`);
-    if (skinFailed) failed = true;
+  if (!skinFailed) {
+    console.log(`✓ ${id} — ${measured} pairs, none below target`);
     continue;
   }
-  for (const { fg, bg, ratio } of problems) {
-    const floor = BASELINE_FLOORS.get(`${id.replace(/ \(phone\)$/, "")}|${fg}|${bg}`);
-    if (floor === undefined || ratio < floor - BASELINE_DRIFT) skinFailed = true;
-  }
-  console.log(`${skinFailed ? "✗" : "~"} ${id}${skinFailed ? "" : " (known upstream gaps)"}`);
+  failed = true;
   for (const { fg, bg, ratio, min } of problems) {
-    const floor = BASELINE_FLOORS.get(`${id.replace(/ \(phone\)$/, "")}|${fg}|${bg}`);
-    const baseline = floor === undefined ? "" : `; baseline ${floor.toFixed(2)}:1`;
-    console.log(`    ${fg} on ${bg}: ${ratio.toFixed(2)}:1 (needs ${min}:1${baseline})`);
+    console.log(`✗ ${id} — ${fg} on ${bg}: ${ratio.toFixed(2)}:1 (needs ${min}:1)`);
   }
-  if (skinFailed) failed = true;
 }
 
-// The window's frame is the sidebar's colour in every skin, so the top bar, the rail and the sidebar read as one field;
-// the chat in the app's card is told from it by --color-panel on --color-app above. The rail of places is a page 36px
-// wide, so it renders the phone tokens beside a full-width page: there too its frame must be the desktop sidebar's.
 const tokenHex = (id, token) => resolve(skins.get(id)?.[token] ?? "", skins.get(id) ?? {}).toLowerCase();
 const frameMisses = [...skins.keys()].filter((id) => tokenHex(id, "--color-frame") !== tokenHex(id.replace(/ \(phone\)$/, ""), "--color-panel"));
 for (const id of frameMisses) {
@@ -258,9 +246,6 @@ for (const id of frameMisses) {
 if (frameMisses.length) failed = true;
 else console.log(`✓ frame — the sidebar's colour in all ${skins.size} skins, phone widths included`);
 
-// The inverted bubbles (Daylight's ink-black, Pop's ink) have
-// their own inherited context: the editor, labels, quotes and file chips
-// explicitly use these tokens, not parent color.
 for (const skinId of ["sheetmate"]) {
   const scope = css.match(new RegExp(`@scope \\(\\[data-skin="${skinId}"\\]\\) to \\(\\[data-skin\\]\\)\\s*\\{\\s*\\.bg-bubble-user\\s*\\{([^}]*)\\}`))?.[1];
   if (!scope) {
@@ -296,41 +281,6 @@ for (const skinId of ["sheetmate"]) {
   if (!bubbleFailed) console.log(`✓ ${skinId} bubble — editor, controls and paired fills above 4.5:1`);
 }
 
-// MausBot Cloud's night card paints its own sky in every skin: an indigo dusk in the light scheme, a deep night in the
-// dark one. Its text sits between the sky's first two stops; the close button's glyph also lands on the far stop.
-const night = [...css.matchAll(/:root\s*\{([^}]*)\}/g)].map(([, body]) => declarations(body)).find(tokens => tokens["--cloud-night-from"]);
-if (!night) {
-  failed = true;
-  console.log("✗ night card — no :root block defines --cloud-night-from");
-} else {
-  for (const [scheme, pick] of [["dusk", 1], ["night", 2]]) {
-    const value = (token) => /^light-dark\(\s*([^,]+?)\s*,\s*([^)]+?)\s*\)$/.exec(night[token] ?? "")?.[pick] ?? night[token] ?? "";
-    let schemeFailed = false;
-    for (const [fg, bg, min] of [
-      ["--cloud-night-ink", "--cloud-night-from", 4.5],
-      ["--cloud-night-ink", "--cloud-night-mid", 4.5],
-      ["--cloud-night-ink-quiet", "--cloud-night-from", 4.5],
-      ["--cloud-night-ink-quiet", "--cloud-night-mid", 4.5],
-      ["--cloud-night-ink-quiet", "--cloud-night-to", 3],
-    ]) {
-      const ratio = contrast(value(fg), value(bg));
-      if (ratio === null || ratio < min) {
-        failed = true;
-        schemeFailed = true;
-        console.log(`✗ night card (${scheme}) — ${fg} on ${bg}: ${ratio?.toFixed(2) ?? "unmeasurable"}:1 (needs ${min}:1)`);
-      }
-    }
-    if (!schemeFailed) console.log(`✓ night card (${scheme}) — its text and close button clear the sky behind them`);
-  }
-}
-
-// Settings' off switch: a light fill and a 1 px ink outline that must read as a control (3:1 against the card). Two
-// fixed cases pin the Daylight and Midnight values, so a token change can't quietly undo them; every skin is measured too.
-for (const [label, outline, card] of [["Daylight off-switch outline (ink 50% on #ffffff)", "#1c1c1c80", "#ffffff"], ["Midnight off-switch outline (ink 40% on #1f1f1f)", "#f5f5f566", "#1f1f1f"]]) {
-  const ratio = contrast(outline, card);
-  if (ratio === null || ratio < 3) { failed = true; console.log(`✗ ${label}: ${ratio?.toFixed(2) ?? "unmeasurable"}:1 (needs 3:1)`); }
-  else console.log(`✓ ${label}: ${ratio.toFixed(2)}:1`);
-}
 for (const [id, tokens] of skins) {
   if (id.endsWith("(phone)")) continue;
   const ink = resolve(tokens["--color-ink"] ?? "", tokens).trim();

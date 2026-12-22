@@ -5,9 +5,9 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
+import { setLocale, t } from "@/lib/i18n";
 import { CLI_LOGIN_LAYER, CliLoginPrompt } from "./CliLoginCard";
-import { Layer } from "./Layer";
+import { SettingsDialog } from "./settings/SettingsDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => { document.body.innerHTML = ""; vi.unstubAllGlobals(); });
@@ -23,10 +23,10 @@ it("shows the terminal's code and what it would get, and Allow answers that one 
   await act(async () => { root.render(createElement(CliLoginPrompt)); });
   await act(async () => { await Promise.resolve(); });
   const card = document.querySelector<HTMLElement>("[data-notice='cli-login']")!;
-  expect(card.textContent).toContain("A terminal wants to control MausBot");
+  expect(card.textContent).toContain(t("cliLogin.title"));
   expect(card.querySelector("[data-cli-login-code]")!.textContent).toBe("KQ7M-X2PD");
-  expect(card.textContent).toContain("Full control · domi CLI on studio");
-  const allow = [...card.querySelectorAll("button")].find((button) => button.textContent === "Allow")!;
+  expect(card.textContent).toContain(`${t("cliLogin.scopeAll")} · domi CLI on studio`);
+  const allow = [...card.querySelectorAll("button")].find((button) => button.textContent === t("cliLogin.allow"))!;
   await act(async () => { allow.click(); });
   expect(fetchMock).toHaveBeenCalledWith("/api/auth/cli-login/req-1234567890abcdef/allow", expect.objectContaining({ method: "POST" }));
   expect(document.querySelector("[data-notice='cli-login']")).toBeNull();
@@ -47,9 +47,10 @@ it("stays above Settings and every dialog, and its Allow still answers with one 
   const dialogLayers: number[] = [];
   for (const path of sources(SRC)) {
     const text = readFileSync(path, "utf8").replace(/\r\n/g, "\n");
-    for (const [, z] of text.matchAll(/fixed inset-0\b[^"`\n]*?\bz-\[?(\d+)\]?/g)) dialogLayers.push(Number(z));
+    for (const [, tag, z] of text.matchAll(/<([^<>]*?)className="[^"]*?fixed inset-0\b[^"]*?\bz-\[?(\d+)\]?/g)) {
+      if (!tag.includes('role="status"')) dialogLayers.push(Number(z));
+    }
     for (const [, z] of text.matchAll(/(?:LAYER = |layer=)"z-\[?(\d+)\]?"/g)) dialogLayers.push(Number(z));
-    for (const [, z] of text.matchAll(/^\.glass-popup-frame \{[^}]*?z-index: (\d+)/gm)) dialogLayers.push(Number(z));
   }
   expect(dialogLayers).toContain(50);
   expect(zOf(CLI_LOGIN_LAYER)).toBeGreaterThan(Math.max(...dialogLayers));
@@ -61,15 +62,15 @@ it("stays above Settings and every dialog, and its Allow still answers with one 
   vi.stubGlobal("fetch", fetchMock);
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host);
-  const settings = createElement(Layer, { modal: true, children: createElement("div", { className: "glass-popup-frame", "data-settings-sheet": "" }) });
+  const settings = createElement(SettingsDialog, { title: "Settings", onClose: vi.fn(), children: null });
   await act(async () => { root.render([createElement(CliLoginPrompt, { key: "card" }), createElement("div", { key: "settings" }, settings)]); });
   await act(async () => { await Promise.resolve(); });
-  expect(document.querySelector("[data-settings-sheet]")).not.toBeNull();
+  expect(document.querySelector("[data-settings-dialog]")).not.toBeNull();
   const card = document.querySelector<HTMLElement>("[data-notice='cli-login']")!;
   const classes = card.className.split(/\s+/);
   expect(classes).toContain(CLI_LOGIN_LAYER);
   expect(classes).not.toContain("z-40");
-  const allow = [...card.querySelectorAll("button")].find((button) => button.textContent === "Allow")!;
+  const allow = [...card.querySelectorAll("button")].find((button) => button.textContent === t("cliLogin.allow"))!;
   await act(async () => { allow.click(); });
   expect(fetchMock).toHaveBeenCalledWith("/api/auth/cli-login/req-over-settings/allow", expect.objectContaining({ method: "POST" }));
   await act(async () => { root.unmount(); });

@@ -1,9 +1,20 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { SidePanelIcon } from "./SidePanelIcon";
+import { SidePanelIcon, SidebarModeIcon } from "./SidePanelIcon";
 
 describe("SidePanelIcon", () => {
+  it("keeps both panel controls on their own inset strokes in either state", () => {
+    for (const active of [false, true]) {
+      for (const icon of [createElement(SidePanelIcon, { open: active }), createElement(SidebarModeIcon, { split: active })]) {
+        const markup = renderToStaticMarkup(icon);
+        expect(markup).toContain('stroke-width="1.65"');
+        expect(markup).toContain('stroke-width="1.25"');
+        expect(markup).not.toContain('lucide');
+      }
+    }
+  });
+
   it("renders a closed inset panel by default", () => {
     const markup = renderToStaticMarkup(createElement(SidePanelIcon));
     expect(markup).toContain('data-side-panel-icon="closed"');

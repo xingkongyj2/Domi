@@ -1,7 +1,7 @@
 import { ArrowUp, Plus, Search, SlidersHorizontal, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Select } from "@/components/Select";
-import { ToolPage } from "@/components/ToolPageShell";
+import { TOOL_PAGE_FILTER, TOOL_PAGE_TITLE, ToolPage } from "@/components/ToolPageShell";
 import { cn } from "@/lib/cn";
 import { intlLocale, t } from "@/lib/i18n";
 import { randomUuid } from "@/lib/random-uuid";
@@ -96,7 +96,7 @@ export function TodosPage() {
           <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-4 md:px-8 md:pt-12">
             <header className="mb-6 flex items-center justify-between gap-3 max-md:ps-12">
               <div className="min-w-0">
-                <h1 className="truncate text-[20px] font-semibold tracking-[-0.01em]">{t("todos.title")}</h1>
+                <h1 className={TOOL_PAGE_TITLE}>{t("todos.title")}</h1>
                 <p className="mt-1 truncate text-xs text-ink-secondary">
                   {new Date(`${days.today}T12:00`).toLocaleDateString(intlLocale(), { month: "long", day: "numeric", weekday: "long" })}
                 </p>
@@ -115,7 +115,7 @@ export function TodosPage() {
               <div role="group" aria-label={t("todos.views")} className="flex min-w-0 flex-wrap gap-1">
                 {views.map((key) => (
                   <button type="button" key={key} aria-pressed={view === key} onClick={() => setView(key)}
-                    className="ui-pill todo-tab px-3 max-sm:px-2">
+                    className={cn(TOOL_PAGE_FILTER, "max-sm:px-2")}>
                     {t(`todos.${key}`)}
                   </button>
                 ))}

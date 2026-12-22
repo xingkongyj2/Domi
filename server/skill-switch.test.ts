@@ -2,8 +2,6 @@ import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import zh from "../src/locales/zh.json" with { type: "json" };
-import { addServerLinePacks } from "./server-lines.ts";
 import { skillSwitchCardCopy, skillSwitchStillMatches, skillSwitchTarget, type SwitchableSkill } from "./skill-switch.ts";
 
 const text = "---\nname: notes\ndescription: Keeps notes\n---\n# Notes\n";
@@ -59,13 +57,12 @@ describe("skillSwitchStillMatches", () => {
 
 describe("skillSwitchCardCopy", () => {
   it("names the action on the card and its button", () => {
-    expect(skillSwitchCardCopy("enable", "notes", "")).toMatchObject({ title: "Turn on skill \"notes\"?", option: "Turn on", done: "Skill \"notes\" turned on" });
-    expect(skillSwitchCardCopy("disable", "notes", "Keeps notes")).toMatchObject({ option: "Turn off", subtitle: expect.stringMatching(/^Keeps notes\n\n.*Nothing is deleted\.$/) });
-    expect(skillSwitchCardCopy("delete", "notes", "")).toMatchObject({ title: "Delete skill \"notes\"?", option: "Delete", done: "Skill \"notes\" deleted" });
+    expect(skillSwitchCardCopy("enable", "notes", "")).toMatchObject({ title: "开启技能“notes”？", option: "Turn on", done: "技能“notes”已开启" });
+    expect(skillSwitchCardCopy("disable", "notes", "Keeps notes")).toMatchObject({ option: "Turn off", subtitle: expect.stringMatching(/^Keeps notes\n\n.*不会删除任何内容。$/) });
+    expect(skillSwitchCardCopy("delete", "notes", "")).toMatchObject({ title: "删除技能“notes”？", option: "Delete", done: "技能“notes”已删除" });
   });
 
   it("writes the card in the person's language but keeps the answer it sends back", () => {
-    addServerLinePacks({ zh });
     expect(skillSwitchCardCopy("disable", "notes", "", "zh")).toMatchObject({ option: "Turn off" });
   });
 });

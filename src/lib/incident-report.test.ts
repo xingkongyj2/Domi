@@ -9,13 +9,14 @@ afterEach(() => {
 });
 
 describe("incident localization", () => {
-  it("localizes factory incident thread titles in Chinese while keeping English unchanged", () => {
-    expect(localizedTaskTitle("Problems to look at")).toBe("Problems to look at");
+  it("localizes factory incident thread titles in Chinese while preserving custom titles", () => {
+    setLocale("en");
+    expect(localizedTaskTitle("Problems to look at")).toBe("异常排查");
     setLocale("zh");
     expect(localizedTaskTitle("Problems to look at")).toBe("异常排查");
     expect(localizedTaskTitle("Team incidents")).toBe("异常排查");
     expect(localizedTaskTitle("每日简报 · Results")).toBe("每日简报 · 运行结果");
-    expect(localizedTaskTitle("研发组 · room job")).toBe("研发组 · 群组任务");
+    expect(localizedTaskTitle("研发组 · room job")).toBe("研发组 · 群聊任务");
     expect(localizedTaskTitle("Custom title")).toBe("Custom title");
   });
 

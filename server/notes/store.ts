@@ -1,12 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, rmdirSync } from "node:fs";
+import { setImmediate } from "node:timers/promises";
 import { basename, dirname, join } from "node:path";
 import {
-  MAX_NOTE_BYTES, MAX_NOTE_FOLDER_DEPTH, MAX_NOTE_TITLE_LENGTH, noteFolderKey, noteListingKeys,
+  MAX_NOTE_BYTES, MAX_NOTE_FOLDER_DEPTH, MAX_NOTE_TITLE_LENGTH, noteFolderKey, noteFrontmatter, noteListingKeys, notePreview, type NoteMatch,
   validNoteFolderName, validNoteFolderPath, validNoteTitle,
   type NoteDocument, type NoteFolderPath, type NoteListing, type NoteSummary,
 } from "../../shared/notes.ts";
 import { plainPreviewText } from "../../shared/plain-preview.ts";
+import { IMAGE_MAX_BYTES } from "../attachments.ts";
+import { sniffRaster } from "../generated-image.ts";
 import { renameWithRetry, writeFileAtomic } from "../atomic.ts";
 
 export const NOTE_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -19,7 +22,7 @@ function missing(error: unknown): boolean {
 }
 
 function noteTitle(markdown: string): string {
-  for (const line of markdown.split(/\r?\n/)) {
+  for (const line of markdown.slice(noteFrontmatter(markdown).length).split(/\r?\n/)) {
     if (/^\s*(?:`{3,}|~{3,}|:{3,})/.test(line)) continue;
     if (/^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(line)) continue;
     const title = plainPreviewText(line).replace(/==(?=\S)(.*?\S)==/g, "$1");
@@ -29,11 +32,14 @@ function noteTitle(markdown: string): string {
 }
 
 function withTitle(markdown: string, title: string) {
+  const metadata = noteFrontmatter(markdown);
+  const body = markdown.slice(metadata.length);
   const heading = "# " + title.trim().replace(/[\\`*_[\]#~|]/g, "\\$&");
   const firstHeading = /^((?:[ \t]*\r?\n)* {0,3})#(?=[ \t\r\n]|$)[^\r\n]*/;
-  if (firstHeading.test(markdown)) return markdown.replace(firstHeading, (_, indent) => indent + heading);
+  if (firstHeading.test(body)) return metadata + body.replace(firstHeading, (_, indent) => indent + heading);
   const newline = markdown.includes("\r\n") ? "\r\n" : "\n";
-  return markdown.trim() ? heading + newline + newline + markdown : heading;
+  const prefix = metadata && !metadata.endsWith("\n") ? metadata + newline : metadata;
+  return prefix + heading + (body.trim() ? newline + newline + body : "");
 }
 
 function readOrder(directory: string): string[] | undefined {
@@ -82,6 +88,11 @@ function relocate(source: string, target: string, key?: string, previousKey?: st
 }
 
 function readTextFile(path: string, limit: number, preview = false) {
+  const file = readBytes(path, limit, preview);
+  return file && { markdown: file.bytes.toString("utf8"), updatedAt: file.updatedAt };
+}
+
+function readBytes(path: string, limit: number, preview = false) {
   let fd: number | undefined;
   try {
     if (!lstatSync(path).isFile()) return null;
@@ -95,7 +106,7 @@ function readTextFile(path: string, limit: number, preview = false) {
       if (count === 0) break;
       length += count;
     }
-    return { markdown: bytes.toString("utf8", 0, length), updatedAt: stat.mtimeMs };
+    return { bytes: bytes.subarray(0, length), updatedAt: stat.mtimeMs };
   } catch (error) {
     if (missing(error) || (error as NodeJS.ErrnoException).code === "ELOOP") return null;
     throw error;
@@ -157,30 +168,102 @@ export function createNotesStore(dataDir: string) {
     return { token };
   }
 
-  function list(parts: NoteFolderPath = []): NoteListing | null {
+  function entries(directory: string, depth: number) {
+    const folders: string[] = [];
+    const ids: string[] = [];
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (depth < MAX_NOTE_FOLDER_DEPTH && entry.isDirectory() && validNoteFolderName(entry.name)) folders.push(entry.name);
+      const id = entry.name.slice(0, -3);
+      if (entry.isFile() && entry.name.endsWith(".md") && NOTE_ID.test(id)) ids.push(id);
+    }
+    return { folders, ids };
+  }
+
+  function summary(directory: string, id: string, preview: boolean): NoteSummary | undefined {
+    const file = readTextFile(notePath(directory, id), TITLE_READ_BYTES, true);
+    if (!file) return;
+    return { id, title: noteTitle(file.markdown), updatedAt: file.updatedAt,
+      ...(preview && { preview: notePreview(file.markdown) }) };
+  }
+
+  function cover(parts: NoteFolderPath, name: string) {
+    const directory = existingDirectory([...parts, name]);
+    if (!directory) return { name, count: 0 };
+    const { folders, ids } = entries(directory, parts.length + 1);
+    const contained = new Set(ids);
+    const id = readOrder(directory)?.find((key) => contained.has(key)) ?? ids[0];
+    return { name, count: folders.length + ids.length, first: id ? summary(directory, id, true) : undefined };
+  }
+
+  async function search(query: string, cancelled: () => boolean, titles = false) {
+    const matches: NoteMatch[] = [];
+    const paths: NoteFolderPath[] = [[]];
+    const needle = query.toLowerCase();
+    while (paths.length && !cancelled()) {
+      const folder = paths.pop()!;
+      const directory = existingDirectory(folder);
+      if (!directory) continue;
+      const { ids, folders } = entries(directory, folder.length);
+      for (const name of folders) paths.push([...folder, name]);
+      for (const id of ids) {
+        if (cancelled()) return matches;
+        const current = existingDirectory(folder);
+        if (!current) break;
+        const file = readTextFile(notePath(current, id), titles ? TITLE_READ_BYTES : MAX_NOTE_BYTES, titles);
+        if (file) {
+          const title = noteTitle(file.markdown.slice(0, TITLE_READ_BYTES));
+          const index = (titles ? title : file.markdown).toLowerCase().indexOf(needle);
+          if (index >= 0) {
+            const excerpt = file.markdown.slice(Math.max(0, index - 48), index + needle.length + 96);
+            matches.push({ id, folder, title, updatedAt: file.updatedAt, excerpt });
+            if (matches.length === 100) return matches;
+          }
+        }
+        await setImmediate();
+      }
+      await setImmediate();
+    }
+    return matches;
+  }
+
+  function list(parts: NoteFolderPath = [], gallery = false): NoteListing | null {
     const directory = existingDirectory(parts);
     if (!directory) return parts.length === 0 ? { folders: [], notes: [] } : null;
-    const folders: string[] = [];
+    const { folders, ids } = entries(directory, parts.length);
     const notes: NoteSummary[] = [];
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (parts.length < MAX_NOTE_FOLDER_DEPTH && entry.isDirectory() && validNoteFolderName(entry.name)) folders.push(entry.name);
-      const id = entry.name.slice(0, -3);
-      if (!entry.isFile() || !entry.name.endsWith(".md") || !NOTE_ID.test(id)) continue;
-      const file = readTextFile(notePath(directory, id), TITLE_READ_BYTES, true);
-      if (file) notes.push({ id, title: noteTitle(file.markdown), updatedAt: file.updatedAt });
+    for (const id of ids) {
+      const note = summary(directory, id, gallery);
+      if (note) notes.push(note);
     }
     folders.sort((a, b) => a.localeCompare(b));
     notes.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
     const saved = readOrder(directory);
-    if (!saved) return { folders, notes };
+    const listing: NoteListing = { folders, notes };
+    if (gallery) listing.covers = folders.map((name) => cover(parts, name));
+    if (!saved) return listing;
     const remaining = new Set(noteListingKeys({ folders, notes }));
     const order = saved.filter((key) => remaining.delete(key));
     order.push(...remaining);
-    return { folders, notes, order };
+    return { ...listing, order };
   }
 
+  const images = join(root, ".images");
   return {
-    list,
+    list, search,
+    addImage(bytes: Buffer) {
+      if (bytes.length > IMAGE_MAX_BYTES || !sniffRaster(bytes) || !existingDirectory([], true)) return null;
+      mkdirSync(images, { recursive: true, mode: 0o700 });
+      if (!isDirectory(images)) return null;
+      const id = randomUUID();
+      writeFileAtomic(join(images, id), bytes, { mode: 0o600 });
+      return id;
+    },
+    image(id: string) {
+      if (!NOTE_ID.test(id) || !existingDirectory([]) || !isDirectory(images)) return null;
+      const bytes = readBytes(join(images, id), IMAGE_MAX_BYTES)?.bytes;
+      const mime = bytes && sniffRaster(bytes);
+      return bytes && mime ? { mime, bytes } : null;
+    },
     reorder(parts: NoteFolderPath, order: string[], previous?: string[]) {
       const directory = existingDirectory(parts);
       if (!directory) return null;

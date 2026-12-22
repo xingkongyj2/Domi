@@ -259,7 +259,6 @@ export function SidebarUpdateButton({ variant = "simple" }: { variant?: "simple"
             {variant === "simple" && <span className="relative">{t("settings.updates.sidebarButtonReady")}</span>}
             <ArrowUp
               size={12}
-              strokeWidth={2.25}
               aria-hidden="true"
               className="relative shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5"
             />

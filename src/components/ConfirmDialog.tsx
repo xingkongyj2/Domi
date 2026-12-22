@@ -154,7 +154,7 @@ export function ConfirmDialogCard({
           disabled={pending || confirmDisabled}
           className={cn(
             "rounded-xl px-4 py-2 text-[13px] font-medium",
-            danger ? "bg-danger text-white hover:brightness-110 disabled:opacity-40" : "ui-button ui-button-primary",
+            danger ? "bg-danger text-danger-ink hover:brightness-110 disabled:opacity-40" : "ui-button ui-button-primary",
           )}
         >
           {confirmLabel}

@@ -30,7 +30,7 @@ describe("initial kickoff", () => {
     expect(prompt).toContain("你希望我帮你做什么");
   });
 
-  it("instructs bots in English when language is en", () => {
+  it("uses Simplified Chinese for English presets and previous English preferences", () => {
     const prompt = initialKickoffPrompt(
       { name: "Scout", title: "Daily Briefing", soul: "Summarize AI news every morning at 8am." },
       { language: "en", person: "Alex", hasTriggerTool: true },
@@ -38,10 +38,10 @@ describe("initial kickoff", () => {
     expect(prompt).toContain("Scout");
     expect(prompt).toContain("Alex");
     expect(prompt).toContain("`trigger`");
-    expect(prompt).toContain("English");
-    expect(prompt).toContain("do not invent tasks or call tools unnecessarily");
-    expect(prompt).toContain("concrete task, question, deliverable");
-    expect(prompt).toContain("What would you like me to do?");
+    expect(prompt).toContain("简体中文");
+    expect(prompt).toContain("不要凭空编造任务");
+    expect(prompt).toContain("具体任务、问题或产出要求");
+    expect(prompt).toContain("你希望我帮你做什么？");
   });
 
   it("omits trigger tool instructions when the engine does not mount agents MCP", () => {
@@ -50,8 +50,8 @@ describe("initial kickoff", () => {
       { language: "en", hasTriggerTool: false },
     );
     expect(prompt).not.toContain("`trigger`");
-    expect(prompt).toContain("cannot create scheduled automations directly");
-    expect(prompt).toContain("English");
+    expect(prompt).toContain("不支持直接创建定时自动化");
+    expect(prompt).toContain("简体中文");
   });
 
   it("builds a bounded origin summary", () => {

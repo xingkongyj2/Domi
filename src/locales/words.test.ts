@@ -3,27 +3,37 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 
 import en from "./en.json";
-
-/** A workspace of this computer's own is the owner's own word for what ＋ adds to the rail: the choice, its first names and
- * the Server menu's entry. */
-const OWNER_WORKSPACE = new Set(["rail.local", "rail.localNumbered", "native.menu.newLocal"]);
+import zh from "./zh.json";
 
 it("English copy says Organization and installation, not Organisation or workspace", () => {
   const offending = Object.entries(en)
-    .filter(([key, value]) => /organis/i.test(value) || (!OWNER_WORKSPACE.has(key) && /(?<!Slack )\bworkspaces?\b/i.test(value)))
+    .filter(([, value]) => /organis/i.test(value) || /(?<!Slack )\bworkspaces?\b/i.test(value))
     .map(([key]) => key);
   expect(offending).toEqual([]);
 });
 
+it("uses 群聊 consistently across navigation, mentions, settings and server messages", () => {
+  const offending = (Object.keys(zh) as Array<keyof typeof zh>).filter((key) =>
+    /工作(?:空间|区)/.test(zh[key]) || (/\bgroup chats?\b/i.test(en[key]) && !zh[key].includes("群聊")),
+  );
+  expect(offending).toEqual([]);
+  for (const key of ["sidebar.section.channels", "palette.groups", "composer.mention.channel", "server.teammates.room"] as const) {
+    expect(zh[key], key).toBe("群聊");
+  }
+  expect(zh["room.panel.instructions"]).toBe("群聊说明");
+  expect(zh["room.bulletin.label"]).toBe(zh["room.panel.instructions"]);
+});
+
 // Identifiers, IPC channels and error codes keep "workspace", so the guard names retired phrases, not the word.
 const HARDCODED = [
-  "electron/environments.cjs", "electron/main.mjs", "electron/computer-sharing.mjs", "electron/shared-computer-access.mjs",
-  "electron/company-backups.mjs", "electron/company-backup-schedule.mjs", "electron/managed-desktop.mjs", "electron/organization-entry.mjs",
-  "src/components/DesktopWorkspaceSwitcher.tsx", "src/components/ConnectedWorkspacesSettings.tsx",
-  "src/components/VoiceSettings.tsx", "src/components/bot-settings/AccessSection.tsx", "src/components/CompanyBackupSettings.tsx",
-  "src/lib/call-capability.ts", "server/container-computer.ts",
+  "electron/environments.cjs", "electron/main.mjs", "electron/startup-screen.mjs", "electron/data-reset.mjs",
+  "src/components/Sidebar.tsx", "src/components/SidebarNewRoomPanel.tsx", "src/components/CreateHubModal.tsx",
+  "src/components/CommandPalette.tsx", "src/components/HomeRecentSessions.tsx", "src/components/room-panel/RoomPanel.tsx",
+  "src/components/inbox/InboxWorkbench.tsx", "src/components/bot-settings/AccessSection.tsx",
+  "src/components/WorkspaceBackupSettings.tsx", "src/components/DataResetSettings.tsx",
 ];
 const RETIRED = [
+  "Another workspace operation", "Workspace instructions",
   "hosted workspace", "Switch workspace", "Could not open workspaces", "Your workspaces", "Workspace address", "Connect workspace",
   "load saved workspaces", "Saved workspaces", "Loading workspaces", "Switching workspaces", "workspace connection", "update workspaces",
   "HTTPS workspace address", "Workspace sign-in", "workspace pairing", "another workspace", "for this workspace", "with this workspace",

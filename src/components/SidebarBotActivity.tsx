@@ -12,7 +12,7 @@ import { endedOnFailure } from "@/lib/mascot";
 import { MainThreadMark, rowSelectedSurface } from "./SidebarRowMarkers";
 import { handoffStatusText } from "./HandoffStatusChip";
 import { BotAvatar, type BotAvatarProps } from "./Avatar";
-import { WorkspaceAvatar } from "./WorkspaceAvatar";
+import { GroupChatAvatar } from "./GroupChatAvatar";
 import { threadRowCloser } from "@/lib/room-thread-close";
 
 export function sidebarBotActivityTasks(bot: Bot, queued: Record<string, unknown[]>, archivedApprovals = false): Array<Task & { queued: boolean }> {
@@ -226,7 +226,7 @@ export function AttentionFace({ entry, faces, Icon, iconClass }: { entry: Attent
       {entry.kind === "bot"
         ? <BotAvatar bot={bot ?? { name: entry.botName, color: "blue" }} state="happy" size={20} motion="none" motionKey={0} animated={false} />
         : groupMembers.length > 0
-          ? <WorkspaceAvatar members={groupMembers} size="xs" state="happy" />
+          ? <GroupChatAvatar members={groupMembers} size="xs" state="happy" />
           : <span className="flex size-5 items-center justify-center rounded-full bg-raised"><Users size={12} aria-hidden="true" className="text-ink-secondary" /></span>}
       <span className="absolute -bottom-1 -end-1 z-10 flex size-3.5 items-center justify-center rounded-full bg-panel">
         <Icon size={10} aria-hidden="true" className={cn("shrink-0", iconClass)} />

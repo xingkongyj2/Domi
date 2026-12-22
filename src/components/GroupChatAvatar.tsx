@@ -3,10 +3,10 @@ import { cn } from "@/lib/cn";
 import type { MausState } from "@/lib/mascot";
 import { BotAvatar, type BotAvatarProps } from "./Avatar";
 
-export type WorkspaceAvatarSize = "xs" | "compact" | "sm" | "rail";
+export type GroupChatAvatarSize = "xs" | "compact" | "sm" | "rail";
 
 const SIZE_SPEC: Record<
-  WorkspaceAvatarSize,
+  GroupChatAvatarSize,
   { box: string; emptyRadius: string; single: number; paired: number; usersIcon: number }
 > = {
   xs: { box: "size-5", emptyRadius: "rounded-md", single: 18, paired: 14, usersIcon: 13 },
@@ -15,20 +15,20 @@ const SIZE_SPEC: Record<
   rail: { box: "size-8", emptyRadius: "rounded-[10px]", single: 30, paired: 21, usersIcon: 16 },
 };
 
-export function WorkspaceAvatar({
+export function GroupChatAvatar({
   members,
   size = "sm",
   state = "idle",
 }: {
   members: readonly BotAvatarProps["bot"][];
-  size?: WorkspaceAvatarSize;
+  size?: GroupChatAvatarSize;
   state?: MausState;
 }) {
   const spec = SIZE_SPEC[size];
   if (members.length === 0) {
     return (
       <span
-        data-workspace-avatar="empty"
+        data-group-chat-avatar="empty"
         className={cn("flex shrink-0 items-center justify-center bg-ink/[0.06] text-ink-secondary", spec.box, spec.emptyRadius)}
       >
         <Users size={spec.usersIcon} aria-hidden="true" />
@@ -37,13 +37,13 @@ export function WorkspaceAvatar({
   }
   if (members.length === 1) {
     return (
-      <span data-workspace-avatar="single" className={cn("relative flex shrink-0 items-center justify-center", spec.box)}>
+      <span data-group-chat-avatar="single" className={cn("relative flex shrink-0 items-center justify-center", spec.box)}>
         <BotAvatar bot={members[0]!} state={state} size={spec.single} motion="none" motionKey={0} animated={false} />
       </span>
     );
   }
   return (
-    <span data-workspace-avatar="paired" className={cn("relative flex shrink-0 items-center justify-center", spec.box)}>
+    <span data-group-chat-avatar="paired" className={cn("relative flex shrink-0 items-center justify-center", spec.box)}>
       <span className="absolute start-0 top-0">
         <BotAvatar bot={members[0]!} state={state} size={spec.paired} motion="none" motionKey={0} animated={false} />
       </span>

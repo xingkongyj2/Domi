@@ -9,7 +9,7 @@ import { closeInbox } from "@/state/inbox";
 import {
   CreateBotIcon,
   CreateConversationIcon,
-  CreateWorkspaceIcon,
+  CreateGroupChatIcon,
   ImportBotIcon,
 } from "./CreateActionIcons";
 
@@ -152,7 +152,7 @@ export function CreateHubModal({
   return createPortal(
     <div
       data-create-hub-backdrop=""
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[6px] sm:p-8 [:root[data-skin=midnight]_&]:bg-black/60"
+      className="ui-scrim fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
@@ -163,7 +163,7 @@ export function CreateHubModal({
         data-create-hub-modal=""
         aria-modal="true"
         aria-label={t("createHub.title")}
-        className="popover-surface flex w-full max-w-[360px] flex-col overflow-hidden rounded-[20px] bg-composer p-2 shadow-[0_24px_70px_-14px_rgba(20,18,15,0.24),0_2px_10px_rgba(20,18,15,0.06)] ring-[0.5px] ring-ink/10 outline-none"
+        className="ui-modal flex w-full max-w-[360px] flex-col overflow-hidden p-2 outline-none"
       >
         <div className="flex items-center justify-between gap-2 px-3 pb-1.5 pt-2">
           <h2 className="text-[16px] font-semibold leading-6 tracking-[-0.01em] text-ink">
@@ -237,9 +237,9 @@ export function buildCreateHubActions({
       onSelect: onNewBot,
     },
     {
-      key: "new-space",
+      key: "new-group-chat",
       title: t("sidebar.newChannel.title"),
-      icon: <CreateWorkspaceIcon size={18} />,
+      icon: <CreateGroupChatIcon size={18} />,
       onSelect: onNewRoom,
     },
   ];

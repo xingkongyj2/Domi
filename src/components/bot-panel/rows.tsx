@@ -3,11 +3,11 @@ import { Check, ChevronLeft, ChevronRight, Trash2, type LucideIcon } from "lucid
 
 import { cn } from "@/lib/cn";
 import { MAUS_COLORS, type MausColor } from "@/lib/mascot";
-import { ELEVATED_CONTROL, ELEVATED_HOVER } from "../elevated";
+import { CONTENT_CARD, ELEVATED_CONTROL, ELEVATED_HOVER } from "../elevated";
 import { Switch } from "../SettingsPrimitives";
 
 export const rowCls = "flex min-h-[46px] items-center gap-2.5 px-3.5 py-[11px]";
-export const roundButtonCls = `flex size-[34px] shrink-0 items-center justify-center rounded-full text-ink ${ELEVATED_CONTROL} ${ELEVATED_HOVER} [:root[data-skin=daylight]_&]:shadow-[0_1px_3px_rgb(28_28_28/0.12)]`;
+export const roundButtonCls = `flex size-[34px] shrink-0 items-center justify-center rounded-full text-ink ${ELEVATED_CONTROL} ${ELEVATED_HOVER}`;
 const titleCls = "text-[14px] font-medium text-ink";
 const hintCls = "mt-px text-[13px] leading-[1.35] text-ink-secondary";
 export const buttonCls =
@@ -45,7 +45,7 @@ export function Card({ label, action, anchor, children }: { label?: ReactNode; a
       {label ? <CardLabel action={action}>{label}</CardLabel> : <div data-panel-card-spacer="" className="h-3.5" />}
       <div
         data-panel-card-surface=""
-        className="divide-y divide-ink/[0.05] overflow-hidden rounded-[12px] bg-composer ring-1 ring-inset ring-ink/[0.06] max-md:rounded-[16px] max-md:border max-md:border-hairline max-md:bg-card max-md:ring-0"
+        className={cn(CONTENT_CARD, "divide-y divide-ink/[0.05] overflow-hidden")}
       >
         {children}
       </div>

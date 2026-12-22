@@ -18,7 +18,6 @@ import {
 import { RoutineManager, type RoutineInput } from "./routines.ts";
 import type { JsonValue } from "./schema.ts";
 import "./server-line-packs.ts";
-import { setConversationLanguage } from "./server-lines.ts";
 import { directApply, type DirectApplyCheck } from "./direct-apply.ts";
 
 class MemoryStore implements RoutineRequestStore {
@@ -54,7 +53,6 @@ class MemoryStore implements RoutineRequestStore {
 
 const tempDirs: string[] = [];
 afterEach(() => {
-  setConversationLanguage(() => undefined);
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
@@ -304,7 +302,6 @@ describe("RoutineRequestService", () => {
   });
 
   it("writes routine card details in the conversation person's language", async () => {
-    setConversationLanguage((threadId) => threadId === "thread-a" ? "zh" : undefined);
     const { service, store, routines } = harness();
     const schedule = { type: "cron" as const, expression: "0 9 * * 6#L", timeZone: "UTC" };
     await service.propose({ botId: "bot-a", threadId: "thread-a", proposal: createProposal({ schedule }) });
@@ -346,9 +343,9 @@ describe("RoutineRequestService", () => {
     expect(routines.listRoutines()).toHaveLength(0);
     expect(proposed.timeZone).toBe("America/New_York");
     expect(proposed.summary).toContain("0 9 1 * *");
-    expect(proposed.summary).toContain("Monthly on day 1 at 9:00 Eastern time");
+    expect(proposed.summary).toContain("每月 1 日 09:00 纽约时间");
     expect(`${proposed.summary}\n${proposed.detail}`).not.toContain("America/New_York");
-    expect(proposed.detail).toContain("Next 3 runs (Eastern time): Sep 1, 2026, 9:00 AM · Oct 1, 2026, 9:00 AM · Nov 1, 2026, 9:00 AM");
+    expect(proposed.detail).toContain("接下来 3 次运行（纽约时间）：2026年9月1日 09:00 · 2026年10月1日 09:00 · 2026年11月1日 09:00");
     expect(proposed.nextRunAt).toBe(Date.parse("2026-09-01T13:00:00Z"));
     const message = store.messagesFor("thread-a")[0]!;
     message.card = JSON.parse(JSON.stringify(message.card)) as RoutineRequestOptionCard;
@@ -365,16 +362,16 @@ describe("RoutineRequestService", () => {
     };
     const lastDay = { ...schedule, expression: "0 9 L * *" };
     const update = await apply({ action: "update", routineId, changes: { schedule: lastDay } });
-    expect(update.detail).toContain("Aug 31, 2026, 9:00 AM");
+    expect(update.detail).toContain("2026年8月31日 09:00");
     expect(routines.listRoutines()[0]!.schedule).toEqual(lastDay);
     const paused = await apply({ action: "pause", routineId });
-    expect(paused.detail).not.toContain("Next 3 runs");
+    expect(paused.detail).not.toContain("接下来 3 次运行");
     expect(routines.listRoutines()[0]).toMatchObject({ schedule: lastDay, enabled: false, nextRunAt: null });
     const whilePaused = await apply({ action: "update", routineId, changes: { schedule: { ...schedule, expression: "0 9 * * MON#2" } } });
-    expect(whilePaused.detail).toContain("remains paused");
-    expect(whilePaused.detail).not.toContain("Next 3 runs");
+    expect(whilePaused.detail).toContain("仍处于暂停状态");
+    expect(whilePaused.detail).not.toContain("接下来 3 次运行");
     const resumed = await apply({ action: "resume", routineId });
-    expect(resumed.detail).toContain("Sep 14, 2026, 9:00 AM");
+    expect(resumed.detail).toContain("2026年9月14日 09:00");
     expect(routines.listRoutines()[0]).toMatchObject({ enabled: true, nextRunAt: Date.parse("2026-09-14T13:00:00Z") });
   });
 
@@ -421,7 +418,7 @@ describe("RoutineRequestService", () => {
 
     expect(routines.listRoutines()).toHaveLength(0);
     expect(proposed.timeZone).toBe("Asia/Kolkata");
-    expect(proposed.summary).toContain("Monday, Wednesday at 9:00 India time");
+    expect(proposed.summary).toContain("星期一、星期三 9:00 印度时间");
     expect(proposed.summary).not.toContain("Asia/Kolkata");
     const card = store.messagesFor("thread-a")[0]!.card!;
     expect(card.requestId).toBe(proposed.requestId);
@@ -438,8 +435,8 @@ describe("RoutineRequestService", () => {
   it("carries same_conversation from the proposal through the card to the created routine", async () => {
     const { service, store, routines } = harness();
     const proposed = await service.propose({ botId: "bot-a", threadId: "thread-a", proposal: createProposal({ sameConversation: true }) });
-    expect(proposed.detail).toContain("Continuity: Each run continues the previous run's conversation");
-    expect(proposed.detail).toContain("each run continues the previous run's conversation.");
+    expect(proposed.detail).toContain("上下文连续性：每次执行都会接着上次执行的对话继续");
+    expect(proposed.detail).toContain("每次执行都会接着上次执行的对话继续。");
     expect(store.messagesFor("thread-a")[0]!.card!.routineRequest?.operation).toMatchObject({ action: "create", routine: { sameConversation: true } });
     expect(service.resolve({ botId: "bot-a", threadId: "thread-a", requestId: proposed.requestId, behavior: "allow" }).state).toBe("applied");
     expect(routines.listRoutines().find((routine) => routine.name === "Morning brief")?.sameConversation).toBe(true);
@@ -453,14 +450,14 @@ describe("RoutineRequestService", () => {
       threadId: "thread-plain",
       proposal: createProposal(),
     });
-    expect(plain.detail).toContain("Continuity: Each run starts fresh");
+    expect(plain.detail).toContain("上下文连续性：每次运行全新开始");
 
     const proposed = await service.propose({
       botId: "bot-a",
       threadId: "thread-a",
       proposal: createProposal({ continuity: true }),
     });
-    expect(proposed.detail).toContain("Continuity: Carries the previous run's report into the next run");
+    expect(proposed.detail).toContain("上下文连续性：将上次运行的报告带入下次运行");
 
     const card = store.messagesFor("thread-a")[0]!.card!;
     expect(card.routineRequest?.operation).toMatchObject({
@@ -481,17 +478,17 @@ describe("RoutineRequestService", () => {
   it("carries run on startup from the proposal through the card to the created routine", async () => {
     const { service, store, routines } = harness();
     const plain = await service.propose({ botId: "bot-a", threadId: "thread-plain", proposal: createProposal() });
-    expect(plain.detail).not.toContain("On startup:");
+    expect(plain.detail).not.toContain("启动时运行：");
 
     const proposed = await service.propose({ botId: "bot-a", threadId: "thread-a", proposal: createProposal({ runOnStartup: true }) });
-    expect(proposed.detail).toContain("On startup: Also runs once each time Domi starts");
+    expect(proposed.detail).toContain("启动时运行：每次启动Domi时也会运行一次");
     expect(store.messagesFor("thread-a")[0]!.card!.routineRequest?.operation).toMatchObject({ action: "create", routine: { runOnStartup: true } });
     expect(service.resolve({ botId: "bot-a", threadId: "thread-a", requestId: proposed.requestId, behavior: "allow" }).state).toBe("applied");
     const routine = routines.listRoutines().find((candidate) => candidate.name === "Morning brief")!;
     expect(routine.runOnStartup).toBe(true);
 
     const off = await service.propose({ botId: "bot-a", threadId: "thread-b", proposal: { action: "update", routineId: routine.id, changes: { runOnStartup: false } } });
-    expect(off.detail).toContain("On startup: Runs only on its schedule");
+    expect(off.detail).toContain("启动时运行：仅按计划运行");
     expect(service.resolve({ botId: "bot-a", threadId: "thread-b", requestId: off.requestId, behavior: "allow" }).state).toBe("applied");
     expect(routines.listRoutines().find((candidate) => candidate.id === routine.id)?.runOnStartup).toBeUndefined();
   });
@@ -510,12 +507,12 @@ describe("RoutineRequestService", () => {
   it("reviews and persists queue policy changes without losing them in tool normalization", async () => {
     const { service, routines } = harness();
     const created = await service.propose({ botId: "bot-a", threadId: "thread-a", proposal: createProposal({ overlap: "queue" }) });
-    expect(created.detail).toContain("Queue one scheduled run; skip further occurrences");
+    expect(created.detail).toContain("排队保留一次计划运行；在其开始前跳过后续触发");
     service.resolve({ botId: "bot-a", threadId: "thread-a", requestId: created.requestId, behavior: "allow" });
     const routine = routines.listRoutines()[0];
     expect(routine.overlap).toBe("queue");
     const update = await service.propose({ botId: "bot-a", threadId: "thread-a", proposal: { action: "update", routineId: routine.id, changes: { overlap: "skip" } } });
-    expect(update.detail).toContain("Skip overlapping scheduled occurrences");
+    expect(update.detail).toContain("跳过重叠的计划运行");
     service.resolve({ botId: "bot-a", threadId: "thread-a", requestId: update.requestId, behavior: "allow" });
     expect(routines.listRoutines()[0].overlap).toBeUndefined();
   });
@@ -574,12 +571,12 @@ describe("RoutineRequestService", () => {
     const card = message.card!;
     card.held = "Temporary persistence error";
 
-    expect(proposed.summary).toContain("Schedule “Full fidelity brief”");
+    expect(proposed.summary).toContain("安排 “Full fidelity brief”");
     expect(proposed.summary).not.toContain(instructions);
     expect(proposed.detail).toBe(card.subtitle);
-    expect(card.subtitle).toContain("Action: Create routine");
-    expect(card.subtitle).toContain("Name: Full fidelity brief");
-    expect(card.subtitle).toContain(`Instructions:\n${instructions}`);
+    expect(card.subtitle).toContain("操作：创建自动化");
+    expect(card.subtitle).toContain("名称：Full fidelity brief");
+    expect(card.subtitle).toContain(`指令：\n${instructions}`);
     expect(card.subtitle).toContain("-END");
   });
 
@@ -593,7 +590,7 @@ describe("RoutineRequestService", () => {
     const card = store.messagesFor("thread-a")[0]!.card!;
 
     expect(card.subtitle).toContain(
-      "Will run about 288 times a day; each run starts a fresh session.\n\nInstructions:",
+      "将大约每天 288 次运行；每次运行都会开启新会话。\n\n指令：",
     );
   });
 
@@ -613,7 +610,7 @@ describe("RoutineRequestService", () => {
     const card = store.messagesFor("thread-a")[0]!.card!;
 
     expect(card.subtitle).toContain(
-      "Will run 5 days a week; each run starts a fresh session.\n\nInstructions:",
+      "将每周 5 天运行；每次运行都会开启新会话。\n\n指令：",
     );
   });
 
@@ -632,7 +629,7 @@ describe("RoutineRequestService", () => {
     });
     const everyDayCard = store.messagesFor("thread-a")[0]!.card!;
     expect(everyDayCard.subtitle).toContain(
-      "Will run every day; each run starts a fresh session.\n\nInstructions:",
+      "将每天运行；每次运行都会开启新会话。\n\n指令：",
     );
 
     await service.propose({
@@ -644,7 +641,7 @@ describe("RoutineRequestService", () => {
     });
     const onceCard = store.messagesFor("thread-b")[0]!.card!;
     expect(onceCard.subtitle).toContain(
-      "Will run once; that run starts a fresh session.\n\nInstructions:",
+      "将运行一次；该次运行会开启新会话。\n\n指令：",
     );
   });
 
@@ -682,7 +679,7 @@ describe("RoutineRequestService", () => {
       changes: { schedule: { type: "interval", everyMinutes: 60 } },
     });
     expect(scheduleChanged.subtitle).toContain(
-      "Will run about 24 times a day; each run starts a fresh session.",
+      "将大约每天 24 次运行；每次运行都会开启新会话。",
     );
 
     const nameOnly = await apply({
@@ -691,7 +688,7 @@ describe("RoutineRequestService", () => {
       changes: { name: "Renamed brief" },
     });
     expect(nameOnly.subtitle).toContain(
-      "Will run about 24 times a day; each run starts a fresh session.",
+      "将大约每天 24 次运行；每次运行都会开启新会话。",
     );
   });
 
@@ -812,11 +809,11 @@ describe("RoutineRequestService", () => {
       }),
     });
 
-    expect(proposed.summary).toContain("Every 15 minutes");
-    expect(proposed.summary).toContain("Monday, Friday");
-    expect(proposed.summary).toContain("during 9:00–17:00 India time");
-    expect(proposed.summary).toContain("Sep 30, 2026");
-    expect(proposed.summary).toContain("default run limit (3 hours of work)");
+    expect(proposed.summary).toContain("每 15 分钟一次");
+    expect(proposed.summary).toContain("星期一、星期五");
+    expect(proposed.summary).toContain("在 9:00–17:00 印度时间");
+    expect(proposed.summary).toContain("2026年9月30日");
+    expect(proposed.summary).toContain("默认运行上限（3 小时）");
     expect(store.messagesFor("thread-a")[0]?.card?.routineRequest?.operation).toMatchObject({
       action: "create",
       routine: {
@@ -888,7 +885,7 @@ describe("RoutineRequestService", () => {
       proposal: createProposal({ schedule: { type: "interval", everyMinutes: 5 } }),
     });
     expect(withoutAnchor.nextRunAt).toBeNull();
-    expect(withoutAnchor.detail).toContain("One interval after confirmation");
+    expect(withoutAnchor.detail).toContain("确认后间隔一个周期");
     expect(store.messagesFor("thread-b")[0]?.card?.routineRequest?.operation).toMatchObject({
       action: "create",
       routine: { schedule: { type: "interval", everyMinutes: 5 } },
@@ -911,12 +908,12 @@ describe("RoutineRequestService", () => {
     });
     expect(restrictedWithoutAnchor.nextRunAt).toBeNull();
     expect(restrictedWithoutAnchor.summary).toContain(
-      "cadence starting at confirmation; first run is the next allowed time",
+      "确认后开始计时；首次将在下一个允许的时间运行",
     );
-    expect(restrictedWithoutAnchor.summary).toContain("Friday (India time)");
-    expect(restrictedWithoutAnchor.summary).toContain("16:00–17:00 India time");
-    expect(restrictedWithoutAnchor.detail).toContain("Next allowed time after confirmation (India time)");
-    expect(restrictedWithoutAnchor.detail).not.toContain("One interval after confirmation");
+    expect(restrictedWithoutAnchor.summary).toContain("星期五（印度时间）");
+    expect(restrictedWithoutAnchor.summary).toContain("16:00–17:00 印度时间");
+    expect(restrictedWithoutAnchor.detail).toContain("确认后的下一个允许时间（印度时间）");
+    expect(restrictedWithoutAnchor.detail).not.toContain("确认后间隔一个周期");
 
     clock.now = now + 7 * 60_000;
     expect(service.resolve({
@@ -1579,12 +1576,12 @@ describe("RoutineRequestService", () => {
     });
 
     expect(proposed.nextRunAt).toBeNull();
-    expect(proposed.summary).toContain("Remains paused");
+    expect(proposed.summary).toContain("保持暂停");
     const card = store.messagesFor("thread-a")[0]!.card!;
-    expect(card.subtitle).toContain("Action: Update routine");
-    expect(card.subtitle).toContain("Name: Still paused");
-    expect(card.subtitle).toContain("Next run: None — this routine remains paused");
-    expect(card.subtitle).toContain("Instructions:\nStay paused");
+    expect(card.subtitle).toContain("操作：更新自动化");
+    expect(card.subtitle).toContain("名称：Still paused");
+    expect(card.subtitle).toContain("下次运行：无 — 此自动化仍处于暂停状态");
+    expect(card.subtitle).toContain("指令：\nStay paused");
   });
 
   it("refuses a one-time update that became stale while awaiting confirmation", async () => {
@@ -1756,8 +1753,8 @@ describe("cross-bot routine targeting", () => {
       proposal: { ...createProposal(), ...forOps },
     });
     const card = store.messagesFor("thread-a")[0]?.card;
-    expect(card?.title).toContain("for @Ops");
-    expect(card?.subtitle).toContain("AI and permissions");
+    expect(card?.title).toContain("针对 @Ops");
+    expect(card?.subtitle).toContain("AI 和权限");
     expect(card?.routineRequest?.operation).toMatchObject({ action: "create", forBot: forOps.forBot });
 
     const result = service.resolve({
@@ -1828,7 +1825,7 @@ describe("cross-bot routine targeting", () => {
       proposal: { action: "pause", routineId: peerRoutine.id, forBot: forOps.forBot },
     });
     const card = store.messagesFor("thread-a")[0]?.card;
-    expect(card?.title).toContain("for @Ops");
+    expect(card?.title).toContain("针对 @Ops");
     expect(card?.routineRequest?.operation).toMatchObject({ action: "pause", forBot: forOps.forBot });
     expect(service.resolve({
       botId: "bot-a",
@@ -1947,20 +1944,20 @@ describe("cross-bot routine targeting", () => {
 describe("consequenceLine", () => {
   it("uses singular wording for one run a day and one day a week", () => {
     expect(consequenceLine({ type: "interval", everyMinutes: 1440 })).toBe(
-      "Will run about once a day; each run starts a fresh session.",
+      "将大约每天一次运行；每次运行都会开启新会话。",
     );
     expect(consequenceLine({ type: "daily", time: "09:00", weekdays: [1] })).toBe(
-      "Will run one day a week; each run starts a fresh session.",
+      "将每周 1 天运行；每次运行都会开启新会话。",
     );
     expect(consequenceLine({ type: "daily", time: "09:00", weekdays: [1, 3] })).toBe(
-      "Will run 2 days a week; each run starts a fresh session.",
+      "将每周 2 天运行；每次运行都会开启新会话。",
     );
-    expect(consequenceLine({ type: "once", at: 0 })).toBe("Will run once; that run starts a fresh session.");
+    expect(consequenceLine({ type: "once", at: 0 })).toBe("将运行一次；该次运行会开启新会话。");
   });
 
   it("says a one-time run continues the conversation when it keeps one", () => {
     expect(consequenceLine({ type: "once", at: 0 }, false, true)).toBe(
-      "Will run once; each run continues the previous run's conversation.",
+      "将执行一次；每次执行都会接着上次执行的对话继续。",
     );
   });
 });

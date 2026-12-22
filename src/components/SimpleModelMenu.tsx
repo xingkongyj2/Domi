@@ -133,7 +133,7 @@ function MenuModel({ instance, row, onPick, onPickCurrent }: {
           </span>
           {reason && <span data-simple-org-blocked className={SIMPLE_MENU_META}>{reason}</span>}
         </span>
-        {active && <Check size={14} strokeWidth={2.2} className="shrink-0 text-ink" aria-hidden="true" />}
+        {active && <Check size={14} className="shrink-0 text-ink" aria-hidden="true" />}
       </button>
       {!row.blocked && <FavoriteStar instanceId={instance.instanceId} model={option.id} name={modelOptionLabel(option)} shifted={active} />}
     </div>
@@ -453,7 +453,7 @@ export function SimpleModelMenu(props: SimpleModelMenuProps) {
                 {current.pending && <Loader2 size={14} className="shrink-0 animate-spin text-ink-tertiary" aria-hidden="true" />}
                 {opensSetup
                   ? <Forward />
-                  : <Check size={14} strokeWidth={2.2} className="shrink-0 text-ink" aria-hidden="true" />}
+                  : <Check size={14} className="shrink-0 text-ink" aria-hidden="true" />}
               </button>
             );
           })()}

@@ -1,5 +1,5 @@
-import { locales, type LocaleKey } from "@/locales";
-import { activeLocale, t } from "@/lib/i18n";
+import type { LocaleKey } from "@/locales";
+import { t } from "@/lib/i18n";
 import { niceTime, scheduleLabel } from "@/lib/schedule-label";
 import type { OverviewRoutineLine } from "@/lib/bot-overview-types";
 
@@ -9,8 +9,8 @@ const LAST_RUN: Record<string, LocaleKey> = {
   waiting: "botOverview.routine.last.waiting",
 };
 
-export function overviewRoutineText(routine: OverviewRoutineLine | undefined, locale = activeLocale()): string | null {
-  if (!routine || locale === "en") return null;
+export function overviewRoutineText(routine: OverviewRoutineLine | undefined, _locale?: string): string | null {
+  if (!routine) return null;
   if (routine.paused) return t("botOverview.routine.paused", { name: routine.name });
   const last = routine.lastRun;
   if (last && !Object.hasOwn(LAST_RUN, last.status)) return null;
@@ -73,15 +73,12 @@ const COORDINATION: readonly Coordination[] = [
   { line: /^May also coordinate these (?:teams|departments): (.+)\.$/, key: () => "botOverview.line.alsoTeams", params: ([, names], managedSections) => ({ teams: managedTeams(names!, managedSections) }) },
 ];
 
-/** A language with its own words for `key`; in any other the server's line is shown exactly as it came, never re-worded. */
-const ownWords = (key: LocaleKey): boolean => activeLocale() !== "en" && Object.hasOwn(locales[activeLocale()] ?? {}, key);
-
 function coordinationText(line: string, managedSections: readonly string[] | undefined): string | null {
   for (const coordination of COORDINATION) {
     const match = coordination.line.exec(line);
     if (!match) continue;
     const key = coordination.key(match);
-    return ownWords(key) ? t(key, coordination.params(match, managedSections)) : line;
+    return t(key, coordination.params(match, managedSections));
   }
   return null;
 }
@@ -92,7 +89,7 @@ export function overviewLineText(line: string, managedSections?: readonly string
   if (coordination !== null) return coordination;
   const apps = /^Can use (\d+) connected apps?: (.+)\.$/.exec(line);
   if (apps) return t(apps[1] === "1" ? "botOverview.line.appsOne" : "botOverview.line.appsMany", { count: Number(apps[1]), apps: apps[2]! });
-  const away = activeLocale() === "en" ? null : /^Computer preference: (.+), which isn't available on My Cloud\.$/.exec(line);
+  const away = /^Computer preference: (.+), which isn't available on My Cloud\.$/.exec(line);
   if (away) return t("botOverview.line.computerNotOnCloud", { preference: preference(away[1]!) });
   const computer = /^Computer preference: (.+)\.$/.exec(line);
   if (computer) return t("botOverview.line.computer", { preference: preference(computer[1]!) });
@@ -111,7 +108,7 @@ const HISTORY_FIELD: Record<string, LocaleKey> = {
   speakReplies: "approval.applied.field.speakReplies",
 };
 
-export function recentChangeText(summary: string, locale = activeLocale()): string {
+export function recentChangeText(summary: string, _locale?: string): string {
   const field = /^(\w+): /.exec(summary)?.[1];
-  return locale === "en" || !field || !Object.hasOwn(HISTORY_FIELD, field) ? summary : `${t(HISTORY_FIELD[field]!)}: ${summary.slice(field.length + 2)}`;
+  return !field || !Object.hasOwn(HISTORY_FIELD, field) ? summary : `${t(HISTORY_FIELD[field]!)}: ${summary.slice(field.length + 2)}`;
 }

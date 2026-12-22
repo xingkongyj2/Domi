@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronRight, Folder, FolderInput, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, FileText, Folder, FolderInput, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MENU_ITEM, MENU_SHEET } from "@/components/menu-recipe";
@@ -12,6 +12,7 @@ import type { Typeahead } from "@/lib/menu-keys";
 import { stepKey } from "@/lib/sidebar-bot-drop";
 import { ApiError } from "@/state/api";
 import type { NoteFolderPath, NoteListing } from "../../../shared/notes";
+import { NoteCard } from "./NoteGallery";
 import { NoteActionDialog, type NoteDialog } from "./NoteActionDialog";
 import { notePopoverPosition } from "./note-popover";
 import type { NoteEntry } from "./notes-api";
@@ -106,7 +107,8 @@ function NoteMenu({ id, menu, order, onClose, onDialog, onDelete }: {
   );
 }
 
-export function NoteList({ listing, folder, selectedId, disabled, onSelect, onOpen, actions }: {
+export function NoteList({ gallery = false, listing, folder, selectedId, disabled, onSelect, onOpen, actions }: {
+  gallery?: boolean;
   listing: NoteListing;
   folder: NoteFolderPath;
   selectedId?: string;
@@ -145,8 +147,12 @@ export function NoteList({ listing, folder, selectedId, disabled, onSelect, onOp
     }
   }
 
+  const notes = useMemo(() => new Map(listing.notes.map((note) => [note.id, note])), [listing]);
+  const covers = useMemo(() => new Map(listing.covers?.map((cover) => [cover.name, cover])), [listing]);
+
   function row(entry: NoteEntry) {
     const directory = entry.kind === "folder";
+    const cover = directory ? covers.get(entry.name) : undefined;
     const active = !directory && selectedId === entry.id;
     const name = itemName(entry);
     const label = t("notes.actions", { name });
@@ -164,7 +170,7 @@ export function NoteList({ listing, folder, selectedId, disabled, onSelect, onOp
           const trigger = event.currentTarget.querySelector("button");
           if (trigger) show(trigger, new DOMRect(event.clientX, event.clientY));
         }}>
-        <button type="button" className="notes-list-row" aria-current={active ? "true" : undefined}
+        <button type="button" className="notes-list-row" title={name} aria-label={name} aria-current={active ? "true" : undefined}
           draggable={order.enabled} aria-keyshortcuts={order.enabled ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
           onClick={() => directory ? onOpen([...folder, entry.name]) : onSelect(entry.id)}
           onKeyDown={(event) => {
@@ -178,9 +184,12 @@ export function NoteList({ listing, folder, selectedId, disabled, onSelect, onOp
             event.preventDefault();
             show(event.currentTarget);
           }}>
-          {directory && <Folder size={16} className="shrink-0" aria-hidden="true" />}
-          <span dir="auto" className="min-w-0 flex-1 truncate">{name}</span>
-          {directory && <ChevronRight size={16} className="notes-folder-arrow shrink-0 rtl:rotate-180" aria-hidden="true" />}
+          {gallery ? <NoteCard entry={entry} note={directory ? cover?.first : notes.get(entry.id)} cover={cover} /> : (
+            <>
+              {directory ? <Folder size={16} className="shrink-0" aria-hidden="true" /> : <FileText size={16} className="shrink-0" aria-hidden="true" />}
+              <span dir="auto" className="min-w-0 flex-1 truncate">{name}</span>
+            </>
+          )}
         </button>
         <button type="button" className="ui-icon-button notes-list-more" aria-label={label} title={label}
           aria-haspopup="menu" aria-expanded={expanded} aria-controls={expanded ? menuId : undefined} disabled={disabled}
@@ -201,7 +210,7 @@ export function NoteList({ listing, folder, selectedId, disabled, onSelect, onOp
         </div>
       )}
       {order.keys.length > 0 && (
-        <ul aria-label={t("notes.list")}>
+        <ul className={gallery ? "notes-gallery" : "notes-rows"} aria-label={t(gallery ? "notes.gallery" : "notes.list")}>
           {order.keys.map((key) => {
             const entry = order.entries.get(key);
             return entry && row(entry);

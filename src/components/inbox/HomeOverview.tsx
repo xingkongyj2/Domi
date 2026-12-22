@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ArrowUpRight, CalendarClock, Sparkles, Zap } from "lucide-react";
+import { ArrowUpRight, CalendarClock, Sparkles } from "lucide-react";
+import { NavigationIcon } from "../NavigationIcon";
 import { greetingName } from "../../../shared/greeting-name";
 import type { InboxRow } from "../../../shared/inbox";
 import { cn } from "@/lib/cn";
@@ -132,7 +133,7 @@ function NextAutomationCard({ now, sampleEnabled }: { now: number; sampleEnabled
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id="home-automations-title" className={HOME_CARD_TITLE}>
-          <Zap size={16} aria-hidden="true" className="shrink-0 text-success" />
+          <NavigationIcon name="automations" className="shrink-0" />
           <span className="truncate">{t("home.automation.next")}</span>
         </h2>
         <button

@@ -26,8 +26,8 @@ describe("laneOpeningPrompt", () => {
     expect(prompt).toContain("查一下去上海的票");
   });
 
-  it("speaks English otherwise", () => {
-    expect(laneOpeningPrompt("Check the trains.", "Duomi")).toContain('The bot "Duomi"');
+  it("requests a Chinese opening even for English input", () => {
+    expect(laneOpeningPrompt("Check the trains.", "Duomi")).toContain("简体中文");
   });
 });
 

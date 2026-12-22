@@ -1,7 +1,7 @@
 import { cronPreset, type CronPreset } from "../shared/cron-label.ts";
 import { plainTimeZone } from "../shared/plain-time-zone.ts";
 import type { RoutineCronSchedule } from "../shared/routine-schedule.ts";
-import { byLanguage } from "./language.ts";
+import { intlLocale } from "./language.ts";
 import { serverLine, type ServerLineKey } from "./server-lines.ts";
 
 type Nth = Extract<CronPreset, { kind: "monthlyNth" }>["nth"];
@@ -14,15 +14,14 @@ const NTH_WEEKEND: Record<Nth, ServerLineKey> = {
   4: "server.routines.cron.nthWeekend.fourth", 5: "server.routines.cron.nthWeekend.fifth", last: "server.routines.cron.nthWeekend.last",
 };
 
-export const lineLocale = (language: string | undefined) =>
-  byLanguage({ en: "en-US", de: "de-DE", "pt-br": "pt-BR", zh: "zh-CN", "zh-tw": "zh-TW" }, language);
+export const lineLocale = intlLocale;
 
 function presetText(preset: CronPreset, language: string | undefined): string {
   const locale = lineLocale(language);
-  const time = locale === "en-US" ? preset.time.replace(/^0(?=\d:)/, "") : preset.time;
+  const { time } = preset;
   const weekdayName = (day: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2023, 0, 1 + day));
   // Chinese writes the month with its marker ("3月") rather than the word ("三月"), which is what the line expects.
-  const monthName = (month: number) => new Intl.DateTimeFormat(locale, { month: locale.startsWith("zh") ? "short" : "long", timeZone: "UTC" }).format(Date.UTC(2023, month, 1));
+  const monthName = (month: number) => new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(Date.UTC(2023, month, 1));
   switch (preset.kind) {
     case "everyDay": return serverLine(language, "server.routines.cron.everyDay", { time });
     case "monthlyLastDay": return serverLine(language, "server.routines.cron.monthlyLastDay", { time });

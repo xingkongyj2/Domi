@@ -1,5 +1,3 @@
-// The chat and composer finish: the composer's lift, the bot bubble's sheen and the press feedback, read from the
-// stylesheet so a skin block never has to repeat them (skins.test.ts keeps every skin's token set equal).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -10,13 +8,13 @@ import { SIMPLE_COMPOSER, SIMPLE_CONTROL } from "@/components/composer-simple";
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles.css"), "utf8");
 const squash = (text: string) => text.replace(/\s+/g, " ");
 const flat = squash(css);
-const skinBlocks = [...css.matchAll(/\[data-skin="[a-z-]+"\]\s*\{([^}]*)\}/g)].map(([, body]) => body!);
+const sheetmate = css.split(':is([data-skin="sheetmate"]) {')[1].split("}")[0];
+const base = css.split(":root {").find((block) => block.split("}")[0].includes("--shadow-float:"))?.split("}")[0];
 
 describe("the composer's lift", () => {
-  it("defines --shadow-composer once, on :root, and in no skin block", () => {
-    expect(flat).toContain("--shadow-composer: 0 2px 8px -1px rgb(0 0 0 / 0.05), 0 1px 2px rgb(0 0 0 / 0.03), 0 0 0 1px rgb(28 28 28 / 0.04);");
-    expect(css.match(/--shadow-composer:/g)).toHaveLength(1);
-    for (const body of skinBlocks) expect(body).not.toContain("--shadow-composer");
+  it("uses the default composer shadow with a softer finish in SheetMate", () => {
+    expect(base).toContain("--shadow-composer: 0 2px 8px");
+    expect(sheetmate).toContain("--shadow-composer: 0 1px 2px");
   });
 
   it("puts both modes' composer on it, with the ring kept for hover and focus", () => {
@@ -25,16 +23,17 @@ describe("the composer's lift", () => {
     expect(SIMPLE_COMPOSER).not.toContain("228_228_228");
   });
 
-  it("drops the resting ring in Daylight only", () => {
-    expect(flat).toContain(':root[data-skin="daylight"] .composer-shell:not(:hover, :focus-within) { --tw-ring-color: transparent; }');
-    expect(flat.match(/\.composer-shell[^{]*\{/g)).toHaveLength(1);
+  it("drops the resting ring in SheetMate only", () => {
+    expect(flat).toContain(':root[data-skin="sheetmate"] .composer-shell:not(:hover, :focus-within) { --tw-ring-color: transparent; }');
+    expect(flat.match(/\.composer-shell:not\(:hover, :focus-within\)\s*\{/g)).toHaveLength(1);
   });
 });
 
 describe("the chat header's pill and controls", () => {
-  it("float on --shadow-float, which only Daylight fills in", () => {
+  it("float on --shadow-float, which only SheetMate fills in", () => {
     expect(ELEVATED_FLOAT.split(" ")).toContain("shadow-(--shadow-float)");
-    expect(flat).toContain("--shadow-float: 0 4px 12px -1px rgb(28 28 28 / 0.08), 0 2px 4px -2px rgb(28 28 28 / 0.06);");
+    expect(base).toContain("--shadow-float: 0 0 #0000;");
+    expect(sheetmate).toContain("--shadow-float: 0 1px 2px");
   });
 });
 

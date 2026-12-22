@@ -123,7 +123,7 @@ function TianshuHomeStage({
   onOpenProfile: () => void;
 }) {
   const customBrand = brandStatus().source === "file";
-  const brandName = productName("en");
+  const brandName = productName();
   const roleLabel = bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : bot.title?.trim() || "";
   const subtitle = roleLabel ? `${bot.name} · ${roleLabel}` : bot.name;
 

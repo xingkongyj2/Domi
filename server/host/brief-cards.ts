@@ -141,7 +141,6 @@ export interface BriefMeeting { title: string; start: number; joinUrl?: string }
 export interface BriefFacts {
   now: number;
   timeZone?: string;
-  /** The language set in Settings; absent, the brief is in English. */
   language?: string;
   intro: boolean;
   /** Things only the person can fix: failed routines, clashes, a read that failed, a signed-out AI, a question waiting. */

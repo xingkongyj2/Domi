@@ -312,7 +312,7 @@ export function NewBotCreateModal({
     <Layer modal>
       <div
         data-new-bot-create-backdrop=""
-        className="fixed inset-0 z-[60] flex items-center justify-center bg-black/28 p-4 backdrop-blur-[5px] sm:p-6 [:root[data-skin=midnight]_&]:bg-black/62"
+        className="ui-scrim fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-6"
         onMouseDown={(event) => {
           if (event.target === event.currentTarget) safeClose();
         }}
@@ -327,7 +327,7 @@ export function NewBotCreateModal({
           data-look="dialog"
           tabIndex={-1}
           onKeyDown={onDialogKeyDown}
-          className="ui-modal animate-pop-in motion-reduce:animate-none flex max-h-[min(92dvh,680px)] w-full max-w-[708px] flex-col overflow-hidden bg-composer text-ink outline-none"
+          className="ui-modal animate-pop-in motion-reduce:animate-none flex max-h-[min(92dvh,680px)] w-full max-w-[708px] flex-col overflow-hidden text-ink outline-none"
         >
           <div className="flex shrink-0 items-center justify-between gap-3 px-6 pb-3 pt-5">
             <h2

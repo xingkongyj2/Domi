@@ -2,10 +2,12 @@ import { activeEditor$, addComposerChild$, lexical, realmPlugin, useCellValue } 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
-import { INLINE_FORMATS, SELECTION_FORMATS, type NoteFormat, useNoteFormat } from "./note-formats";
+import { ChevronDown, Type } from "lucide-react";
+import { BASIC_FORMATS, INLINE_FORMATS, SELECTION_FORMATS, type NoteFormat, useNoteFormat } from "./note-formats";
 import { notePopoverPosition, noteSelectionRect, watchNoteViewport } from "./note-popover";
 
 function NoteSelectionToolbar() {
+  const [blocks, setBlocks] = useState(false);
   const editor = useCellValue(activeEditor$);
   const applyFormat = useNoteFormat();
   const toolbar = useRef<HTMLDivElement>(null);
@@ -18,6 +20,7 @@ function NoteSelectionToolbar() {
   useEffect(() => {
     if (!editor) return;
     function dismiss() {
+      setBlocks(false);
       savedSelection.current = null;
       setView(null);
     }
@@ -40,7 +43,9 @@ function NoteSelectionToolbar() {
       savedSelection.current = selection;
       const pressed = new Set(INLINE_FORMATS.map(({ value }) => value).filter((value) => selection.hasFormat(value)));
       const top = root.closest(".notes-document-scroll")?.getBoundingClientRect().top;
-      setView({ position: notePopoverPosition(rect, 260, 50, top), pressed });
+      const width = 352;
+      const anchor = new DOMRect(rect.left + (rect.width - width) / 2, rect.top, width, rect.height);
+      setView({ position: notePopoverPosition(anchor, width, blocks ? 156 : 50, top), pressed });
     };
     const unregister = editor.registerUpdateListener(update);
     const unregisterBlur = editor.registerCommand(lexical.BLUR_COMMAND, (event) => {
@@ -62,7 +67,7 @@ function NoteSelectionToolbar() {
       unregister(); unregisterBlur(); unregisterKey(); unwatch();
       document.removeEventListener("selectionchange", update);
     };
-  }, [editor]);
+  }, [blocks, editor]);
 
   function apply(format: NoteFormat) {
     const selection = savedSelection.current;
@@ -71,6 +76,7 @@ function NoteSelectionToolbar() {
     editor.update(() => { lexical.$setSelection(selection.clone()); }, {
       onUpdate: () => applyFormat(editor, format),
     });
+    setBlocks(false);
     if (format.type === "link") setView(null);
   }
 
@@ -91,6 +97,10 @@ function NoteSelectionToolbar() {
           setView(null);
         }
       }}>
+      <button type="button" className="notes-format-grid-option" aria-label={t("notes.format.block")} title={t("notes.format.block")}
+        aria-pressed={blocks} onPointerDown={(event) => event.preventDefault()} onClick={() => setBlocks(!blocks)}>
+        <span className="flex"><Type size={16} aria-hidden="true" /><ChevronDown size={12} aria-hidden="true" /></span>
+      </button>
       {SELECTION_FORMATS.map((format) => (
         <button key={format.id} type="button" className="notes-format-grid-option" aria-label={t(format.label)} title={t(format.label)}
           aria-pressed={format.type === "inline" ? view.pressed.has(format.value) : undefined}
@@ -98,6 +108,13 @@ function NoteSelectionToolbar() {
           <format.icon size={16} aria-hidden="true" />
         </button>
       ))}
+      {blocks && <div className="notes-format-grid col-span-full border-t border-hairline pt-1">
+        {BASIC_FORMATS.filter((format) => ["list", "quote", "paragraph", "heading"].includes(format.type) ||
+          format.id === "sub" || format.id === "sup").map((format) => (
+          <button key={format.id} type="button" className="notes-format-grid-option" aria-label={t(format.label)} title={t(format.label)}
+            onPointerDown={(event) => event.preventDefault()} onClick={() => apply(format)}><format.icon size={16} aria-hidden="true" /></button>
+        ))}
+      </div>}
     </div>, document.body,
   );
 }

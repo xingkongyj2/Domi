@@ -41,18 +41,18 @@ export function MediaShowcaseInfo({ work, entry, onOpen }: { work: MediaWork; en
   const context = [t(mediaTypes[mediaType(work)]), work.year, entry?.demo && t("mediaLibrary.demo")].filter(Boolean).join(" · ");
   const status = entry && mediaStatusLabel(entry.status, entry.lastQueriedAt !== null);
   return (
-    <div className="grid min-w-0 justify-items-start gap-2">
-      <h2 className="media-showcase-title max-w-full truncate font-semibold leading-tight tracking-tight text-ink" title={work.title} dir="auto">{work.title}</h2>
+    <section aria-label={work.title} className="grid min-w-0 justify-items-start gap-2">
+      <h2 className="media-showcase-title max-w-full truncate font-semibold leading-tight tracking-[-0.01em] text-ink" title={work.title} dir="auto">{work.title}</h2>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
         <span>{context}</span>
         {status && <span>{status}</span>}
         {entry?.progress && <span className="font-medium text-ink">{mediaProgress(entry.progress)}</span>}
         {work.nextEpisode?.airDate && <span>{t("mediaLibrary.nextEpisode")} <time dateTime={work.nextEpisode.airDate} className="tabular-nums">{work.nextEpisode.airDate}</time></span>}
       </div>
-      <button type="button" onClick={onOpen} className="ui-button ui-button-sm ui-button-pill ui-button-primary mt-1">
+      <button type="button" onClick={onOpen} className="ui-button ui-button-sm ui-button-primary mt-1 touch:min-h-10">
         {t("mediaLibrary.details")}<ArrowUpRight size={15} className="rtl:-scale-x-100" aria-hidden="true" />
       </button>
-    </div>
+    </section>
   );
 }
 
@@ -62,14 +62,14 @@ export function MediaShelfCard({ work, entry, active, onFocus, onSelect }: {
   return (
     <button type="button" aria-pressed={active} onClick={onSelect}
       onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) onFocus(); }} title={work.title}
-      className="media-shelf-card min-w-0 shrink-0 snap-start rounded-lg text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-      <div className={cn("media-shelf-poster relative aspect-[2/3] overflow-hidden rounded-lg ring-offset-2 ring-offset-app",
-        active ? "ring-2 ring-ink" : "ring-1 ring-ink/[0.15]")}>
-        <MediaArtwork path={work.poster ?? work.backdrop} fallbackPath={work.poster ? work.backdrop : null} decorative fill />
+      className="media-shelf-card relative min-w-0 shrink-0 snap-start rounded-lg text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">
+      <div className={cn("media-shelf-poster relative aspect-[2/3] overflow-hidden rounded-lg",
+        active ? "ring-2 ring-ink ring-offset-2 ring-offset-app" : "ring-1 ring-ink/[0.12]")}>
+        <MediaArtwork path={work.poster ?? work.backdrop} fallbackPath={work.poster ? work.backdrop : null} />
         {entry?.pinned && <span className="absolute end-2 top-2 grid size-6 place-items-center rounded-full bg-app/80 text-ink" title={t("mediaLibrary.pin")}>
           <Pin size={12} aria-hidden="true" />
         </span>}
-        <h3 className="absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-app/95 to-transparent px-2 pb-2 pt-5 text-xs font-medium text-ink" dir="auto">
+        <h3 className="absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-app via-app/90 via-30% to-transparent px-2 pb-2 pt-9 text-xs font-medium text-ink" dir="auto">
           {work.title}
         </h3>
       </div>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { MEDIA_LIBRARY_MODULE, type MediaCommand, type MediaLibrarySnapshot, type MediaResourceResults } from "../../../../shared/media-library";
-import { activeLocale, t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import { ApiError, api } from "@/state/api";
 import { onAssistantWorkspaceChanged } from "@/state/assistant-workspaces";
 
@@ -54,9 +54,4 @@ export function useMediaLibrary(botId: string) {
   return { snapshot, error, refresh };
 }
 
-export function tmdbLanguage() {
-  const tag = activeLocale().toLowerCase();
-  if (tag.startsWith("zh")) return tag.includes("tw") || tag.includes("hant") ? "zh-TW" : "zh-CN";
-  const base = tag.split("-")[0];
-  return base && /^[a-z]{2}$/.test(base) ? base : "en-US";
-}
+export const tmdbLanguage = intlLocale;

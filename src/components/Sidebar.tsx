@@ -2,7 +2,7 @@ import { workspaceAssistantFor } from "../../shared/assistant-workspaces";
 import { AssistantWorkspaceLink } from "./assistant-workspaces/AssistantWorkspaceLink";
 import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch } from "react";
 import { createPortal } from "react-dom";
-import { Archive, Check, ChevronRight, ClipboardCopy, Crown, FolderPlus, Loader2, MoreHorizontal, Pencil, Plus, Search, SquarePlus, TextQuote, Trash2, X } from "lucide-react";
+import { Archive, Check, ChevronRight, ClipboardCopy, Crown, Loader2, MoreHorizontal, Pencil, Search, TextQuote, Trash2, X } from "lucide-react";
 import { botPendingQueued, botRoutineRuns, sameBotRowProps, sameSidebarState, sidebarState } from "./sidebar-state"; import { useStoreDispatch, useStoreSelector } from "@/state/store-select"; import { useStoreRef } from "@/state/store-ref"; import { sameDrawnBots } from "@/lib/drawn-bots";
 import { api, visibleMessages, currentTaskBot, openBot, type Action, type AppState, type Bot, type BotProject, type Group, type InstanceInfo, type Message } from "@/state/store";
 import { approvalModeFor } from "../../shared/approval-mode";
@@ -23,15 +23,16 @@ import { copyText } from "@/lib/copy-text";
 import type { LocaleKey } from "@/locales";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { BulkSelectFilters, ThreadListFooter, deleteThreadsInBulk, retitleThreadsInBulk, useBulkSelect } from "./BulkSelectBar";
+import { canUnfold } from "./sidebar-thread-labels";
 import { SidebarThreadLabels, ThreadFoldChevron, useFillOnLabel } from "./SidebarThreadLabels";
-import { WorkspaceAvatar } from "./WorkspaceAvatar";
+import { GroupChatAvatar } from "./GroupChatAvatar";
 import { nextRename } from "@/lib/rename";
 import { useDesktopCapabilities, windowFramed } from "./DesktopCapabilities";
 import { MIN_QUERY, SearchResults } from "./SearchResults";
 import { ImportDialog } from "./lazy-screens";
 import { SidebarNewChatPanel } from "./SidebarNewChatPanel";
 import { openCommandPalette } from "./CommandPalette";
-import { CreateBotIcon, CreateConversationIcon, CreateWorkspaceIcon, ImportBotIcon } from "./CreateActionIcons";
+import { CreateBotIcon, CreateConversationIcon, CreateGroupChatIcon, ImportBotIcon } from "./CreateActionIcons";
 import { SidebarCreateHub, useCreateHubEvent } from "./CreateHubModal";
 import { RenameTitle } from "./RenameTitle";
 import { BotProjectDialog, FolderActions, FolderIcon, navigateThreadMenu } from "./BotProjects";
@@ -72,13 +73,14 @@ import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
 import { SidebarTodosRow } from "./todos/SidebarTodosRow";
 import { SidebarNotesRow } from "./notes/SidebarNotesRow";
+import { NavigationIcon } from "./NavigationIcon";
 import { SidebarInboxRow } from "./SidebarInboxRow"; import { SidebarActiveThreads } from "./SidebarActiveThreads"; import { setAttentionPinned, useAttentionPinned } from "./inbox/attention-pinned"; import { closeInbox, useInboxPanel, useInboxSupport } from "@/state/inbox";
 import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
 import { PHONE_TOP_BUTTON, SIDEBAR_GHOST_BUTTON, SIMPLE_ROW_FOCUS, SidebarBrandHeader, SidebarSimpleNavTop, SidebarSimpleTopBar } from "./SidebarSimpleTop";
-import { useActiveLocale } from "@/lib/use-active-locale";
 import { isSidebarToggle } from "@/lib/keyboard-shortcuts";
 import { SidebarRailTopBar, SidebarStudioRail } from "./SidebarSimpleRail";
+import { SidebarBotActions } from "./SidebarBotActions";
 import { SidebarSimpleBotCard } from "./SidebarSimpleBotCard";
 import { SidebarSimpleGroupCard } from "./SidebarSimpleGroupCard";
 import { SidebarStudioPane } from "./SidebarStudioPane";
@@ -195,7 +197,7 @@ export const GroupListItem = memo(function GroupListItem({
       title={groupTitle}
       aria-label={density === "icons" ? group.name : undefined}
     >
-      <WorkspaceAvatar members={members} size={density === "icons" ? "rail" : "sm"} />
+      <GroupChatAvatar members={members} size={density === "icons" ? "rail" : "sm"} />
       <div className={cn("min-w-0 flex-1", density === "icons" && "hidden")}>
         <div className="flex items-center gap-1.5">
           <span className={cn("truncate text-[13.5px] leading-5 text-ink", selected && !expanded ? "font-semibold" : "font-medium")}>{group.name}</span>
@@ -216,7 +218,7 @@ export const GroupListItem = memo(function GroupListItem({
     </button>}
     {!group.dm && density !== "icons" && <button type="button" disabled={roomBusy && !feed} aria-label={t("task.newShort")} title={t(roomBusy && !feed ? "task.newBusy" : "task.newShort")}
       onClick={() => { setThreadsOpen(true); dispatch({ type: "newGroupTask", groupId: group.id }); }}
-      className="pointer-events-none absolute right-[1.875rem] top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-lg text-ink-tertiary opacity-0 hover:bg-ink/[0.06] hover:text-ink disabled:opacity-40 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-70 touch:pointer-events-auto touch:opacity-70 touch:disabled:opacity-40"><Plus size={14} /></button>}
+      className="pointer-events-none absolute right-[1.875rem] top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-lg text-ink-tertiary opacity-0 hover:bg-ink/[0.06] hover:text-ink disabled:opacity-40 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-70 touch:pointer-events-auto touch:opacity-70 touch:disabled:opacity-40"><NavigationIcon name="conversation" /></button>}
     {density !== "icons" && <button type="button" data-group-actions={group.id} aria-label={t("sidebar.bot.actions", { name: group.name })} title={t("sidebar.bot.actions", { name: group.name })} aria-haspopup="menu"
       onClick={(event) => {
         event.stopPropagation();
@@ -618,7 +620,7 @@ export function BotThreadList({ bot, selected, drafting, query, pendingQueued, r
               {!open && (waiting ? <span className="text-[11.5px] text-warning">{t("task.waiting")}</span> : working ? <Loader2 size={10} className="shrink-0 animate-spin text-success" /> : projectTasks.some((task) => !isArchived(task) && task.unread) ? <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-label={t("task.unreadMany")} /> : null)}
             </button>
             <button type="button" title={t("task.newIn", { name: project.name })} aria-label={t("task.newIn", { name: project.name })} onClick={() => dispatch({ type: "newTask", botId: bot.id, projectId: project.id })}
-              className="flex size-6 items-center justify-center rounded-lg opacity-0 hover:bg-ink/[0.06] hover:text-ink focus-visible:opacity-100 group-hover/folder:opacity-100 max-md:opacity-70 touch:opacity-70"><Plus size={12} /></button>
+              className="flex size-6 items-center justify-center rounded-lg opacity-0 hover:bg-ink/[0.06] hover:text-ink focus-visible:opacity-100 group-hover/folder:opacity-100 max-md:opacity-70 touch:opacity-70"><NavigationIcon name="conversation" size={14} /></button>
             <FolderActions project={project} canMoveUp={index > 0} canMoveDown={index < projects.length - 1} canMarkRead={folderUnreadThreadIds(bot, project.id).length > 0} saving={reordering || markingRead}
               menu={folderMenu?.projectId === project.id ? folderMenu : null} onMenuChange={(menu) => setFolderMenu(menu ? { ...menu, projectId: project.id } : null)}
               onEdit={() => setEditingProject(project.id)} onMove={(direction, onSaved) => saveOrder(moveFolder(projectIds, project.id, direction), onSaved)}
@@ -710,14 +712,16 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
   const showSidebarThreads = showThreads && !hideSidebarThreads;
   const remoteClient = false;
   const [renaming, setRenaming] = useState(false);
-  const [creatingProject, setCreatingProject] = useState(false);
   const [threadsOpen, setThreadsOpen] = useSearchDisclosure(`bot:${bot.id}`, showSidebarThreads ? query : "", searchMatchesThreads(query, bot.tasks, bot.projects));
   useEffect(() => { if (reveal && showSidebarThreads) setThreadsOpen(true); }, [reveal, showSidebarThreads]);
   const hasThreadList = (bot.tasks?.filter((task) => !task.routineRunId).length ?? 1) > 1 || (bot.projects?.length ?? 0) > 0 || Boolean(query);
   const iconOnly = density === "icons";
   const expanded = showSidebarThreads && !iconOnly && threadsOpen && hasThreadList;
   useEffect(() => { if (iconOnly) setRenaming(false); }, [iconOnly]);
-  const simpleRow = !advanced && !showThreads && density === "comfortable", fillOnLabel = useFillOnLabel(bot, props.drafting) && simpleRow && !hideSidebarThreads, rowSelected = selected && !fillOnLabel;
+  const simpleRow = !advanced && !showThreads && density === "comfortable";
+  const fillOnLabel = useFillOnLabel(bot, props.drafting) && simpleRow && !hideSidebarThreads;
+  const rowSelected = (selected && !fillOnLabel) || props.workspaceActive === true;
+  const showFold = simpleRow && !hideSidebarThreads && canUnfold(bot);
   const heroCard = hero && !iconOnly;
   const hasWorkspace = !deleting && Boolean(workspaceAssistantFor(bot));
   const avatarSize = iconOnly ? 30 : heroCard ? 32 : 28;
@@ -731,15 +735,11 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
       : cn(
           "w-full gap-2.5 max-md:h-auto max-md:rounded-2xl max-md:py-2.5",
           heroCard ? "h-[52px] rounded-[14px]" : "h-[42px] rounded-xl",
-          showSidebarThreads && (!heroCard || hasThreadList)
-            ? "pl-6 pr-2.5 group-hover:pr-[5.25rem] group-focus-within:pr-[5.25rem] max-md:pr-9 touch:pr-[5.25rem]"
-            : showSidebarThreads
-              ? "pl-2.5 pr-2.5 group-hover:pr-[5.25rem] group-focus-within:pr-[5.25rem] max-md:pr-9 touch:pr-[5.25rem]"
-              : "pl-2.5 pr-2.5 group-hover:pr-9 group-focus-within:pr-9 max-md:pr-9 touch:pr-9",
+          showFold || (showSidebarThreads && (!heroCard || hasThreadList)) ? "ps-6" : "ps-2.5",
+          selected || props.workspaceActive
+            ? hasWorkspace ? "pe-[90px]" : "pe-16"
+            : hasWorkspace ? "pe-16" : "pe-10",
         ),
-    hasWorkspace && !iconOnly && (showSidebarThreads
-      ? "pr-[5.75rem] group-hover:pr-[7.25rem] group-focus-within:pr-[7.25rem] max-md:pr-[4.25rem]"
-      : "pr-[4.25rem] group-hover:pr-[4.75rem] group-focus-within:pr-[4.75rem]"),
     rowSelected ? rowSelectedSurface : "hover:bg-ink/[0.045]",
     rowSurface(rowSelected),
   );
@@ -876,18 +876,14 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
       {!renaming && iconOnly && unread && (
         <span className="pointer-events-none absolute right-1.5 top-1 size-2 rounded-full bg-accent ring-[1.5px] ring-panel" />
       )}
-      {!renaming && hasWorkspace && (
-        <AssistantWorkspaceLink bot={bot} dispatch={dispatch} active={props.workspaceActive} compact
-          className={iconOnly ? "mt-0.5" : cn("absolute top-1/2 -translate-y-1/2", showSidebarThreads ? "right-[5.125rem] max-md:right-[2.5rem]" : "right-[2.5rem]")} />
+      {!renaming && iconOnly && hasWorkspace && (
+        <AssistantWorkspaceLink bot={bot} dispatch={dispatch} active={props.workspaceActive} className="mt-0.5" />
       )}
-      {!renaming && !deleting && !iconOnly && <>
-        {showSidebarThreads && <button type="button" aria-label={t("task.newShort")} title={t("task.newShort")} onClick={() => { setThreadsOpen(true); dispatch({ type: "newTask", botId: bot.id }); }}
-          className="pointer-events-none absolute right-[3.5rem] top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-lg text-ink-tertiary opacity-0 hover:bg-ink/[0.06] hover:text-ink group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:hidden touch:pointer-events-auto touch:opacity-70"><Plus size={14} /></button>}
-        {showSidebarThreads && <button type="button" aria-label={t("folder.newNamed", { name: bot.name })} title={t("folder.new")} onClick={() => { setThreadsOpen(true); setCreatingProject(true); }}
-          className="pointer-events-none absolute right-[1.875rem] top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-lg text-ink-tertiary opacity-0 hover:bg-ink/[0.06] hover:text-ink group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:hidden touch:pointer-events-auto touch:opacity-70"><FolderPlus size={14} /></button>}
-        <button type="button" data-bot-actions={bot.id} aria-label={t("sidebar.bot.actions", { name: bot.name })} title={t("sidebar.bot.actions", { name: bot.name })} aria-haspopup="menu" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); onMenu({ botId: bot.id, x: rect.left, y: rect.bottom }); }}
-          className="pointer-events-none absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-lg text-ink-tertiary opacity-0 hover:bg-ink/[0.06] hover:text-ink group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-70 touch:pointer-events-auto touch:opacity-70"><MoreHorizontal size={15} /></button>
-      </>}{!renaming && !deleting && simpleRow && !hideSidebarThreads && <ThreadFoldChevron bot={bot} dispatch={dispatch} />}
+      {!renaming && !deleting && !iconOnly && (
+        <SidebarBotActions row={props} className="absolute end-2.5 top-1/2 -translate-y-1/2"
+          onNew={showSidebarThreads ? () => setThreadsOpen(true) : undefined} />
+      )}
+      {!renaming && !deleting && showFold && <ThreadFoldChevron bot={bot} />}
       {deleting && iconOnly && (
         <span className="pointer-events-none absolute bottom-1 right-1 rounded-full bg-card p-1 text-ink-secondary">
           <Loader2 size={12} className="animate-spin" />
@@ -898,7 +894,6 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
       activityLabel={liveActivityLabel(sidebarMessage(last))}
       query={bot.name.toLowerCase().includes(query.toLowerCase()) || bot.title.toLowerCase().includes(query.toLowerCase()) ? "" : query} />}
     {!hideSidebarThreads && (simpleRow ? <SidebarThreadLabels bot={bot} selected={selected} drafting={props.drafting} rowThreadId={bot.threadId} pendingQueued={pendingQueued} dispatch={dispatch} /> : (advanced || (!iconOnly && (waiting || unread || bot.tasks?.some(runningRoutineRun)))) && <SidebarBotActivity bot={bot} rowThreadId={bot.threadId} density={density} pendingQueued={pendingQueued} dispatch={dispatch} waitingOnly={!advanced} runsOnly={expanded} />)}
-    {showSidebarThreads && creatingProject && <BotProjectDialog bot={bot} onClose={() => setCreatingProject(false)} />}
     </>
   );
 }, sameBotRowProps);
@@ -912,7 +907,6 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   covered?: boolean;
   onNavigationSlot?: (slot: SidebarNavigationSlot | null) => void;
 }) {
-  useActiveLocale();
   const state = useStoreSelector(sidebarState, sameSidebarState), dispatch = useStoreDispatch();
   const showThreads = useShowThreads();
   const threadTabs = useFeature("threadTabs");
@@ -1105,7 +1099,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   const attention = showAttention ? crossBotAttentionThreads(state.bots, state.pendingQueued, undefined, state.groups) : [];
   const inboxRunning = showAttention ? attentionHasRunningWork(attention) : hasCrossBotRunningWork(state.bots, state.pendingQueued, state.groups);
   const restoreBot = teamFeedback?.restoreBot, pendingUndo = teamFeedback?.undo ?? (restoreBot ? () => void undoBotArchive(restoreBot) : undefined);
-  const botRow = (bot: Bot) => ({ ...botRowProps(state, dispatch, bot, { density, query: q, onMenu: setMenu, renameRequest: renameRequest?.botId === bot.id ? renameRequest.nonce : 0, ...drops.row(bot.id) }), ...(inboxPage ? { selected: false } : {}) });
+  const botRow = (bot: Bot) => ({ ...botRowProps(state, dispatch, bot, { density, query: q, onMenu: setMenu, renameRequest: renameRequest?.botId === bot.id ? renameRequest.nonce : 0, ...drops.row(bot.id) }), ...(inboxPage ? { selected: false, workspaceActive: false } : {}) });
   const railSearch = () => {
     toggleCollapsed();
     requestAnimationFrame(() => searchInputRef.current?.focus());
@@ -1123,7 +1117,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
       )}
       title={remoteClient ? t("sidebar.new") : t("sidebar.newOrShare")}
     >
-      {topBar && rail ? <SquarePlus size={17} strokeWidth={2} aria-hidden="true" /> : <Plus size={phone || (density === "icons" && !rail) ? 20 : 16} />}
+      <NavigationIcon name="create" size={phone || (density === "icons" && !rail) ? 20 : 16} />
     </button>
     {plusMotion.shown && (
       <>
@@ -1161,7 +1155,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
             role="menuitem"
             className={plusItem}
           >
-            <CreateWorkspaceIcon size={16} className="shrink-0 text-ink-secondary" />{t("sidebar.newChannel.title")}
+            <CreateGroupChatIcon size={16} className="shrink-0 text-ink-secondary" />{t("sidebar.newChannel.title")}
           </button>
           {!remoteClient && <>
           <button onClick={() => { setPlusOpen(false); setImportUrl(""); }} role="menuitem" className={plusItem}><ImportBotIcon size={16} className="shrink-0 text-ink-secondary" />{t("sidebar.import")}</button>
@@ -1275,7 +1269,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
                 title={t("sidebar.searchAria")}
                 className="flex size-9 shrink-0 items-center justify-center rounded-xl text-ink-secondary hover:bg-ink/[0.045] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
-                <Search size={17} strokeWidth={2} />
+                <NavigationIcon name="search" />
               </button>}
               {advanced && inboxSupport === "no" && <SidebarActiveThreads entries={attention} icons={density === "icons"} phone={phone} dispatch={dispatch} />}
               {plusControl}

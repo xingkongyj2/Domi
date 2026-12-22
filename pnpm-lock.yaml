@@ -16,6 +16,24 @@ importers:
       '@clack/prompts':
         specifier: 1.7.0
         version: 1.7.0
+      '@codemirror/commands':
+        specifier: 6.11.2
+        version: 6.11.2
+      '@codemirror/lang-markdown':
+        specifier: 6.5.3
+        version: 6.5.3
+      '@codemirror/language':
+        specifier: 6.13.1
+        version: 6.13.1
+      '@codemirror/search':
+        specifier: 6.7.3
+        version: 6.7.3
+      '@codemirror/state':
+        specifier: 6.7.6
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: 6.44.3
+        version: 6.44.3
       '@duckdb/node-api':
         specifier: 1.5.6-r.1
         version: 1.5.6-r.1
@@ -31,9 +49,15 @@ importers:
       '@fontsource-variable/outfit':
         specifier: ^5.3.0
         version: 5.3.0
+      '@lexical/markdown':
+        specifier: 0.48.0
+        version: 0.48.0(typescript@7.0.2)
       '@lexical/rich-text':
         specifier: 0.48.0
         version: 0.48.0(typescript@7.0.2)
+      '@lezer/highlight':
+        specifier: 1.2.5
+        version: 1.2.5
       '@mdxeditor/editor':
         specifier: 4.6.3
         version: 4.6.3(@codemirror/language@6.13.1)(@lezer/highlight@1.2.5)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(typescript@7.0.2)(yjs@13.6.33)
@@ -73,12 +97,30 @@ importers:
       lucide-react:
         specifier: ^0.539.0
         version: 0.539.0(react@19.2.8)
+      mdast-util-directive:
+        specifier: 3.2.1
+        version: 3.2.1
       mdast-util-from-markdown:
         specifier: ^2.0.3
         version: 2.0.3
+      mdast-util-highlight-mark:
+        specifier: 1.2.2
+        version: 1.2.2
+      mdast-util-math:
+        specifier: 3.0.0
+        version: 3.0.0
       mermaid:
         specifier: ^12.1.0
         version: 12.1.0
+      micromark-extension-directive:
+        specifier: 3.0.2
+        version: 3.0.2
+      micromark-extension-highlight-mark:
+        specifier: 1.2.0
+        version: 1.2.0
+      micromark-extension-math:
+        specifier: 3.1.0
+        version: 3.1.0
       papaparse:
         specifier: ^5.7.0
         version: 5.7.0
@@ -8220,7 +8262,7 @@ snapshots:
       devlop: 1.1.0
       markdown-table: 3.0.4
       mdast-util-from-markdown: 2.0.3
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
     transitivePeerDependencies:
       - supports-color
 
@@ -8229,7 +8271,7 @@ snapshots:
       '@types/mdast': 4.0.4
       devlop: 1.1.0
       mdast-util-from-markdown: 2.0.3
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
     transitivePeerDependencies:
       - supports-color
 
@@ -8256,7 +8298,7 @@ snapshots:
       devlop: 1.1.0
       longest-streak: 3.1.0
       mdast-util-from-markdown: 2.0.3
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
       unist-util-remove-position: 5.0.0
     transitivePeerDependencies:
       - supports-color
@@ -8281,7 +8323,7 @@ snapshots:
       ccount: 2.0.1
       devlop: 1.1.0
       mdast-util-from-markdown: 2.0.3
-      mdast-util-to-markdown: 2.1.2
+      mdast-util-to-markdown: 2.2.6
       parse-entities: 4.0.2
       stringify-entities: 4.0.4
       unist-util-stringify-position: 4.0.0

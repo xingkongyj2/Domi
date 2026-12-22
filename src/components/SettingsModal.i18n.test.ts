@@ -1,9 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { setLocale, t } from "@/lib/i18n";
 import zh from "@/locales/zh.json";
+import { ProviderMark } from "./ProviderIcons";
 import { searchSettings } from "./settings/settings-index";
 import { StoreProvider } from "@/state/store";
 
@@ -27,13 +28,16 @@ async function renderSettings(): Promise<string> {
   return renderToStaticMarkup(createElement(StoreProvider, null, createElement(SettingsModal)));
 }
 
-afterEach(() => {
-  setLocale("en");
-});
-
 describe("设置", () => {
+  it("uses the plug only for custom API providers", () => {
+    const mark = (driverKind: string) => renderToStaticMarkup(createElement(ProviderMark, { driverKind }));
+    expect(mark("openai-compat")).toContain("lucide-plug");
+    expect(mark("openaiCompat")).toContain("lucide-plug");
+    expect(mark("claude")).not.toContain("lucide-plug");
+  });
+
   it("renders Chinese navigation and omits language settings from search", async () => {
-    setLocale("zh");
+    setLocale("en");
     const html = await renderSettings();
     expect(html).toContain(zh["settings.section.general"]);
     expect(html).toContain(zh["settings.section.appearance"]);

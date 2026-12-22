@@ -66,13 +66,13 @@ describe("CreateHubModal", () => {
     expect(items.map((el) => el.getAttribute("data-create-hub-item"))).toEqual([
       "new-conversation",
       "new-bot",
-      "new-space",
+      "new-group-chat",
       "import",
     ]);
     expect(items.map((el) => el.textContent?.trim())).toEqual([
       "与多米对话",
       "新建助手",
-      "新建工作空间",
+      "新建群聊",
       "导入助手…",
     ]);
 
@@ -94,7 +94,7 @@ describe("CreateHubModal", () => {
     expect(dialog.textContent).not.toContain("小团子助手");
   });
 
-  it("renders cleanly in English and omits import for remote clients", () => {
+  it("keeps Chinese labels with a legacy English preference and omits import for remote clients", () => {
     setLocale("en");
     renderHub({ plusBot: undefined, plusRoom: { id: "room-1", name: "Launch" }, remoteClient: true });
 
@@ -103,12 +103,12 @@ describe("CreateHubModal", () => {
     expect(items.map((el) => el.getAttribute("data-create-hub-item"))).toEqual([
       "new-conversation",
       "new-bot",
-      "new-space",
+      "new-group-chat",
     ]);
     expect(items.map((el) => el.textContent?.trim())).toEqual([
-      "New thread in Launch",
-      "New assistant",
-      "New group chat",
+      "在「Launch」新建对话",
+      "新建助手",
+      "新建群聊",
     ]);
   });
 
@@ -128,7 +128,7 @@ describe("CreateHubModal", () => {
     expect(props.onNewBot).toHaveBeenCalledTimes(1);
     expect(props.onClose).toHaveBeenCalledTimes(1);
 
-    const closeBtn = dialog.querySelector('button[aria-label="Close"]') as unknown as HTMLButtonElement;
+    const closeBtn = dialog.querySelector('button[aria-label="关闭"]') as unknown as HTMLButtonElement;
     closeBtn.focus();
     flushSync(() => {
       closeBtn.dispatchEvent(new dom.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }) as unknown as KeyboardEvent);
@@ -155,11 +155,12 @@ describe("CreateHubModal", () => {
     expect(props.onNewRoomTask).not.toHaveBeenCalled();
   });
 
-  it("uses unified SquarePlus icon for the sidebar New button", async () => {
+  it("uses search and circled plus icons for the sidebar actions", async () => {
     await loadLocale("zh");
     const html = renderToStaticMarkup(createElement(SidebarSimpleNavTop, { onSearch: () => {}, onCreate: () => {} }));
     expect(html).toContain('data-sidebar-new-item=""');
-    expect(html).toContain("lucide-square-plus");
+    expect(html).toContain("lucide-search");
+    expect(html).toContain("lucide-circle-plus");
     expect(html).not.toContain("lucide-square-pen");
     expect(renderToStaticMarkup(createElement(SidebarBrandHeader))).toContain("Domi");
     expect(renderToStaticMarkup(createElement(CreateHubModal, { open: false, onClose: () => {}, primary: [], secondary: [] }))).toBe("");

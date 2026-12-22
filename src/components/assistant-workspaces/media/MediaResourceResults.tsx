@@ -1,6 +1,8 @@
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { mediaResourceUrl, type MediaResourceSection, type MediaResourceResults as Results } from "../../../../shared/media-library";
+import { CONTENT_CARD } from "@/components/elevated";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 
 const initialRows = 5;
@@ -46,9 +48,9 @@ function ResourceList({ source, query, section }: {
     : items.length === 0 ? t("mediaLibrary.resources.empty") : null;
 
   return (
-    <section className="min-w-0 rounded-xl bg-app/80 px-4 py-3 backdrop-blur-md" aria-label={t(title)} aria-busy={!section}>
+    <section className={cn(CONTENT_CARD, "min-w-0 px-4 py-3")} aria-label={t(title)} aria-busy={!section}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[17px] font-semibold tracking-tight text-ink">{t(title)}</h2>
+        <h3 className="text-sm font-medium text-ink">{t(title)}</h3>
         <a href={searchUrl(query)} target="_blank" rel="noopener noreferrer"
           className="inline-flex min-h-8 items-center gap-1 rounded-md text-xs text-ink-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-focus touch:min-h-10">
           {name}<ArrowUpRight size={14} aria-hidden="true" />
@@ -56,7 +58,7 @@ function ResourceList({ source, query, section }: {
       </div>
       {status ? <p role="status" className="py-3 text-sm text-ink-secondary">{status}</p> : (
         <>
-          <ul className="divide-y divide-hairline">
+          <ul className="divide-y divide-ink/[0.06]">
             {items.slice(0, expanded ? items.length : initialRows).map((item) => (
               <li key={item.url} className="py-2">
                 <a href={item.url} target="_blank" rel="noopener noreferrer"
@@ -88,7 +90,7 @@ const unavailable = { status: "unavailable" } as const;
 
 export function MediaResourceResults({ query, results, failed }: { query: string; results?: Results; failed?: boolean }) {
   return (
-    <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-3 @2xl:grid-cols-2">
       <ResourceList source="online" query={query} section={failed ? unavailable : results?.online} />
       <ResourceList source="drives" query={query} section={failed ? unavailable : results?.drives} />
     </div>

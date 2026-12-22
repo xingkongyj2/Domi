@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { FLOAT_SURFACE } from "./elevated";
 import { cn } from "@/lib/cn";
 
 export const SIDEBAR_NAV_SHAPE = "h-9 rounded-xl";
@@ -10,6 +11,7 @@ export function SidebarNavRow({
   icon,
   active = false,
   attention = false,
+  emphasized = false,
   iconsOnly,
   rail = false,
   tourId,
@@ -22,6 +24,7 @@ export function SidebarNavRow({
   icon: (active: boolean) => ReactNode;
   active?: boolean;
   attention?: boolean;
+  emphasized?: boolean;
   iconsOnly: boolean;
   rail?: boolean;
   tourId?: string;
@@ -38,14 +41,14 @@ export function SidebarNavRow({
       {...props}
       className={cn(
         SIDEBAR_NAV_SHAPE,
-        "relative flex items-center transition-[background-color,box-shadow,color] duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
-        rail || iconsOnly ? "mx-auto size-9 shrink-0 justify-center" : "w-full gap-2.5 px-3 text-left",
-        active ? "bg-composer text-ink shadow-(--shadow-float)" : cn("text-ink/85", SIDEBAR_NAV_HOVER),
+        "relative flex items-center transition-[background-color,box-shadow,color] duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+        rail || iconsOnly ? "mx-auto size-9 shrink-0 justify-center" : "w-full gap-2.5 px-3 text-start",
+        active ? cn(FLOAT_SURFACE, "text-ink") : cn("text-ink/85", SIDEBAR_NAV_HOVER),
         className,
       )}
     >
-      <span className="flex size-5 shrink-0 items-center justify-center">{icon(active)}</span>
-      {!iconsOnly && <span className="flex-1 truncate text-[13.5px] font-medium leading-5">{label}</span>}
+      <span className="relative flex size-5 shrink-0 items-center justify-center">{icon(active)}</span>
+      {!iconsOnly && <span className={cn("flex-1 truncate text-[13.5px] leading-5", emphasized ? "font-semibold" : "font-medium")}>{label}</span>}
       {trailing}
       {attention && (
         <span

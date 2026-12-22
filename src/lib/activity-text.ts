@@ -1,5 +1,5 @@
 import type { LocaleKey } from "@/locales";
-import { activeLocale, hasLocaleKey, intlLocale, t, tFromServer } from "@/lib/i18n";
+import { hasLocaleKey, intlLocale, t, tFromServer } from "@/lib/i18n";
 import type { Message } from "@/state/store";
 import { formatServerText, isReferenceParam, type ServerTextParams } from "../../shared/server-text";
 
@@ -34,7 +34,7 @@ function wordedParams(params: ServerTextParams | undefined): ServerTextParams | 
 
 /** Only `chat.notice.*` keys are taken, so a stored row cannot make the app show any other catalog string. */
 export function noticeText(code: string | undefined, english: string, params?: ServerTextParams): string {
-  if (!isNoticeCode(code) || activeLocale() === "en") return english;
+  if (!isNoticeCode(code)) return english;
   try {
     return noticeWords(code, params);
   } catch {
@@ -66,7 +66,7 @@ function englishParams(params: ServerTextParams | undefined): ServerTextParams {
  * language. Only `routines.server.*` and `chat.notice.*` keys are taken, and only while the field still reads as that
  * line's English: a later line the server wrote without a code is shown as written. */
 export function routineLineText(code: string | undefined, english: string, params?: ServerTextParams): string {
-  if (!code || !LINE_PREFIXES.some((prefix) => code.startsWith(prefix)) || !hasLocaleKey(code) || activeLocale() === "en") return english;
+  if (!code || !LINE_PREFIXES.some((prefix) => code.startsWith(prefix)) || !hasLocaleKey(code)) return english;
   const enTemplate = __LEGACY_ROUTINE_LINES__[code];
   if (enTemplate !== undefined && formatServerText(enTemplate, englishParams(params)) !== english) return english;
   try {

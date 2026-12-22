@@ -50,7 +50,7 @@ function NoteSlashMenu() {
   const [selected, setSelected] = useState<string | null>(null);
   const query = menu?.query.toLocaleLowerCase() ?? "";
   const results = query ? ALL_FORMATS.filter((format) =>
-    format.id.includes(query) || t(format.label).toLocaleLowerCase().includes(query)) : ALL_FORMATS;
+    format.id.includes(query) || (format.type === "inline" && format.value.includes(query)) || t(format.label).toLocaleLowerCase().includes(query)) : ALL_FORMATS;
   const active = results.find(({ id }) => id === selected) ?? results[0];
   const activeId = menu && active ? `${menuId}-${active.id}` : undefined;
 
@@ -65,7 +65,7 @@ function NoteSlashMenu() {
         return;
       }
       const anchor = noteSelectionRect(root, editor.getElementByKey(trigger.key));
-      setMenu(anchor ? { ...trigger, position: notePopoverPosition(anchor, 320, 298) } : null);
+      setMenu(anchor ? { ...trigger, position: notePopoverPosition(anchor, 304, 422) } : null);
     };
     const unregister = editor.registerUpdateListener(({ editorState, prevEditorState }) => {
       const old = prevEditorState.read($slashTrigger);
@@ -114,6 +114,10 @@ function NoteSlashMenu() {
         const next = stepMenu(rows, active, event.key, rtl);
         setSelected(next.id);
         document.getElementById(`${menuId}-${next.id}`)?.scrollIntoView({ block: "nearest" });
+      } else if (active && (event.key === "Home" || event.key === "End")) {
+        const next = results[event.key === "Home" ? 0 : results.length - 1];
+        setSelected(next.id);
+        document.getElementById(menuId + "-" + next.id)?.scrollIntoView({ block: "nearest" });
       } else if (active && event.key === "Enter") {
         choose(active);
       } else {

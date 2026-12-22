@@ -4,7 +4,6 @@ import { agentsToolBridged } from "./drivers/agents-bridge.ts";
 import { teammateAvailabilityPrompt, type RosterMember } from "./peer-roster.ts";
 import type { ConnectorToolGrant } from "../shared/wire.ts";
 import { isConversational, type ReplyStyle } from "../shared/reply-style.ts";
-import { languageName } from "./language.ts";
 import { replyHabitsPrompt } from "./reply-habits.ts";
 import { BROWSER_DEFAULT_MEMORY } from "../shared/ego-browser.ts";
 
@@ -82,11 +81,11 @@ export function replyStylePrompt(style: ReplyStyle | undefined): string {
 }
 
 // Scaffolding, teammate reports and re-asks are English; a named language keeps a resumed turn from drifting off the person's.
-export function replyLanguagePart(language: string | undefined): PromptPart {
+export function replyLanguagePart(): PromptPart {
   return {
     id: "reply-language",
     label: "Reply language",
-    text: `\nWrite every message you post in this conversation in ${languageName(language)}, unless the person clearly writes in another language; names, quotes and code stay as they are.`,
+    text: `\nWrite all conversational replies and progress updates in Simplified Chinese, including when the input is in English. Preserve names, quotes, code, and any translation or foreign-language content the person explicitly requests.`,
   };
 }
 

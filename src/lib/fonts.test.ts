@@ -36,17 +36,15 @@ describe("fonts", () => {
     for (const id of blocks) expect(FONT_IDS).toContain(id as (typeof FONT_IDS)[number]);
   });
 
-  it("leads every skin with the bundled Geist face, except the paper skins and Pop", () => {
-    const skins = [...css.matchAll(/\[data-skin="([a-z-]+)"\]\s*\{[^}]*?--font-sans:\s*([^;]+);/g)];
-    expect(skins.length).toBeGreaterThan(8);
-    for (const [, skin, stack] of skins) {
-      const first = stack.split(",")[0].trim();
-      if (["atelier", "lagoon", "linen"].includes(skin)) expect(first, skin).toBe("system-ui");
-      else if (skin === "pop") expect(first, skin).toBe('"Plus Jakarta Sans"');
-      else expect(first, skin).toBe('"Geist Variable"');
-    }
-    expect(css).toMatch(/@import "@fontsource-variable\/geist";/);
-    expect(css).toMatch(/--font-mono:\s*"Geist Mono Variable"/);
+  it("uses the bundled UI face for each skin", () => {
+    const stacks = [...css.matchAll(/\[data-skin="([a-z-]+)"\]\s*\{[^}]*?--font-sans:\s*"([^"]+)"/g)];
+    expect(Object.fromEntries(stacks.map(([, id, font]) => [id, font]))).toEqual({
+      sheetmate: "Outfit Variable",
+      midnight: "Geist Variable",
+    });
+    expect(css).toContain('@import "@fontsource-variable/outfit"');
+    expect(css).toContain('@import "@fontsource-variable/geist-mono"');
+    expect(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fonts.ts"), "utf8")).toContain('import("@fontsource-variable/geist")');
   });
 
   it("spells BlinkMacSystemFont exactly, since Chromium skips any other casing", () => {

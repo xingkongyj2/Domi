@@ -28,7 +28,7 @@ vi.mock("../../state/api", () => ({
 
 import { initialState, StoreContext, type AppState, type Bot, type Group } from "@/state/store";
 import { BOT_BUTTON, botButtonTone } from "@/lib/bot-button";
-import { closeInbox, currentInbox, currentInboxPanel, inboxVersion, openInbox, setHomeTab, setInboxView, useInboxLoader } from "@/state/inbox";
+import { closeInbox, currentInbox, currentInboxPanel, inboxVersion, openInbox, setInboxView, useInboxLoader } from "@/state/inbox";
 import { approvalRow, INBOX_NOW, inboxView, messageRow, questionRow, reportRow, settledRow } from "@/testing/inbox-fixture";
 import type { InboxRow, InboxView } from "../../../shared/inbox";
 import { InboxCardSlot } from "./InboxCard";
@@ -75,7 +75,7 @@ describe("the inbox panel", () => {
     expect(document.querySelector(`[data-inbox-reading="${messageRow.id}"]`)?.textContent).toContain("The launch moved to Friday.");
     expect(server.calls, "it is read after a moment on screen, not at once").not.toContainEqual({ path: `/api/inbox/${messageRow.id}/read`, method: "POST" });
     expect(document.querySelector("textarea"), "a message that waits on an answer takes a reply").not.toBeNull();
-    await click('[aria-label="Back to the list"]');
+    await click('[aria-label="返回列表"]');
     expect(listed()).toEqual([approvalRow.id, questionRow.id, messageRow.id, reportRow.id]);
   });
 
@@ -97,7 +97,7 @@ describe("the inbox panel", () => {
     const rowIds = () => [...document.querySelectorAll<HTMLElement>("[data-inbox-row]")].map((row) => row.dataset.inboxRow);
     const unreadIds = () => [...document.querySelectorAll<HTMLElement>("[data-inbox-row][data-unread]")].map((row) => row.dataset.inboxRow);
     expect(unreadIds()).toEqual([approvalRow.id, messageRow.id, reportRow.id]);
-    expect(document.querySelector("[data-inbox-mark-all]")!.textContent).toBe("Mark all as read");
+    expect(document.querySelector("[data-inbox-mark-all]")!.textContent).toBe("全部标为已读");
     await click("[data-inbox-mark-all]");
     expect(server.calls).toContainEqual({ path: "/api/inbox/read-all", method: "POST" });
     expect(unreadIds()).toEqual([]);
@@ -171,7 +171,7 @@ describe("the inbox's card in the chat", () => {
   it("sits once, under the newest line that needed the person, and opens the inbox", async () => {
     await mount(lines([settledRow.id, reportRow.id, messageRow.id, questionRow.id, approvalRow.id]));
     expect(document.querySelectorAll("[data-inbox-card]")).toHaveLength(1);
-    expect(document.querySelector('[data-inbox-card="open"]')!.getAttribute("aria-label")).toBe("2 need you · 2 for your info");
+    expect(document.querySelector('[data-inbox-card="open"]')!.getAttribute("aria-label")).toBe("2 项待你处理 · 2 项供你参考");
     expect([...document.querySelectorAll("[data-inbox-card] [data-inbox-row]")].map((row) => (row as HTMLElement).dataset.inboxRow)).toEqual([approvalRow.id, questionRow.id]);
     expect([...document.querySelectorAll('[data-inbox-card] [data-inbox-action="allow"]')].filter((button) => !button.closest("[data-inbox-row]")),
       "the line the card sits under answers on its own card").toEqual([]);
@@ -187,7 +187,7 @@ describe("the inbox's card in the chat", () => {
     const caughtUp = inboxView([messageRow, reportRow, { ...settledRow }]);
     shown({ ...caughtUp, anchor: settledRow.id });
     await mount(lines([settledRow.id, reportRow.id, messageRow.id]));
-    expect(document.querySelector('[data-inbox-card="caught-up"]')?.textContent).toContain("All caught up · 2 for your info");
+    expect(document.querySelector('[data-inbox-card="caught-up"]')?.textContent).toContain("全部处理完毕 · 2 项供你参考");
     const later = { ...approvalRow, id: "line-later" };
     await act(async () => { shown({ ...inboxView([later, messageRow, reportRow, settledRow]), anchor: later.id }); });
     await mount(lines([settledRow.id, reportRow.id, messageRow.id, later.id]));
@@ -293,7 +293,7 @@ describe("the inbox's bot and status filters", () => {
     openInbox();
     await mount(createElement(InboxPanel), [ada, ben]);
     const owners = [...document.querySelectorAll<HTMLOptionElement>("[data-inbox-filter-owner] option")].map((option) => option.textContent);
-    expect(owners).toEqual(["All bots and rooms", "Ada", "Ben"]);
+    expect(owners).toEqual(["全部助手与群聊", "Ada", "Ben"]);
     expect(titles("data-inbox-active")).toEqual(["Ada asking", "Ada running"]);
     expect(titles("data-inbox-finished"), "the newest ten").toEqual(Array.from({ length: 10 }, (_, index) => `Ben finished ${index}`));
   });
@@ -317,7 +317,7 @@ describe("the inbox's bot and status filters", () => {
     await mount(createElement(InboxPanel), [ada, ben]);
     await choose("[data-inbox-filter-owner]", "bot:ben");
     await choose("[data-inbox-filter-status]", "working");
-    expect(document.querySelector("[data-inbox-filter-empty]")?.textContent).toContain("No conversations match these filters.");
+    expect(document.querySelector("[data-inbox-filter-empty]")?.textContent).toContain("没有符合筛选条件的对话。");
     expect(document.querySelector<HTMLSelectElement>("[data-inbox-filter-owner]")!.value, "the picker shows the choice in force").toBe("bot:ben");
     await click("[data-inbox-filter-empty] button");
     expect(document.querySelector("[data-inbox-filter-empty]")).toBeNull();
@@ -447,44 +447,62 @@ describe("the inbox's bot and status filters", () => {
     await mount(createElement(InboxPanel, { fullPage: true }), [devA, devB], [teamRoom, soloRoom, emptyRoom]);
 
     const teamRow = document.querySelector<HTMLElement>('[data-workbench-thread="py-main"]')!;
-    expect(teamRow.querySelector('[data-workbench-avatar="group"] [data-workspace-avatar="paired"]')).not.toBeNull();
+    expect(teamRow.querySelector('[data-workbench-avatar="group"] [data-group-chat-avatar="paired"]')).not.toBeNull();
     expect([...teamRow.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([
       "/api/attachments/dev-a.png",
       "/api/attachments/dev-b.png",
     ]);
 
     const teamSource = document.querySelector<HTMLElement>('[data-workbench-source="group:python-team"]')!;
-    expect(teamSource.querySelector('[data-workspace-avatar="paired"]')).not.toBeNull();
+    expect(teamSource.querySelector('[data-group-chat-avatar="paired"]')).not.toBeNull();
     expect([...teamSource.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([
       "/api/attachments/dev-a.png",
       "/api/attachments/dev-b.png",
     ]);
 
     const soloRow = document.querySelector<HTMLElement>('[data-workbench-thread="solo-main"]')!;
-    expect(soloRow.querySelector('[data-workspace-avatar="single"]')).not.toBeNull();
+    expect(soloRow.querySelector('[data-group-chat-avatar="single"]')).not.toBeNull();
     const soloSource = document.querySelector<HTMLElement>('[data-workbench-source="group:solo-room"]')!;
-    expect(soloSource.querySelector('[data-workspace-avatar="single"]')).not.toBeNull();
+    expect(soloSource.querySelector('[data-group-chat-avatar="single"]')).not.toBeNull();
 
     const emptyRow = document.querySelector<HTMLElement>('[data-workbench-thread="empty-main"]')!;
-    expect(emptyRow.querySelector("[data-workspace-avatar]")).toBeNull();
+    expect(emptyRow.querySelector("[data-group-chat-avatar]")).toBeNull();
     expect(emptyRow.querySelector('[data-workbench-avatar="group"] svg')).not.toBeNull();
     const emptySource = document.querySelector<HTMLElement>('[data-workbench-source="group:empty-room"]')!;
-    expect(emptySource.querySelector("[data-workspace-avatar]")).toBeNull();
+    expect(emptySource.querySelector("[data-group-chat-avatar]")).toBeNull();
     expect(emptySource.querySelector("svg")).not.toBeNull();
   });
 
-  it("switches between Workspace and Activity home tabs cleanly", async () => {
+  it("expands the selected home tab and keeps the activity alert accessible when collapsed", async () => {
+    shown(inboxView([questionRow]));
     openInbox();
     await mount(createElement(InboxPanel, { fullPage: true }), [ada, ben]);
+    const workspace = document.querySelector<HTMLButtonElement>('[data-home-tab="workspace"]')!;
+    const activity = document.querySelector<HTMLButtonElement>('[data-home-tab="activity"]')!;
+    const selectedLabel = () => document.querySelector('[data-home-tab][aria-selected="true"] [data-home-tab-label]')?.textContent;
+    expect(selectedLabel()).toBe("工作台");
+    expect(activity.getAttribute("aria-label")).toBe("动态 (1)");
+    expect(activity.querySelector("[data-home-tab-badge]")).not.toBeNull();
     expect(document.querySelector("[data-home-greeting]")).not.toBeNull();
     expect(document.querySelector("[data-home-activity-panel]")).toBeNull();
 
-    await act(async () => { setHomeTab("activity"); });
+    await act(async () => activity.click());
+    expect(selectedLabel()).toBe("动态");
+    expect([workspace.tabIndex, activity.tabIndex]).toEqual([-1, 0]);
     expect(document.querySelector("[data-home-greeting]")).toBeNull();
     expect(document.querySelector("[data-home-activity-panel]")).not.toBeNull();
 
-    await act(async () => { setHomeTab("workspace"); });
+    await act(async () => {
+      activity.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(workspace);
+    expect(selectedLabel()).toBe("工作台");
+    expect([workspace.tabIndex, activity.tabIndex]).toEqual([0, -1]);
     expect(document.querySelector("[data-home-greeting]")).not.toBeNull();
     expect(document.querySelector("[data-home-activity-panel]")).toBeNull();
+
+    await act(async () => shown(inboxView([])));
+    expect(activity.getAttribute("aria-label")).toBe("动态");
+    expect(activity.querySelector("[data-home-tab-badge]")).toBeNull();
   });
 });

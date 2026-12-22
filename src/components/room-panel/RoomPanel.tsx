@@ -131,7 +131,7 @@ function InstructionsRow({ group }: { group: Group }) {
       {bulletin.open && createPortal(
         <div
           data-panel-scrim="instructions"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/28 p-5 backdrop-blur-[4px] sm:p-8"
+          className="ui-scrim fixed inset-0 z-50 flex items-center justify-center p-5 sm:p-8"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) closeWithCancel();
           }}
@@ -144,7 +144,7 @@ function InstructionsRow({ group }: { group: Group }) {
             data-panel-dialog="instructions"
             data-panel-row="instructions"
             onKeyDown={onDialogKeyDown}
-            className="flex h-[min(68vh,540px)] w-full max-w-[660px] flex-col overflow-hidden rounded-[20px] bg-composer shadow-[0_24px_64px_-16px_rgb(0_0_0/0.22),0_2px_8px_rgb(0_0_0/0.06)]"
+            className="ui-modal flex h-[min(68vh,540px)] w-full max-w-[660px] flex-col overflow-hidden"
           >
             <div className="flex shrink-0 items-center justify-between gap-3 px-6 pt-5 pb-2">
               <div className="flex min-w-0 items-baseline gap-2.5">

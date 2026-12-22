@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Images, Pin, RefreshCw, Trash2 } from "lucide-react";
 import { MEDIA_STATUSES, mediaArtwork, type MediaEntry, type MediaEpisode, type MediaImages, type MediaPatch, type MediaStatus } from "../../../../shared/media-library";
+import { Select } from "@/components/Select";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { mediaCommand, mediaError, tmdbLanguage } from "./media-api";
-import { MediaArtwork, MediaDialog, mediaButton, mediaField, mediaProgress, mediaSubtitle, statusLabels } from "./MediaPresentation";
+import { MediaArtwork, MediaDialog, mediaButton, mediaField, mediaProgress, statusLabels } from "./MediaPresentation";
 
 function EpisodeLine({ label, episode }: { label: string; episode: MediaEpisode | null }) {
   return <div className="flex flex-wrap justify-between gap-x-3 gap-y-1"><dt>{label}</dt><dd className="font-medium text-ink">{episode
@@ -20,7 +22,7 @@ function Gallery({ images }: { images: MediaImages }) {
             {images[kind].map((image) => <a key={image.path} href={mediaArtwork(image.path, "original") ?? undefined} target="_blank" rel="noreferrer"
               aria-label={`${t(kind === "posters" ? "mediaLibrary.posters" : "mediaLibrary.backdrops")} ${image.width} × ${image.height}`}
               title={`${image.width} × ${image.height}`} className="overflow-hidden rounded-lg focus-visible:outline-2 focus-visible:outline-focus">
-              <MediaArtwork path={image.path} wide={kind === "backdrops"} decorative />
+              <MediaArtwork path={image.path} wide={kind === "backdrops"} />
             </a>)}
           </div>}
       </section>)}
@@ -68,13 +70,12 @@ export function MediaEntryDetail({ botId, entry, onClose, onSaved, onRefreshed, 
   return (
     <MediaDialog title={work.title} work={work} onClose={onClose}>
       <div className="grid gap-5 p-5">
-        <div className="min-w-0 space-y-2">
-          {!work.backdrop && !work.poster && <p className="text-xs text-ink-tertiary">{mediaSubtitle(work)}</p>}
-          {work.overview && <p className="max-w-prose text-sm leading-6 text-ink-secondary" dir="auto">{work.overview}</p>}
-          {ref && <a className="text-xs text-accent underline" href={`https://www.themoviedb.org/${ref.kind}/${ref.id}`} target="_blank" rel="noreferrer">TMDB ↗</a>}
+        <div className="min-w-0 space-y-2 empty:hidden">
+          {work.overview && <p className="max-w-prose text-[13px] leading-5 text-ink-secondary" dir="auto">{work.overview}</p>}
+          {ref && <a className="text-xs text-accent-text underline" href={`https://www.themoviedb.org/${ref.kind}/${ref.id}`} target="_blank" rel="noreferrer">TMDB ↗</a>}
         </div>
         {work.kind === "tv" && ref && (
-          <div className="grid gap-2 border-y border-hairline py-3">
+          <div className="grid gap-2">
             <h3 className="text-sm font-semibold">{t("mediaLibrary.airing")}</h3>
             <dl className="grid gap-1.5 text-xs text-ink-secondary">
               <EpisodeLine label={t("mediaLibrary.lastEpisode")} episode={work.lastEpisode} />
@@ -86,32 +87,32 @@ export function MediaEntryDetail({ botId, entry, onClose, onSaved, onRefreshed, 
         <form onSubmit={save} className="grid gap-3">
           <h3 className="text-sm font-semibold">{t("mediaLibrary.myProgress")}</h3>
           {entry.demo && <p className="text-xs text-ink-secondary">{t("mediaLibrary.demoProgress")}</p>}
-          <div className="flex flex-wrap gap-3">
-            <label className="grid min-w-32 flex-1 gap-1 text-xs text-ink-secondary">{t("mediaLibrary.status")}
-              <select className={mediaField} value={status} onChange={(event) => {
+          <div className={cn("grid gap-3", work.kind === "tv" && "grid-cols-2 sm:grid-cols-[1fr_6rem_7rem]")}>
+            <label className="grid min-w-0 gap-1 text-xs text-ink-secondary max-sm:col-span-full">{t("mediaLibrary.status")}
+              <Select value={status} onChange={(event) => {
                 const next = MEDIA_STATUSES.find((value) => value === event.target.value);
                 setStatus(next ?? "");
               }}>
                 <option value="">{t("mediaLibrary.status.none")}</option>
                 {MEDIA_STATUSES.map((key) => <option key={key} value={key}>{t(statusLabels[key])}</option>)}
-              </select>
+              </Select>
             </label>
             {work.kind === "tv" && <>
-              <label className="grid w-20 gap-1 text-xs text-ink-secondary">{t("mediaLibrary.season")}<input className={mediaField} type="number" min="0" max="999" required={Boolean(episode)} value={season} onChange={(event) => setSeason(event.target.value)} /></label>
-              <label className="grid w-24 gap-1 text-xs text-ink-secondary">{t("mediaLibrary.watchedEpisode")}<input className={mediaField} type="number" min="1" max="99999" value={episode} onChange={(event) => setEpisode(event.target.value)} placeholder="—" /></label>
+              <label className="grid min-w-0 gap-1 text-xs text-ink-secondary">{t("mediaLibrary.season")}<input className={mediaField} type="number" min="0" max="999" required={Boolean(episode)} value={season} onChange={(event) => setSeason(event.target.value)} /></label>
+              <label className="grid min-w-0 gap-1 text-xs text-ink-secondary">{t("mediaLibrary.watchedEpisode")}<input className={mediaField} type="number" min="1" max="99999" value={episode} onChange={(event) => setEpisode(event.target.value)} placeholder="—" /></label>
             </>}
           </div>
-          <label className="flex w-fit items-center gap-2 text-sm text-ink-secondary"><input type="checkbox" checked={pinned} onChange={(event) => setPinned(event.target.checked)} /><Pin size={14} aria-hidden="true" />{t("mediaLibrary.pin")}</label>
+          <label className="flex w-fit items-center gap-2 text-sm text-ink-secondary"><input type="checkbox" className="accent-ink" checked={pinned} onChange={(event) => setPinned(event.target.checked)} /><Pin size={14} aria-hidden="true" />{t("mediaLibrary.pin")}</label>
           <div className="flex flex-wrap items-center gap-2">
             {ref && <>
-              <button type="button" className={mediaButton} disabled={pending || Boolean(images)} onClick={() => void attempt(async () => setImages(await mediaCommand<MediaImages>(botId, { action: "images", ref })))}><Images size={14} />{t("mediaLibrary.gallery")}</button>
+              <button type="button" className={mediaButton} disabled={pending || Boolean(images)} onClick={() => void attempt(async () => setImages(await mediaCommand<MediaImages>(botId, { action: "images", ref })))}><Images size={14} aria-hidden="true" />{t("mediaLibrary.gallery")}</button>
               <button type="button" className={mediaButton} disabled={pending || dirty} onClick={() => void attempt(async () => {
                 onRefreshed(await mediaCommand<MediaEntry>(botId, { action: "refresh", id: entry.id, language: tmdbLanguage() }));
-              })}><RefreshCw size={14} />{t("mediaLibrary.refreshMetadata")}</button>
+              })}><RefreshCw size={14} aria-hidden="true" />{t("mediaLibrary.refreshMetadata")}</button>
             </>}
             <button type="button" className={mediaButton + " text-danger"} disabled={pending} onClick={() => void attempt(async () => {
               onRemoved(await mediaCommand<MediaEntry>(botId, { action: "remove", id: entry.id, revision: entry.revision }));
-            })}><Trash2 size={14} />{t("mediaLibrary.remove")}</button>
+            })}><Trash2 size={14} aria-hidden="true" />{t("mediaLibrary.remove")}</button>
             <button type="submit" className={mediaButton + " ui-button-primary ms-auto"} disabled={pending}>{t("mediaLibrary.save")}</button>
           </div>
         </form>

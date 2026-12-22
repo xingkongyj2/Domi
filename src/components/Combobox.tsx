@@ -343,7 +343,7 @@ export function Combobox({
                     </span>
                   )}
                   <span className="flex size-4 shrink-0 items-center justify-center">
-                    {selected && <Check size={14} strokeWidth={2.2} className="text-ink" aria-hidden="true" />}
+                    {selected && <Check size={14} className="text-ink" aria-hidden="true" />}
                   </span>
                 </div>
               );
@@ -542,7 +542,7 @@ export function OptionSelect<T extends string>({
                     {option.label}
                   </span>
                   <span className="flex size-4 shrink-0 items-center justify-center">
-                    {selected && <Check size={14} strokeWidth={2.2} className="text-ink" aria-hidden="true" />}
+                    {selected && <Check size={14} className="text-ink" aria-hidden="true" />}
                   </span>
                 </div>
               );

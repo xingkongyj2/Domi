@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale, t } from "@/lib/i18n";
-import { initialState, type Bot } from "@/state/store";
+import { initialState, StoreProvider, type Bot } from "@/state/store";
 
 vi.mock("./DesktopCapabilities", () => ({
   useDesktopCapabilities: () => ({}),
@@ -29,7 +29,7 @@ const bot = (overrides: Partial<Bot> = {}): Bot => ({
 const rowProps = (value: Bot) => botRowProps(initialState, () => {}, value, { density: "comfortable", query: "", onMenu: () => {} });
 
 function renderRow(value: Bot): string {
-  return renderToStaticMarkup(createElement(BotListItem, rowProps(value)));
+  return renderToStaticMarkup(createElement(StoreProvider, null, createElement(BotListItem, rowProps(value))));
 }
 
 afterEach(() => {
@@ -48,7 +48,7 @@ describe("sidebar rows", () => {
     setLocale("pt-br");
     const markup = renderRow(bot({ chiefOfStaff: true, busy: true }));
 
-    expect(markup).toContain("Chefe de gabinete");
+    expect(markup).toContain("首席助手");
     expect(markup).toContain(`>${t("chat.activity.thinking")}</span>`);
     expect(markup).not.toContain("Chief of Staff");
 
@@ -61,35 +61,35 @@ describe("archive / delete confirmation copy", () => {
   it("translates and keeps the bot's name out of the catalog", () => {
     setLocale("pt-br");
     const archive = botConfirmCopy("archive", "Juniper");
-    expect(archive.title).toBe("Arquivar Juniper?");
-    expect(archive.confirmLabel).toBe("Arquivar");
+    expect(archive.title).toBe("归档Juniper？");
+    expect(archive.confirmLabel).toBe("归档");
 
     const remove = botConfirmCopy("delete", "Willow");
     expect(remove.body).toContain("Willow");
-    expect(remove.confirmLabel).toBe("Excluir");
+    expect(remove.confirmLabel).toBe("删除");
     setLocale("zh");
-    expect(botConfirmCopy("delete", "Willow").title).toBe("删除 Willow？");
+    expect(botConfirmCopy("delete", "Willow").title).toBe("删除Willow？");
   });
 });
 
 describe("room delete confirmation copy", () => {
   it("names the group chat and says what goes and what stays", () => {
     const copy = roomDeleteCopy({ name: "Launch plan" });
-    expect(copy.title).toBe("Delete Launch plan?");
-    expect(copy.body).toContain("Launch plan group chat");
-    expect(copy.body).toMatch(/every thread in it/);
-    expect(copy.body).toMatch(/routines/);
-    expect(copy.body).toMatch(/bots in it are not deleted/);
-    expect(copy.body).toMatch(/cannot be undone/);
+    expect(copy.title).toBe("要删除 Launch plan 吗？");
+    expect(copy.body).toContain("群聊「Launch plan」");
+    expect(copy.body).toMatch(/所有对话和消息/);
+    expect(copy.body).toMatch(/例行任务/);
+    expect(copy.body).toMatch(/助手会保留/);
+    expect(copy.body).toMatch(/无法撤销/);
     expect(copy.confirmLabel).toBe(t("sidebar.room.deleteChannel"));
     expect(copy.tone).toBe("danger");
   });
 
   it("uses the thread wording for a bot-to-bot room", () => {
     const copy = roomDeleteCopy({ name: "Pen ⇄ Ink", dm: true });
-    expect(copy.title).toBe("Delete Pen ⇄ Ink?");
-    expect(copy.body).toContain("Pen ⇄ Ink thread");
-    expect(copy.body).not.toMatch(/group chat/);
+    expect(copy.title).toBe("要删除 Pen ⇄ Ink 吗？");
+    expect(copy.body).toContain("对话 Pen ⇄ Ink");
+    expect(copy.body).not.toMatch(/群聊/);
     expect(copy.confirmLabel).toBe(t("sidebar.room.deleteChat"));
   });
 
@@ -101,8 +101,8 @@ describe("room delete confirmation copy", () => {
       onConfirm: vi.fn(),
     }));
     expect(markup).toContain('role="alertdialog"');
-    expect(markup).toContain("Delete Launch plan?");
-    expect(markup.indexOf(">Cancel</button>")).toBeLessThan(markup.indexOf(">Delete group chat</button>"));
+    expect(markup).toContain("要删除 Launch plan 吗？");
+    expect(markup.indexOf(">取消</button>")).toBeLessThan(markup.indexOf(">删除群聊</button>"));
     expect(markup).toContain("bg-danger");
   });
 
@@ -111,11 +111,11 @@ describe("room delete confirmation copy", () => {
       open: true, title: "Delete Chief?", body: "Its chats hold your setup.", confirmLabel: "Delete", tone: "danger",
       onCancel: vi.fn(), onConfirm: vi.fn(), alternative: { label: "Archive instead", onClick: vi.fn() },
     }));
-    expect(markup.indexOf(">Cancel</button>")).toBeLessThan(markup.indexOf(">Archive instead</button>"));
+    expect(markup.indexOf(">取消</button>")).toBeLessThan(markup.indexOf(">Archive instead</button>"));
     expect(markup.indexOf(">Archive instead</button>")).toBeLessThan(markup.indexOf(">Delete</button>"));
   });
 
-  it("keeps the room's name intact in other languages", () => {
+  it("keeps the room name intact with a legacy locale preference", () => {
     setLocale("pt-br");
     expect(roomDeleteCopy({ name: "Launch plan" }).title).toContain("Launch plan");
     expect(roomDeleteCopy({ name: "Launch plan" }).confirmLabel).toBe(t("sidebar.room.deleteChannel"));

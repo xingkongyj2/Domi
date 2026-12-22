@@ -3,6 +3,8 @@ export interface NoteSummary {
   id: string;
   title: string;
   updatedAt: number;
+  /** A short Markdown excerpt for the library, excluding the title. */
+  preview?: string;
 }
 
 /** A note and the revision an editor must send back when saving it. */
@@ -19,8 +21,27 @@ export type NoteFolderPath = readonly string[];
 export interface NoteListing {
   folders: string[];
   notes: NoteSummary[];
+  covers?: { name: string; count: number; first?: NoteSummary }[];
   /** Manual order within this directory, mixing note IDs and prefixed folder names. */
   order?: string[];
+}
+
+export interface NoteMatch extends NoteSummary {
+  folder: NoteFolderPath;
+  excerpt: string;
+}
+
+export const NOTE_IMAGE_PATH = "/api/notes/images/";
+
+export function noteFrontmatter(markdown: string) {
+  return /^---[ \t]*\r?\n[\s\S]+?\r?\n---[ \t]*(?:\r?\n|$)/.exec(markdown)?.[0] ?? "";
+}
+
+export function notePreview(markdown: string) {
+  const offset = noteFrontmatter(markdown).length;
+  const lines = markdown.slice(offset, offset + 1400).trimStart().split(/\r?\n/);
+  if (!/^(!\[|```|~~~|:::|\|)/.test(lines[0] ?? "")) lines.shift();
+  return lines.join("\n").trim().slice(0, 800);
 }
 
 export function noteFolderKey(name: string) {

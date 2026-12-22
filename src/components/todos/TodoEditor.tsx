@@ -1,3 +1,4 @@
+import { TOOL_PAGE_FILTER } from "@/components/ToolPageShell";
 import { Plus, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -102,7 +103,7 @@ export function TodoEditor({ initial, editing, days, lists, saving, failure, onS
               <div className="text-ink-secondary">{t("todos.due")}</div>
               <div className="flex flex-wrap items-center gap-2">
                 {(["today", "tomorrow"] as const).map((day) => (
-                  <button key={day} className="ui-pill todo-tab" type="button" aria-pressed={draft.due === days[day]}
+                  <button key={day} className={TOOL_PAGE_FILTER} type="button" aria-pressed={draft.due === days[day]}
                     onClick={() => update({ due: days[day] })}>{t(`todos.${day}`)}</button>
                 ))}
                 <input type="date" aria-label={t("todos.due")} value={draft.due ?? ""} min="0001-01-01" max="9999-12-31"

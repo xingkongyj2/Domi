@@ -3,7 +3,7 @@ import { ExternalLink, KeyRound, Loader2, LockKeyhole, RefreshCw, X } from "luci
 
 import { credentialResumeOutcome, credentialSaveRequest, desktopCredentialSlot } from "../../shared/credential-request";
 import { cn } from "@/lib/cn";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { api, useStore, type Bot, type ConfigStatus, type Message } from "@/state/store";
 import { ASK_FIELD, askPrimary, ASK_QUIET_BUTTON, AskCard, AskSettledLine, returnFocusToComposer } from "./AskCard";
 import { productName } from "@/lib/brand";
@@ -27,9 +27,8 @@ export function SecretRequestCard({
   const secret = message.secret!;
   const label = secret.label;
   const placeholder = secret.placeholder;
-  const localize = activeLocale() !== "en";
   const parts = secret.descriptionParts;
-  const suppliedDescription = localize && parts
+  const suppliedDescription = parts
     ? [t(parts.baseCode), parts.reason, t("server.connect.secretNeverRead", { bot: parts.bot })].filter(Boolean).join(" ")
     : secret.description;
   const [value, setValue] = useState("");

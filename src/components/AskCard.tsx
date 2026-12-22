@@ -323,9 +323,9 @@ export function askPrimary(color: MausColor | undefined, shape = ASK_BUTTON_SHAP
 export const ASK_DARK_PRIMARY = `${ASK_BUTTON_SHAPE} ${ASK_LOOK} ui-button-primary bg-ink text-app enabled:hover:bg-ink/90`;
 
 /** A card's other answers: Deny, Cancel, Not now. */
-export const ASK_SECONDARY_BUTTON = `${ASK_BUTTON_SHAPE} ${ASK_LOOK} chat-card-btn-surface bg-ink/[0.07] text-ink ring-1 ring-inset ring-ink/[0.09] enabled:hover:bg-ink/[0.12] enabled:active:bg-ink/[0.16]`;
+export const ASK_SECONDARY_BUTTON = `${ASK_BUTTON_SHAPE} ${ASK_LOOK} bg-ink/[0.07] text-ink ring-1 ring-inset ring-ink/[0.09] enabled:hover:bg-ink/[0.12] enabled:active:bg-ink/[0.16]`;
 /** An extra option that should not compete with the answer: Always allow, Details. */
-export const ASK_QUIET_ANSWER = `${ASK_BUTTON_SHAPE} ${ASK_LOOK} chat-card-btn-surface bg-ink/[0.035] text-ink-secondary ring-1 ring-inset ring-ink/[0.07] enabled:hover:bg-ink/[0.08] enabled:hover:text-ink enabled:active:bg-ink/[0.12]`;
+export const ASK_QUIET_ANSWER = `${ASK_BUTTON_SHAPE} ${ASK_LOOK} bg-ink/[0.035] text-ink-secondary ring-1 ring-inset ring-ink/[0.07] enabled:hover:bg-ink/[0.08] enabled:hover:text-ink enabled:active:bg-ink/[0.12]`;
 
 const ASK_CHOICE = `flex min-h-10 w-full items-center gap-2.5 rounded-[12px] px-3.5 py-2 text-start text-[14px] leading-5 text-ink ring-1 ring-inset ring-ink/[0.11] transition-colors duration-[120ms] motion-reduce:transition-none ${ASK_LOOK} disabled:cursor-default pointer-coarse:min-h-11`;
 

@@ -49,12 +49,26 @@ describe("the profile photo", () => {
     expect(profilePhotoSizeProblem(400, 8193)).toBe("settings.profile.avatar.tooLargeDimensions");
   });
 
+  it("leaves a saved photo alone when the avatar picker is dismissed", async () => {
+    fixture.config = { profile: { name: "Ada", email: "", avatarUrl: photo } };
+    await act(async () => root.render(createElement(ProfileFields)));
+    act(() => host.querySelector<HTMLButtonElement>("[data-profile-avatar-picker]")!.click());
+    const confirm = document.querySelector<HTMLButtonElement>("[data-profile-avatar-confirm]")!;
+    expect(confirm.disabled).toBe(true);
+    act(() => document.querySelector<HTMLButtonElement>("[data-settings-dialog] [aria-pressed]")!.click());
+    expect(confirm.disabled).toBe(false);
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true })); });
+    expect(document.querySelector("[data-settings-dialog]")).toBeNull();
+    expect(host.querySelector(`img[src="${photo}"]`)).not.toBeNull();
+    expect(fixture.api).not.toHaveBeenCalled();
+  });
+
   it("shows the saved photo and removes it with an empty address", async () => {
     fixture.config = { profile: { name: "Ada", email: "", avatarUrl: photo } };
     fixture.api.mockResolvedValue({ profile: { name: "Ada", email: "" } });
     await act(async () => root.render(createElement(ProfileFields)));
     expect(host.querySelector(`img[src="${photo}"]`)).not.toBeNull();
-    const remove = [...host.querySelectorAll("button")].find((button) => button.textContent === "Remove photo")!;
+    const remove = [...host.querySelectorAll("button")].find((button) => button.textContent === "移除照片")!;
     await act(async () => remove.click());
     expect(fixture.api).toHaveBeenCalledWith("/api/config", { method: "PUT", body: JSON.stringify({ profile: { avatarUrl: "" } }) });
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "profileSaved", profile: { avatarUrl: undefined } });
@@ -69,7 +83,7 @@ describe("the profile photo", () => {
     });
     try {
       await act(async () => root.render(createElement(ProfileFields)));
-      const name = host.querySelector<HTMLInputElement>('input[aria-label="Your name"]')!;
+      const name = host.querySelector<HTMLInputElement>('input[aria-label="你的名字"]')!;
       await act(async () => name.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
       expect(sent).toEqual([{ profile: { name: "Ada", email: "" } }]);
     } finally {

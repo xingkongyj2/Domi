@@ -1,7 +1,8 @@
 import {
-  MAX_NOTE_BYTES, MAX_NOTE_FOLDER_DEPTH, validNoteFolderName, validNoteFolderPath, validNoteTitle,
+  NOTE_IMAGE_PATH, MAX_NOTE_BYTES, MAX_NOTE_FOLDER_DEPTH, validNoteFolderName, validNoteFolderPath, validNoteTitle,
   type NoteDocument, type NoteSummary,
 } from "../../shared/notes.ts";
+import { IMAGE_MAX_BYTES } from "../attachments.ts";
 import { createNotesStore, NOTE_ID, ORDER_LIMIT } from "../notes/store.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -20,12 +21,15 @@ function summary({ id, title, updatedAt }: NoteDocument): NoteSummary {
 export function createNotesRoutes(dataDir: string): RouteHandler {
   const store = createNotesStore(dataDir);
   return async ({ req, res, path, method, url, auth, json, readBody }) => {
+    const images = path === NOTE_IMAGE_PATH.slice(0, -1);
+    const imageId = path.startsWith(NOTE_IMAGE_PATH) ? path.slice(NOTE_IMAGE_PATH.length) : "";
+    const search = path === `${COLLECTION}/search`;
     const collection = path === COLLECTION;
     const folders = path === `${COLLECTION}/folders`;
     const restore = path === `${COLLECTION}/restore`;
     const reorder = path === `${COLLECTION}/order`;
     const id = path.startsWith(`${COLLECTION}/`) ? path.slice(COLLECTION.length + 1) : "";
-    if (!collection && !folders && !restore && !reorder && !NOTE_ID.test(id)) return PASS;
+    if (!search && !images && !NOTE_ID.test(imageId) && !collection && !folders && !restore && !reorder && !NOTE_ID.test(id)) return PASS;
     if (!ownerOrAdmin(auth)) return json(res, 403, { error: "Only the owner or an administrator can open these notes" });
     res.setHeader("cache-control", "no-store");
     const parent = url.searchParams.getAll("folder");
@@ -36,6 +40,34 @@ export function createNotesRoutes(dataDir: string): RouteHandler {
     const missing = () => json(res, 404, { error: "Note or folder not found" });
     const exists = () => json(res, 409, { error: "Destination already exists" });
     const tooLarge = () => json(res, 413, { error: "Note is too large" });
+    if (images) {
+      if (method !== "POST") return PASS;
+      const body = await readBody(req, Math.ceil(IMAGE_MAX_BYTES / 3) * 4 + 128) as { data?: unknown } | null;
+      if (typeof body?.data === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(body.data)) {
+        const bytes = Buffer.from(body.data, "base64");
+        if (bytes.length > IMAGE_MAX_BYTES) return json(res, 413, { error: "Image too large" });
+        const key = store.addImage(bytes);
+        if (key) return json(res, 201, { url: NOTE_IMAGE_PATH + key });
+      }
+      return json(res, 400, { error: "Invalid image" });
+    }
+    if (imageId) {
+      if (method !== "GET") return PASS;
+      const image = store.image(imageId);
+      if (!image) return missing();
+      res.setHeader("Content-Type", image.mime);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+      res.end(image.bytes);
+      return;
+    }
+    if (search) {
+      if (method !== "GET") return PASS;
+      const query = url.searchParams.get("q")?.trim() ?? "";
+      const titles = url.searchParams.get("scope") === "titles";
+      if ((!query && !titles) || query.length > 200) return json(res, 400, { error: "Invalid search" });
+      return json(res, 200, await store.search(query, () => res.destroyed, titles));
+    }
     if (reorder) {
       if (method !== "PUT") return PASS;
       const body = await readBody(req, ORDER_LIMIT * 2 + 128) as { order?: unknown; previous?: unknown } | null;
@@ -91,7 +123,7 @@ export function createNotesRoutes(dataDir: string): RouteHandler {
 
     if (method === "GET") {
       if (collection) {
-        const listing = store.list(parent);
+        const listing = store.list(parent, url.searchParams.has("gallery"));
         return listing ? json(res, 200, listing) : json(res, 404, { error: "Notes folder not found" });
       }
       const note = store.read(id, parent);

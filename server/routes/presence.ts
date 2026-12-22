@@ -1,3 +1,4 @@
+import { APP_LANGUAGE } from "../../shared/app-language.ts";
 import { validZone } from "../host/check-plan.ts";
 import type { PresenceAnswer } from "../host/brief.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -14,10 +15,9 @@ export interface PresenceRouteDeps {
 }
 
 const IANA_ZONE = /^(?:UTC|[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)+)$/;
-const LANGUAGE_TAG = /^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/i;
 const THREAD_ID = /^[\w-]{1,100}$/;
 
-/** POST /api/presence/active {source, timeZone, language, threadId, typing}: the person opened or used the app, with that
+/** POST /api/presence/active {source, timeZone, threadId, typing}: the person opened or used the app, with that
  * conversation open (`typing`: a key in its composer). Only the owner's counts. */
 export function createPresenceRoutes(deps: PresenceRouteDeps): RouteHandler {
   return async ({ req, res, path, method, auth, json, readBody }) => {
@@ -26,12 +26,11 @@ export function createPresenceRoutes(deps: PresenceRouteDeps): RouteHandler {
     const given = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : {};
     const source = given.source === "phone" ? "phone" : "desktop";
     const timeZone = typeof given.timeZone === "string" && given.timeZone.length <= 128 && IANA_ZONE.test(given.timeZone) ? validZone(given.timeZone) : undefined;
-    const language = typeof given.language === "string" && LANGUAGE_TAG.test(given.language) ? given.language.toLowerCase() : undefined;
     const counts = Boolean(deps.member) || deps.isOwner(auth);
     if (counts && typeof given.threadId === "string" && THREAD_ID.test(given.threadId)) deps.sawChat?.(auth, given.threadId, given.typing === true);
-    if (deps.member) return json(res, 200, { ok: true, ...deps.member(auth, language) });
+    if (deps.member) return json(res, 200, { ok: true, ...deps.member(auth, APP_LANGUAGE) });
     // A guest's activation is not the person's: answered, never recorded.
     if (!deps.isOwner(auth)) return json(res, 200, { ok: true, returned: false });
-    return json(res, 200, { ok: true, ...(await deps.active(source, timeZone, language)) });
+    return json(res, 200, { ok: true, ...(await deps.active(source, timeZone, APP_LANGUAGE)) });
   };
 }

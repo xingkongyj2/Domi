@@ -1,10 +1,10 @@
-import { Settings } from "lucide-react";
-
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { SidebarDensity } from "@/lib/sidebar-preferences";
 import { useStore } from "@/state/store";
 
+import { FLOAT_SURFACE } from "./elevated";
+import { NavigationIcon } from "./NavigationIcon";
 import { SettingsModal } from "./lazy-screens";
 import { SidebarFooterNav } from "./SidebarFooterNav";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
@@ -54,7 +54,7 @@ export function SidebarSettingsButton({ variant = "simple" }: { variant?: "simpl
               : cn("flex size-9 shrink-0 items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-ink/[0.05] hover:text-ink", state.appSettingsOpen && "bg-ink/[0.08] text-ink", focus)
       }
     >
-      <Settings size={variant === "icons" ? 20 : 15} aria-hidden="true" />
+      <NavigationIcon name="settings" size={variant === "icons" ? 20 : 16} />
       {variant === "simple" && <span>{label}</span>}
     </button>
   );
@@ -68,7 +68,7 @@ function SimpleSidebarFooter({ archived }: { archived?: ArchivedBots }) {
       <SidebarPlaceStatus place={place} className="mb-2 px-1" />
       <div
         data-sidebar-footer-dock=""
-        className="flex items-center gap-1 rounded-2xl bg-card p-1 ring-[0.5px] ring-ink/[0.08] not-first:mt-2"
+        className={cn(FLOAT_SURFACE, "flex items-center gap-1 rounded-2xl p-1 not-first:mt-2")}
       >
         <div className="min-w-0 flex-1">
           <SidebarProfileMenu simple={account} />
@@ -92,7 +92,7 @@ export function SidebarFooter({ density, simple = false, archived, toolsCollapse
     <div className={cn("pb-3 pt-2", density === "icons" ? "flex flex-col items-center gap-1.5 px-1.5" : "px-3")}>
       <SidebarFooterNav density={density} collapsed={toolsCollapsed} onToggleCollapsed={onToggleTools} />
       {density === "icons" ? (
-        <div data-sidebar-footer-dock="" className="flex flex-col items-center gap-1 rounded-2xl bg-card p-1 ring-[0.5px] ring-ink/[0.08]">
+        <div data-sidebar-footer-dock="" className={cn(FLOAT_SURFACE, "flex flex-col items-center gap-1 rounded-2xl p-1")}>
           <SidebarUpdateButton variant="rail" />
           <SidebarSettingsButton variant="rail" />
           <SidebarProfileMenu iconOnly rail />
@@ -100,7 +100,7 @@ export function SidebarFooter({ density, simple = false, archived, toolsCollapse
       ) : (
         <div
           data-sidebar-footer-dock=""
-          className="flex items-center gap-1 rounded-2xl bg-card p-1 ring-[0.5px] ring-ink/[0.08] not-first:mt-2"
+          className={cn(FLOAT_SURFACE, "flex items-center gap-1 rounded-2xl p-1 not-first:mt-2")}
         >
           <div className="min-w-0 flex-1">
             <SidebarProfileMenu />

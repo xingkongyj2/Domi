@@ -80,6 +80,12 @@ describe("sentinel detectors", () => {
     expect(toolError.detect([tool("m3", HARNESS_NOTICE, "<bot>'s room turn made no progress for 5 minutes and was stopped")], config)).toEqual([]);
   });
 
+  it.each(["群聊", "群组聊天"])("recognizes a saved %s timeout without also reporting a tool error", (label) => {
+    const row = tool("timeout", HARNESS_NOTICE, `<bot>在${label}中的回合 5 分钟没有进展，已停止`);
+    expect(turnStop.detect([row], config).map((item) => item.kind)).toEqual(["turn_timeout"]);
+    expect(toolError.detect([row], config)).toEqual([]);
+  });
+
   it("queue_wait flags waits over the threshold, finished or still waiting, one issue per bot", () => {
     const observations = queueWait.detect([
       { type: "queue", id: "a1:1", assignmentId: "a1", threadId: "t1", botId: "b1", at: 1, waitMs: 301_000, started: true },

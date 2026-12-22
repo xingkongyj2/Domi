@@ -7,7 +7,6 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { answerSignIn, signInHostIsHere } from "@/lib/sign-in";
 import { localizeZhUiMentions, UiCopyText } from "@/lib/ui-copy-zh";
-import { useActiveLocale } from "@/lib/use-active-locale";
 import { handoffEnd, handoffPlaceLabel, handoffSummary, handoffTitle, newestWaitingHandoff } from "@/lib/handoff";
 import { closeInbox, currentInboxPanel } from "@/state/inbox";
 import type { Bot, Message } from "@/state/store";
@@ -55,7 +54,6 @@ export function HandoffCard({ botId, botName, color: _color, threadId, message, 
   /** Only the newest open request shows the live picture; by default it is worked out from the bot's messages. */
   showPreview?: boolean;
 }) {
-  useActiveLocale();
   const dispatch = useStoreDispatch();
   const card = message.signIn!;
   const newest = useStoreSelector((state) => newestWaitingHandoff(state.bots.find((bot) => bot.id === botId)?.messages ?? []));

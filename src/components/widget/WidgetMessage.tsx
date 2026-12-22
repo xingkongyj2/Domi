@@ -6,7 +6,7 @@ import { useShowThreads } from "@/lib/thread-preferences";
 import { resolvedThreadTarget } from "@/lib/thread-target";
 import { openThread } from "@/state/thread-navigation";
 import { cn } from "@/lib/cn";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { localizedCard } from "@/lib/widget-text";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import {
@@ -40,8 +40,7 @@ function isEmpty(field: WidgetField, values: WidgetValues, other: WidgetOther): 
 export function WidgetMessage({ botId, threadId, message, viewOnly }: { botId: string; threadId?: string; message: Message; viewOnly?: boolean }) {
   const simple = !useAdvancedMode();
   const serverCard = (message as { serverCard?: true }).serverCard === true;
-  const locale = activeLocale();
-  const payload = useMemo(() => (message.widget?.root ? localizedCard(message.widget, serverCard, locale) : message.widget), [message.widget, serverCard, locale]);
+  const payload = useMemo(() => (message.widget?.root ? localizedCard(message.widget, serverCard) : message.widget), [message.widget, serverCard]);
   if (!payload?.root || typeof payload.root !== "object" || typeof payload.root.type !== "string") {
     return message.text
       ? <div data-chat-bubble={simple ? "simple" : ""} className={plainBotBubble(simple)}>{message.text}</div>

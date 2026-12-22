@@ -162,3 +162,54 @@ it("rejects incomplete, duplicate and stale order changes and accepts identical 
   expect(store.reorder([], first, first)).toBe("conflict");
   expect(store.list()?.order).toEqual(next);
 });
+
+it("uses the folder order for the cover and keeps ordinary listings lightweight", () => {
+  const store = createNotesStore(dir);
+  store.createFolder([], "阅读");
+  const folder = ["阅读"];
+  store.createFolder(folder, "收藏");
+  const one = store.create("# 首页\r\n\r\n**正文**", folder)!;
+  const two = store.create("# 次页\n\n补充", folder)!;
+  store.reorder(folder, ["folder:收藏", one.id, two.id]);
+  expect(store.list([], true)?.covers).toMatchObject([
+    { name: "阅读", count: 3, first: { id: one.id, title: "首页", preview: "**正文**" } },
+  ]);
+  expect(store.list(folder)?.notes[0]).not.toHaveProperty("preview");
+  expect(store.list(folder, true)?.notes.find((note) => note.id === two.id)?.preview).toBe("补充");
+});
+
+it("searches the full body in nested folders, respects title scope and excludes deleted notes", async () => {
+  const store = createNotesStore(dir);
+  store.createFolder([], "工作");
+  store.createFolder(["工作"], "本月");
+  const folder = ["工作", "本月"];
+  const note = store.create("# 工作计划\n\n" + "数据".repeat(3100) + "Alpha测试", folder)!;
+  const search = (query: string, titles = false) => store.search(query, () => false, titles);
+  expect(await search("alpha")).toMatchObject([{ folder, id: note.id, excerpt: expect.stringContaining("Alpha测试") }]);
+  expect(await search("Alpha", true)).toEqual([]);
+  expect(await search("计划", true)).toMatchObject([{ folder, id: note.id }]);
+  expect(await store.search("Alpha", () => true)).toEqual([]);
+  store.deleteNote(note.id, folder);
+  expect(await search("Alpha")).toEqual([]);
+});
+
+it("stores raster images separately and checks their type again on read", () => {
+  const store = createNotesStore(dir);
+  const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64");
+  expect(store.addImage(Buffer.from("not a picture"))).toBeNull();
+  const id = store.addImage(bytes)!;
+  const reopened = createNotesStore(dir);
+  expect(reopened.image(id)).toEqual({ bytes, mime: "image/png" });
+  expect(reopened.list()).toEqual({ folders: [], notes: [] });
+  expect(reopened.image("../" + id)).toBeNull();
+  writeFileSync(join(dir, "notes", ".images", id), "not a picture");
+  expect(reopened.image(id)).toBeNull();
+});
+
+it("keeps YAML metadata above a renamed title and out of the card preview", () => {
+  const store = createNotesStore(dir);
+  const properties = "---\r\ntags: [books]\r\n---\r\n";
+  const note = store.create(properties + "# 标题\r\n\r\n阅读笔记")!;
+  expect(store.list([], true)?.notes[0]).toMatchObject({ title: "标题", preview: "阅读笔记" });
+  expect(store.rename(note.id, [], "读书")).toMatchObject({ markdown: properties + "# 读书\r\n\r\n阅读笔记" });
+});

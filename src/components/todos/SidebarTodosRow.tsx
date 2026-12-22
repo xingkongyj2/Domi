@@ -1,4 +1,4 @@
-import { ListChecks } from "lucide-react";
+import { NavigationIcon } from "@/components/NavigationIcon";
 import { SidebarNavRow } from "@/components/SidebarNavRow";
 import { t } from "@/lib/i18n";
 import { isOwnerOrAdmin, peekInitialSession } from "@/lib/session";
@@ -13,7 +13,7 @@ export function SidebarTodosRow({ iconsOnly = false, onOpened }: { iconsOnly?: b
   if (session && !isOwnerOrAdmin(session)) return null;
 
   return <SidebarNavRow id="todos" label={t("todos.title")} iconsOnly={iconsOnly} active={active && !homeOpen}
-    icon={(selected) => <ListChecks size={16} aria-hidden="true" className={selected ? "text-ink" : "text-ink-secondary"} />}
+    icon={(selected) => <NavigationIcon name="todos" className={selected ? "text-ink" : "text-ink-secondary"} />}
     onClick={() => {
       closeInbox();
       dispatch({ type: "showTodos" });

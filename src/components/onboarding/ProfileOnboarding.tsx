@@ -10,6 +10,8 @@ import {
 import { ArrowRight, Camera, Loader2, Shuffle } from "lucide-react";
 
 import { usePrefersReducedMotion } from "@/components/mascot-clock";
+import { ProfileAvatarPicker } from "@/components/ProfileAvatarPicker";
+import { profileAvatars } from "@/components/tuanzi/profile-avatars";
 import { profilePhotoFileProblem, profilePhotoSizeProblem } from "@/components/ProfileSettings";
 import { DomiWordmark } from "@/components/SidebarSimpleTop";
 import { WindowOverlayChrome } from "@/components/WindowCaptionButtons";
@@ -20,13 +22,10 @@ import { firstRunPatch, showWelcome } from "@/lib/onboarding";
 import { cropPhotoToAvatarFile, renderPresetAvatarFile } from "@/lib/profile-avatar-presets";
 import { isProfileComplete, profileOnboardingDue } from "@/lib/profile-onboarding";
 import type { WelcomeViewer } from "@/lib/onboarding";
-import { useActiveLocale } from "@/lib/use-active-locale";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { botAvatarUrlFromStoredPath } from "../../../shared/bot-avatar";
 import { FirstMeetScene, type FirstMeetTheme } from "./FirstMeetScene";
 import firstMeet from "./art/first-meet.svg";
-
-const portraits = Object.values(import.meta.glob<string>("./art/avatar*.webp", { eager: true, import: "default" }));
 
 type PhotoDraft = {
   file: File;
@@ -85,7 +84,6 @@ function initialAvatarSource(avatarUrl: string | undefined): AvatarSource {
 }
 
 export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
-  const locale = useActiveLocale();
   const { state, dispatch } = useStore();
   const reduced = usePrefersReducedMotion();
   const initialProfile = state.config?.profile;
@@ -93,6 +91,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
   const [name, setName] = useState(() => initialProfile?.name?.trim() ?? "");
   const [avatar, setAvatar] = useState<AvatarSource>(() => initialAvatarSource(initialProfile?.avatarUrl));
   const [theme] = useState<FirstMeetTheme>(() => Math.random() < 0.5 ? "sunlight" : "group");
+  const [choosing, setChoosing] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -115,16 +114,20 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
     [],
   );
 
-  const nextAvatar = () => {
+  const chooseAvatar = (index: number) => {
+    setChoosing(false);
     setError(null);
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = null;
     }
-    setAvatar((current) => ({
-      kind: "preset",
-      index: current.kind === "preset" ? (current.index + 1) % portraits.length : 0,
-    }));
+    setAvatar({ kind: "preset", index });
+  };
+
+  const nextAvatar = () => {
+    const current = avatar.kind === "preset" ? avatar.index : -1;
+    const index = Math.floor(Math.random() * (profileAvatars.length - (current < 0 ? 0 : 1)));
+    chooseAvatar(current >= 0 && index >= current ? index + 1 : index);
   };
 
   const setPhotoDraft = useCallback((draft: PhotoDraft) => {
@@ -175,7 +178,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
         const avatarFile =
           avatar.kind === "photo"
             ? await cropPhotoToAvatarFile(avatar.draft.file, avatar.draft.zoom)
-            : await renderPresetAvatarFile(portraits[avatar.index]);
+            : await renderPresetAvatarFile(profileAvatars[avatar.index].src);
         const uploaded = await imageAttachmentFromFile(avatarFile);
         const storedUrl = uploaded ? botAvatarUrlFromStoredPath(uploaded.path) : null;
         if (!storedUrl) throw new Error("avatar-upload-failed");
@@ -223,6 +226,7 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
   };
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (choosing) return;
     if (event.key === "Escape") {
       event.preventDefault();
       return;
@@ -230,7 +234,8 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
     trapTab(event, rootRef.current);
   };
 
-const portrait = avatar.kind === "photo" ? avatar.draft.previewUrl : avatar.kind === "existing" ? avatar.url : portraits[avatar.index];
+  const portrait = avatar.kind === "photo" ? avatar.draft.previewUrl
+    : avatar.kind === "existing" ? avatar.url : profileAvatars[avatar.index].src;
 
   return (
     <div
@@ -257,7 +262,7 @@ const portrait = avatar.kind === "photo" ? avatar.draft.previewUrl : avatar.kind
           className="first-meet-form flex w-full flex-col items-center text-center"
         >
           <h1 className="first-meet-title relative font-semibold tracking-[-0.01em]">
-            {locale === "zh" ? <img src={firstMeet} alt={t("profileOnboarding.greeting")} /> : t("profileOnboarding.greeting")}
+            <img src={firstMeet} alt={t("profileOnboarding.greeting")} />
             <svg viewBox="0 0 40 40" fill="none" className="absolute" aria-hidden="true">
               <path d="M5 20Q5 12 9 6M15 23Q19 16 26 13M21 32Q26 29 34 30" stroke="currentColor" strokeWidth="4.7" strokeLinecap="round" />
             </svg>
@@ -266,8 +271,10 @@ const portrait = avatar.kind === "photo" ? avatar.draft.previewUrl : avatar.kind
             <button
               type="button"
               data-profile-avatar-stage=""
-              aria-label={t("profileOnboarding.uploadAria")}
-              onClick={() => fileInputRef.current?.click()}
+              aria-label={t("profileAvatar.choose")}
+              aria-haspopup="dialog"
+              title={t("profileAvatar.choose")}
+              onClick={() => setChoosing(true)}
               disabled={saving}
               onDragOver={(event) => {
                 if (event.dataTransfer.types.includes("Files")) {
@@ -376,6 +383,13 @@ const portrait = avatar.kind === "photo" ? avatar.draft.previewUrl : avatar.kind
           </button>
         </form>
       </div>
+      {choosing && (
+        <ProfileAvatarPicker
+          current={avatar.kind === "preset" ? avatar.index : undefined}
+          onChoose={chooseAvatar}
+          onClose={() => setChoosing(false)}
+        />
+      )}
     </div>
   );
 }

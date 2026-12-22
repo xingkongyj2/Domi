@@ -3,13 +3,13 @@ import { ArrowUpRight, Check, ChevronRight, Copy, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
-import { FLOAT_SURFACE } from "./elevated";
+import { CONTENT_CARD, FLOAT_SURFACE } from "./elevated";
 
 export const SettingsLook = createContext(false);
 
 const InCard = createContext(false);
 
-export const SIMPLE_CARD = `settings-card rounded-xl ${FLOAT_SURFACE}`;
+export const SIMPLE_CARD = `settings-card ${CONTENT_CARD}`;
 
 export function Switch({
   checked,
@@ -76,7 +76,7 @@ export function Card({
     );
   }
   return (
-    <div className="rounded-2xl bg-composer p-4 shadow-(--shadow-float) ring-1 ring-inset ring-ink/[0.06]">
+    <div className={cn(SIMPLE_CARD, "p-4")}>
       {title && <div className="text-[16px] font-semibold text-ink">{title}</div>}
       {subtitle && <div className={cn(title && "mt-0.5", "text-[13px] leading-relaxed text-ink-secondary")}>{subtitle}</div>}
       {children && <div className={title || subtitle ? "mt-4" : undefined}>{children}</div>}

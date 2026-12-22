@@ -105,7 +105,7 @@ describe("workspace", () => {
     expect(dir).toBe(workspaceDir(BOT));
     expect(existsSync(join(dir, "memory"))).toBe(true);
     const seed = readFileSync(join(dir, "MEMORY.md"), "utf8");
-    expect(seed).toContain("# Memory");
+    expect(seed).toContain("# 记忆");
 
     writeFileSync(join(dir, "MEMORY.md"), "# Memory\n- the user prefers pnpm\n");
     ensureWorkspace(BOT);
@@ -119,10 +119,10 @@ describe("workspace", () => {
   });
 
   it("treats localized factory memory seeds as empty", () => {
-    for (const [language, heading] of [["pt-BR", "# Memória"], ["es", "# Memoria"], ["en", "# Memory"], ["zh-TW", "# 記憶"], ["zh-Hant", "# 記憶"], ["zh_HK", "# 記憶"], ["zh-MO", "# 記憶"]] as const) {
+    for (const language of ["zh", "zh-CN", "en", "zh-Hant", "es"]) {
       const bot = `${BOT}-${language}`;
       const dir = ensureWorkspace(bot, language);
-      expect(readFileSync(join(dir, "MEMORY.md"), "utf8")).toContain(heading);
+      expect(readFileSync(join(dir, "MEMORY.md"), "utf8")).toContain("# 记忆");
       expect(loadMemory(bot)).toBeNull();
       expect(readMemoryFile(bot)).toEqual({ text: "", truncated: false });
     }

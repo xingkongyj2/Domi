@@ -4,7 +4,6 @@ import { useEffect, useMemo } from "react";
 import { DesktopCapabilitiesProvider } from "@/components/DesktopCapabilities";
 import { LocalAppView } from "@/components/published-apps/LocalAppView";
 import { productName } from "@/lib/brand";
-import { useActiveLocale } from "@/lib/use-active-locale";
 import { useLocalApps } from "@/lib/local-apps";
 import { BotEditorStore, initialState, type useStore } from "@/state/store";
 
@@ -14,13 +13,12 @@ function chatLink(threadId: string, botId: string): string {
 }
 
 export function LocalAppWindow({ id }: { id: string }) {
-  const locale = useActiveLocale();
   const value = useMemo(() => ({
     state: initialState, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {},
   }) as unknown as ReturnType<typeof useStore>, []);
   const { apps } = useLocalApps();
   const name = apps?.find((app) => app.id === id)?.name;
-  useEffect(() => { document.title = name ? `${name} · ${productName()}` : productName(); }, [name, locale]);
+  useEffect(() => { document.title = name ? `${name} · ${productName()}` : productName(); }, [name]);
   const openChat = window.ogb?.localApps?.openChat;
   return (
     <DesktopCapabilitiesProvider>

@@ -52,6 +52,7 @@ describe("New group chat panel", () => {
 
   it("asks only for the bots, starting on the first one", () => {
     const { atlas } = open();
+    expect(document.querySelector("#new-room-title")?.textContent).toBe("新建群聊");
     expect(document.querySelectorAll("input, textarea")).toHaveLength(0);
     expect(document.activeElement).toBe(atlas);
   });
@@ -59,7 +60,7 @@ describe("New group chat panel", () => {
   it("starts the chat with a name, who answers and a department taken from the bots", () => {
     const { onClose, atlas } = open();
     flushSync(() => atlas.click());
-    flushSync(() => [...document.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Create group chat"))!.click());
+    flushSync(() => [...document.querySelectorAll("button")].find((button) => button.textContent === "创建群聊 · 1 位助手")!.click());
     expect(fixture.dispatch).toHaveBeenCalledWith({
       type: "createGroup", memberIds: [bot.id], name: "Atlas", section: "Research",
       setup: { bulletin: "", defaultResponder: { kind: "member", botId: bot.id } },

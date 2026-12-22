@@ -3,7 +3,7 @@ import { Check, Clock3, ShieldCheck, Undo2, X } from "lucide-react";
 import { api, ApiError, StoreContext, type Bot, type Message, type OptionCardData } from "@/state/store";
 import { shareLearnedSkillsMode } from "@/lib/feature-flags";
 import { cn } from "@/lib/cn";
-import { activeLocale, t, tFromServer } from "@/lib/i18n";
+import { t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { SkillRequestPreview } from "@/components/SkillRequestPreview";
 import { approvalDetailText, composioActionPhrase, outboundSummary } from "@/lib/approval-summary";
@@ -87,6 +87,15 @@ export const titledCard = (card: OptionCardData | undefined) =>
 
 export function titledCardAction(card: OptionCardData): string {
   if (card.teamSetupRequest) return t(card.teamSetupRequest.deletion ? "approval.action.deleteBot" : "approval.action.applySetup");
+  if (card.skillRequest) {
+    switch (card.skillRequest.action) {
+      case "enable": return t("approval.action.turnOn");
+      case "disable": return t("approval.action.turnOff");
+      case "delete": return t("common.delete");
+      case "create": return t("approval.action.enable");
+      case "update": return t("approval.action.update");
+    }
+  }
   return card.options[0] ?? t("approval.action.confirm");
 }
 
@@ -334,7 +343,7 @@ function AppliedChangeLine({
           aria-label={t("approval.aria.appliedDetails")}
           className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-inset px-3.5 py-2.5 font-mono text-[12px] leading-relaxed text-ink"
         >
-          {activeLocale() !== "en" && card.waitRequest
+          {card.waitRequest
             ? t("approval.applied.waitFollowUp", { name: originalName ?? name, followUp: card.waitRequest.followUp ?? "" })
             : card.routineRequest
               ? localizeRoutineCardDetail(card.subtitle)

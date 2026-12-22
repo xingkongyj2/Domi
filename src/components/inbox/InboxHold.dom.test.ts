@@ -19,6 +19,7 @@ vi.mock("../../state/api", () => ({
   }),
 }));
 
+import { t } from "@/lib/i18n";
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
 import { closeInbox, currentInbox, openInbox, replyToInboxRow, setInboxView } from "@/state/inbox";
 import { approvalRow, inboxView, messageRow, questionRow, reportRow } from "@/testing/inbox-fixture";
@@ -75,7 +76,7 @@ describe("reading a line in the inbox", () => {
     await wait(READ_AFTER_MS);
     expect(reads(messageRow.id)).toBe(1);
     expect(currentInbox()!.rows.find((row) => row.id === messageRow.id)!.unread).toBe(false);
-    expect(document.querySelector("[data-inbox-marked]")?.textContent).toBe("Marked as read·Undo");
+    expect(document.querySelector("[data-inbox-marked]")?.textContent).toBe(`${t("inbox.markedRead")}·${t("common.undo")}`);
 
     await click("[data-inbox-undo]");
     expect(server.calls).toContainEqual({ path: `/api/inbox/${messageRow.id}/unread`, method: "POST" });
@@ -83,7 +84,7 @@ describe("reading a line in the inbox", () => {
     expect(document.querySelector("[data-inbox-marked]")).toBeNull();
     await wait(READ_AFTER_MS * 3);
     expect(reads(messageRow.id), "it stays new while the person still has it open").toBe(1);
-    await click('[aria-label="Back to the list"]');
+    await click(`[aria-label="${t("inbox.action.back")}"]`);
     expect(rowOf(messageRow.id)!.hasAttribute("data-unread")).toBe(true);
   });
 
@@ -102,7 +103,7 @@ describe("reading a line in the inbox", () => {
 
     await click(`[data-inbox-row="${questionRow.id}"] button`);
     expect(document.querySelector("[data-inbox-marked]"), "the note goes with the pick").toBeNull();
-    await click('[aria-label="Back to the list"]');
+    await click(`[aria-label="${t("inbox.action.back")}"]`);
     expect(listed()).toEqual(before.filter((id) => id !== reportRow.id));
   });
 
@@ -137,11 +138,11 @@ describe("reading a line in the inbox", () => {
     const group = (name: string) => [...document.querySelectorAll<HTMLElement>(`[data-inbox-group="${name}"] [data-inbox-row]`)].map((row) => row.dataset.inboxRow);
     expect(group("for-you")).toEqual([approvalRow.id, questionRow.id, messageRow.id]);
     expect(group("activity")).toEqual([reportRow.id]);
-    expect(document.querySelector(`[data-inbox-row="${messageRow.id}"] [data-inbox-reason]`)?.textContent).toBe("Messaged you");
+    expect(document.querySelector(`[data-inbox-row="${messageRow.id}"] [data-inbox-reason]`)?.textContent).toBe(t("inbox.reason.messaged"));
     expect(document.querySelector("[data-inbox-tab-count]")?.textContent).toBe("3");
 
     await act(async () => { shown(inboxView([reportRow])); });
-    expect(document.querySelector('[data-inbox-group="for-you"] [data-inbox-caught-up]')?.textContent).toBe("You're all caught up.");
+    expect(document.querySelector('[data-inbox-group="for-you"] [data-inbox-caught-up]')?.textContent).toBe(t("inbox.forYou.empty"));
     expect(group("activity")).toEqual([reportRow.id]);
     expect(document.querySelector("[data-inbox-tab-count]")).toBeNull();
   });
@@ -158,7 +159,7 @@ describe("the sidebar's Inbox row", () => {
     expect(row().dataset.sidebarInbox).toBe("0");
     expect(document.querySelector("[data-inbox-count]")).toBeNull();
     expect(row().hasAttribute("data-inbox-activity")).toBe(true);
-    expect(row().getAttribute("aria-label")).toBe("Home, new activity");
-    expect(row().querySelector(".font-semibold")?.textContent).toBe("Home");
+    expect(row().getAttribute("aria-label")).toBe(t("inbox.row.activity"));
+    expect(row().querySelector(".font-semibold")?.textContent).toBe(t("inbox.panel.title"));
   });
 });

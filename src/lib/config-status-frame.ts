@@ -1,3 +1,4 @@
+import { APP_LANGUAGE } from "../../shared/app-language";
 import type { ConfigStatus } from "@/state/config-status";
 
 export type ConfigStatusFrame = Pick<
@@ -33,7 +34,7 @@ export function configStatusFromFrame(frame: ConfigStatusFrame, held?: ConfigSta
     imageGen: frame.imageGen,
     savedKeys: frame.savedKeys,
     profile: frame.profile, everyBotRules: frame.everyBotRules,
-    language: frame.language,
+    language: APP_LANGUAGE,
     features: frame.features,
     onboarding: frame.onboarding,
     budgets: frame.budgets,

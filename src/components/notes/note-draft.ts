@@ -16,7 +16,7 @@ export class NoteDraft {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly listeners = new Set<() => void>();
 
-  constructor(note: NoteDocument, private readonly onSaved: (summary: NoteSummary) => void, readonly folder: NoteFolderPath) {
+  constructor(note: NoteDocument, private readonly onSaved: (summary: NoteSummary, markdown: string) => void, readonly folder: NoteFolderPath) {
     this.id = note.id;
     this.text = this.persisted = note.markdown;
     this.revision = note.revision;
@@ -71,7 +71,7 @@ export class NoteDraft {
       this.persisted = text;
       this.revision = revision;
       this.uncertain = false;
-      this.onSaved(summary);
+      this.onSaved(summary, text);
       if (this.text === text) this.setStatus("saved");
     } catch (error) {
       const status = error instanceof ApiError ? error.status : undefined;

@@ -63,7 +63,7 @@ function condition(code: number, night: boolean): WeatherTone {
 
 function WeatherAtmosphere({ tone, Icon }: { tone: WeatherTone; Icon: typeof Sun }) {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+    <div aria-hidden="true" className="home-weather-art pointer-events-none absolute inset-y-0 end-0 -z-10 w-1/2 overflow-hidden">
       {(tone === "clear" || tone === "partlyCloudy") && (
         <>
           <span className="home-weather-sun-orb absolute -end-10 -top-10 size-44 rounded-full" />
@@ -167,7 +167,7 @@ function CityPicker({ canClose, onSelect, onClose }: { canClose: boolean; onSele
           onChange={(event) => { setQuery(event.target.value); setSearch(undefined); setResult(undefined); }}
           aria-label={t("home.weather.city")}
           placeholder={t("home.weather.city")}
-          className="home-weather-city-input h-8 min-w-0 flex-1 rounded-lg px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-focus"
+          className="bg-inset text-ink ring-1 ring-inset ring-ink/10 placeholder:text-ink-tertiary h-8 min-w-0 flex-1 rounded-lg px-2.5 text-[13px] focus-visible:outline-2 focus-visible:outline-focus"
         />
         <button
           type="submit"
@@ -190,12 +190,12 @@ function CityPicker({ canClose, onSelect, onClose }: { canClose: boolean; onSele
         )}
       </form>
       {search && !Array.isArray(result) && (
-        <p role="status" className="home-weather-sub mt-2 text-[12px]">
+        <p role="status" className="text-ink-secondary mt-2 text-[12px]">
           {t(result === "error" ? "home.weather.searchError" : "home.weather.searching")}
         </p>
       )}
       {result?.length === 0 && (
-        <p role="status" className="home-weather-sub mt-2 text-[12px]">{t("home.weather.noCities")}</p>
+        <p role="status" className="text-ink-secondary mt-2 text-[12px]">{t("home.weather.noCities")}</p>
       )}
       {Array.isArray(result) && result.length > 0 && (
         <ul className="mt-1.5 space-y-0.5">
@@ -262,14 +262,14 @@ export function HomeWeatherCard({ now, sampleEnabled = false }: { now: number; s
       className={cn(
         HOME_CARD,
         HOME_CARD_INTERACTIVE,
-        "home-weather-card flex min-h-[214px] flex-col justify-between gap-4 @lg:col-span-6 @3xl:col-span-4",
+        "flex min-h-[214px] flex-col justify-between gap-4 @lg:col-span-6 @3xl:col-span-4",
       )}
     >
       {!editing && weather && <WeatherAtmosphere tone={tone} Icon={Icon} />}
 
       <div className="relative z-10 flex min-w-0 flex-wrap items-center justify-between gap-2">
         {selectingCity ? (
-          <h2 id="home-weather-title" className={cn(HOME_CARD_TITLE, "text-current opacity-80")}>
+          <h2 id="home-weather-title" className={HOME_CARD_TITLE}>
             {t("home.weather")}
           </h2>
         ) : (
@@ -286,7 +286,7 @@ export function HomeWeatherCard({ now, sampleEnabled = false }: { now: number; s
               <span className="truncate" dir="auto">{activeCity.name}</span>
             </button>
             {usingSample && (
-              <span className="home-weather-date-pill rounded-full px-1.5 py-px text-[10.5px] font-medium">
+              <span className="bg-ink/[0.05] text-ink-secondary rounded-full px-1.5 py-px text-[10.5px] font-medium">
                 {t("home.sample.badge")}
               </span>
             )}
@@ -301,10 +301,10 @@ export function HomeWeatherCard({ now, sampleEnabled = false }: { now: number; s
             min={weather.today}
             max={weather.days.at(-1)?.date}
             onChange={(event) => setDate(event.target.value)}
-            className="home-weather-date-pill h-7 max-w-full min-w-0 cursor-pointer rounded-full ps-2.5 pe-2 text-[12px] font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-focus"
+            className="bg-ink/[0.05] text-ink-secondary h-7 max-w-full min-w-0 cursor-pointer rounded-full ps-2.5 pe-2 text-[12px] font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-focus"
           />
         ) : (
-          <time className="home-weather-sub text-[12px]">
+          <time className="text-ink-secondary text-[12px]">
             {displayDate.toLocaleDateString(intlLocale(), { month: "short", day: "numeric" })}
           </time>
         )}
@@ -339,7 +339,7 @@ export function HomeWeatherCard({ now, sampleEnabled = false }: { now: number; s
               </div>
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 {day && (
-                  <p className="home-weather-sub text-[12.5px] tabular-nums">
+                  <p className="text-ink-secondary text-[12.5px] tabular-nums">
                     {t("home.weather.range", { low: temperature(day.low), high: temperature(day.high) })}
                   </p>
                 )}
@@ -352,7 +352,7 @@ export function HomeWeatherCard({ now, sampleEnabled = false }: { now: number; s
                     }}
                     target="_blank"
                     rel="noreferrer"
-                    className="home-weather-sub rounded-sm text-[11px] leading-4 opacity-70 underline-offset-4 transition-opacity hover:opacity-100 hover:underline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
+                    className="text-ink-secondary rounded-sm text-[11px] leading-4 opacity-70 underline-offset-4 transition-opacity hover:opacity-100 hover:underline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
                   >
                     Open-Meteo
                   </a>
@@ -361,7 +361,7 @@ export function HomeWeatherCard({ now, sampleEnabled = false }: { now: number; s
             </>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p role="status" className="home-weather-sub text-[13px]">
+              <p role="status" className="text-ink-secondary text-[13px]">
                 {t(showing?.failed ? "home.weather.error" : "home.weather.loading")}
               </p>
               {showing?.failed && (

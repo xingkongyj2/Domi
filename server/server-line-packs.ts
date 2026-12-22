@@ -1,4 +1,2 @@
-import zh from "../src/locales/zh.json" with { type: "json" };
-import { addServerLinePacks } from "./server-lines.ts";
-
-addServerLinePacks({ zh });
+export { default as zh } from "../src/locales/zh.json" with { type: "json" };
+export { default as legacyEnglish } from "../src/locales/en.json" with { type: "json" };

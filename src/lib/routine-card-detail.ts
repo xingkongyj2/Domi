@@ -1,4 +1,4 @@
-import { activeLocale, intlLocale, t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 
 const ENGLISH_ACTIONS: Readonly<Record<string, LocaleKey>> = {
@@ -29,8 +29,7 @@ const ZH_TIME_ZONES: Readonly<Record<string, string>> = {
 
 function localizeZone(zone: string): string {
   const trimmed = zone.trim();
-  if (activeLocale().startsWith("zh")) return ZH_TIME_ZONES[trimmed] ?? trimmed;
-  return trimmed;
+  return ZH_TIME_ZONES[trimmed] ?? trimmed;
 }
 
 function localizeWeekdays(text: string): string | null {
@@ -168,7 +167,7 @@ function localizeLegacyConsequence(line: string): string | null {
 
 /** Localizes routine request detail cards that were persisted in English before server-side localization. */
 export function localizeRoutineCardDetail(subtitle: string): string {
-  if (activeLocale() === "en" || !subtitle.startsWith("Action: ")) return subtitle;
+  if (!subtitle.startsWith("Action: ")) return subtitle;
   const lines = subtitle.split("\n");
   const out: string[] = [];
   for (let index = 0; index < lines.length; index++) {
@@ -266,7 +265,7 @@ export function localizeRoutineCardDetail(subtitle: string): string {
 
 /** Localizes webhook request detail cards that were persisted in English before server-side localization. */
 export function localizeWebhookCardDetail(subtitle: string): string {
-  if (activeLocale() === "en" || !subtitle.startsWith("When another app sends something")) return subtitle;
+  if (!subtitle.startsWith("When another app sends something")) return subtitle;
   const follows = /^When another app sends something( \(only (.+?)\))?, (.+?) follows: ([\s\S]+)$/.exec(subtitle);
   if (follows) {
     const events = follows[2] ? t("server.webhooks.card.onlyFilter", { filters: follows[2] }) : "";

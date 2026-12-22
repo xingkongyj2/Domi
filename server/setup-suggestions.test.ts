@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DATA_DIR } from "./config.ts";
 import { isPickedBotName } from "./names.ts";
-import { hasSetupChoices, setupChoices } from "./initial-greeting.ts";
+import { setupChoices } from "./initial-greeting.ts";
 import { aboutMeExcerpt, createSetupSuggestions, parseSetupSuggestions, RENAME_SETTLE_MS, SETUP_SUGGESTIONS_DEADLINE_MS, setupSuggestionPrompt,
   suggestionBasis, worthAsking, type SuggestionApps, type SuggestionBasis } from "./setup-suggestions.ts";
 import type { BotRecord, Message } from "./store.ts";
@@ -84,7 +84,7 @@ describe("what is sent", () => {
     expect(long.endsWith("word")).toBe(true);
   });
 
-  it("asks only when there is something to go on, or the fixed answers are not in the app's language", () => {
+  it("asks only when there is something to go on", () => {
     const nothing: SuggestionBasis = { otherJobs: [], language: "English", languageCode: "en", };
     expect(isPickedBotName("望舒")).toBe(true);
     expect(isPickedBotName("望舒 2")).toBe(true);
@@ -96,14 +96,8 @@ describe("what is sent", () => {
     }
     expect(worthAsking(nothing, { known: ["Gmail"] })).toBe(true);
     expect(worthAsking(nothing, { known: [], later: new Promise(() => {}) })).toBe(true);
-    expect(hasSetupChoices("es")).toBe(true);
-    expect(worthAsking({ ...nothing, languageCode: "es" }, null)).toBe(false);
-    expect(hasSetupChoices("de")).toBe(false);
-    expect(hasSetupChoices("zh-tw")).toBe(true);
-    expect(setupChoices("zh-hant")).toEqual([
-      "研究與深入探討主題", "幫我留意各種事情", "電子郵件、行事曆和訊息", "預約、購物和跑腿", "資料、試算表和報告",
-    ]);
-    expect(worthAsking({ ...nothing, languageCode: "de" }, null)).toBe(true);
+    expect(setupChoices("en")).toEqual(setupChoices("zh"));
+    expect(worthAsking({ ...nothing, languageCode: "de" }, null)).toBe(false);
   });
 
   it("sends a typed name, the title, the department and what the other bots do, and on a shared place no About me or other bots", () => {
@@ -114,9 +108,9 @@ describe("what is sent", () => {
       bot({ id: "e", title: "Chief", chiefOfStaff: true }), bot({ id: "f", title: "Moved", movedTo: { team: { id: "t", name: "Team" }, state: "moved", at: 1 } })];
     const place = { bots, shared: false, aboutMe: "I keep the books for a bakery.", languageCode: "pt-BR", };
     expect(suggestionBasis(made, place)).toEqual({ name: "Ledger", title: "Bookkeeper", department: "Finance", aboutMe: "I keep the books for a bakery.",
-      otherJobs: ["Travel planner", "Plans meals"], language: "Brazilian Portuguese", languageCode: "pt-BR", });
-    expect(suggestionBasis(bot({ id: "new", name: "望舒 2" }), { ...place, shared: true })).toEqual({ otherJobs: [], language: "Brazilian Portuguese",
-      languageCode: "pt-BR", });
+      otherJobs: ["Travel planner", "Plans meals"], language: "Simplified Chinese", languageCode: "zh", });
+    expect(suggestionBasis(bot({ id: "new", name: "望舒 2" }), { ...place, shared: true })).toEqual({ otherJobs: [], language: "Simplified Chinese",
+      languageCode: "zh", });
   });
 });
 
@@ -169,7 +163,7 @@ describe("the card's answers", () => {
       s.suggestions.personalise(s.bot.id);
       await vi.advanceTimersByTimeAsync(0);
       expect(s.greeting().setupChoicesPending).toBeUndefined();
-      expect(s.greeting().setupChoices?.[0]).toBe("Research and digging into topics");
+      expect(s.greeting().setupChoices?.[0]).toBe("研究和深入探讨主题");
     }
     let answer!: (text: string) => void;
     const late = setup({ reply: () => new Promise<string>((resolve) => { answer = resolve; }) });
@@ -179,7 +173,7 @@ describe("the card's answers", () => {
     expect(late.greeting().setupChoicesPending).toBeUndefined();
     answer(REPLY);
     await vi.advanceTimersByTimeAsync(0);
-    expect(late.greeting().setupChoices?.[0]).toBe("Research and digging into topics");
+    expect(late.greeting().setupChoices?.[0]).toBe("研究和深入探讨主题");
     expect(late.patches).toHaveLength(2);
   });
 
@@ -258,9 +252,9 @@ describe("renaming a new bot before its card is answered", () => {
   afterEach(() => vi.useRealTimers());
 
   const FIXED = setupChoices("en");
-  const RECRUITER = ["Screen my new candidates", "Draft a job post", "Schedule my interviews", "Find candidates on job sites", "Remind me to follow up"];
-  const GARDENER = ["Find plants for my balcony", "Remind me to water plants", "Check the weekly frost forecast", "Draft a planting plan", "Compare garden tools"];
-  const PLANNER = ["Find a party venue", "Draft my guest invitations", "Compare catering options", "Remind me to send invites", "Plan a party menu"];
+  const RECRUITER = ["筛选新候选人", "起草招聘启事", "安排面试时间", "寻找合适的候选人", "提醒我跟进面试"];
+  const GARDENER = ["寻找适合阳台的植物", "提醒我浇水", "查看本周的霜冻预报", "制定种植计划", "比较园艺工具"];
+  const PLANNER = ["寻找聚会场地", "起草宾客邀请函", "比较餐饮方案", "提醒我发出邀请", "安排聚会菜单"];
   type Reply = () => Promise<string>;
   const replying = (choices: readonly string[]): Reply => async () => JSON.stringify(choices);
   const later = () => {

@@ -1,6 +1,6 @@
 import { TUANZI_PRESETS, tuanziBodyId, tuanziLook } from "../../../shared/tuanzi-bodies";
 import type { HomeWeather, WeatherCity } from "@/lib/home-weather";
-import { activeLocale } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import type { BotBodyId } from "../../../shared/bot-body";
 import type { MausColor } from "../../../shared/wire";
 
@@ -31,13 +31,12 @@ function isoDateOffset(now: number, offsetDays: number): string {
 }
 
 export function sampleWeatherCity(): WeatherCity {
-  const zh = activeLocale() !== "en";
   return {
     id: 1816670,
-    name: zh ? "北京" : "Beijing",
+    name: t("home.sample.city"),
     latitude: 39.9042,
     longitude: 116.4074,
-    country: zh ? "中国" : "China",
+    country: t("home.sample.country"),
   };
 }
 
@@ -67,7 +66,6 @@ export interface SampleAutomation {
 }
 
 export function sampleUpcomingAutomations(now: number): SampleAutomation[] {
-  const zh = activeLocale() !== "en";
   const nextMorning = new Date(now);
   nextMorning.setHours(8, 0, 0, 0);
   if (nextMorning.getTime() <= now) nextMorning.setDate(nextMorning.getDate() + 1);
@@ -75,14 +73,14 @@ export function sampleUpcomingAutomations(now: number): SampleAutomation[] {
   return [
     {
       id: "sample-briefing",
-      name: zh ? "早间简报与日程提醒" : "Morning briefing & weather",
-      botName: zh ? "多米" : "Domi",
+      name: t("home.sample.briefing"),
+      botName: t("home.sample.domi"),
       at: nextMorning.getTime(),
     },
     {
       id: "sample-meals",
-      name: zh ? "下周三餐与采买清单" : "Weekly meal prep list",
-      botName: zh ? "三餐菜单" : "Meal menu",
+      name: t("home.sample.shopping"),
+      botName: t("home.sample.menu"),
       at: sundayEvening.getTime(),
     },
   ];
@@ -154,21 +152,20 @@ export interface SampleMovie {
 }
 
 export function sampleMovies(): SampleMovie[] {
-  const zh = activeLocale() !== "en";
   return [
     {
       id: "long-season",
-      title: zh ? "漫长的季节" : "The Long Season",
-      search: zh ? "漫长的季节 4K" : "The Long Season 4K",
-      progress: zh ? "第 6 集 · 已看 38 分钟" : "Episode 6 · 38 min watched",
+      title: t("home.sample.season.title"),
+      search: t("home.sample.season.search"),
+      progress: t("home.sample.season.progress"),
       percent: 68,
       artwork: AUTUMN_MOVIE_ART,
     },
     {
       id: "interstellar",
-      title: zh ? "星际穿越" : "Interstellar",
-      search: zh ? "诺兰 高分科幻" : "Nolan sci-fi",
-      progress: zh ? "01:42:10 · 剩余 47 分钟" : "01:42:10 · 47 min left",
+      title: t("home.sample.space.title"),
+      search: t("home.sample.space.search"),
+      progress: t("home.sample.space.progress"),
       percent: 62,
       artwork: COSMOS_MOVIE_ART,
     },
@@ -192,57 +189,54 @@ export interface SampleAssistantSummary {
 }
 
 export function sampleAssistantSummaries(): SampleAssistantSummary[] {
-  const zh = activeLocale() !== "en";
   return [
     {
       id: "habit-checkin",
       assistantId: "habit-checkin",
-      name: zh ? "习惯打卡" : "Habit check-in",
-      role: zh ? "阶段小结" : "Daily digest",
+      name: t("home.sample.habits.name"),
+      role: t("home.sample.habits.role"),
       color: tuanziLook(TUANZI_PRESETS.habits).color,
       mascotBody: tuanziBodyId(TUANZI_PRESETS.habits),
-      badge: zh ? "连续 14 天" : "14-day streak",
-      headline: zh ? "本周完成率 92%" : "92% completed this week",
-      summary: zh ? "今天还差「睡前阅读 20 分钟」即可达成满勤。" : "One item left today: 20 min reading before sleep.",
+      badge: t("home.sample.habits.streak"),
+      headline: t("home.sample.habits.percent"),
+      summary: t("home.sample.habits.summary"),
       ring: { value: "3/4", percent: 75 },
-      chips: zh ? ["✓ 喝水 2L", "✓ 晚间散步", "○ 睡前阅读"] : ["✓ Water 2L", "✓ Evening walk", "○ Reading"],
-      footerLeft: zh ? "今日 3 / 4 项已完成" : "3 of 4 habits done today",
+      chips: [t("home.sample.habits.water"), t("home.sample.habits.walk"), t("home.sample.habits.read")],
+      footerLeft: t("home.sample.habits.footer"),
     },
     {
       id: "meal-menu",
       assistantId: "meal-menu",
-      name: zh ? "三餐菜单" : "Meal menu",
-      role: zh ? "今日总结" : "Today's meals",
+      name: t("home.sample.menu"),
+      role: t("home.sample.menu.role"),
       color: tuanziLook(TUANZI_PRESETS.recipes).color,
       mascotBody: tuanziBodyId(TUANZI_PRESETS.recipes),
-      headline: zh ? "今日三餐已归档" : "All three meals logged",
-      summary: zh ? "营养均衡 · 约 1,680 kcal" : "Balanced · ~1,680 kcal",
-      rows: zh
-        ? [["早", "燕麦拿铁 + 水煮蛋"], ["午", "照烧鸡腿饭 · 少油"], ["晚", "番茄牛腩 + 清炒时蔬"]]
-        : [["AM", "Oat latte & boiled egg"], ["PM", "Teriyaki chicken bowl"], ["Eve", "Tomato beef & greens"]],
-      footerLeft: zh ? "营养均衡 · 约 1,680 kcal" : "Balanced · ~1,680 kcal",
+      headline: t("home.sample.menu.title"),
+      summary: t("home.sample.menu.summary"),
+      rows: [[t("home.sample.menu.morning"), t("home.sample.menu.breakfast")], [t("home.sample.menu.noon"), t("home.sample.menu.lunch")], [t("home.sample.menu.evening"), t("home.sample.menu.dinner")]],
+      footerLeft: t("home.sample.menu.summary"),
     },
     {
       id: "ppt-builder",
       assistantId: "ppt-builder",
-      name: zh ? "文档与 PPT" : "Docs & slides",
-      role: zh ? "最近产出" : "Recent output",
+      name: t("home.sample.slides.name"),
+      role: t("home.sample.slides.role"),
       color: tuanziLook(TUANZI_PRESETS.slides).color,
       mascotBody: tuanziBodyId(TUANZI_PRESETS.slides),
-      headline: zh ? "Q4 产品复盘演示稿（12 页）" : "Q4 product review deck (12 slides)",
-      summary: zh ? "已提炼 3 个核心增长结论与下季度路线图，图表页样式已对齐极简暖白主题。" : "Distilled 3 key growth insights and next-quarter roadmap with clean slide layouts.",
-      footerLeft: zh ? "大纲与成稿就绪" : "Outline & draft ready",
+      headline: t("home.sample.slides.title"),
+      summary: t("home.sample.slides.summary"),
+      footerLeft: t("home.sample.slides.footer"),
     },
     {
       id: "cloud-drive-finder",
       assistantId: "cloud-drive-finder",
-      name: zh ? "资源雷达" : "Resource finder",
-      role: zh ? "最近整理" : "Latest collection",
+      name: t("home.sample.links.name"),
+      role: t("home.sample.links.role"),
       color: tuanziLook(TUANZI_PRESETS.weather).color,
       mascotBody: tuanziBodyId(TUANZI_PRESETS.weather),
-      headline: zh ? "极简设计参考与字体合集" : "Minimal UI & font collection",
-      summary: zh ? "汇总了 6 套开源无衬线字体与 14 组 Bento 排版灵感，已去重保存。" : "Collected 6 open-source sans fonts and 14 Bento layout references, deduplicated.",
-      footerLeft: zh ? "共 20 条有效链接" : "20 verified links",
+      headline: t("home.sample.links.title"),
+      summary: t("home.sample.links.summary"),
+      footerLeft: t("home.sample.links.footer"),
     },
   ];
 }

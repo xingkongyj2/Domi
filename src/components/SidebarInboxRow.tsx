@@ -1,4 +1,5 @@
-import { House } from "lucide-react";
+import { SidebarNavRow } from "./SidebarNavRow";
+import { NavigationIcon } from "@/components/NavigationIcon";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { closeInbox, openInbox, readInboxLine, useInboxPanel, useInboxSupport, useInboxView } from "@/state/inbox";
@@ -32,154 +33,39 @@ export function SidebarInboxRow({ icons, large, compact = false, rail = false, r
       onOpened?.();
     }
   };
-  const dot = running && (
-    <span
-      data-inbox-running=""
-      aria-hidden="true"
-      className={cn(
-        "absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-panel bg-success",
-        icons ? "size-3" : "size-2.5",
+  const iconsOnly = rail || icons;
+  const badge = rail ? (
+    (count > 0 || activity) && <span aria-hidden="true" data-inbox-count={count > 0 ? "" : undefined}
+      className={cn("absolute end-1.5 top-1.5 size-1.5 rounded-full", count > 0 ? "bg-ink" : "bg-accent")} />
+  ) : count > 0 ? (
+    <span aria-hidden="true" data-inbox-count="" className={cn(
+      "flex h-[18px] min-w-5 items-center justify-center rounded-full bg-inset px-1.5 text-[11px] font-semibold tabular-nums text-ink-secondary",
+      icons && "absolute -end-0.5 -top-0.5 bg-warning text-panel",
+    )}>{shown}</span>
+  ) : activity && <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full bg-accent", icons && "absolute end-1 top-1")} />;
+
+  const row = (
+    <SidebarNavRow
+      data-sidebar-inbox={count}
+      data-inbox-activity={activity ? "" : undefined}
+      aria-label={label}
+      title={label}
+      aria-pressed={open}
+      active={open}
+      iconsOnly={iconsOnly}
+      emphasized={activity}
+      label={t("inbox.panel.title")}
+      className={icons && !rail ? "mb-1 size-[46px]" : undefined}
+      icon={() => (
+        <>
+          <NavigationIcon name="home" size={rail || compact ? 16 : icons ? 20 : large ? 17 : 16} />
+          {running && <span data-inbox-running="" aria-hidden="true"
+            className="absolute -bottom-0.5 -end-0.5 size-2 rounded-full border border-panel bg-success" />}
+        </>
       )}
+      trailing={badge}
+      onClick={toggle}
     />
   );
-
-  if (rail) {
-    return (
-      <button
-        type="button"
-        data-sidebar-inbox={count}
-        data-inbox-activity={activity ? "" : undefined}
-        aria-label={label}
-        title={label}
-        aria-pressed={open}
-        aria-current={open ? "page" : undefined}
-        onClick={toggle}
-        className={cn(
-          "relative flex size-9 shrink-0 items-center justify-center rounded-xl transition-[background-color,box-shadow,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-          open ? "bg-composer text-ink shadow-(--shadow-float)" : "text-ink-secondary hover:bg-ink/[0.045] hover:text-ink",
-        )}
-      >
-        <House size={17} strokeWidth={2} aria-hidden="true" />
-        {(count > 0 || activity) && (
-          <span
-            aria-hidden="true"
-            data-inbox-count={count > 0 ? "" : undefined}
-            className={cn(
-              "absolute right-1.5 top-1.5 size-1.5 rounded-full",
-              count > 0 ? "bg-ink" : "bg-accent",
-            )}
-          />
-        )}
-        {dot}
-      </button>
-    );
-  }
-
-  if (icons) {
-    return (
-      <button
-        type="button"
-        data-sidebar-inbox={count}
-        data-inbox-activity={activity ? "" : undefined}
-        aria-label={label}
-        title={label}
-        aria-pressed={open}
-        aria-current={open ? "page" : undefined}
-        onClick={toggle}
-        className={cn(
-          "relative mx-auto mb-1 flex size-[46px] shrink-0 items-center justify-center rounded-xl text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
-          open && "bg-raised text-ink",
-        )}
-      >
-        <House size={20} aria-hidden="true" />
-        {count > 0 && (
-          <span
-            aria-hidden="true"
-            data-inbox-count
-            className="absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-warning px-0.5 text-[10px] font-semibold leading-4 text-panel"
-          >
-            {shown}
-          </span>
-        )}
-        {activity && <span aria-hidden="true" className="absolute right-1 top-1 size-2 rounded-full bg-accent" />}
-        {dot}
-      </button>
-    );
-  }
-
-  if (compact) {
-    return (
-      <div className="px-3 pb-1">
-        <button
-          type="button"
-          data-sidebar-inbox={count}
-          data-sidebar-inbox-row=""
-          data-inbox-activity={activity ? "" : undefined}
-          aria-label={label}
-          title={label}
-          aria-pressed={open}
-          aria-current={open ? "page" : undefined}
-          onClick={toggle}
-          className={cn(
-            "flex h-9 w-full min-w-0 items-center gap-2.5 rounded-xl px-3 text-left outline-none transition-[background-color,box-shadow,color] duration-150 focus-visible:ring-2 focus-visible:ring-focus",
-            open ? "bg-composer text-ink shadow-(--shadow-float)" : "text-ink hover:bg-ink/[0.045]",
-          )}
-        >
-          <span className="relative flex size-5 shrink-0 items-center justify-center text-ink-secondary">
-            <House size={17} strokeWidth={2} aria-hidden="true" />
-            {running && <span data-inbox-running="" aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-panel bg-success" />}
-          </span>
-          <span className={cn("min-w-0 flex-1 truncate text-[13.5px] leading-5 text-ink", activity ? "font-semibold" : "font-medium")}>
-            {t("inbox.panel.title")}
-          </span>
-          {count > 0 && (
-            <span
-              aria-hidden="true"
-              data-inbox-count
-              className="flex h-[18px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-inset px-1.5 text-[11px] font-semibold tabular-nums text-ink-secondary"
-            >
-              {shown}
-            </span>
-          )}
-          {activity && count === 0 && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />}
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="px-3 pb-1">
-      <button
-        type="button"
-        data-sidebar-inbox={count}
-        data-sidebar-inbox-row=""
-        data-inbox-activity={activity ? "" : undefined}
-        aria-label={label}
-        title={label}
-        aria-pressed={open}
-        aria-current={open ? "page" : undefined}
-        onClick={toggle}
-        className={cn(
-          "flex h-9 w-full min-w-0 items-center gap-2.5 rounded-xl px-3 text-left outline-none transition-[background-color,box-shadow,color] duration-150 focus-visible:ring-2 focus-visible:ring-focus",
-          open ? "bg-composer text-ink shadow-(--shadow-float)" : "text-ink hover:bg-ink/[0.045]",
-        )}
-      >
-        <span className="relative flex size-5 shrink-0 items-center justify-center text-ink-secondary">
-          <House size={large ? 17 : 16} strokeWidth={2} aria-hidden="true" />
-          {running && <span data-inbox-running="" aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full border border-panel bg-success" />}
-        </span>
-        <span className={cn("min-w-0 flex-1 truncate text-[13.5px] leading-5 text-ink", activity ? "font-semibold" : "font-medium")}>{t("inbox.panel.title")}</span>
-        {count > 0 && (
-          <span
-            aria-hidden="true"
-            data-inbox-count
-            className="flex h-[18px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-inset px-1.5 text-[11px] font-semibold tabular-nums text-ink-secondary"
-          >
-            {shown}
-          </span>
-        )}
-        {activity && count === 0 && <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-accent" />}
-      </button>
-    </div>
-  );
+  return iconsOnly ? row : <div className="px-3 pb-1">{row}</div>;
 }

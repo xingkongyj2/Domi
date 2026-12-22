@@ -1,20 +1,13 @@
 import { expect, it } from "vitest";
 
-import { byLanguage, intlLocale } from "./language.ts";
+import { intlLocale } from "./language.ts";
+import { replyLanguagePart } from "./system-prompt.ts";
 
-it("picks the pack the app would: exact, alias, parent, else English", () => {
-  const table = { en: "en", fr: "fr", "pt-br": "pt-br", "zh-tw": "zh-tw" };
-  expect([" PT-BR ", "pt", "pt-PT", "zh-HK", "zh-Hant-TW", "fr-CA", "xx", undefined, ""].map((language) => byLanguage(table, language)))
-    .toEqual(["pt-br", "pt-br", "pt-br", "zh-tw", "zh-tw", "fr", "en", "en", "en"]);
+it.each(["zh", "en", "en-US", "zh-TW", "not a locale!", undefined])("formats dates in Simplified Chinese for %s", (code) => {
+  expect(intlLocale(code)).toBe("zh-CN");
 });
 
-it("formats in the language set, and in US English when none or a bad one is set", () => {
-  expect([intlLocale("pt-br"), intlLocale(undefined), intlLocale("not a locale!")]).toEqual(["pt-BR", "en-US", "en-US"]);
-});
-
-
-it("returns a present-but-falsy value instead of falling back to English", () => {
-  expect(byLanguage({ en: true, fr: false }, "fr")).toBe(false);
-  expect(byLanguage({ en: "E", fr: "" }, "fr")).toBe("");
-  expect(byLanguage({ en: 1, fr: 0 }, "FR")).toBe(0);
+it("requests Simplified Chinese replies and preserves explicit translation requests", () => {
+  expect(replyLanguagePart().text).toContain("Simplified Chinese");
+  expect(replyLanguagePart().text).toContain("translation");
 });

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Zap } from "lucide-react";
+import { NavigationIcon } from "./NavigationIcon";
+import { CONTENT_CARD } from "./elevated";
 
 import { automationsFrom, automationSentence, automationStatus, orderAutomations, runLine, statusLine, type Automation } from "@/lib/automations";
 import { cn } from "@/lib/cn";
@@ -17,8 +18,8 @@ import { NewAutomation } from "./automations/NewAutomation";
 import { FixButton, StatusMark } from "./automations/parts";
 import { RoutineEditor } from "./RoutineCalendarPage";
 import { Select } from "./Select";
-import { Switch } from "./SettingsPrimitives";
-import { ToolPage, ToolPageActions, ToolPageHeader } from "./ToolPageShell";
+import { Segmented, Switch } from "./SettingsPrimitives";
+import { TOOL_PAGE_TITLE, ToolPage, ToolPageActions, ToolPageHeader } from "./ToolPageShell";
 
 /** The bot filter earns its place only on a long list shared by several bots. */
 const FILTER_FROM = 9;
@@ -60,6 +61,7 @@ export function TriggersPage({ onBack, onOpenRoom, reserveCaption = false }: { o
   return (
     <ToolPage label={t("automations.title")}>
       <ToolPageHeader backLabel={t("automations.back")} onBack={onBack} backRef={backButtonRef} besideSidebar={view === "list"} reserveCaption={reserveCaption} tourId="automations-page">
+          <h1 className={TOOL_PAGE_TITLE}>{t("automations.title")}</h1>
           <ToolPageActions>
             {showFilter && view === "list" && (
               <Select size="sm" aria-label={t("automations.allBots")} value={botFilter} onChange={(event) => setBotFilter(event.target.value)} className="max-w-[180px]">
@@ -67,15 +69,10 @@ export function TriggersPage({ onBack, onOpenRoom, reserveCaption = false }: { o
                 {visibleBots.map((bot) => <option key={bot.id} value={bot.id}>{bot.name}</option>)}
               </Select>
             )}
-            <div role="group" aria-label={t("automations.view")} className="flex items-center rounded-[10px] bg-ink/[0.05] p-[3px]">
-              {(["list", "calendar"] as const).map((option) => (
-                <button key={option} type="button" aria-pressed={view === option} onClick={() => dispatch({ type: "showRoutines", view: option, botId: botFilter === "all" ? undefined : botFilter })}
-                  className={cn("rounded-[7px] px-3 py-1 text-[13px] font-medium transition-colors", view === option ? "bg-composer text-ink shadow-(--shadow-float)" : "text-ink-secondary hover:text-ink")}>
-                  {option === "list" ? t("automations.list") : t("automations.calendar")}
-                </button>
-              ))}
-            </div>
-            <button type="button" onClick={() => setNewText("")} className="ui-button ui-button-primary rounded-xl px-3.5 text-[13px] font-semibold"><Plus size={15} aria-hidden="true" />{t("automations.new")}</button>
+            <Segmented label={t("automations.view")} value={view}
+              options={[{ value: "list", label: t("automations.list") }, { value: "calendar", label: t("automations.calendar") }]}
+              onChange={(option) => dispatch({ type: "showRoutines", view: option, botId: botFilter === "all" ? undefined : botFilter })} />
+            <button type="button" onClick={() => setNewText("")} className="ui-button ui-button-primary"><NavigationIcon name="create" />{t("automations.new")}</button>
           </ToolPageActions>
       </ToolPageHeader>
 
@@ -87,13 +84,13 @@ export function TriggersPage({ onBack, onOpenRoom, reserveCaption = false }: { o
               {state.routinesUnreadable && <div role="alert" className="mb-4 rounded-lg bg-danger/10 p-3 text-[12px] leading-relaxed text-danger" data-routines-unreadable="">{t("routines.unreadable")}</div>}
               {all.length === 0 && !state.routinesUnreadable && state.routinesLoadState !== "loading" && state.hydrated ? (
                 <section aria-label={t("automations.empty.title")} className="px-6 py-16 text-center">
-                  <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-composer text-ink-secondary shadow-(--shadow-float) ring-1 ring-inset ring-ink/[0.07]"><Zap size={22} /></div>
+                  <NavigationIcon name="automations" size={24} className="mx-auto mb-4" />
                   <h2 className="text-[17px] font-semibold text-ink">{t("automations.empty.title")}</h2>
                   <button type="button" onClick={() => setNewText(t("automations.empty.example"))} className="mt-3 text-[14px] text-ink-secondary underline-offset-4 hover:text-ink hover:underline">{t("automations.empty.try")}</button>
-                  <div><button type="button" onClick={() => setNewText("")} className="ui-button ui-button-primary ui-button-lg mt-6 rounded-xl px-4 text-[13px] font-medium"><Plus size={15} />{t("automations.new")}</button></div>
+                  <div><button type="button" onClick={() => setNewText("")} className="ui-button ui-button-lg mt-6"><NavigationIcon name="create" />{t("automations.new")}</button></div>
                 </section>
               ) : (
-                <ul aria-label={t("automations.title")} className="divide-y divide-ink/[0.06] overflow-hidden rounded-2xl bg-composer shadow-(--shadow-float) ring-1 ring-inset ring-ink/[0.06]">
+                <ul aria-label={t("automations.title")} className={cn(CONTENT_CARD, "divide-y divide-ink/[0.06] overflow-hidden")}>
                   {listed.map((automation) => {
                     const status = automationStatus(automation);
                     const name = automation.name.trim();

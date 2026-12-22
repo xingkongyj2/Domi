@@ -75,12 +75,12 @@ describe("faces on the Inbox's conversation rows", () => {
 
     await render(createElement(PinnedThreads, { rows: pinnedThreadRows(bots, groups, {}), faces: allFaces, now: NOW, onOpen: vi.fn(), onUnpin: vi.fn() }));
     const pinnedFace = faces("[data-pinned-row]")[0]!;
-    expect(pinnedFace.querySelector('[data-workspace-avatar="paired"]')).not.toBeNull();
+    expect(pinnedFace.querySelector('[data-group-chat-avatar="paired"]')).not.toBeNull();
     expect(picturesOf(pinnedFace)).toEqual([PICTURE, PICTURE_TWO]);
 
     await render(createElement(FinishedThreads, { rows: finishedThreads(bots, groups, {}), faces: allFaces, now: NOW, onOpen: vi.fn() }));
     const finishedFace = faces("[data-inbox-finished] button")[0]!;
-    expect(finishedFace.querySelector('[data-workspace-avatar="paired"]')).not.toBeNull();
+    expect(finishedFace.querySelector('[data-group-chat-avatar="paired"]')).not.toBeNull();
     expect(picturesOf(finishedFace)).toEqual([PICTURE, PICTURE_TWO]);
 
     const activeGroup: AttentionThread = {
@@ -93,7 +93,7 @@ describe("faces on the Inbox's conversation rows", () => {
     };
     await render(createElement(AttentionThreadRows, { entries: [activeGroup], faces: allFaces, inset: true, onJump: vi.fn() }));
     const activeFace = faces("button")[0]!;
-    expect(activeFace.querySelector('[data-workspace-avatar="paired"]')).not.toBeNull();
+    expect(activeFace.querySelector('[data-group-chat-avatar="paired"]')).not.toBeNull();
     expect(picturesOf(activeFace)).toEqual([PICTURE, PICTURE_TWO]);
   });
 });

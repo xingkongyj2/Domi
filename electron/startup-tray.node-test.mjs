@@ -157,7 +157,7 @@ test("the tray and startup screen use Simplified Chinese", () => {
   assert.match(html, /<button type="button" aria-label="关闭"/);
   assert.match(html, /<h1 class="brand" aria-label="Domi">/);
   assert.match(html, /class="brand-wordmark"/);
-  assert.match(html, /role="progressbar" aria-label="正在打开工作空间…"/);
+  assert.match(html, /role="progressbar" aria-label="正在加载助手和群聊…"/);
   assert.match(html, /class="status" role="status" aria-live="polite"/);
   assert.equal(html.match(/<div class="bubble /g)?.length, 8);
   assert.equal(html.match(/<div class="bubble clear/g)?.length, 4);
@@ -166,7 +166,9 @@ test("the tray and startup screen use Simplified Chinese", () => {
   assert.match(html, /prefers-reduced-motion: reduce/);
   assert.doesNotMatch(html, /class="loader-bar"|<script|onclick=/);
   assert.ok(encodeURIComponent(html).length < 1_000_000);
-  assert.doesNotMatch(html, />正在打开工作空间…</);
+  assert.doesNotMatch(html, />正在加载助手和群聊…</);
+  const updated = startupScreenHtml(iconPath, { updatedTo: "1.2.3" });
+  assert.match(updated, /role="progressbar" aria-label="已更新至 v1\.2\.3，正在加载助手和群聊…"/);
   const darkHtml = startupScreenHtml(iconPath, { t: text.t, lang: text.intlTag(), skin: "midnight" });
   assert.match(darkHtml, /<html lang="zh-CN" data-skin="midnight">/);
   assert.match(darkHtml, /<meta name="color-scheme" content="dark">/);

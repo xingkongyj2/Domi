@@ -15,7 +15,7 @@ import {
 import { StoreContext, StoreSourceContext, type StoreActions } from "@/state/store-context";
 import { BotAvatar } from "./Avatar";
 import { isArchived } from "./SidebarThreadRow";
-import { WorkspaceAvatar } from "./WorkspaceAvatar";
+import { GroupChatAvatar } from "./GroupChatAvatar";
 import { hasConversationContent, realChatMessageCount } from "./sidebar-bot-chats";
 
 export const MAX_HOME_RECENT_TARGETS = 3;
@@ -232,7 +232,7 @@ export function HomeRecentSessions({
     >
       {targets.map((target) => {
         const label = target.kind === "room"
-          ? t("home.recent.newSpaceChatAria", { name: target.name })
+          ? t("home.recent.newGroupThreadAria", { name: target.name })
           : t("home.recent.newBotChatAria", { name: target.name });
 
         return (
@@ -257,7 +257,7 @@ export function HomeRecentSessions({
                     animated={false}
                   />
                 ) : (
-                  <WorkspaceAvatar members={target.members ?? []} size="xs" />
+                  <GroupChatAvatar members={target.members ?? []} size="xs" />
                 )}
               </span>
 

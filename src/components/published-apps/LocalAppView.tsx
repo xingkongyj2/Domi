@@ -4,7 +4,6 @@ import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 
 import type { AppDocument } from "../../../shared/app";
 import type { LocalApp } from "../../../shared/local-apps";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { changeLocalApp, fetchLocalAppDocument, loadLocalApps, useLocalApps } from "@/lib/local-apps";
 import type { Bot } from "@/state/store";
@@ -107,7 +106,7 @@ export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow, embe
     <>
       <div className="flex min-w-0 flex-1 basis-0 items-center gap-2.5">
         {app && <LocalAppMark app={app} bot={app ? botOf?.(app.botId) : undefined} size="sm" />}
-        <h1 dir="auto" className={cn(TOOL_PAGE_TITLE, "min-w-0 truncate")} title={title}>{title}</h1>
+        <h1 dir="auto" className={TOOL_PAGE_TITLE} title={title}>{title}</h1>
         {app?.sample ? <span className="shrink-0 truncate text-[13px] text-ink-tertiary max-sm:hidden">{t("localApps.card.sample")}</span>
           : maker?.name && <span dir="auto" className="shrink-0 truncate text-[13px] text-ink-tertiary max-sm:hidden">{t("localApps.view.by", { bot: maker.name })}</span>}
         {installed && <span className="max-sm:hidden"><InstalledMark /></span>}
@@ -158,7 +157,7 @@ export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow, embe
       {onBack ? (
         <ToolPageHeader backLabel={t("localApps.view.back")} onBack={onBack} backRef={back}>{header}</ToolPageHeader>
       ) : (
-        <header className="shrink-0 border-b border-ink/[0.06] bg-app px-4 py-3"><div className="flex flex-wrap items-center gap-2">{header}</div></header>
+        <header className="shrink-0 px-4 py-3"><div className="flex flex-wrap items-center gap-2">{header}</div></header>
       )}
       {app && !app.chat && app.manifest.uses?.length ? (
         <p role="status" data-local-app-chat-gone="" className="shrink-0 border-b border-ink/[0.06] px-4 py-2 text-[13px] text-ink-secondary">{t("localApps.view.chatGoneData")}</p>

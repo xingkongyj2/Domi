@@ -253,16 +253,18 @@ describe("bot-first sidebar", () => {
     expect(advanced).not.toContain("focus-visible:ring-accent/60");
   });
 
-  it("hides even the selected Simple row's actions until hover or focus, where Advanced keeps them shown", () => {
-    fixture.showThreads = false;
+  it.each([false, true])("keeps the assistant actions in place with one new conversation button (advanced %s)", (advanced) => {
+    fixture.advanced = advanced;
+    fixture.showThreads = advanced;
+    const candidate: Bot = { ...bot, marketAssistantId: "movie-finder", tasks: [], projects: [] };
+    const render = () => renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
+    const actions = (markup: string) => [...markup.matchAll(/data-(bot-new-thread|assistant-workspace-link|bot-actions)="atlas"/g)].map((match) => match[1]);
+    expect(actions(render())).toEqual(["assistant-workspace-link", "bot-actions"]);
     fixture.state = { ...fixture.state, selectedId: bot.id, activeView: "chat" };
-    const candidate = { ...bot, tasks: [], projects: [] };
-    const simple = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
-    expect(simple).toContain("[--row:var(--color-raised)]");
-    expect(simple).toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bpointer-events-none opacity-0 group-hover:pointer-events-auto/);
-    expect(simple).toContain('class="flex items-baseline justify-between gap-2 pe-7 group-hover:pe-[3.25rem] group-focus-within:pe-[3.25rem] touch:pe-[3.25rem] max-md:touch:pe-7"');
-    fixture.advanced = true;
-    expect(renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)))).toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bpointer-events-auto opacity-100/);
+    const selected = render();
+    expect(actions(selected)).toEqual(["bot-new-thread", "assistant-workspace-link", "bot-actions"]);
+    expect(selected).toContain("lucide-message-circle");
+    expect(selected).not.toMatch(/data-bot-actions="atlas"[^>]*opacity-0/);
   });
 
   it.each(densities)("marks a room as one place instead of its members' faces, where a two-bot channel keeps both faces (%s)", (density) => {

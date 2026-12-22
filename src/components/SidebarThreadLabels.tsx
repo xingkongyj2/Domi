@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ChevronRight, Clock3, Loader2, Pin, Plus, X } from "lucide-react";
+import { ChevronRight, Clock3, Loader2, Pin, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { nextRename } from "@/lib/rename";
@@ -14,11 +14,7 @@ import { reducedMotion } from "./MenuMotion";
 import { UndoToast, useUndoToast } from "./UndoToast";
 import { MainThreadMark } from "./SidebarRowMarkers";
 
-const SLOT = "pointer-events-none absolute end-[30px] top-1.5 flex size-6 items-center justify-center rounded-lg text-ink-secondary opacity-0 transition-opacity hover:bg-raised hover:text-ink group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:hidden touch:pointer-events-auto touch:opacity-70 motion-reduce:transition-none";
 const ROW = "group/label relative flex h-8 w-full min-w-0 items-center gap-2 rounded-lg ps-2.5 pe-2 text-start text-[13px] leading-[18px] outline-none transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
-/** Below tablet width a row's hover controls show at rest, so the fold chevron does too, under the row's ⋯ (its time
- * sits where it is on a wide row): a bot unfolded in a wide window can still be folded after the window narrows. */
-const FOLD_SLOT = cn(SLOT, "max-md:flex max-md:pointer-events-auto max-md:opacity-70 max-md:top-auto max-md:bottom-1.5 max-md:end-[3px]");
 const FOLD_MS = 200;
 const STAGGER_MS = 25;
 /** Rows past the fourth arrive with it, so the slide stays near 250ms however many there are. */
@@ -30,18 +26,13 @@ type FillBot = FoldBot & Pick<Bot, "threadId" | "switchingTo">;
 
 export const threadLabelsId = (botId: string) => `thread-labels-${botId}`;
 
-/** Simple mode's chevron on a bot row: unfolds the bot's threads under it. A bot with one thread gets New thread here. */
-export function ThreadFoldChevron({ bot, dispatch }: { bot: FoldBot; dispatch: Dispatch<Action> }) {
+export function ThreadFoldChevron({ bot }: { bot: FoldBot }) {
   const unfolded = useThreadsUnfolded(bot.id);
-  if (!canUnfold(bot)) {
-    return <button type="button" data-bot-new-thread={bot.id} aria-label={t("task.newShort")} title={t("task.newShort")}
-      onClick={() => dispatch({ type: "newTask", botId: bot.id })} className={SLOT}><Plus size={14} /></button>;
-  }
   const label = t(unfolded ? "task.collapseNamed" : "task.expandNamed", { name: bot.name });
   return (
     <button type="button" data-bot-threads-fold={bot.id} aria-expanded={unfolded} aria-controls={unfolded ? threadLabelsId(bot.id) : undefined}
       aria-label={label} title={label} onClick={() => setThreadsUnfolded(bot.id, !unfolded)}
-      className={cn(FOLD_SLOT, unfolded && "pointer-events-auto opacity-100")}>
+      className="absolute start-0.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-md text-ink-tertiary hover:text-ink focus-visible:outline-2 focus-visible:outline-focus">
       <ChevronRight size={14} aria-hidden="true" className={cn("transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none rtl:-scale-x-100", unfolded && "rotate-90 rtl:-rotate-90")} />
     </button>
   );

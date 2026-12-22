@@ -17,6 +17,7 @@ import { useAppPagePatch } from "@/state/held-tails";
 import type { AppDocument } from "../../shared/app";
 import { AppDocumentError, fetchAppDocument } from "./app/app-api";
 import { AppFrame, type AppFrameHandle } from "./app/AppFrame";
+import { TOOL_PAGE_TITLE, ToolPage, ToolPageHeaderFrame } from "./ToolPageShell";
 import { AppPlaceholder } from "./app/AppChrome";
 
 const LOAD_TIMEOUT_MS = 10_000;
@@ -56,10 +57,10 @@ export function WebPanelPage() {
   const openInBrowser = () => void openExternalLink(panel.url).catch(() => undefined);
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col bg-app" aria-label={panel.name}>
-      <header className="flex items-center gap-2 border-b border-ink/[0.06] px-4 py-2.5 max-md:pl-14">
+    <ToolPage label={panel.name}>
+      <ToolPageHeaderFrame>
         <Globe size={16} className="shrink-0 text-ink-secondary" />
-        <h1 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink" title={panel.url}>{panel.name}</h1>
+        <h1 className={`${TOOL_PAGE_TITLE} flex-1`} title={panel.url}>{panel.name}</h1>
         <button
           type="button"
           className="ui-icon-button shrink-0"
@@ -73,7 +74,7 @@ export function WebPanelPage() {
           <ExternalLink size={14} />
           {t("webPanels.page.openInBrowser")}
         </button>
-      </header>
+      </ToolPageHeaderFrame>
       {refused || status === "failed" || isAppOrigin(panel.url, window.location.origin) ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
           <p className="text-[14px] font-medium text-ink">{t("webPanels.page.cantEmbed")}</p>
@@ -94,7 +95,7 @@ export function WebPanelPage() {
           className="min-h-0 w-full flex-1 border-0 bg-app"
         />
       )}
-    </main>
+    </ToolPage>
   );
 }
 
@@ -136,10 +137,10 @@ function PinnedChatPageView({ panel, page, panels }: { panel: WebPanel; page: Pi
   const unpin = () => setWebPanels(panels.filter((entry) => entry.id !== panel.id));
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col bg-app" aria-label={panel.name} data-pinned-page={page.messageId}>
-      <header className="flex items-center gap-2 border-b border-ink/[0.06] px-4 py-2.5 max-md:pl-14">
+    <ToolPage label={panel.name} data-pinned-page={page.messageId}>
+      <ToolPageHeaderFrame>
         <AppWindow size={16} className="shrink-0 text-ink-secondary" />
-        <h1 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{panel.name}</h1>
+        <h1 className={`${TOOL_PAGE_TITLE} flex-1`}>{panel.name}</h1>
         <button
           type="button"
           className="ui-icon-button shrink-0"
@@ -153,7 +154,7 @@ function PinnedChatPageView({ panel, page, panels }: { panel: WebPanel; page: Pi
           <PinOff size={14} />
           {t("chat.preview.unpin")}
         </button>
-      </header>
+      </ToolPageHeaderFrame>
       {load && "doc" in load ? (
         <div className="relative min-h-0 flex-1">
           <AppFrame
@@ -179,6 +180,6 @@ function PinnedChatPageView({ panel, page, panels }: { panel: WebPanel; page: Pi
           <AppPlaceholder height={120} loading />
         </div>
       )}
-    </main>
+    </ToolPage>
   );
 }

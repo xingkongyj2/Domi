@@ -116,7 +116,7 @@ function AssistantSummaryCard({
       className={cn(
         HOME_CARD,
         HOME_CARD_INTERACTIVE,
-        "home-assistant-card group flex cursor-pointer flex-col justify-between gap-4 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        "group flex cursor-pointer flex-col justify-between gap-4 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
         colClass,
       )}
     >
@@ -183,7 +183,7 @@ function SampleAssistantCard({
       className={cn(
         HOME_CARD,
         HOME_CARD_INTERACTIVE,
-        "home-assistant-card group flex cursor-pointer flex-col justify-between gap-3.5 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+        "group flex cursor-pointer flex-col justify-between gap-3.5 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
         colClass,
       )}
     >
@@ -316,63 +316,48 @@ function MovieCard({
   const progress = movie?.progress ?? sampleMovie?.progress;
   const progressPercent = sampleMovie?.percent;
   const resume = movie?.resume;
-  const hasArt = Boolean(artwork);
   const showResume = Boolean(resume || sampleMovie);
 
   return (
     <section
       aria-labelledby="home-movie-title"
       data-home-movie=""
-      data-home-movie-art={hasArt ? "true" : "false"}
+      data-home-movie-art={artwork ? "true" : "false"}
       data-home-sample={sampleMovie ? "true" : undefined}
       style={homeCardDelay(155)}
       onPointerMove={onHomeCardSpotlight}
-      className={cn(
-        HOME_CARD,
-        HOME_CARD_INTERACTIVE,
-        "home-movie-card flex min-h-[238px] flex-col items-start justify-between gap-4",
-        colClass,
-      )}
+      className={cn(HOME_CARD, HOME_CARD_INTERACTIVE, "flex min-h-[238px] flex-col items-start justify-between gap-4", colClass)}
     >
       {artwork && (
-        <>
-          <img
-            className="home-movie-art pointer-events-none absolute -z-20"
-            src={artwork}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-          />
-          <div aria-hidden="true" className="home-movie-scrim pointer-events-none absolute inset-0 -z-10" />
-        </>
+        <img
+          key={artwork}
+          className="home-movie-art pointer-events-none absolute inset-0 -z-10 size-full object-cover"
+          src={artwork}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={(event) => { event.currentTarget.hidden = true; }}
+        />
       )}
-
-      <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-2">
+      <div className="flex w-full flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h2
-            id="home-movie-title"
-            className={cn(HOME_CARD_TITLE, hasArt && "text-current opacity-85")}
-          >
+          <h2 id="home-movie-title" className={HOME_CARD_TITLE}>
             <Clapperboard size={16} aria-hidden="true" className="shrink-0" />
             <span className="truncate">{bot?.name ?? t("home.movie.title")}</span>
           </h2>
           {sampleMovie && (
-            <span className="home-movie-art-pill rounded-full px-2 py-0.5 text-[10.5px] font-medium">
+            <span className="shrink-0 rounded-full bg-ink/[0.05] px-2 py-0.5 text-[11px] font-medium text-ink-secondary">
               {t("home.sample.badge")}
             </span>
           )}
         </div>
-
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           {(movie?.title || sampleMovie) && search && (
             <span
               title={t("home.movie.lastSearch", { search })}
               dir="auto"
-              className={cn(
-                "max-w-[200px] truncate rounded-full px-2.5 py-0.5 text-[11px] font-medium",
-                hasArt ? "home-movie-art-pill" : "bg-ink/[0.05] text-ink-secondary",
-              )}
+              className="max-w-[200px] truncate rounded-full bg-ink/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-ink-secondary"
             >
               {t("home.movie.lastSearch", { search })}
             </span>
@@ -381,63 +366,40 @@ function MovieCard({
             <button
               type="button"
               onClick={() => setSampleIndex((current) => (current + 1) % samples.length)}
-              className="home-movie-art-secondary inline-flex h-6 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-medium transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
+              className="ui-button ui-button-sm shrink-0"
             >
-              <RefreshCw size={11} aria-hidden="true" />
-              <span>{t("home.movie.switchSample")}</span>
+              <RefreshCw size={12} aria-hidden="true" />
+              {t("home.movie.switchSample")}
             </button>
           )}
         </div>
       </div>
 
-      <div className="relative z-10 my-auto min-w-0 max-w-full">
+      <div className="my-auto min-w-0 max-w-full">
         {realSearch && !movie?.title && (
-          <p className={cn("mb-1.5 text-[12px]", hasArt ? "opacity-75" : "text-ink-tertiary")}>
-            {t("home.movie.lastSearchLabel")}
-          </p>
+          <p className="mb-1.5 text-[12px] text-ink-tertiary">{t("home.movie.lastSearchLabel")}</p>
         )}
-        <p
-          title={title}
-          dir="auto"
-          className={cn(
-            "truncate text-[22px] font-semibold leading-tight tracking-[-0.02em]",
-            !hasArt && "text-ink",
-          )}
-        >
+        <p title={title} dir="auto" className="truncate text-[20px] font-semibold leading-tight tracking-[-0.01em] text-ink">
           {title}
         </p>
         {detail && (
-          <p
-            title={detail}
-            dir="auto"
-            className={cn(
-              "mt-1.5 line-clamp-2 max-w-[44ch] text-[13px] leading-5",
-              hasArt ? "opacity-80" : "text-ink-secondary",
-            )}
-          >
+          <p title={detail} dir="auto" className="mt-1.5 line-clamp-2 max-w-[44ch] text-[13px] leading-5 text-ink-secondary">
             {detail}
           </p>
         )}
-        {progress && (
-          <p dir="auto" className={cn("mt-1.5 truncate text-[12.5px]", hasArt ? "opacity-80" : "text-ink-secondary")}>
-            {progress}
-          </p>
-        )}
+        {progress && <p dir="auto" className="mt-1.5 truncate text-[13px] text-ink-secondary">{progress}</p>}
         {progressPercent !== undefined && (
-          <div aria-hidden="true" className="home-movie-progress-track mt-3 h-1 w-full max-w-[220px] overflow-hidden rounded-full">
-            <div className="home-movie-progress-bar h-full rounded-full" style={{ width: `${progressPercent}%` }} />
+          <div aria-hidden="true" className="mt-3 h-1 w-full max-w-[220px] overflow-hidden rounded-full bg-ink/10">
+            <div className="h-full rounded-full bg-ink" style={{ width: `${progressPercent}%` }} />
           </div>
         )}
       </div>
 
-      <div className="relative z-10 flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5">
         {showResume && (
           <button
             type="button"
-            className={cn(
-              "ui-button ui-button-sm ui-button-pill cursor-pointer",
-              hasArt ? "home-movie-art-primary border-0" : "ui-button-primary",
-            )}
+            className="ui-button ui-button-sm ui-button-primary"
             onClick={() => {
               if (resume) {
                 void openExternalLink(resume).catch(() => undefined);
@@ -450,15 +412,7 @@ function MovieCard({
             {t("home.movie.resume")}
           </button>
         )}
-        <button
-          type="button"
-          className={cn(
-            hasArt
-              ? "home-movie-art-secondary inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none"
-              : HOME_CARD_LINK,
-          )}
-          onClick={onOpen}
-        >
+        <button type="button" className={HOME_CARD_LINK} onClick={onOpen}>
           {t(bot ? "assistantMarket.openChat" : "settings.page.assistants")}
           <ArrowUpRight size={14} aria-hidden="true" className="rtl:-scale-x-100" />
         </button>

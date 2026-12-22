@@ -1,18 +1,3 @@
-:root :is(.todos-page, .todo-modal) .ui-pill.todo-tab {
-  border-color: transparent;
-  box-shadow: none;
-  background: transparent;
-}
-
-:root :is(.todos-page, .todo-modal) .ui-pill.todo-tab:is(:hover, :active) {
-  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
-}
-
-:root :is(.todos-page, .todo-modal) .ui-pill.todo-tab[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--color-ink) 9%, transparent);
-  color: var(--color-ink);
-}
-
 @media (hover: none), (pointer: coarse) {
   :is(.todos-page, .todo-modal) :is(.ui-icon-button, .ui-pill, .ui-button) {
     min-height: 2.5rem;

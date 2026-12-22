@@ -1,5 +1,5 @@
 import type { LocaleKey } from "@/locales";
-import { activeLocale, hasLocaleKey, intlLocale, t } from "@/lib/i18n";
+import { hasLocaleKey, intlLocale, t } from "@/lib/i18n";
 import { noticeWords } from "@/lib/activity-text";
 import type { ServerTextParams } from "../../shared/server-text";
 import type { WidgetNode, WidgetPayload } from "../../shared/widget";
@@ -61,8 +61,7 @@ function localizeNode(node: WidgetNode): WidgetNode {
   return next;
 }
 
-/** A server-built card in the person's language; English, and every other card, as written. */
-export function localizedCard(payload: WidgetPayload, serverCard: boolean, locale = activeLocale()): WidgetPayload {
-  if (!serverCard || locale === "en") return payload;
+export function localizedCard(payload: WidgetPayload, serverCard: boolean, _locale?: string): WidgetPayload {
+  if (!serverCard) return payload;
   return { ...payload, root: localizeNode(payload.root) };
 }

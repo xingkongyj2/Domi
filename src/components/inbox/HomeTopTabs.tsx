@@ -1,40 +1,20 @@
-import { Activity, LayoutGrid } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { setHomeTab, useHomeTab, useInboxView, type HomeTab } from "@/state/inbox";
+import { NavigationIcon } from "../NavigationIcon";
 import { forYouCount } from "./inbox-view";
 import "./home-cards.css";
 
-const HOME_TABS: readonly { id: HomeTab; labelKey: "home.tab.workspace" | "home.tab.activity"; Icon: typeof LayoutGrid }[] = [
-  { id: "workspace", labelKey: "home.tab.workspace", Icon: LayoutGrid },
-  { id: "activity", labelKey: "home.tab.activity", Icon: Activity },
+const HOME_TABS: readonly { id: HomeTab; labelKey: "home.tab.workspace" | "home.tab.activity" }[] = [
+  { id: "workspace", labelKey: "home.tab.workspace" },
+  { id: "activity", labelKey: "home.tab.activity" },
 ];
 
 export function HomeTopTabs({ className }: { className?: string }) {
   const activeTab = useHomeTab();
   const view = useInboxView();
   const pending = forYouCount(view);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
-
-  const measure = useCallback(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    const activeButton = track.querySelector<HTMLButtonElement>(`[data-home-tab="${activeTab}"]`);
-    if (!activeButton) return;
-    setThumb({ left: activeButton.offsetLeft, width: activeButton.offsetWidth });
-  }, [activeTab]);
-
-  useLayoutEffect(measure, [measure]);
-
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(track);
-    return () => observer.disconnect();
-  }, [measure]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const idx = HOME_TABS.findIndex((item) => item.id === activeTab);
@@ -47,33 +27,29 @@ export function HomeTopTabs({ className }: { className?: string }) {
     event.preventDefault();
     const nextTab = HOME_TABS[nextIdx]!.id;
     setHomeTab(nextTab);
-    trackRef.current?.querySelector<HTMLButtonElement>(`[data-home-tab="${nextTab}"]`)?.focus();
+    event.currentTarget.querySelector<HTMLButtonElement>(`[data-home-tab="${nextTab}"]`)?.focus();
   };
 
   return (
     <div
-      ref={trackRef}
       role="tablist"
       aria-label={t("inbox.panel.title")}
       data-top-bar-title=""
       data-home-top-tabs=""
       onKeyDown={onKeyDown}
       className={cn(
-        "home-top-tabs relative inline-flex h-7 items-center rounded-full p-[2px] select-none",
+        "home-top-tabs relative inline-flex h-8 shrink-0 select-none touch:h-11 md:touch:top-1 md:touch:h-10",
         className,
       )}
     >
-      {thumb && thumb.width > 0 && (
-        <span
-          aria-hidden="true"
-          className="home-top-tabs-thumb pointer-events-none absolute top-[2px] bottom-[2px] start-0 rounded-full"
-          style={{
-            width: `${thumb.width}px`,
-            transform: `translateX(${thumb.left}px)`,
-          }}
-        />
-      )}
-      {HOME_TABS.map(({ id, labelKey, Icon }) => {
+      <span
+        aria-hidden="true"
+        className={cn(
+          "home-top-tabs-thumb pointer-events-none absolute inset-y-0 start-0 rounded-full bg-ink/[0.06]",
+          activeTab === "activity" && "home-top-tabs-end",
+        )}
+      />
+      {HOME_TABS.map(({ id, labelKey }) => {
         const active = activeTab === id;
         const label = t(labelKey);
         return (
@@ -88,16 +64,22 @@ export function HomeTopTabs({ className }: { className?: string }) {
             data-home-tab={id}
             onClick={() => setHomeTab(id)}
             className={cn(
-              "relative z-[1] inline-flex h-6 w-10 cursor-pointer items-center justify-center rounded-full transition-colors duration-[140ms] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus motion-reduce:transition-none",
-              active ? "text-ink" : "text-ink-tertiary hover:text-ink",
+              "relative inline-flex cursor-pointer items-center rounded-full text-[13px] leading-[18px] font-medium active:bg-ink/[0.08] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",
+              active ? "text-ink" : "text-ink-secondary hover:bg-ink/[0.06] hover:text-ink",
             )}
           >
-            <Icon size={16} aria-hidden="true" className="shrink-0" />
+            <span className="home-tab-content pointer-events-none absolute flex items-center gap-1.5 whitespace-nowrap">
+              <NavigationIcon name={id} className="shrink-0" />
+              <span data-home-tab-label="" aria-hidden="true" className={active ? "opacity-100" : "opacity-0"}>{label}</span>
+            </span>
             {id === "activity" && pending > 0 && (
               <span
                 aria-hidden="true"
                 data-home-tab-badge=""
-                className="absolute end-2 top-1 size-1.5 rounded-full bg-warning"
+                className={cn(
+                  "absolute size-1.5 rounded-full bg-warning",
+                  active ? "end-3 top-1.5 touch:top-3" : "end-1 top-1 touch:end-2 touch:top-2",
+                )}
               />
             )}
           </button>

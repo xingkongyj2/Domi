@@ -165,7 +165,7 @@ export function BulkSelectBar({ rows, selected, maxDeletable, freshConversation,
         {retitling ? t("task.bulk.retitling") : t("task.bulk.retitle")}
       </button>}
       <button type="button" disabled={count === 0 || overLimit || pending || retitling} aria-busy={pending || undefined} onClick={() => setConfirming(true)}
-        className="rounded-md bg-danger px-2.5 py-1 text-[12px] font-medium text-white hover:brightness-110 disabled:opacity-40">
+        className="rounded-md bg-danger px-2.5 py-1 text-[12px] font-medium text-danger-ink hover:brightness-110 disabled:opacity-40">
         {pending ? t("task.bulk.deleting") : t("task.bulk.delete", { count })}
       </button>
     </div>

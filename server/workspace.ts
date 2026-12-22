@@ -33,7 +33,13 @@ export const MEMORY_ENTRY_MAX_CHARS = 1_000;
 export const MEMORY_ENTRY_MAX_LINES = 20;
 export const ARCHIVE_TOPIC = "archive.md";
 
-const MEMORY_SEEDS: Record<string, string> = {
+const MEMORY_SEED = `# 记忆
+
+这里记录助手在不同任务之间保留的长期笔记。每次会话开始时会载入前 ${MEMORY_MAX_LINES} 行，请保持内容简洁。
+较长的笔记请放在 memory/<主题>.md 中，按需读取。
+`;
+
+const LEGACY_MEMORY_SEEDS = {
   en: `# Memory
 
 Durable notes this bot keeps between tasks. The first ${MEMORY_MAX_LINES} lines
@@ -66,27 +72,18 @@ Las notas más largas van en memory/<tema>.md y se leen cuando es necesario.
 `,
 };
 
-const MEMORY_SEED_VALUES = new Set(Object.values(MEMORY_SEEDS));
+const MEMORY_SEED_VALUES = new Set([MEMORY_SEED, ...Object.values(LEGACY_MEMORY_SEEDS)]);
 
 export function isMemorySeed(text: string): boolean {
   return MEMORY_SEED_VALUES.has(text);
 }
 
-function memorySeedFor(language?: string): string {
-  const normalized = (language?.trim() || Intl.DateTimeFormat().resolvedOptions().locale).toLowerCase().replaceAll("_", "-");
-  if (normalized === "pt" || normalized.startsWith("pt-")) return MEMORY_SEEDS["pt-br"];
-  if (normalized === "es" || normalized.startsWith("es-")) return MEMORY_SEEDS.es;
-  if (normalized === "ko" || normalized.startsWith("ko-")) return MEMORY_SEEDS.ko;
-  if (/^zh-(?:tw|hant|hk|mo)(?:-|$)/.test(normalized)) return MEMORY_SEEDS["zh-tw"];
-  return MEMORY_SEEDS[normalized] ?? MEMORY_SEEDS.en;
-}
-
-export function ensureWorkspace(botId: string, language?: string): string {
+export function ensureWorkspace(botId: string, _language?: string): string {
   const dir = join(WORKSPACES_DIR, botId);
   // Memories can hold personal details: other local accounts must not read them.
   mkdirSync(join(dir, "memory"), { recursive: true, mode: 0o700 });
   const memoryFile = join(dir, "MEMORY.md");
-  if (!existsSync(memoryFile)) writeFileAtomic(memoryFile, memorySeedFor(language), { mode: 0o600 });
+  if (!existsSync(memoryFile)) writeFileAtomic(memoryFile, MEMORY_SEED, { mode: 0o600 });
   return dir;
 }
 

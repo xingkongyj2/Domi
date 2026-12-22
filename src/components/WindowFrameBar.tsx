@@ -1,4 +1,4 @@
-import { Settings, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEffect } from "react";
 
 import { sayFrameDrawn } from "@/lib/chrome-rail";
@@ -8,6 +8,7 @@ import { useStore } from "@/state/store";
 import { captionChrome, useDesktopCapabilities, windowFrameable, windowFramed } from "./DesktopCapabilities";
 import { FrameBarPinnedPages } from "./FrameBarPinnedPages";
 import { NavHistoryButtons } from "./NavHistoryButtons";
+import { NavigationIcon } from "./NavigationIcon";
 import { NotificationBell } from "./NotificationsPanel";
 
 export const FRAME_BAR_BUTTON = "flex size-[22px] shrink-0 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-ink/[0.07] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
@@ -46,7 +47,7 @@ export function WindowFrameBar({ notifications = false, force = false, settingsO
           className={FRAME_BAR_BUTTON}
           style={settingsOpen ? noDragStyle : undefined}
         >
-          {settingsOpen ? <X size={15} aria-hidden="true" /> : <Settings size={15} aria-hidden="true" />}
+          {settingsOpen ? <X size={16} aria-hidden="true" /> : <NavigationIcon name="settings" />}
         </button>
       </div>
     </div>

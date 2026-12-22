@@ -24,7 +24,7 @@ const bot: Bot = {
 
 // The real skins set --code-color-scheme per skin; this stands in for the two the command moves between and one more.
 const skinModes = document.createElement("style");
-skinModes.textContent = ':root[data-skin="daylight"], :root[data-skin="linen"] { --code-color-scheme: light; } :root[data-skin="midnight"] { --code-color-scheme: dark; }';
+skinModes.textContent = ':root[data-skin="sheetmate"] { --code-color-scheme: light; } :root[data-skin="midnight"] { --code-color-scheme: dark; }';
 document.head.append(skinModes);
 
 const values = new Map<string, string>();

@@ -1,6 +1,8 @@
 import type { Message } from "@/state/store";
 import { closeUnfinishedCodeFence } from "../../shared/markdown-code-fence";
 import { splitTranscriptAttachments } from "./composer-attachments";
+import { activityText } from "./activity-text";
+import { intlLocale, t } from "./i18n";
 import { copyText } from "./copy-text";
 
 export interface ExportTranscriptOptions {
@@ -14,7 +16,7 @@ export interface ExportTranscriptOptions {
 
 export function formatExportDate(date: Date): string {
   try {
-    return date.toLocaleString("en-US", {
+    return date.toLocaleString(intlLocale(), {
       dateStyle: "long",
       timeStyle: "short",
     });
@@ -25,7 +27,7 @@ export function formatExportDate(date: Date): string {
 
 export function formatMessageTime(timestamp: number): string {
   try {
-    return new Date(timestamp).toLocaleTimeString("en-US", {
+    return new Date(timestamp).toLocaleTimeString(intlLocale(), {
       hour: "numeric",
       minute: "2-digit",
     });
@@ -58,22 +60,22 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
     includeTools = true,
   } = options;
 
-  const headerTitle = isGroup ? `# Group: ${markdownLabel(title)}` : `# Thread with ${markdownLabel(title)}`;
+  const headerTitle = t(isGroup ? "chat.export.room" : "chat.export.thread", { title: markdownLabel(title) });
   const lines: string[] = [
-    headerTitle,
-    `_Exported on ${formatExportDate(exportedAt)}_`,
+    `# ${headerTitle}`,
+    `_${t("chat.export.date", { date: formatExportDate(exportedAt) })}_`,
     "",
     "---",
   ];
 
   if (!messages || messages.length === 0) {
-    lines.push("", "_No messages in this conversation yet._");
+    lines.push("", `_${t("chat.export.empty")}_`);
     return lines.join("\n");
   }
 
   for (const message of messages) {
     const isUser = message.role === "user";
-    const author = isUser ? "User" : message.from?.name || botName || "Assistant";
+    const author = isUser ? t("chat.you") : message.from?.name || botName || t("chat.assistant");
     const time = formatMessageTime(message.at);
 
     const messageLines: string[] = [];
@@ -86,11 +88,11 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
 
     // Export display names, never private storage paths or actionable image URLs.
     for (const attachment of [...(userContent?.images ?? []), ...(userContent?.files ?? [])]) {
-      messageLines.push(`📎 _Attachment:_ ${inlineCode(attachment.name)}`);
+      messageLines.push(`📎 _${t("chat.export.attachment")}_ ${inlineCode(attachment.name)}`);
     }
     if (message.attachments && message.attachments.length > 0) {
       for (const att of message.attachments) {
-        messageLines.push(`📎 _Attachment:_ ${inlineCode(att.kind === "file" ? att.name : att.path)}`);
+        messageLines.push(`📎 _${t("chat.export.attachment")}_ ${inlineCode(att.kind === "file" ? att.name : att.path)}`);
       }
     }
 
@@ -101,23 +103,23 @@ export function formatTranscriptMarkdown(options: ExportTranscriptOptions): stri
       }
       if (message.card.options && message.card.options.length > 0) {
         cardLines.push(
-          `> Options: ${message.card.options.map(inlineCode).join(", ")}`,
+          `> ${t("chat.export.choices")} ${message.card.options.map(inlineCode).join("、")}`,
         );
       }
       if (message.card.answered) {
-        cardLines.push(`> Selected: **${markdownLabel(message.card.answered)}**`);
+        cardLines.push(`> ${t("chat.export.selected")} **${markdownLabel(message.card.answered)}**`);
       }
       messageLines.push(cardLines.join("\n"));
     }
 
     if (includeTools && message.kind === "activity" && message.tool) {
-      const toolLabel = message.tool.name;
+      const toolLabel = activityText(message.tool, message.tool.name);
       const statusIcon = message.tool.ok === false ? "❌" : "🔧";
-      messageLines.push(`> ${statusIcon} _Used tool:_ ${inlineCode(toolLabel)}`);
+      messageLines.push(`> ${statusIcon} _${t("chat.export.tool")}_ ${inlineCode(toolLabel)}`);
     }
 
     if (message.kind === "screen" && (message.hasImage || message.png)) {
-      messageLines.push("📷 _Screen capture (image not included in Markdown export)._");
+      messageLines.push(`📷 _${t("chat.export.screen")}_`);
     }
 
     if (messageLines.length > 0) {
@@ -138,15 +140,15 @@ export function slugifyTranscriptFilename(title: string, date = new Date()): str
     title
       .trim()
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/[^a-z0-9\p{Script=Han}]+/gu, "-")
       .slice(0, 120)
-      .replace(/^-|-$/g, "") || "conversation";
+      .replace(/^-|-$/g, "") || t("chat.export.filename");
 
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
 
-  return `${base}-transcript-${year}-${month}-${day}.md`;
+  return `${base}-${t("chat.export.suffix")}-${year}-${month}-${day}.md`;
 }
 
 export function downloadMarkdownTranscript(filename: string, content: string): void {

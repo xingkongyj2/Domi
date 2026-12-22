@@ -1,4 +1,5 @@
-import { Search, SquarePlus, X } from "lucide-react";
+import { X } from "lucide-react";
+import { NavigationIcon } from "./NavigationIcon";
 import type { CSSProperties, ReactNode, Ref } from "react";
 
 import { TUANZI_PRESETS } from "../../shared/tuanzi-bodies";
@@ -7,7 +8,6 @@ import { brandStatus, productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { t } from "@/lib/i18n";
-import { useActiveLocale } from "@/lib/use-active-locale";
 import { ELEVATED_CONTROL, ELEVATED_HOVER, ELEVATED_TINT } from "./elevated";
 import { SidebarModeIcon, type SidebarMode } from "./SidePanelIcon";
 
@@ -35,21 +35,29 @@ export function DomiWordmark({ label = "Domi", className }: { label?: string; cl
   );
 }
 
+export function SidebarWordmark({ className }: { className?: string }) {
+  return (
+    <span className={cn("inline-flex shrink-0 -rotate-3 flex-col", className)}>
+      <DomiWordmark className="w-full" />
+      <svg aria-hidden="true" data-sidebar-brand-smile="" viewBox="0 0 141 17" className="w-full overflow-visible">
+        <path d="M8 1Q65 27 135 -1" stroke="#ffc426" strokeWidth="5.5" strokeLinecap="round" fill="none" />
+      </svg>
+    </span>
+  );
+}
+
 export function SidebarBrandHeader({ compact = false, className }: { compact?: boolean; className?: string }) {
   const customBrand = brandStatus().source === "file";
-  const name = productName("en");
-  const wordmarkHeight = compact ? "h-5" : "h-6";
-  const iconSize = compact ? "size-5" : "size-[22px]";
+  const name = productName();
   return (
     <div
       data-sidebar-brand=""
       className={cn(
-        "flex w-full min-w-0 items-center justify-center gap-1.5",
+        "flex w-full min-w-0 items-center justify-center",
         compact ? "px-1.5" : "px-3 py-1",
         className,
       )}
     >
-      {!customBrand && <DomiMark className={cn(iconSize, "-translate-y-0.5")} />}
       {customBrand ? (
         <span
           data-sidebar-brand-title=""
@@ -61,7 +69,7 @@ export function SidebarBrandHeader({ compact = false, className }: { compact?: b
           {name}
         </span>
       ) : (
-        <DomiWordmark label={name} className={wordmarkHeight} />
+        <SidebarWordmark className={compact ? "w-14" : "w-16"} />
       )}
     </div>
   );
@@ -82,15 +90,10 @@ export function shortcutPrefix(): string {
   return isMacPlatform() ? "⌘" : "Ctrl+";
 }
 
-export function SidebarNavHeader({ actions, children }: { actions?: ReactNode; children?: ReactNode }) {
+export function SidebarNavHeader({ children }: { children?: ReactNode }) {
   return (
     <div data-sidebar-nav-top="" className="flex flex-col gap-0.5 px-3 pb-0.5 pt-0">
-      {actions ? (
-        <div className="flex items-center gap-2">
-          <SidebarBrandHeader className="justify-start" />
-          <div className="flex shrink-0 items-center gap-1">{actions}</div>
-        </div>
-      ) : <SidebarBrandHeader />}
+      <SidebarBrandHeader />
       {children}
     </div>
   );
@@ -107,11 +110,10 @@ export function SidebarSimpleNavTop({
   onSearch: () => void;
   onCreate: () => void;
 }) {
-  useActiveLocale();
   const mod = shortcutPrefix();
   const buttonClass = cn(SIMPLE_CORNER_BUTTON, "size-9 touch:size-10");
   return (
-    <SidebarNavHeader actions={<>
+    <div data-sidebar-nav-top="" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center px-3 pb-0.5 pt-0">
       <button
         type="button"
         data-sidebar-search-item=""
@@ -122,8 +124,9 @@ export function SidebarSimpleNavTop({
         title={`${t("sidebar.search")} (${mod}K)`}
         className={buttonClass}
       >
-        <Search size={16} aria-hidden="true" />
+        <NavigationIcon name="search" />
       </button>
+      <SidebarBrandHeader />
       <button
         type="button"
         data-sidebar-new-item=""
@@ -134,9 +137,9 @@ export function SidebarSimpleNavTop({
         title={`${t("sidebar.newAction")} (${mod}N)`}
         className={buttonClass}
       >
-        <SquarePlus size={16} aria-hidden="true" />
+        <NavigationIcon name="create" />
       </button>
-    </>} />
+    </div>
   );
 }
 
@@ -149,7 +152,6 @@ export const PHONE_TOP_BUTTON = "flex size-10 shrink-0 items-center justify-cent
 export const SIMPLE_RAIL_BUTTON = "flex size-9 shrink-0 items-center justify-center rounded-xl text-ink-secondary hover:bg-raised/60 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 export function SidebarSearchToggle({ open, onToggle, corner = false, ref }: { open: boolean; onToggle: () => void; corner?: boolean; ref?: Ref<HTMLButtonElement> }) {
-  useActiveLocale();
   return (
     <button
       ref={ref}
@@ -161,13 +163,12 @@ export function SidebarSearchToggle({ open, onToggle, corner = false, ref }: { o
       title={t("sidebar.searchAria")}
       className={corner ? SIMPLE_CORNER_BUTTON : SIMPLE_TOP_BUTTON}
     >
-      <Search size={16} aria-hidden="true" />
+      <NavigationIcon name="search" />
     </button>
   );
 }
 
 export function SidebarModeToggle({ split, mode, onToggle, rail = false }: { split: boolean; mode?: SidebarMode; onToggle: () => void; rail?: boolean }) {
-  useActiveLocale();
   const resolved: SidebarMode = mode ?? (split ? "split" : "single");
   const label = t(resolved === "split" ? "sidebar.expandToList" : "sidebar.collapseToRail");
   return (
@@ -210,13 +211,12 @@ export function SidebarSimpleSearchBar({
   inputData?: { [attribute: `data-${string}`]: string };
   className?: string;
 }) {
-  useActiveLocale();
   return (
     <div
       data-sidebar-search-bar=""
       className={cn("flex h-8 min-w-0 flex-1 items-center gap-2 rounded-full bg-ink/[0.045] pl-3 pr-2 text-ink-secondary transition-colors hover:bg-ink/[0.065] focus-within:bg-composer focus-within:shadow-(--shadow-float)", className)}
     >
-      <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
+      <NavigationIcon name="search" className="shrink-0 text-ink-tertiary" />
       <input
         {...inputData}
         ref={inputRef}
@@ -293,11 +293,10 @@ export function SidebarSimpleTopBar({
 }
 
 export function SidebarSearchPill({ query, onQuery, onClose }: { query: string; onQuery: (query: string) => void; onClose: () => void }) {
-  useActiveLocale();
   return (
     <div data-sidebar-search-pill className="px-3 pb-2 pt-0.5">
       <div className={cn("flex h-[34px] items-center gap-2 rounded-full pl-3 pr-1.5 text-ink-secondary focus-within:ring-focus", ELEVATED_CONTROL)}>
-        <Search size={15} aria-hidden="true" className="shrink-0" />
+        <NavigationIcon name="search" className="shrink-0" />
         <input
           autoFocus
           value={query}

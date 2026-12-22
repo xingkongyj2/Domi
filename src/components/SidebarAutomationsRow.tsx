@@ -1,4 +1,4 @@
-import { Zap } from "lucide-react";
+import { NavigationIcon } from "@/components/NavigationIcon";
 import { automationsFrom, hasUnseenProblemRun } from "@/lib/automations";
 import { t } from "@/lib/i18n";
 import { closeInbox, useInboxPanel } from "@/state/inbox";
@@ -28,7 +28,7 @@ export function SidebarAutomationsRow({ iconsOnly = false, onOpened }: { iconsOn
     iconsOnly={iconsOnly}
     active={active && !homeOpen}
     attention={attention}
-    icon={(selected) => <Zap size={17} aria-hidden="true" className={selected ? "text-ink" : "text-ink-secondary"} />}
+    icon={(selected) => <NavigationIcon name="automations" className={selected ? "text-ink" : "text-ink-secondary"} />}
     onClick={() => {
       closeInbox();
       dispatch({ type: "showRoutines", view: "list" });

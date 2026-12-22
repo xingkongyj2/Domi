@@ -15,31 +15,18 @@ export interface BrandStatus {
   notice?: string;
 }
 
-export const DEFAULT_BRAND: Brand = { name: "Domi" };
-/** The English product name wherever a person reads it. */
 export const PRODUCT_NAME = "Domi";
-/** The Chinese product name wherever a person reads it. */
-export const PRODUCT_NAME_ZH = "Domi";
+export const DEFAULT_BRAND: Brand = { name: PRODUCT_NAME };
 
 let current: BrandStatus = { brand: DEFAULT_BRAND, source: "default", file: "" };
-let activeBrandLocale = "en";
-
-export function setBrandLocale(locale: string): void {
-  activeBrandLocale = locale;
-}
-
-export function defaultProductName(locale: string = activeBrandLocale): string {
-  const normalized = locale.trim().toLowerCase();
-  return normalized === "zh" || normalized.startsWith("zh-") ? PRODUCT_NAME_ZH : PRODUCT_NAME;
-}
 
 export function brand(): Brand {
   return current.brand;
 }
 
 /** The name a person reads: a white-label brand file's own name, else Domi. */
-export function productName(locale?: string): string {
-  return current.source === "file" ? current.brand.name : defaultProductName(locale);
+export function productName(): string {
+  return current.source === "file" ? current.brand.name : PRODUCT_NAME;
 }
 
 export function brandStatus(): BrandStatus {

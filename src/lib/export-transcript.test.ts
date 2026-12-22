@@ -29,8 +29,8 @@ describe("export-transcript", () => {
       exportedAt: fixedDate,
     });
 
-    expect(markdown).toContain("# Thread with Coder");
-    expect(markdown).toContain("No messages in this conversation yet.");
+    expect(markdown).toContain("# 与Coder的对话");
+    expect(markdown).toContain("还没有可导出的消息。");
   });
 
   it("formats 1:1 conversation with user and bot turns", () => {
@@ -58,8 +58,8 @@ describe("export-transcript", () => {
       exportedAt: fixedDate,
     });
 
-    expect(markdown).toContain("# Thread with Coder");
-    expect(markdown).toContain("### **User**");
+    expect(markdown).toContain("# 与Coder的对话");
+    expect(markdown).toContain("### **你**");
     expect(markdown).toContain("Hello, can you help me refactor this code?");
     expect(markdown).toContain("### **Coder**");
     expect(markdown).toContain("Of course! Here is the refactored version:");
@@ -100,8 +100,8 @@ describe("export-transcript", () => {
       exportedAt: fixedDate,
     });
 
-    expect(markdown).toContain("# Group: Project Alpha");
-    expect(markdown).toContain("### **User**");
+    expect(markdown).toContain("# 群聊：Project Alpha");
+    expect(markdown).toContain("### **你**");
     expect(markdown).toContain("### **Researcher**");
     expect(markdown).toContain("Research is complete.");
     expect(markdown).toContain("### **Builder**");
@@ -162,11 +162,11 @@ describe("export-transcript", () => {
       exportedAt: fixedDate,
     });
 
-    expect(markdown).toContain("🔧 _Used tool:_ `reading package.json`");
+    expect(markdown).toContain("🔧 _使用工具：_ `readFile`");
     expect(markdown).toContain("📋 **Select framework**");
-    expect(markdown).toContain("Options: `React`, `Vue`, `Svelte`");
-    expect(markdown).toContain("Selected: **React**");
-    expect(markdown).toContain("📎 _Attachment:_ `/tmp/screenshot.png`");
+    expect(markdown).toContain("选项： `React`、`Vue`、`Svelte`");
+    expect(markdown).toContain("已选择： **React**");
+    expect(markdown).toContain("📎 _附件：_ `/tmp/screenshot.png`");
   });
 
   it("exports a widget row as its readable text, never as its tree", () => {
@@ -184,19 +184,20 @@ describe("export-transcript", () => {
     expect(markdown).toContain("- iOS: mid-turn steer");
     expect(markdown).not.toContain("ListViewItem");
     expect(markdown).not.toContain("[object Object]");
-    expect(markdown.indexOf("### **User**")).toBeGreaterThan(markdown.indexOf(text));
+    expect(markdown.indexOf("### **你**")).toBeGreaterThan(markdown.indexOf(text));
   });
 
   it("slugifies filenames accurately", () => {
     const date = new Date(2026, 8, 8);
+    expect(slugifyTranscriptFilename("项目 周报", date)).toBe("项目-周报-聊天记录-2026-09-08.md");
     expect(slugifyTranscriptFilename("Coder Bot", date)).toBe(
-      "coder-bot-transcript-2026-09-08.md",
+      "coder-bot-聊天记录-2026-09-08.md",
     );
     expect(slugifyTranscriptFilename("  Project #1 (Alpha)!  ", date)).toBe(
-      "project-1-alpha-transcript-2026-09-08.md",
+      "project-1-alpha-聊天记录-2026-09-08.md",
     );
     expect(slugifyTranscriptFilename("   ", date)).toBe(
-      "conversation-transcript-2026-09-08.md",
+      "对话-聊天记录-2026-09-08.md",
     );
   });
 
@@ -229,7 +230,7 @@ describe("export-transcript", () => {
         { id: "secret", role: "bot", kind: "secret", secret: { requestKey: "PRIVATE_REQUEST_KEY" } as Message["secret"], at: 2 },
       ],
     });
-    expect(markdown).toContain("Screen capture");
+    expect(markdown).toContain("屏幕截图");
     expect(markdown).not.toContain("PRIVATE_");
   });
 
@@ -238,7 +239,7 @@ describe("export-transcript", () => {
       title: "Assistant", exportedAt: fixedDate,
       messages: [{ id: "screen", role: "bot", kind: "screen", hasImage: true, mime: "image/png", at: 1 }],
     });
-    expect(markdown).toContain("Screen capture");
+    expect(markdown).toContain("屏幕截图");
   });
 
   it("keeps untrusted metadata literal instead of creating links or remote images", () => {

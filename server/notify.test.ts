@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { buildNotification, buildSpendNotification, summarize, unaskedBotThread } from "./notify.ts";
-import { conversationLanguage, setConversationLanguage } from "./server-lines.ts";
+import { conversationLanguage } from "./server-lines.ts";
 import "./server-line-packs.ts";
 
 const bot = { id: "bot-1", name: "Scout", threadId: "thread-1" };
@@ -9,7 +9,7 @@ const bot = { id: "bot-1", name: "Scout", threadId: "thread-1" };
 describe("buildNotification", () => {
   it("words a room banner with the room's name", () => {
     expect(buildNotification("question", bot, "thread-1", "Which file?", { group: { id: "g1", name: "Launch" } })?.title)
-      .toBe("Scout in Launch has a question");
+      .toBe("Launch 中的Scout有一个问题");
   });
 
   it("names the bot and carries the detail, per kind", () => {
@@ -17,17 +17,17 @@ describe("buildNotification", () => {
       kind: "approval",
       botId: "bot-1",
       threadId: "thread-1",
-      title: "Scout needs approval",
+      title: "Scout需要批准",
       body: "rm -rf ./build",
     });
-    expect(buildNotification("question", bot, "thread-1", "which branch?")?.title).toBe("Scout has a question");
-    expect(buildNotification("done", bot, "thread-1", "pushed the branch")?.title).toBe("Scout finished");
-    expect(buildNotification("routine-failed", bot, "thread-1", "boom")?.title).toBe("Scout's routine failed");
+    expect(buildNotification("question", bot, "thread-1", "which branch?")?.title).toBe("Scout有一个问题");
+    expect(buildNotification("done", bot, "thread-1", "pushed the branch")?.title).toBe("Scout已完成");
+    expect(buildNotification("routine-failed", bot, "thread-1", "boom")?.title).toBe("Scout的例行任务失败了");
     expect(buildNotification("routine-deferred", bot, "thread-1", "target busy for 30 minutes")?.title)
-      .toBe("Scout's routine is waiting");
-    expect(buildNotification("incident", bot, "thread-1", "the run stopped: exit_before_result")?.title).toBe("Scout hit a problem");
+      .toBe("Scout的例行任务正在等待");
+    expect(buildNotification("incident", bot, "thread-1", "the run stopped: exit_before_result")?.title).toBe("Scout遇到了问题");
     expect(buildNotification("turn-failed", bot, "thread-1", "the Local VM is not ready")?.title)
-      .toBe("Scout couldn't start");
+      .toBe("Scout无法启动");
   });
 
   it("announces a delegation settle as a resume with results", () => {
@@ -35,7 +35,7 @@ describe("buildNotification", () => {
       kind: "delegation-settled",
       botId: "bot-1",
       threadId: "thread-1",
-      title: "Scout resumed with results",
+      title: "Scout已带着结果继续",
       body: "Results in from Atlas",
     });
     expect(buildNotification("delegation-settled", { ...bot, notifications: false }, "thread-1", "Results in from Atlas")).toBeNull();
@@ -49,7 +49,7 @@ describe("buildNotification", () => {
       botName: "Scout",
       threadId: "room-thread",
       groupId: "group-1",
-      title: "Scout in Launch mentioned you",
+      title: "Launch 中的Scout提到了你",
       body: "@you three open questions are blocking Section 2",
     });
     expect(buildNotification("mention", { ...bot, notifications: undefined }, "room-thread", "@you", { group })).not.toBeNull();
@@ -92,7 +92,7 @@ describe("buildNotification", () => {
   });
   it("titles a finished wait and keeps its line as the body", () => {
     expect(buildNotification("wait", { id: "b", name: "Pepper" }, "t", "the build: done. ci passed.")).toEqual({
-      kind: "wait", botId: "b", botName: "Pepper", threadId: "t", title: "Pepper's wait is over", body: "the build: done. ci passed.",
+      kind: "wait", botId: "b", botName: "Pepper", threadId: "t", title: "Pepper的等待结束了", body: "the build: done. ci passed.",
     });
   });
 });
@@ -105,11 +105,11 @@ describe("sign-in requests", () => {
       kind: "sign-in",
       threadId: "room-thread",
       groupId: "room-1",
-      title: "Scout in Launch needs you to sign in to example.com",
+      title: "Launch 中的Scout需要你登录 example.com",
       body: "the dashboard is behind a login",
     });
     const direct = buildNotification("sign-in", bot, bot.threadId, "the dashboard is behind a login", { site: "example.com" });
-    expect(direct?.title).toBe("Scout needs you to sign in to example.com");
+    expect(direct?.title).toBe("Scout需要你登录 example.com");
     expect(direct?.groupId).toBeUndefined();
   });
 });
@@ -153,28 +153,25 @@ describe("buildSpendNotification", () => {
 });
 
 describe("a notification's title", () => {
-  afterEach(() => setConversationLanguage(() => undefined));
 
-  it("uses Brazilian Portuguese once on the server and leaves other conversations in English", () => {
-    setConversationLanguage((threadId) => threadId === "thread-1" ? "pt-BR" : undefined);
+  it("uses Chinese in every conversation", () => {
     expect(buildNotification("question", bot, "thread-1", "Which file?", { group: { id: "g1", name: "Launch" } })?.title)
-      .toBe("Scout em Launch tem uma pergunta");
-    expect(buildNotification("routine-failed", bot, "thread-1", "Signed out.")?.title).toBe("A rotina de Scout falhou");
-    expect(buildNotification("sign-in", bot, "thread-1", "", { site: "github.com" })?.title).toBe("Scout precisa que você faça login em github.com");
-    expect(buildNotification("done", bot, "thread-1", "Done.")?.title).toBe("Scout terminou");
-    expect(buildNotification("question", bot, "other", "Which file?")?.title).toBe("Scout has a question");
+      .toBe("Launch 中的Scout有一个问题");
+    expect(buildNotification("routine-failed", bot, "thread-1", "Signed out.")?.title).toBe("Scout的例行任务失败了");
+    expect(buildNotification("sign-in", bot, "thread-1", "", { site: "github.com" })?.title).toBe("Scout需要你登录 github.com");
+    expect(buildNotification("done", bot, "thread-1", "Done.")?.title).toBe("Scout已完成");
+    expect(buildNotification("question", bot, "other", "Which file?")?.title).toBe("Scout有一个问题");
   });
 
-  it("is in the language of the conversation's person", () => {
-    setConversationLanguage((threadId) => (threadId === "beaver-main" ? "de" : undefined));
+  it("keeps names and site addresses as supplied", () => {
     const bot = { id: "beaver", name: "Biber", threadId: "beaver-main" };
-    expect(conversationLanguage("beaver-main")).toBe("de");
-    expect(buildNotification("routine-failed", bot, "beaver-main", "Nightly report: signed out")?.title).toBe("Routine von Biber ist fehlgeschlagen");
-    expect(buildNotification("question", bot, "beaver-main", "Send it?", { group: { id: "launch", name: "Launch" } })?.title).toBe("Biber in Launch hat eine Frage");
-    expect(buildNotification("sign-in", bot, "beaver-main", "", { site: "github.com" })?.title).toBe("Biber braucht deine Anmeldung bei github.com");
-    expect(buildNotification("sign-in", bot, "beaver-main", "")?.title).toBe("Biber braucht deine Anmeldung bei einer Website");
-    expect(buildNotification("done", bot, "beaver-main", "Done.")?.title).toBe("Biber ist fertig");
-    expect(buildNotification("routine-failed", bot, "other", "x")?.title).toBe("Biber's routine failed");
+    expect(conversationLanguage("beaver-main")).toBe("zh");
+    expect(buildNotification("routine-failed", bot, "beaver-main", "Nightly report: signed out")?.title).toBe("Biber的例行任务失败了");
+    expect(buildNotification("question", bot, "beaver-main", "Send it?", { group: { id: "launch", name: "Launch" } })?.title).toBe("Launch 中的Biber有一个问题");
+    expect(buildNotification("sign-in", bot, "beaver-main", "", { site: "github.com" })?.title).toBe("Biber需要你登录 github.com");
+    expect(buildNotification("sign-in", bot, "beaver-main", "")?.title).toBe("Biber需要你登录一个网站");
+    expect(buildNotification("done", bot, "beaver-main", "Done.")?.title).toBe("Biber已完成");
+    expect(buildNotification("routine-failed", bot, "other", "x")?.title).toBe("Biber的例行任务失败了");
   });
 });
 

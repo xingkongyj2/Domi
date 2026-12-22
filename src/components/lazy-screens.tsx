@@ -1,6 +1,5 @@
 import { ASSISTANT_WORKSPACES, type MarketWorkspaceAssistantId } from "../../shared/assistant-workspaces";
 import { createElement, memo, useEffect, useState, type ComponentType, type MemoExoticComponent, type ReactNode } from "react";
-import { useActiveLocale } from "@/lib/use-active-locale";
 import { createPortal } from "react-dom";
 import { t } from "@/lib/i18n";
 import { ComputerPanelFrame } from "./ComputerPanelFrame";
@@ -52,7 +51,6 @@ export function lazyScreen<Props>(
 
 function pureScreen<Props>(screen: LazyScreen<Props>): LazyScreen<Props> {
   function PureScreen(props: Props) {
-    useActiveLocale();
     return createElement(screen as ComponentType<Props & object>, props as Props & object);
   }
   return Object.assign(memo(PureScreen), { preload: screen.preload }) as LazyScreen<Props>;

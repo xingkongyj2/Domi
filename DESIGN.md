@@ -8,12 +8,29 @@ They are rules, not suggestions. A reviewer can point at a section number and
 ask for a change. If a rule stops you from doing the right thing, change the
 rule in the same PR and say why in the description. Don't quietly break it.
 
-Older screens don't all follow these rules yet. New and changed UI does. Fix
-what you touch as you go; don't restyle the app in sweeps, which conflict with
-everyone else's work.
+## Domi 默认界面规范
 
-Several rules are enforced by tests and scripts; [section 15](#15-what-the-checks-enforce)
-lists them. The rest rely on review.
+**左侧菜单与窗口底色连成一体，右侧内容放在一张圆角卡片上。**
+新页面沿用这套层次。默认使用暖白（SheetMate），也支持极夜暗色（Midnight）和用户主动选择的跟随系统。
+
+| 桌面层级 | 暖白 | 极夜暗色 | 实现 |
+|---|---|---|---|
+| 窗口底色、左侧菜单 | 暖灰 `#f5f4f2` | `#0e0e0e` | `frame`、`panel` |
+| 右侧工作区、首页各卡片 | 暖白 `#fdfdfc` | `#121212` | `workspace-card`，使用 `app` 背景 |
+| 菜单选中项、页内分组 | 纯白 `#ffffff` | `#1f1f1f` | `FLOAT_SURFACE`、`CONTENT_CARD`，使用 `composer` 背景 |
+| 主文字与图标 | 墨黑 `#0b0b0c` | `#f5f5f5` | `ink` |
+
+表中颜色用于核对效果。实现时引用 [主题变量](src/styles.css)，让主题切换和窄屏适配自动生效。
+
+- **左侧菜单**　桌面默认宽 280px，可调整，收起后为 56px 图标栏。侧栏透明，无竖分割线。主导航复用 [SidebarNavRow](src/components/SidebarNavRow.tsx)，行高 36px，左右内边距 12px，图文间距 10px。20px 图标槽放 16px 单色图标，文字 13.5px、行高 20px、字重 500，过长省略。悬停用 4.5% 的前景色，当前页用 `aria-current="page"` 和 `rounded-xl` 浮起底色。暖白用轻阴影，深色靠明度区分。
+- **右侧单页**　宽度至少 768px 时，外壳自动给主区域和并列面板应用 16px 圆角、`--shadow-workspace-panel` 阴影和 8px 外间距。统一标题栏下方无需重复留白。窄屏使用抽屉导航，主页面铺满可用空间。
+- **首页多卡**　主区域使用 `data-workspace-layout="cards"` 露出窗口底色，每张卡复用 [HOME_CARD](src/components/inbox/home-card.ts)。普通页面内需要分组时用 [CONTENT_CARD](src/components/elevated.ts)，组内靠间距或细分割线排版，避免层层套卡。
+- **新工具页**　复用 [ToolPage、ToolPageHeader、ToolPageActions](src/components/ToolPageShell.tsx) 和 `TOOL_PAGE_TITLE`。筛选用 `TOOL_PAGE_FILTER` 或 `Select`，操作用 `.ui-button`，弹窗用 `.ui-modal`。保留键盘焦点、触控尺寸和窗口按钮安全区。
+- **已有页面**　统一样式时保留原有布局、内容层次和操作位置。页面、空状态、详情与弹窗继承全局主题。只有主题预览可以局部设置 `data-skin`。功能页不强制 `color-scheme`，也不另写一套控件配色。
+- **助手行**　普通和悬停时都显示自定义页面入口和更多，不显示对话数量。选中助手或打开其自定义页面时，依次显示新建对话（圆形对话气泡）、自定义页面、更多。按钮尺寸和间距一致，更多始终靠右。没有自定义页面时省略该入口。
+- **影视库**　左侧助手行只显示带播放符号的银幕图标，提示和无障碍名称使用“影视库”。右侧保留随选片切换的背景图，左上角显示标题，顶部居中依次放返回对话、添加和搜索三个图标按钮。保留横向海报架、放大的选中海报、下方片名与进度，以及详情封面。影视库和首页影视卡有剧照时用深色衬底与浅色文字，保留图像的明暗和色彩。沿用[原版渐变](src/components/assistant-workspaces/media/media-library.css)，宽屏顶部从 45% 渐隐至 30% 高度处完全透明，画面中右侧保持清晰。不要用整层主题底色覆盖剧照。无图或加载失败时回到当前主题的卡片底色。
+
+验收时同时看两种主题、窄窗口和手机宽度，检查文字可读性、内容溢出和选中态。[第 15 节](#15-what-the-checks-enforce)列出自动检查。
 
 ## 1. Principles
 
@@ -79,7 +96,7 @@ them through Tailwind (`bg-panel`, `text-ink-secondary`, `border-hairline`).
 
 | Job | Tokens |
 |---|---|
-| Surfaces | `app` (chat), `panel` (sidebar), `card`, `raised` / `raised-hover` (selected row), `inset` (search field), `control`, `menu` / `menu-hover` / `menu-active`, `composer` |
+| Surfaces | `frame` (window), `panel` (sidebar), `app` (workspace), `composer` (selected navigation and inner cards), `card`, `raised` / `raised-hover`, `inset` (search field), `control`, `menu` / `menu-hover` / `menu-active` |
 | Text | `ink` (primary), `ink-secondary` (supporting), `ink-tertiary` (timestamps, hints, placeholders) |
 | Lines | `hairline` (borders, dividers), `edge` (where two panes meet) |
 | Accent | `accent`, `accent-text` (accent-coloured text), `accent-ink` (text on an accent fill), `focus` (keyboard ring) |
@@ -96,7 +113,7 @@ Rules:
 - **Hierarchy comes from ink, not colour.** Use the three ink levels and
   size. Don't use grey hex values or extra opacity to make a fourth level.
 - **Accent is rare.** Use it for links, focus and the selected state. In
-  Midnight and Daylight the primary button is a neutral ink pill, not an
+  Midnight and SheetMate the primary button is a neutral ink pill, not an
   accent one. Give a view one primary action at most.
 - **Status colours mean status.** Use `danger` for destructive actions and
   errors only, never as decoration.
@@ -105,38 +122,31 @@ Rules:
 - **A new token goes in every skin.** `src/lib/skins.test.ts` fails
   otherwise. Run `pnpm check:contrast`: text clears 4.5:1 on every surface it
   sits on.
-- **Check both reference skins.** Midnight (dark) and Daylight (light) are the
-  reference skins; every change is checked in both. The other skins restyle
-  tokens, so a change that only uses tokens works there too.
+- **Check both reference skins.** Test SheetMate (light) and Midnight (dark)
+  on desktop and at phone width.
 
 ## 4. Type
 
-Midnight and Daylight use **Geist** for text and **Geist Mono** for code, keys
-and paths. A skin may choose its own face; components never set `font-family`
-and never add fonts.
-
-Regular text is weight 415 (`--font-weight-normal`, which `font-normal` uses):
-Geist is a variable font, so this sits a touch above 400 and a static face
-rounds it to 400. Text tracks at +0.012em (`--tracking-ui`, set once on
-`body`); a skin or a theme with its own face resets it to 0, and code and keys
-are never tracked. Titles of 17px and up keep `tracking-[-0.01em]`.
+SheetMate uses **Outfit** with normal tracking. Midnight uses **Geist** at
++0.012em. Inherit the skin's UI, chat and monospace fonts. Regular text uses
+`font-normal` (400). Titles of 17px and up use `tracking-[-0.01em]`.
 
 | Use | Size / line height | Weight | Ink |
 |---|---|---|---|
 | Page or dialog title | 20px, `tracking-[-0.01em]` | 600 | `ink` |
 | Sheet, section or Settings page title | 17px | 600 | `ink` |
-| Chat text, both modes | 14 / 24px | 415 | `ink` |
-| Inline code | 0.93em of its text, on ink at 4% | 415 | `ink-secondary` |
-| Menu item (`MENU_ITEM`) | 14 / 18px; the composer's menu 14 / 20px in 32px rows | 415 | `ink` |
-| Body, rows, menu rows (`MENU_ROW`) | 13 / 18px | 415 | `ink` or `ink-secondary` |
+| Chat text, both modes | 14 / 24px | 400 | `ink` |
+| Inline code | 0.93em of its text, on ink at 4% | 400 | `ink-secondary` |
+| Menu item (`MENU_ITEM`) | 14 / 18px; the composer's menu 14 / 20px in 32px rows | 400 | `ink` |
+| Body, rows, menu rows (`MENU_ROW`) | 13 / 18px | 400 | `ink` or `ink-secondary` |
 | Names in lists (bots in the sidebar 14 / 20px) | 13 / 18px | 500 | `ink` |
-| Sidebar group labels ("Bots", "Tools", a department) | 13 / 18px | 415 | `ink-secondary` |
-| Sidebar places (the rows under "Tools") | 14 / 20px | 415 | `ink` |
-| Pinned bot captions | 12 / 16px | 415 | `ink` |
+| Sidebar group labels ("Bots", "Tools", a department) | 13 / 18px | 400 | `ink-secondary` |
+| Sidebar navigation | 13.5 / 20px | 500 | `ink` |
+| Pinned bot captions | 12 / 16px | 400 | `ink` |
 | Speaker names in transcripts (people and bots) | 13px | 600 | bot colour, else `ink-secondary` |
-| Meta, hints, menu group labels | 12 / 16px | 415 (menu group labels 500) | `ink-tertiary` |
+| Meta, hints, menu group labels | 12 / 16px | 400 (menu group labels 500) | `ink-tertiary` |
 | Timestamps | 12 / 16px | 500 | `ink-tertiary` or `ink-secondary` |
-| Keycaps (`ShortcutHint`), tiny badges | 11px | 415 | `ink-secondary` or `ink-tertiary` |
+| Keycaps (`ShortcutHint`), tiny badges | 11px | 400 | `ink-secondary` or `ink-tertiary` |
 
 Rules:
 
@@ -144,7 +154,7 @@ Rules:
   size and weight; don't add text classes to them.
 - **Stick to the table.** No 16px or 18px body text. Nothing under 12px
   except keycaps and tiny badges.
-- **Three weights:** 415 for text (`font-normal`), 500 for names, labels and
+- **Three weights:** 400 for text (`font-normal`), 500 for names, labels and
   timestamps, 600 for titles and for speaker names in transcripts. No 700.
 - **Sentence case everywhere.** Titles, buttons, menu items and labels.
   No ALL CAPS labels and no Title Case.
@@ -155,20 +165,20 @@ Rules:
 
 ## 5. Shape
 
-Midnight and Daylight share one radius scale. Other skins, and phone-width
-windows, retune the radius tokens, which is why you use the class for the
-element's job and never a pixel value:
+Desktop radii follow the active skin. Use the class for each element so
+phone layouts can adjust the values.
 
-| Element | Radius | Class |
+| Element | SheetMate / Midnight | Class |
 |---|---|---|
 | Buttons, pills, chips, avatars | full | the button and chip classes, `rounded-full` |
-| Menu rows | 6px | `rounded-md` |
-| Fields, controls | 8px | `rounded-lg` |
-| Cards, menus, popovers, sidebar rows and pinned bots | 12px | `rounded-xl` |
-| Dialogs | 14px | `.ui-modal` |
-| Bubbles, cards in the transcript | 18px; a bubble in a run of its sender's bubbles keeps a 6px tail at its bottom corner on its own side (`joinedCorners`) | `rounded-4xl` |
+| Menu rows | 8 / 6px | `rounded-md` |
+| Fields, controls | 10 / 8px | `rounded-lg` |
+| Content cards, sidebar rows and pinned bots | 14 / 12px | `rounded-xl` |
+| Menus | 16 / 14px | `menu-surface` |
+| Dialogs | 20 / 14px | `.ui-modal` |
+| Bubbles and transcript cards | 18px, with a 6px tail for joined bubbles | `rounded-4xl`, `joinedCorners` |
 | Composer | 18px with the field above a footer row | set by the composer |
-| Window panes | 0 | |
+| Workspace panes and Home cards | 16px | `workspace-card` |
 
 - **Home cards use the workspace panel surface.** The page shows the frame
   behind them. Each card carries the panel's fill, radius and shadow.
@@ -192,10 +202,9 @@ element's job and never a pixel value:
   are 36px; beside the thread tabs band both are 32px, on the same centre
   line. On touch screens, targets grow to 40–44px with the `touch:`
   variant.
-- **Sidebar rows:** Simple's rows have 8px padding and a 10px gap after the
-  36px avatar; every row hovers at `bg-ink/[0.06]`. The sidebar is 280px wide
-  in both modes; pinned bots are 95 × 92px tiles with a 60px avatar. Pinned
-  pages never join them: a bot's pages are in its bot panel's Library tab.
+- **Sidebar navigation** uses `SidebarNavRow` and `NavigationIcon`. Keep the
+  36px row, 12px horizontal inset and 10px gap. Use the shared hover and
+  selected states in expanded and rail layouts.
 - **A room is a feed of its threads** (no switch; a home older than 0.1.181,
   which lacks the feed's routes, keeps the single transcript). Each row is a
   thread's first line, its reply count, who replied and when; a row, a room
@@ -237,14 +246,24 @@ element's job and never a pixel value:
 
 ## 7. Icons
 
-- **Use `lucide-react` only.** No emoji as icons, no icon fonts, no
-  hand-drawn SVGs for things Lucide has. Product marks (the Maus, third-party
-  logos) are the exception.
-- **Sizes:** 16px in menus, rows and toolbars, and in every 36px or 28px
-  button; 14px next to 12–13px text; 12px for disclosure chevrons.
-- **Don't set `strokeWidth`.** The stylesheet draws every Lucide icon at 1.9,
-  menus included. The only exceptions are a glyph on a filled control (the
-  send arrow) and deliberately heavy marks (a check, a filled badge).
+- Use `lucide-react` for functional icons. Keep the 24-unit view box, rounded
+  caps and joins, and the shared `--icon-stroke` of 2.4 (1.6px at 16px).
+  Use black outlines and solid white interiors in SheetMate. Reverse the
+  two colours in Midnight. Preserve internal strokes where shapes overlap
+  and keep open strokes such as chevrons unfilled. Status indicators and
+  solid buttons inherit the control colour. Controls own disabled opacity.
+- Use `NavigationIcon` for shared actions. Back and forward use paired
+  chevrons, the creation menu uses a circled plus, new conversations in assistant rows use a round speech bubble, notes use a folded sticky note, and
+  automations use connected nodes.
+  Each settings page declares one icon in `SETTINGS_PAGES` for both the
+  navigation list and search results. Custom API providers use a plug.
+- Preserve the two title-bar panel controls (`SidebarModeIcon` and
+  `SidePanelIcon`), including their inset panels and open/closed strokes.
+  Brand marks, avatars, illustrations and charts keep their own artwork.
+- Use 16px in menus, rows and toolbars, and in every 36px or 28px button,
+  14px next to 12–13px text and 12px for disclosure chevrons.
+- Omit `strokeWidth` on Lucide controls. Only a glyph on a filled control
+  or a deliberately heavy check or badge may specify its own weight.
 - **Icons are bare.** Don't put them in tinted squares or circles. A bot's
   avatar is the only mark that gets a plate.
 - **Decorative icons get `aria-hidden="true"`.** An icon-only button needs an
@@ -254,31 +273,22 @@ element's job and never a pixel value:
 
 ## 8. Surfaces and depth
 
-- **Only floating things cast shadows:** menus, popovers and dialogs. Use
-  `menu-surface` or `popover-surface`, which carry each skin's shadow. Cards
-  in the page are flat, with a `hairline` border or a tint, except for the
-  Home and Settings cards described below. Two things in the
-  chat also float, over the scrolling transcript: the chat header's pill and
-  controls (`shadow-(--shadow-float)`, through `ELEVATED_FLOAT`) and the
-  composer (`shadow-(--shadow-composer)`, through `ELEVATED_COMPOSER`). The
-  lift shows on light grounds only; in Daylight the composer drops its 0.5px
-  ring at rest and gets it back on hover and focus.
-- **Home and Settings use the sidebar's floating surface.** Use the theme's
-  `composer` fill and `--shadow-float` through `FLOAT_SURFACE`. In SheetMate
-  this is white with a soft shadow. In Midnight the surface is dark and the
-  fill separates it from the page. Retire the gray card fill and perimeter
-  strokes for these pages. Keep subtle row dividers and visible keyboard focus.
+- **Workspace panes and Home cards** use `workspace-card`. A regular desktop
+  `main` gets this surface from the app shell. The Home grid assigns it to
+  each card and leaves the parent transparent.
+- **Selected navigation and inner groups** use `FLOAT_SURFACE`. Use
+  `CONTENT_CARD` for a rounded group in a tool or Settings. Let the theme
+  provide the fill and shadow. Keep keyboard focus visible.
+- **Menus and popovers** use `menu-surface` and `popover-surface`. The chat
+  header and composer use `ELEVATED_FLOAT` and `ELEVATED_COMPOSER`.
+  SheetMate hides the composer's resting ring until hover or focus.
 - **Simple's chat header has no band.** The transcript runs up to the
   window's top edge under the floating pill and buttons and fades in, in even
   steps, over the header's 60px (a mask on the scroller, so any skin's ground
   shows through). A solid band cut messages off at the header; the floating
   controls already carry their own lift. Advanced keeps its band.
-- **Borders are 1px `hairline`.** Panes meet on a 0.5px `edge`. An element in
-  the page usually gets a border or a tint, with no shadow. Floating surfaces
-  take their surface class, which already balances all three. One exception:
-  a bot's bubble is a tint finished with a faint top-lit sheen and a 0.5px
-  inset line of ink at 6% (`BOT_BUBBLE_FINISH`), on light grounds only; a
-  dark ground keeps the flat tint.
+- **Dividers** use the 1px `hairline` token. Give shared surfaces room to show
+  their own edges. Bot replies use `BOT_BUBBLE_FINISH` on light grounds.
 - **Rich content in a reply stays in the bubble.** Tables, code and quotes are
   drawn alike: no fill of their own, a 1px hairline and a faint tint. One
   reply is one bubble.
@@ -292,6 +302,9 @@ and use it everywhere, rather than styling a one-off.
 
 | You need | Use |
 |---|---|
+| Sidebar navigation | `SidebarNavRow`, `NavigationIcon` |
+| Tool workspace | `ToolPage`, `ToolPageHeader`, `ToolPageActions` from `ToolPageShell.tsx` |
+| Content group | `CONTENT_CARD` from `elevated.ts` |
 | Class merging | `cn()` from `src/lib/cn.ts` |
 | A button | `.ui-button` with `-sm` / `-md` / `-lg`, `-pill`, `-primary`, or `.ui-icon-button` |
 | A chip or pill | `.ui-chip` (static), `.ui-pill` (clickable) |
@@ -420,6 +433,7 @@ Before a UI change is done, it handles each of these:
 | Check | Rule |
 |---|---|
 | `pnpm check:contrast` | Every skin's text clears 4.5:1 on its surfaces |
+| `src/lib/workspace-surfaces.test.ts` | Shared workspace surfaces and inherited page themes |
 | `src/lib/skins.test.ts` | Every skin defines every token |
 | `src/lib/control-scale.test.ts` | Button heights 32 / 28 / 24px, on skin tokens |
 | `src/components/Select.guard.test.ts` | No native `<select>` |

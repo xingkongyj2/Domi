@@ -6,9 +6,9 @@ import {
   Keyboard,
   LifeBuoy,
   LogOut,
-  Settings as SettingsIcon,
   UserRound,
 } from "lucide-react";
+import { NavigationIcon } from "./NavigationIcon";
 
 import { useSettingsPlace } from "./settings/settings-place";
 import { InitialsAvatar } from "./Avatar";
@@ -136,7 +136,7 @@ export function profileMenuItems({
     { key: "about", label: t("sidebar.menu.aboutApp", { app: productName() }), icon: <Info size={16} />, onSelect: onAbout },
   ];
   const account: SidebarMenuItem = { key: "account", label: header.name, subtitle: header.line || undefined, icon: header.avatar, large: true, chevron: true, onSelect: header.onOpen };
-  const settings: SidebarMenuItem = { key: "settings", label: t("sidebar.menu.settings"), icon: <SettingsIcon size={16} />, trailing: settingsKeyHint(), onSelect: onSettings };
+  const settings: SidebarMenuItem = { key: "settings", label: t("sidebar.menu.settings"), icon: <NavigationIcon name="settings" />, trailing: settingsKeyHint(), onSelect: onSettings };
   const support: SidebarMenuItem = { key: "support", label: t("sidebar.menu.helpShort"), icon: <LifeBuoy size={16} />, submenu: help, onSelect: () => {} };
   const present = (...items: Array<SidebarMenuItem | null | false>) => items.filter((item): item is SidebarMenuItem => Boolean(item));
   const out: SidebarMenuItem[] = signOut ? [{ key: "sign-out", label: t("accounts.signOut"), icon: <LogOut size={16} />, onSelect: signOut }] : [];

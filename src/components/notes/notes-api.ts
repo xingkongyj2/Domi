@@ -1,5 +1,5 @@
 import { api } from "@/state/api";
-import type { NoteDocument, NoteFolderPath, NoteListing, NoteSummary } from "../../../shared/notes";
+import type { NoteDocument, NoteFolderPath, NoteListing, NoteMatch, NoteSummary } from "../../../shared/notes";
 
 const PATH = "/api/notes";
 
@@ -18,7 +18,13 @@ function entryPath(entry: NoteEntry, folder: NoteFolderPath) {
 }
 
 export const notesApi = {
-  list: (folder: NoteFolderPath, signal: AbortSignal) => api<NoteListing>(inFolder(PATH, folder), { signal }),
+  list: (folder: NoteFolderPath, signal: AbortSignal, gallery = false) => {
+    const url = inFolder(PATH, folder);
+    return api<NoteListing>(gallery ? url + (folder.length ? "&gallery" : "?gallery") : url, { signal });
+  },
+  search: (query: string, signal: AbortSignal, titles = false) =>
+    api<NoteMatch[]>(PATH + "/search?" + new URLSearchParams({ q: query, scope: titles ? "titles" : "all" }), { signal }),
+  image: (data: string) => api<{ url: string }>(PATH + "/images", { method: "POST", body: JSON.stringify({ data }) }),
   reorder: (folder: NoteFolderPath, order: string[], previous?: string[]) =>
     api<{ ok: true }>(inFolder(`${PATH}/order`, folder), {
       method: "PUT", body: JSON.stringify({ order, previous }), timeoutMs: 15_000,

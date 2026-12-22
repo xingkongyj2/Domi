@@ -1,10 +1,9 @@
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
 const SPLIT_AND_MORE = /^(“[^”]+”(?:, “[^”]+”)*) and (\d+) more$/;
 const SPLIT_PAIR = /^(“[^”]+”(?:, “[^”]+”)*) and (“[^”]+”)$/;
 
 export function formatCallListForLocale(raw: string): string {
-  if (activeLocale() === "en") return raw;
   const more = SPLIT_AND_MORE.exec(raw);
   if (more) return `${more[1]!.replaceAll(", ", "、")} 等额外 ${more[2]!} 项`;
   const pair = SPLIT_PAIR.exec(raw);
@@ -30,7 +29,6 @@ const SERVER_PROBLEM = /^(.+?) had a temporary server problem(.*)\. Try again in
 const PROVIDER_STOPPED = /^(.+?) stopped with an error(.*)\.$/;
 
 export function localizeTurnError(raw: string): string | null {
-  if (activeLocale() === "en") return null;
   const text = raw.trim();
   if (!text) return null;
   const mixed = TOOL_MIXED.exec(text);

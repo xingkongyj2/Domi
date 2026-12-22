@@ -8,7 +8,7 @@ import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { BotAvatar } from "./Avatar";
-import { CreateBotIcon, CreateWorkspaceIcon } from "./CreateActionIcons";
+import { CreateBotIcon, CreateGroupChatIcon } from "./CreateActionIcons";
 import { Layer } from "./Layer";
 
 const MIN_BESIDE_WIDTH = 320;
@@ -74,7 +74,7 @@ export function SidebarNewChatPanel({
     : [...rankedBots].sort((a, b) => Number(Boolean(b.chiefOfStaff || b.defaultBot)) - Number(Boolean(a.chiefOfStaff || a.defaultBot)));
   const actions = [
     ...(onNewBot ? [{ key: "bot", icon: <CreateBotIcon size={18} />, label: t("sidebar.newChat.createBot"), run: onNewBot }] : []),
-    { key: "group", icon: <CreateWorkspaceIcon size={18} />, label: t("sidebar.newChat.createGroup"), run: onNewGroup },
+    { key: "group", icon: <CreateGroupChatIcon size={18} />, label: t("sidebar.newChat.createGroup"), run: onNewGroup },
   ];
   const count = actions.length + bots.length;
   const selected = cursor < actions.length ? cursor : bots.length ? Math.min(cursor, count - 1) : -1;
@@ -112,7 +112,7 @@ export function SidebarNewChatPanel({
     <Layer modal>
     <div
       data-new-chat-backdrop=""
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[6px] sm:p-8 [:root[data-skin=midnight]_&]:bg-black/60"
+      className="ui-scrim fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-8"
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
@@ -125,7 +125,7 @@ export function SidebarNewChatPanel({
         data-native-view-overlay=""
         onKeyDown={onKeyDown}
         style={style}
-        className="popover-surface flex max-h-[min(560px,80vh)] w-full max-w-[430px] animate-panel-in flex-col overflow-hidden rounded-[22px] bg-composer shadow-[0_24px_70px_-14px_rgba(20,18,15,0.24),0_2px_10px_rgba(20,18,15,0.06)] ring-[0.5px] ring-ink/10 outline-none"
+        className="ui-modal flex max-h-[min(560px,80vh)] w-full max-w-[430px] animate-panel-in flex-col overflow-hidden outline-none"
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-5 pb-2.5 pt-4">
           <h2 className="text-[16px] font-semibold leading-6 tracking-[-0.01em] text-ink">

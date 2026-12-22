@@ -24,7 +24,7 @@ afterEach(() => {
 
 // The real skins set --code-color-scheme per skin; this stands in for them so paint() reads the worn skin's mode.
 const skinModes = document.createElement("style");
-skinModes.textContent = ':root[data-skin="sheetmate"] { --code-color-scheme: light; } :root[data-skin="daylight"] { --code-color-scheme: light; } :root[data-skin="midnight"] { --code-color-scheme: dark; }';
+skinModes.textContent = ':root[data-skin="sheetmate"] { --code-color-scheme: light; } :root[data-skin="midnight"] { --code-color-scheme: dark; }';
 document.head.append(skinModes);
 
 async function wear(theme: ThemeFile, skinChoice: string) {
@@ -48,8 +48,8 @@ it("follows the person's Light or dark choice when the theme has both a light an
 });
 
 it("still wears the theme's own skin when it has no block for the other mode", async () => {
-  expect(await wear({ name: "Night", skin: "midnight", dark: bothModes.dark }, "daylight")).toBe("midnight");
-  expect(await wear({ name: "Night", canvas: "#121212" }, "daylight")).toBe("midnight");
+  expect(await wear({ name: "Night", skin: "midnight", dark: bothModes.dark }, "sheetmate")).toBe("midnight");
+  expect(await wear({ name: "Night", canvas: "#121212" }, "sheetmate")).toBe("midnight");
   expect(await wear({ name: "Plain", accent: "#d97757" }, "midnight")).toBe("midnight");
 });
 
@@ -78,7 +78,7 @@ it("follows the system's light or dark change while a theme with both blocks is 
 
 it("drops the interface tracking for a theme with its own font, and brings it back when the theme comes off", async () => {
   const root = document.documentElement;
-  await wear({ name: "Serif", font: "Georgia, serif" }, "daylight");
+  await wear({ name: "Serif", font: "Georgia, serif" }, "sheetmate");
   expect(root.style.getPropertyValue("--font-sans")).toBe("Georgia, serif");
   expect(root.style.getPropertyValue("--tracking-ui")).toBe("0");
   const runtime = await import("./runtime");

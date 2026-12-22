@@ -1,5 +1,5 @@
 import { freshTuanzi, tuanziBodyId, tuanziLook, type TuanziVariantKey } from "../../shared/tuanzi-bodies";
-import { activeLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 
 export function colorForTuanziVariant(variant: TuanziVariantKey) {
@@ -22,22 +22,16 @@ const ZH_NAMES = [
   "采薇", "景行", "清扬", "含章", "竹影君", "听雪客", "观星客", "拾光者",
 ];
 
-const EN_NAMES = [
-  "Wren", "Scout", "Quill", "Sage", "Atlas", "Echo", "Vera", "Lens",
-  "Fern", "Milo", "Cora", "Theo", "Iris", "Nora", "Juno", "Owen",
-];
-
 export function pickRandomBotName(
   existingNames: readonly string[],
   currentName = "",
   random: () => number = Math.random,
 ): string {
-  const pool = activeLocale().startsWith("zh") ? ZH_NAMES : EN_NAMES;
   const taken = new Set(existingNames.map((n) => n.trim().toLowerCase()));
   if (currentName.trim()) taken.add(currentName.trim().toLowerCase());
-  const free = pool.filter((candidate) => !taken.has(candidate.toLowerCase()));
-  const candidates = free.length ? free : pool.filter((candidate) => candidate.toLowerCase() !== currentName.trim().toLowerCase());
-  return candidates[Math.min(candidates.length - 1, Math.floor(random() * candidates.length))] ?? pool[0]!;
+  const free = ZH_NAMES.filter((candidate) => !taken.has(candidate.toLowerCase()));
+  const candidates = free.length ? free : ZH_NAMES.filter((candidate) => candidate.toLowerCase() !== currentName.trim().toLowerCase());
+  return candidates[Math.min(candidates.length - 1, Math.floor(random() * candidates.length))] ?? ZH_NAMES[0]!;
 }
 
 export const ROLE_STARTER_IDS = ["general", "research", "writer", "coder", "analyst", "ops"] as const;

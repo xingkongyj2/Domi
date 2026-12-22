@@ -5,6 +5,9 @@ import { avatarMarks } from "@/lib/avatar-marks";
 import { IMAGE_MAX_BYTES, imageAttachmentFromFile, isImageFile } from "@/lib/composer-attachments";
 import type { LocaleKey } from "@/locales";
 import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar";
+import { renderPresetAvatarFile } from "@/lib/profile-avatar-presets";
+import { ProfileAvatarPicker } from "./ProfileAvatarPicker";
+import { profileAvatars } from "./tuanzi/profile-avatars";
 import { AboutMeSettings } from "./AboutMeSettings";
 import { EveryBotRules } from "./EveryBotRules";
 import { SETTINGS_INPUT, SettingsField } from "./SettingsPrimitives";
@@ -68,6 +71,7 @@ function croppedPhoto(file: File, zoom: number): Promise<File> {
 function ProfilePhoto({ initials }: { initials: string }) {
   const state = useStoreSelector((s) => ({ config: s.config }), sameFields), dispatch = useStoreDispatch();
   const avatarUrl = state.config?.profile?.avatarUrl ?? "";
+  const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<PhotoDraft | null>(null);
@@ -96,10 +100,10 @@ function ProfilePhoto({ initials }: { initials: string }) {
       replaceDraft({ file, previewUrl: URL.createObjectURL(file), width, height, zoom: 1 });
     }, () => setError(t("settings.profile.avatar.invalidType")));
   };
-  const save = (current: PhotoDraft) => {
+  const save = (file: Promise<File>) => {
     setBusy(true);
     setError(null);
-    void croppedPhoto(current.file, current.zoom)
+    void file
       .then((cropped) => imageAttachmentFromFile(cropped))
       .then((saved) => {
         const next = saved ? botAvatarUrlFromStoredPath(saved.path) : null;
@@ -116,7 +120,16 @@ function ProfilePhoto({ initials }: { initials: string }) {
 
   return (
     <>
-      <div className="flex items-center gap-3">
+      {choosing && (
+        <ProfileAvatarPicker
+          onClose={() => setChoosing(false)}
+          onChoose={(index) => {
+            setChoosing(false);
+            save(renderPresetAvatarFile(profileAvatars[index].src));
+          }}
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-3">
         {draft ? (
           <div className="flex w-full flex-col gap-2 rounded-lg border border-hairline/40 bg-inset p-2">
             <div className="flex items-center gap-3">
@@ -131,11 +144,23 @@ function ProfilePhoto({ initials }: { initials: string }) {
                 </label>
               </div>
               <button type="button" className="rounded-md px-2 py-1 text-[12px] text-ink-secondary hover:bg-control" onClick={() => replaceDraft(null)}>{t("settings.profile.avatar.cancel")}</button>
-              <button type="button" className="rounded-md bg-control px-2 py-1 text-[12px] text-ink hover:bg-raised-hover" disabled={busy} onClick={() => save(draft)}>{t("settings.profile.avatar.save")}</button>
+              <button type="button" className="rounded-md bg-control px-2 py-1 text-[12px] text-ink hover:bg-raised-hover" disabled={busy} onClick={() => save(croppedPhoto(draft.file, draft.zoom))}>{t("settings.profile.avatar.save")}</button>
             </div>
           </div>
         ) : avatarUrl ? <img {...avatarMarks("person", "picture")} src={avatarUrl} alt="" className="size-10 rounded-full object-cover" />
           : <span {...avatarMarks("person", "initials")} aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-ink/[0.08] text-[14px] font-medium leading-[18px] text-ink-secondary">{initials}</span>}
+        {!draft && (
+          <button
+            type="button"
+            data-profile-avatar-picker=""
+            aria-haspopup="dialog"
+            className="ui-button ui-button-md ui-button-pill"
+            disabled={busy}
+            onClick={() => setChoosing(true)}
+          >
+            {t("profileAvatar.choose")}
+          </button>
+        )}
         <label className="ui-button ui-button-md cursor-pointer rounded-full">
           {busy ? t("settings.profile.avatar.uploading") : t(avatarUrl ? "settings.profile.avatar.change" : "settings.profile.avatar.choose")}
           <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="sr-only" disabled={busy} onChange={(event) => {
@@ -144,7 +169,7 @@ function ProfilePhoto({ initials }: { initials: string }) {
             pick(file);
           }} />
         </label>
-        {avatarUrl && !draft && <button type="button" data-danger="" className="settings-quiet cursor-pointer" onClick={remove}>{t("settings.profile.avatar.remove")}</button>}
+        {avatarUrl && !draft && <button type="button" data-danger="" className="settings-quiet cursor-pointer" disabled={busy} onClick={remove}>{t("settings.profile.avatar.remove")}</button>}
       </div>
       {error && <div role="alert" className="text-[12px] text-danger">{error}</div>}
     </>

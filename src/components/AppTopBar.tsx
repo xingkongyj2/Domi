@@ -7,7 +7,6 @@ import { useLiveToolIds } from "@/hooks/use-live-tool-ids";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { useWebPanels } from "@/lib/web-panel-preferences";
-import { useActiveLocale } from "@/lib/use-active-locale";
 import { effectivePlace, liveScreenSurface } from "@/lib/place";
 import { closeRoomPanel, openRoomPanel } from "@/lib/room-panel";
 import { setSidebarDensity, useSidebarDensity } from "@/lib/sidebar-preferences";
@@ -61,7 +60,6 @@ export function AppTopBar({
   sidebarOnly?: boolean;
   page?: { title: string; closeLabel: string; onClose: () => void };
 }) {
-  useActiveLocale();
   const dispatch = useStoreDispatch();
   const advanced = useAdvancedMode();
   const webPanels = useWebPanels();

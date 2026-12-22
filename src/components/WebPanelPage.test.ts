@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { t } from "@/lib/i18n";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -77,7 +78,7 @@ describe("a pinned web panel's page", () => {
     expect(fixture.api).not.toHaveBeenCalled();
     expect(host.querySelector("[data-frame]")?.getAttribute("data-frame")).toBe("b1/t1");
     expect(host.querySelector("[data-frame]")?.getAttribute("data-fill")).toBe("true");
-    expect(host.querySelector("h1")?.textContent).toBe("Sales");
+    expect(host.querySelector("main[data-pinned-page=m1] header h1")?.textContent).toBe("Sales");
   });
 
   it("says when a pinned chat page is gone, and unpins it", async () => {
@@ -90,7 +91,7 @@ describe("a pinned web panel's page", () => {
     await act(async () => root.render(createElement(WebPanelPage)));
     expect(host.querySelector("[data-frame]")).toBeNull();
     expect(host.querySelector("[role=alert]")?.textContent).toContain("No such page.");
-    act(() => [...host.querySelectorAll("button")].find((button) => button.textContent === "Unpin")!.click());
+    act(() => [...host.querySelectorAll("button")].find((button) => button.textContent === t("chat.preview.unpin"))!.click());
     expect(fixture.setWebPanels).toHaveBeenCalledWith([{ id: "panel-2", name: "CI", url: "https://ci.example/" }]);
   });
 
@@ -119,7 +120,4 @@ describe("a pinned web panel's page", () => {
     expect(host.querySelector("[data-frame]")).toBeNull();
     expect(host.querySelector("[data-app-placeholder]")).not.toBeNull();
   });
-});
-
-describe("a pinned chat page whose row the app does not hold", () => {
 });

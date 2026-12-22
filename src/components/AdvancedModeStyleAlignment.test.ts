@@ -86,6 +86,8 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
     expect(botHtml).toContain("data-app-top-bar=");
     expect(botHtml).toContain("data-top-bar-title=");
     expect(botHtml).toContain("data-top-bar-panel=");
+    expect(botHtml).toContain("lucide-chevron-left");
+    expect(botHtml).toContain("lucide-chevron-right");
     expect(botHtml).toContain("多米");
 
     const groupHtml = renderToStaticMarkup(
@@ -106,6 +108,8 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       })),
     );
     expect(inboxHtml).toContain("data-top-bar-title=");
+    expect(inboxHtml).toContain("lucide-layers-2");
+    expect(inboxHtml).toContain("lucide-inbox");
   });
 
   it("renders multi-tab HeaderThreadTabs in AppTopBar without duplicating tabs or bot pill in ChatView when threadTabs is enabled", () => {
@@ -341,7 +345,8 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
 
     const cardHtml = renderToStaticMarkup(createElement(Card, { label: "Model", children: createElement("div", null, "row") }));
     expect(cardHtml).toContain("bg-composer");
-    expect(cardHtml).toContain("ring-ink/[0.06]");
+    expect(cardHtml).toContain("shadow-(--shadow-float)");
+    expect(cardHtml).not.toContain("max-md:bg-card");
 
     const footerSrc = readFileSync(resolve(process.cwd(), "src/components/SidebarFooterNav.tsx"), "utf8");
     expect(footerSrc).toContain("ToolsMarkIcon");
@@ -651,7 +656,7 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       );
       const idleActions = idleHtml.slice(idleHtml.indexOf("data-composer-actions"));
       expect(idleActions.indexOf("data-composer-context")).toBeGreaterThan(-1);
-      expect(idleActions.indexOf("data-composer-context")).toBeLessThan(idleActions.indexOf('aria-label="Send message"'));
+      expect(idleActions.indexOf("data-composer-context")).toBeLessThan(idleActions.indexOf('aria-label="发送消息"'));
 
       const busyBot = makeBot({
         busy: true,

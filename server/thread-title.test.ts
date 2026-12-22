@@ -106,10 +106,10 @@ describe("threadTitlePrompt", () => {
   });
 
   it("asks for a short title from the first message, or from the conversation so far", () => {
-    expect(threadTitlePrompt("fix the login", "first-message")).toContain("begins with the message below");
+    expect(threadTitlePrompt("fix the login", "first-message")).toContain("这条消息");
     const prompt = threadTitlePrompt(`User: fix the login\n${"x".repeat(5_000)}`, "conversation");
-    expect(prompt).toContain("what it is about now");
-    expect(prompt).toContain("Conversation:\nUser: fix the login");
+    expect(prompt).toContain("这段对话内容");
+    expect(prompt).toContain("对话内容：\nUser: fix the login");
     expect(prompt.length).toBeLessThan(TITLE_INPUT_MAX_CHARS + 300);
   });
 
@@ -120,12 +120,12 @@ describe("threadTitlePrompt", () => {
       message("user", "为什么 Domi 返回 HTTP 403？"),
       message("bot", "权限不足时接口返回 403。"),
     ])],
-  ])("asks for the title in the same language as the user's request, from %s", (source, text) => {
+  ])("asks for a short Chinese title, from %s", (source, text) => {
     const prompt = threadTitlePrompt(text, source);
     expect(prompt).toContain("为什么 Domi 返回 HTTP 403？");
     const instruction = prompt.split("\n")[1]!;
-    expect(instruction).toContain("same language as the user's request");
-    expect(instruction).toContain("at most 48 characters");
+    expect(instruction).toContain("简体中文");
+    expect(instruction).toContain("不超过 24 个字");
     expect(instruction).not.toContain("3 to 6 words");
   });
 
@@ -140,11 +140,11 @@ describe("a Live call's title", () => {
   it("asks for it from the call's requests", () => {
     const prompt = threadTitlePrompt("what is the weather in Pune\nand tomorrow?", "call");
     expect(prompt.split("\n").slice(0, 3)).toEqual([
-      "Name the voice call below by what was asked on it.",
-      "Reply with only a short title in the same language as the user's request. Use a concise phrase of at most 48 characters, in plain text, with no quotes or trailing period.",
-      "Requests:",
+      "请根据下面这段语音通话的诉求生成一个简短标题。",
+      "只回复一个简短标题本身。请使用简体中文，不超过 24 个字，纯文本，不要加引号、书名号或句末标点。",
+      "通话内容：",
     ]);
-    expect(prompt.endsWith("Requests:\nwhat is the weather in Pune\nand tomorrow?")).toBe(true);
+    expect(prompt.endsWith("通话内容：\nwhat is the weather in Pune\nand tomorrow?")).toBe(true);
   });
 
   it("takes only this call's spoken requests, oldest first", () => {

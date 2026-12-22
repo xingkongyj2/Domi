@@ -15,14 +15,14 @@ function call(auth: RequestAuth, body: unknown, active = vi.fn(async () => ({ re
 }
 
 describe("POST /api/presence/active", () => {
-  it("records only the owner's activation, with a time zone and language it can read", async () => {
+  it("records only the owner's activation, with a valid time zone and the app language", async () => {
     const owner = call({ kind: "loopback", scopes: ["admin", "client"] }, { source: "phone", timeZone: "Asia/Kolkata", language: "pt-BR" });
     await owner.done;
-    expect(owner.active).toHaveBeenCalledWith("phone", "Asia/Kolkata", "pt-br");
+    expect(owner.active).toHaveBeenCalledWith("phone", "Asia/Kolkata", "zh");
     expect(owner.answers).toEqual([[200, { ok: true, returned: true }]]);
     const odd = call({ kind: "loopback", scopes: ["admin", "client"] }, { timeZone: "Not/A Zone; drop", language: "<script>" });
     await odd.done;
-    expect(odd.active).toHaveBeenCalledWith("desktop", undefined, undefined);
+    expect(odd.active).toHaveBeenCalledWith("desktop", undefined, "zh");
   });
 
   it("answers a guest without recording anything", async () => {

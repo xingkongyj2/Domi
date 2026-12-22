@@ -31,7 +31,7 @@ it("debounces typing and follows an in-flight save with the newest draft and rev
   expect(await ready).toBe(true);
   expect(save).toHaveBeenLastCalledWith("note", "# Latest", "r1", folder);
   expect(draft.getStatus()).toBe("saved");
-  expect(onSaved).toHaveBeenLastCalledWith({ id: "note", updatedAt: 2, title: "Latest" });
+  expect(onSaved).toHaveBeenLastCalledWith({ id: "note", updatedAt: 2, title: "Latest" }, "# Latest");
 });
 
 it("keeps the local draft available and blocks a file operation if flushing fails", async () => {

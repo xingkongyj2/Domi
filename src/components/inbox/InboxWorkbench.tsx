@@ -23,8 +23,7 @@ import {
 import { useHomeTab } from "@/state/inbox";
 import { Select } from "../Select";
 import { BotAvatar } from "../Avatar";
-import { WORKSPACE_CARD } from "./home-card";
-import { WorkspaceAvatar } from "../WorkspaceAvatar";
+import { GroupChatAvatar } from "../GroupChatAvatar";
 import { InboxStatusEmblem, type InboxEmblemKind } from "../tuanzi";
 import { formatUpdatedAt, threadRecency, threadUpdatedLabel } from "../SidebarThreadRow";
 import {
@@ -103,7 +102,7 @@ function EntryAvatar({ entry, faces }: { entry: AttentionThread; faces: readonly
       {entry.kind === "bot" ? (
         <BotAvatar bot={bot ?? { name: entry.botName, color: "blue" }} state="happy" size={24} motion="none" motionKey={0} animated={false} />
       ) : groupMembers.length > 0 ? (
-        <WorkspaceAvatar members={groupMembers} size="sm" state="happy" />
+        <GroupChatAvatar members={groupMembers} size="sm" state="happy" />
       ) : (
         <Users size={15} aria-hidden="true" className="text-ink-secondary" />
       )}
@@ -237,7 +236,7 @@ function SummaryCard({
         backgroundImage: `radial-gradient(85% 135% at 0% 0%, color-mix(in srgb, ${toneStyle.glowVar} ${peak}, transparent) 0%, color-mix(in srgb, ${toneStyle.glowVar} ${mid}, transparent) 42%, transparent 78%)`,
       }}
       className={cn(
-        WORKSPACE_CARD,
+        "workspace-card",
         "group relative flex cursor-pointer items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-focus sm:px-4.5",
       )}
     >
@@ -395,7 +394,7 @@ export function InboxWorkbench({
     <main
       aria-label={t("inbox.panel.title")}
       data-inbox-panel="page"
-      data-home-workspace={reading && view ? undefined : ""}
+      data-workspace-layout={reading && view ? undefined : "cards"}
       data-look="inbox"
       onKeyDown={onKeyDown}
       className={cn("flex h-full min-w-0 flex-1 flex-col overflow-hidden", reading && view ? "bg-app" : "bg-transparent")}
@@ -406,7 +405,7 @@ export function InboxWorkbench({
             <InboxReading view={view} row={reading} now={now} position={readPosition} onStep={onStep} closeOnOpen />
           </div>
         ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto max-md:[scrollbar-gutter:stable]">
             <div className="@container mx-auto flex min-h-full w-full max-w-[1080px] flex-col gap-5 px-4 pb-12 pt-2.5 md:px-4 xl:px-6">
               <div className="flex justify-center pt-2 md:hidden">
                 <HomeTopTabs />
@@ -550,7 +549,7 @@ export function InboxWorkbench({
                   <div className={cn("grid grid-cols-1 gap-6", hasSideRail && "lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start")}>
                     <div className="flex min-w-0 flex-col gap-5">
                       {visibleInboxRows.length > 0 && (
-                        <section data-inbox-list className={WORKSPACE_CARD}>
+                        <section data-inbox-list className="workspace-card">
                           <header className="flex items-center justify-between gap-2 border-b border-ink/[0.05] px-4 py-3">
                             <h2 className="text-[13px] font-semibold text-ink">{t("inbox.workbench.waiting")}</h2>
                             <span className="text-[12px] tabular-nums text-ink-tertiary">{visibleInboxRows.length}</span>
@@ -571,7 +570,7 @@ export function InboxWorkbench({
                       )}
 
                       {(visibleActiveThreads.length > 0 || pinnedActive) && (scope === "all" || scope === "waiting" || scope === "working") && (
-                        <section data-inbox-active className={WORKSPACE_CARD}>
+                        <section data-inbox-active className="workspace-card">
                           <header className="flex items-center justify-between gap-2 border-b border-ink/[0.05] px-4 py-3">
                             <div className="flex items-center gap-2">
                               <h2 className="text-[13px] font-semibold text-ink">{t("attention.title")}</h2>
@@ -606,7 +605,7 @@ export function InboxWorkbench({
                       )}
 
                       {(visibleFinishedThreads.length > 0 || visibleDoneRows.length > 0) && (
-                        <section data-inbox-finished className={WORKSPACE_CARD}>
+                        <section data-inbox-finished className="workspace-card">
                           <header className="flex items-center justify-between gap-2 border-b border-ink/[0.05] px-4 py-3">
                             <h2 className="text-[13px] font-semibold text-ink">{t("inbox.settled.title")}</h2>
                             <span className="text-[12px] tabular-nums text-ink-tertiary">
@@ -667,7 +666,7 @@ export function InboxWorkbench({
                       )}
 
                       {!anyVisibleStream && (
-                        <div data-inbox-filter-empty className={cn(WORKSPACE_CARD, "flex flex-col items-center gap-2 px-6 py-10 text-center")}>
+                        <div data-inbox-filter-empty className={cn("workspace-card", "flex flex-col items-center gap-2 px-6 py-10 text-center")}>
                           <CheckCircle2 size={22} aria-hidden="true" className="text-ink-tertiary" />
                           <p className="text-[13.5px] font-medium text-ink">
                             {query.trim() ? t("inbox.noMatch") : t("inbox.filter.noMatch")}
@@ -688,7 +687,7 @@ export function InboxWorkbench({
                     {hasSideRail && (
                       <div role="complementary" aria-label={t("inbox.workbench.bySource")} className="flex flex-col gap-4 lg:sticky lg:top-6">
                         {visiblePinnedThreads.length > 0 && (
-                          <section data-inbox-pinned aria-label={t("sidebar.pinnedThreads.title")} className={cn(WORKSPACE_CARD, "p-2")}>
+                          <section data-inbox-pinned aria-label={t("sidebar.pinnedThreads.title")} className={cn("workspace-card", "p-2")}>
                             <div className="flex items-center gap-1.5 px-2.5 py-2 text-[12px] font-semibold text-ink-secondary">
                               <Pin size={12} aria-hidden="true" />
                               <span>{t("sidebar.pinnedThreads.title")}</span>
@@ -731,7 +730,7 @@ export function InboxWorkbench({
                         )}
 
                         {ownerBuckets.length > 0 && (
-                          <section data-inbox-source-rail aria-label={t("inbox.workbench.bySource")} className={cn(WORKSPACE_CARD, "hidden p-2 lg:block")}>
+                          <section data-inbox-source-rail aria-label={t("inbox.workbench.bySource")} className={cn("workspace-card", "hidden p-2 lg:block")}>
                             <div className="px-2.5 py-2 text-[12px] font-semibold text-ink-secondary">
                               {t("inbox.workbench.bySource")}
                             </div>
@@ -780,7 +779,7 @@ export function InboxWorkbench({
                                         />
                                       </span>
                                     ) : groupMembers.length > 0 ? (
-                                      <WorkspaceAvatar members={groupMembers} size="xs" state="happy" />
+                                      <GroupChatAvatar members={groupMembers} size="xs" state="happy" />
                                     ) : (
                                       <span className="flex size-5 shrink-0 items-center justify-center">
                                         <Users size={14} aria-hidden="true" />
@@ -801,7 +800,7 @@ export function InboxWorkbench({
                   </div>
                 </div>
               ) : (
-                <div data-home-activity-empty="" className={cn(WORKSPACE_CARD, "flex min-h-56 flex-col items-center justify-center gap-2 px-6 py-12 text-center")}>
+                <div data-home-activity-empty="" className={cn("workspace-card", "flex min-h-56 flex-col items-center justify-center gap-2 px-6 py-12 text-center")}>
                   <p className="text-[14px] font-medium text-ink-secondary">{t("home.activity.empty")}</p>
                 </div>
               )}

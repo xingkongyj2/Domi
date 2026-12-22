@@ -39,7 +39,7 @@ const sampleBot = (patch: Partial<Bot> = {}): Bot => ({
 const sampleGroup = (): Group => ({
   id: "ws-1",
   threadId: "gt-1",
-  name: "产品发布工作空间",
+  name: "产品发布群聊",
   description: "跨助手协同推进 Q4 版本上线",
   bulletin: "",
   memberIds: ["maus", "yunqi", "nanshan"],
@@ -50,7 +50,7 @@ const sampleGroup = (): Group => ({
   tasks: [{ threadId: "gt-1", title: "上线节奏对齐", createdAt: 100, updatedAt: 200 }],
 });
 
-describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () => {
+describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", () => {
   it("lists all chats flat without an archived fold while omitting routine runs", () => {
     const groups = botChatGroups(sampleBot(), {});
     expect(groups.open.map((task) => task.threadId)).toEqual(["t1", "t2", "t3"]);
@@ -118,9 +118,9 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
     expect(botChatGroups(bot, {}).open.map((task) => task.threadId)).toEqual(["t-newest", "t-mid", "t-old-main"]);
   });
 
-  it("uses 我的助手, 工作空间, 多米 default name, and 2-4 char random bot names", () => {
+  it("uses 我的助手, 群聊, 多米 default name, and 2-4 char random bot names", () => {
     expect(zh["sidebar.section.myBots"]).toBe("我的助手");
-    expect(zh["sidebar.section.channels"]).toBe("工作空间");
+    expect(zh["sidebar.section.channels"]).toBe("群聊");
     expect(zh["composer.placeholder.bot"]).toBe("有什么想法，告诉{name}…");
     expect(zh["composer.placeholder.homeGroup"]).toContain("@");
     expect(DEFAULT_BOT_NAME).toBe("多米");
@@ -264,7 +264,7 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
     expect(carved.primary).not.toBe(indigo.primary);
   });
 
-  it("renders dedicated GroupEmptyStage showing workspace member count and each bot's role", () => {
+  it("renders dedicated GroupEmptyStage showing group chat member count and each bot's role", () => {
     const members: Bot[] = [
       sampleBot({ id: "maus", name: "MausBot", title: "总控管家", description: "统筹安排与任务拆解", chiefOfStaff: true }),
       sampleBot({ id: "yunqi", name: "云旗", title: "产品策略", description: "负责增长方案与竞品分析" }),
@@ -284,14 +284,14 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
     expect(html).toContain("data-group-empty-stage");
     expect(html).toContain("data-group-empty-wallpaper");
     expect(html).toContain('data-group-member-count="3"');
-    expect(html).toContain("产品发布工作空间");
+    expect(html).toContain("产品发布群聊");
     expect(html).toContain("统筹安排与任务拆解");
     expect(html).toContain("负责增长方案与竞品分析");
     expect(html).toContain("资料检索与趋势研判");
     expect(html).toContain("data-test-group-composer");
   });
 
-  it("keeps the Domi mark and wordmark across languages and puts icon actions beside them", async () => {
+  it("centers the underlined Domi wordmark between the actions and in the rail", async () => {
     try {
       for (const locale of ["zh", "en"] as const) {
         await loadLocale(locale);
@@ -300,15 +300,12 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
           expect(html).toContain('data-sidebar-brand=""');
           expect(html).toContain("justify-center");
           expect(html).toContain("w-full");
-          expect(html).toContain('data-sidebar-brand-icon=""');
+          expect(html).not.toContain('data-sidebar-brand-icon=""');
           expect(html).toContain('data-sidebar-brand-title=""');
-          expect(html.indexOf('data-sidebar-brand-icon=""')).toBeLessThan(html.indexOf('data-sidebar-brand-title=""'));
+          expect(html).toContain('data-sidebar-brand-smile=""');
           expect(html).toContain('aria-label="Domi"');
           expect(html).toContain("<svg");
-          expect(html).toContain('data-tuanzi-variant="mix-yellow-mochi-plain"');
-          expect(html).toContain(compact ? "size-5" : "size-[22px]");
-          expect(html).toContain(compact ? "h-5" : "h-6");
-          expect(html).toContain("-translate-y-0.5");
+          expect(html).toContain(compact ? "w-14" : "w-16");
           expect(html).not.toContain("多米");
           expect(html).not.toContain("<img");
           expect(html).not.toContain("app-icon.svg");
@@ -319,10 +316,12 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
         createElement(SidebarSimpleNavTop, { onSearch: () => {}, onCreate: () => {} }),
       );
       expect(navTop).toContain('data-sidebar-brand=""');
-      expect(navTop).toContain('data-sidebar-brand-icon=""');
-      expect(navTop.indexOf('data-sidebar-brand-icon=""')).toBeLessThan(navTop.indexOf('data-sidebar-brand-title=""'));
+      expect(navTop).not.toContain('data-sidebar-brand-icon=""');
+      expect(navTop).toContain('data-sidebar-brand-smile=""');
       expect(navTop).toContain('aria-label="Domi"');
-      expect(navTop).toContain("pt-0");
+      expect(navTop).toContain("grid-cols-[auto_minmax(0,1fr)_auto]");
+      expect(navTop.indexOf("data-sidebar-search-item")).toBeLessThan(navTop.indexOf("data-sidebar-brand="));
+      expect(navTop.indexOf("data-sidebar-brand=")).toBeLessThan(navTop.indexOf("data-sidebar-new-item"));
       expect(navTop).toContain("px-3 py-1");
       expect(navTop).toMatch(/<button[^>]*data-sidebar-search-item=""[^>]*title="搜索 \((?:⌘|Ctrl\+)K\)"[^>]*><svg/);
       expect(navTop).toMatch(/<button[^>]*data-sidebar-new-item=""[^>]*title="新建 \((?:⌘|Ctrl\+)N\)"[^>]*><svg/);
@@ -360,9 +359,10 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
         ),
       );
       expect(rail).toContain('data-sidebar-brand-mark=""');
-      expect(rail).toContain('data-sidebar-brand-icon=""');
+      expect(rail).not.toContain('data-sidebar-brand-icon=""');
       expect(rail).toContain("w-[56px]");
-      expect(rail).toContain("size-[22px]");
+      expect(rail).toContain('data-sidebar-brand-title=""');
+      expect(rail).toContain('data-sidebar-brand-smile=""');
       expect(rail).not.toContain("app-icon.svg");
 
       const tianshu = sampleBot({ id: "maus", name: "多米", mascotBody: "tuanzi-indigo-chill" });

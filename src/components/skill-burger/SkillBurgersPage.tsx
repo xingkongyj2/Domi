@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
+import { cn } from "@/lib/cn";
+import { CONTENT_CARD } from "../elevated";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { renameBurger, runBurgerIn, useSavedBurgers, type SavedWorkflow } from "@/lib/skill-burger";
@@ -37,7 +39,7 @@ function BurgerCard({ skill, onRemove }: { skill: SavedWorkflow; onRemove: () =>
     if (event.key === "Escape") { event.preventDefault(); setRenaming(null); }
   };
   return (
-    <li data-skill-burger-card={skill.name} className="flex min-w-0 gap-3.5 rounded-2xl bg-composer p-3.5 shadow-(--shadow-float) ring-1 ring-inset ring-ink/[0.06]">
+    <li data-skill-burger-card={skill.name} className={cn(CONTENT_CARD, "flex min-w-0 gap-4 p-4")}>
       <MiniBurger skill={skill} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex min-w-0 items-start gap-1">
@@ -105,7 +107,7 @@ export function SkillBurgersPage() {
       <div className="min-h-0 flex-1 overflow-y-auto" data-skill-burgers={skills ? skills.length : "loading"}>
         <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
           {removed && (
-            <div role="status" className="mb-3 flex items-center gap-2 rounded-xl bg-composer px-3.5 py-2.5 text-[13px] text-ink-secondary shadow-(--shadow-float) ring-1 ring-inset ring-ink/[0.07]">
+            <div role="status" className={cn(CONTENT_CARD, "mb-3 flex items-center gap-2 px-4 py-3 text-[13px] text-ink-secondary")}>
               <span className="min-w-0 flex-1 truncate">{t("skillBurger.list.removed", { name: removed.skill.name })}</span>
               <button type="button" onClick={() => void undo()} className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-ink transition-colors hover:bg-ink/[0.06]">{t("common.undo")}</button>
             </div>

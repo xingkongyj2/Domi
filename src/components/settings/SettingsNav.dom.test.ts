@@ -37,6 +37,15 @@ afterEach(() => {
 });
 
 describe("the settings nav groups", () => {
+  it("uses a 16px line icon on every settings page and on search", () => {
+    render();
+    for (const { id } of visiblePages(fullContext())) {
+      const row = host.querySelector(`[data-settings-page="${id}"]`);
+      expect(row?.querySelector('svg.lucide[width="16"][height="16"][aria-hidden="true"]'), id).toBeTruthy();
+    }
+    expect(host.querySelector('[data-navigation-icon="search"].lucide-search')).toBeTruthy();
+  });
+
   it("lists Appearance with the place's pages, right after Features", () => {
     render();
     const pages = groupPages("place");

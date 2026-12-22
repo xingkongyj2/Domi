@@ -1,5 +1,5 @@
 import {
-  Archive, ArrowLeftRight, Blocks, Bot, LayoutGrid, Monitor, Palette, Rocket, SlidersHorizontal, Sparkles, ToggleRight,
+  AppWindow, ArrowDownUp, Bot, Database, Monitor, Palette, Puzzle, Rocket, SlidersHorizontal, Sparkles, Store, ToggleRight,
   type LucideIcon,
 } from "lucide-react";
 import type { LocaleKey } from "@/locales";
@@ -34,7 +34,7 @@ export interface SettingsPage {
   navGroup?: SettingsOwner;
   /** the nav label; an identity page's label is its owner's (the place's name, This app) */
   labelKey: LocaleKey;
-  icon?: LucideIcon;
+  icon: LucideIcon;
   synonyms: string[];
   when: (ctx: SettingsContext) => boolean;
 }
@@ -44,9 +44,9 @@ const adminPage = (ctx: SettingsContext) => !ctx.client;
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "ai", owner: "place", labelKey: "settings.group.ai", icon: Sparkles, when: adminPage,
     synonyms: ["ai", "大模型", "llm", "subscription", "api", "models", "model providers", "providers", "api keys", "keys", "key", "claude", "anthropic", "kimi", "codex", "qwen", "gemini", "google gemini", "deepseek", "usage", "plan"] },
-  { id: "assistants", owner: "place", labelKey: "settings.page.assistants", icon: LayoutGrid, when: notClient,
+  { id: "assistants", owner: "place", labelKey: "settings.page.assistants", icon: Store, when: notClient,
     synonyms: ["assistant", "assistants", "market", "store", "助手", "助手市场", "内置助手", "影视", "网盘", "菜单", "打卡", "ppt", "文档"] },
-  { id: "skillMarket", owner: "place", labelKey: "settings.page.skillMarket", icon: Blocks, when: notClient,
+  { id: "skillMarket", owner: "place", labelKey: "settings.page.skillMarket", icon: Puzzle, when: notClient,
     synonyms: ["skill", "skills", "skill market", "import skill", "技能", "技能市场", "导入技能", "github", "skills.sh"] },
   { id: "publishedApps", owner: "place", labelKey: "publishedApps.title", icon: Rocket, when: () => true,
     synonyms: ["published apps", "saved apps", "local apps", "applications", "已发布的应用", "应用"] },
@@ -54,13 +54,13 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     synonyms: ["all bots", "bots", "about you", "about me", "profile", "new bots", "defaults", "effort", "limits", "rules"] },
   { id: "desktops", owner: "place", labelKey: "settings.page.desktops", icon: Monitor, when: adminPage,
     synonyms: ["bot desktops", "computer", "desktop", "desktops"] },
-  { id: "transfer", owner: "place", labelKey: "settings.page.importExport", icon: ArrowLeftRight, when: adminPage,
+  { id: "transfer", owner: "place", labelKey: "settings.page.importExport", icon: ArrowDownUp, when: adminPage,
     synonyms: ["import", "export", "backup", "backups", "restore", "bring"] },
-  { id: "data", owner: "place", labelKey: "settings.page.data", icon: Archive, when: adminPage,
+  { id: "data", owner: "place", labelKey: "settings.page.data", icon: Database, when: adminPage,
     synonyms: ["data", "storage", "attachments", "cleanup", "retention"] },
   { id: "features", owner: "place", labelKey: "settings.page.features", icon: ToggleRight, when: adminPage,
     synonyms: ["features", "turn off", "turn on", "hide", "skill burger", "skill burgers", "tabs", "thread tabs", "awake", "keep awake", "sleep", "唤醒", "保持唤醒"] },
-  { id: "app", owner: "app", labelKey: "settings.page.app", when: () => true,
+  { id: "app", owner: "app", labelKey: "settings.page.app", icon: AppWindow, when: () => true,
     synonyms: ["this app", "version", "help", "about", "logs", "tour"] },
   { id: "general", owner: "app", labelKey: "settings.section.general", icon: SlidersHorizontal, when: () => true,
     synonyms: ["general", "typing", "send", "enter", "notifications", "sounds", "startup", "login"] },

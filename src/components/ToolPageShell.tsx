@@ -1,14 +1,26 @@
 import type { ReactNode, Ref } from "react";
-import { ArrowLeft, type LucideIcon } from "lucide-react";
+import { NavigationIcon } from "./NavigationIcon";
 
 import { captionChrome, useDesktopCapabilities, windowFramed } from "@/components/DesktopCapabilities";
 import { cn } from "@/lib/cn";
 
-export const TOOL_PAGE_TITLE = "mr-1 text-[18px] font-semibold tracking-tight text-ink";
+export const TOOL_PAGE_TITLE = "min-w-0 truncate text-[20px] font-semibold tracking-[-0.01em] text-ink";
+export const TOOL_PAGE_FILTER = "inline-flex min-h-8 items-center justify-center gap-2 rounded-full px-3 text-[13px] font-medium text-ink-secondary hover:bg-ink/[0.06] hover:text-ink aria-pressed:bg-ink/[0.09] aria-pressed:text-ink touch:min-h-10";
 
-export function ToolPage({ label, embedded = false, children }: { label?: string; embedded?: boolean; children: ReactNode }) {
+interface ToolPageProps {
+  label: string;
+  embedded?: boolean;
+  children: ReactNode;
+  [key: `data-${string}`]: string | undefined;
+}
+
+export function ToolPage({ label, embedded = false, children, ...attributes }: ToolPageProps) {
   const Page = embedded ? "section" : "main";
-  return <Page aria-label={label} className="flex h-full min-w-0 flex-1 flex-col bg-app animate-workspace-in">{children}</Page>;
+  return (
+    <Page {...attributes} aria-label={label} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-app text-ink animate-workspace-in motion-reduce:animate-none">
+      {children}
+    </Page>
+  );
 }
 
 interface ToolPageHeaderFrameProps {
@@ -28,8 +40,9 @@ export function ToolPageHeaderFrame({ besideSidebar = true, reserveCaption = fal
   return (
     <header
       data-tour={tourId}
+      data-caption-inset={winInset || undefined}
       className={cn(
-        "shrink-0 border-b border-ink/[0.06] bg-app py-3",
+        "flex shrink-0 flex-wrap items-center gap-2 py-3",
         winInset ? "pr-[140px]" : "pr-4",
         macInset && !windowFramed(capabilities) && !besideSidebar ? "pl-[86px]" : besideSidebar ? "pl-12 md:pl-4" : "pl-4",
         className,
@@ -41,20 +54,19 @@ export function ToolPageHeaderFrame({ besideSidebar = true, reserveCaption = fal
   );
 }
 
-export function ToolPageHeader({ backLabel, onBack, backRef, backIcon: BackIcon = ArrowLeft, children, ...frame }: ToolPageHeaderFrameProps & {
+export function ToolPageHeader({ backLabel, onBack, backRef, children, ...frame }: ToolPageHeaderFrameProps & {
   backLabel: string;
   onBack: () => void;
   backRef?: Ref<HTMLButtonElement>;
-  backIcon?: LucideIcon;
 }) {
   const { capabilities } = useDesktopCapabilities();
   const { noDragStyle } = captionChrome(capabilities.windowChrome);
   return (
     <ToolPageHeaderFrame {...frame}>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" ref={backRef} onClick={onBack} aria-label={backLabel} title={backLabel} className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink" style={noDragStyle}><BackIcon size={17} aria-hidden="true" /></button>
-        {children}
-      </div>
+      <button type="button" ref={backRef} onClick={onBack} aria-label={backLabel} title={backLabel} className="ui-icon-button shrink-0 touch:size-10" style={noDragStyle}>
+        <NavigationIcon name="back" className="rtl:-scale-x-100" />
+      </button>
+      {children}
     </ToolPageHeaderFrame>
   );
 }
@@ -62,5 +74,5 @@ export function ToolPageHeader({ backLabel, onBack, backRef, backIcon: BackIcon 
 export function ToolPageActions({ children }: { children: ReactNode }) {
   const { capabilities } = useDesktopCapabilities();
   const { noDragStyle } = captionChrome(capabilities.windowChrome);
-  return <div className="ml-auto flex items-center gap-3" style={noDragStyle}>{children}</div>;
+  return <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-2" style={noDragStyle}>{children}</div>;
 }

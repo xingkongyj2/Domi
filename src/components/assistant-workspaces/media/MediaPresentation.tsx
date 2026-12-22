@@ -7,8 +7,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import "./media-library.css";
 
-export const mediaField = "min-w-0 w-full rounded-xl border border-hairline bg-composer px-3 py-2 text-sm text-ink outline-none focus:border-focus";
-export const mediaButton = "ui-button ui-button-sm ui-button-pill min-h-8";
+export const mediaField = "h-9 w-full min-w-0 rounded-lg bg-inset px-3 text-[13px] text-ink ring-1 ring-inset ring-ink/10 focus:ring-focus touch:h-10";
+export const mediaButton = "ui-button touch:min-h-10";
 export const statusLabels = {
   watchlist: "mediaLibrary.status.watchlist",
   watching: "mediaLibrary.status.watching",
@@ -40,21 +40,20 @@ export function mediaStatusLabel(status: MediaStatus | null, queried: boolean) {
   return status ? t(statusLabels[status]) : queried ? t(statusLabels.queried) : null;
 }
 
-export function MediaArtwork({ path, fallbackPath, wide = false, decorative = false, fill = false }: {
-  path: string | null; fallbackPath?: string | null; wide?: boolean; decorative?: boolean; fill?: boolean;
+export function MediaArtwork({ path, fallbackPath, wide = false, fill = false }: {
+  path: string | null; fallbackPath?: string | null; wide?: boolean; fill?: boolean;
 }) {
   const [failed, setFailed] = useState<string[]>([]);
   const src = mediaArtwork(path, wide ? "w780" : "w342");
   const fallback = mediaArtwork(fallbackPath ?? null, "w342");
   const url = [src, fallback].find((candidate) => candidate && !failed.includes(candidate));
-  const label = t(wide ? "mediaLibrary.backdrops" : "mediaLibrary.posters");
   return (
     <div className={cn("grid w-full place-items-center overflow-hidden bg-inset text-ink-tertiary",
-      fill ? "absolute inset-0" : cn("relative", wide ? "aspect-video" : "aspect-[2/3]"))} aria-hidden={decorative || undefined}>
+      fill ? "absolute inset-0" : cn("relative", wide ? "aspect-video" : "aspect-[2/3]"))} aria-hidden="true">
       {url
-        ? <img src={url} alt={decorative ? "" : label} referrerPolicy="no-referrer" loading="lazy"
+        ? <img src={url} alt="" referrerPolicy="no-referrer" loading="lazy"
             className="absolute inset-0 size-full object-cover" onError={() => setFailed((urls) => [...urls, url])} />
-        : <Film className={fill ? "media-artwork-placeholder" : undefined} size={wide ? 30 : 24} strokeWidth={1.5} aria-hidden="true" />}
+        : <Film className={fill ? "media-artwork-placeholder" : undefined} size={fill ? 30 : 24} aria-hidden="true" />}
     </div>
   );
 }
@@ -62,7 +61,7 @@ export function MediaArtwork({ path, fallbackPath, wide = false, decorative = fa
 export function MediaScene({ work }: { work: MediaWork }) {
   return (
     <>
-      <MediaArtwork path={work.backdrop ?? work.poster} fallbackPath={work.backdrop ? work.poster : null} wide decorative fill />
+      <MediaArtwork path={work.backdrop ?? work.poster} fallbackPath={work.backdrop ? work.poster : null} wide fill />
       <span aria-hidden="true" className="media-scene-blur pointer-events-none absolute inset-0" />
       <span aria-hidden="true" className="media-scene-shade pointer-events-none absolute inset-0" />
     </>
@@ -77,19 +76,19 @@ export function MediaDialog({ title, work, onClose, children }: { title: string;
     <Layer modal>
       <div className="ui-scrim fixed inset-0 z-50 flex items-center justify-center p-3 md:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
         <div ref={dialog} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
-          className="flex max-h-full w-full max-w-[650px] flex-col overflow-hidden rounded-2xl bg-panel text-ink shadow-(--shadow-float) outline-none">
-          <div data-skin={hasArt ? "midnight" : undefined} className={cn(
-            "relative flex justify-between gap-4 px-5",
-            hasArt ? "media-scene media-detail-cover min-h-40 items-end pb-5 pt-16 sm:min-h-56" : "items-center border-b border-hairline py-3",
+          className="ui-modal flex max-h-full w-full max-w-[650px] flex-col overflow-hidden text-ink outline-none">
+          <div className={cn(
+            "relative flex shrink-0 justify-between gap-4 px-5",
+            hasArt ? "media-scene min-h-[min(10rem,30dvh)] items-end pb-5 pt-16 sm:min-h-[min(14rem,32dvh)]" : "items-center pt-5",
           )}>
             {hasArt && <MediaScene work={work} />}
             <div className="media-scene-copy relative min-w-0">
-              <h2 className={cn("truncate font-semibold", hasArt ? "text-xl tracking-tight text-ink" : "text-base")} title={title} dir="auto">{title}</h2>
+              <h2 className="truncate text-[20px] font-semibold tracking-[-0.01em] text-ink" title={title} dir="auto">{title}</h2>
               {hasArt && <p className="mt-1 truncate text-xs text-ink-secondary">{mediaSubtitle(work)}</p>}
             </div>
             <button type="button" aria-label={t("common.close")}
-              className={cn("grid size-8 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-ink/[0.08] focus-visible:outline-2 focus-visible:outline-focus",
-                hasArt && "absolute end-3 top-3 bg-app/80 text-ink hover:bg-app")}
+              className={cn("ui-icon-button shrink-0 touch:size-10",
+                hasArt && "absolute end-3 top-3 bg-app/90 text-ink hover:bg-app")}
               onClick={onClose}>
               <X size={16} aria-hidden="true" />
             </button>

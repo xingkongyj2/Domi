@@ -44,7 +44,7 @@ function nested(text: WidgetText): WidgetText[] {
 describe("the brief's cards", () => {
   const cards = [briefCard(facts), prepCard({ event, prep: "Ask about the launch.", timeZone: "America/Sao_Paulo", now: NOW }), reminderCard({ event, timeZone: "America/Sao_Paulo", now: NOW })];
 
-  it("name every line by a catalog key whose placeholders their params fill, and keep the English beside it", () => {
+  it("name every line by a catalog key whose placeholders their params fill, and preserve fallback text", () => {
     const all = cards.flatMap((card) => texts(card.card)).flatMap(nested);
     expect(all.length).toBeGreaterThan(10);
     for (const text of all) {
@@ -52,7 +52,7 @@ describe("the brief's cards", () => {
       const wanted = [...english[text.key]!.matchAll(/\{(\w+)\}/g)].map(([, name]) => name).sort();
       expect([...new Set(wanted)], text.key).toEqual(Object.keys(text.params ?? {}).sort());
     }
-    expect(cards[0]!.card.title).toBe("Your brief");
+    expect(cards[0]!.card.title).toBe("你的简报");
     expect(cards[2]!.card.title).toBe("Standup with Ada and 1 other in 30 minutes");
   });
 
@@ -80,10 +80,10 @@ describe("the brief's cards", () => {
       if (!parsed.ok) continue;
       const presses = widgetActions(parsed.value).filter((entry) => entry.action.type === DRAFT_ACTION || entry.action.type === DISMISS_ACTION);
       expect(presses.map((entry) => [entry.label, entry.action.type, entry.action.payload])).toEqual([
-        ["1. Draft a reply to Ada", DRAFT_ACTION, { messageId: "m1" }],
-        ["1. Dismiss Ada's email", DISMISS_ACTION, { messageId: "m1" }],
-        ["2. Draft a reply to Ada", DRAFT_ACTION, { messageId: "m2" }],
-        ["2. Dismiss Ada's email", DISMISS_ACTION, { messageId: "m2" }],
+        ["1. 起草给Ada的回复", DRAFT_ACTION, { messageId: "m1" }],
+        ["1. 忽略Ada的邮件", DISMISS_ACTION, { messageId: "m1" }],
+        ["2. 起草给Ada的回复", DRAFT_ACTION, { messageId: "m2" }],
+        ["2. 忽略Ada的邮件", DISMISS_ACTION, { messageId: "m2" }],
       ]);
       const labels = presses.map((entry) => {
         const button = findButton(parsed.value, entry.ref);
@@ -108,13 +108,13 @@ describe("the brief's cards", () => {
     expect(parsed.ok, parsed.ok ? "" : parsed.error).toBe(true);
     if (!parsed.ok) return;
     expect(widgetActions(parsed.value).filter((entry) => entry.action.type === DRAFT_ACTION || entry.action.type === DISMISS_ACTION).map((entry) => entry.label))
-      .toEqual(["Draft a reply to Ada", "Dismiss Ada's email", "Draft a reply to Grace", "Dismiss Grace's email"]);
+      .toEqual(["起草给Ada的回复", "忽略Ada的邮件", "起草给Grace的回复", "忽略Grace的邮件"]);
   });
 
   it("name a routine's Open page button", () => {
     const card = briefCard({ ...facts, routines: [{ text: "Digest", note: "Done", page: "https://pages.example.com/p/1" }] }).card;
     const json = JSON.stringify(card);
-    expect(json).toContain('"label":"Open page"');
+    expect(json).toContain('"label":"打开页面"');
     expect(texts(card)).toContainEqual({ key: "brief.card.openPage" });
     expect(english["brief.card.openPage"]).toBe("Open page");
   });

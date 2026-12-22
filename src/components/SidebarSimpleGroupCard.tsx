@@ -1,4 +1,5 @@
-import { Loader2, MoreHorizontal, Pencil, Pin, PinOff, Plus, Trash2 } from "lucide-react";
+import { Loader2, MoreHorizontal, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import { NavigationIcon } from "./NavigationIcon";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
@@ -13,12 +14,10 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { SIMPLE_ROW_FOCUS } from "./SidebarSimpleTop";
 import { threadRecency, useRelativeNow } from "./SidebarThreadRow";
-import { WorkspaceAvatar } from "./WorkspaceAvatar";
+import { GroupChatAvatar } from "./GroupChatAvatar";
 import { groupChatGroups, selectGroupDefaultChat, shortChatTime } from "./sidebar-bot-chats";
 
-export { WorkspaceAvatar };
-
-function WorkspaceChatActions({
+function GroupThreadActions({
   groupId,
   task,
   canDelete,
@@ -239,7 +238,7 @@ export const SidebarSimpleGroupCard = memo(function SidebarSimpleGroupCard({
               )}
             </button>
             <div className="hidden shrink-0 group-hover/chat:flex group-focus-within/chat:flex touch:flex">
-              <WorkspaceChatActions
+              <GroupThreadActions
                 groupId={group.id}
                 task={task}
                 canDelete={(group.tasks?.length ?? 1) > 1 && !group.dm}
@@ -282,7 +281,7 @@ export const SidebarSimpleGroupCard = memo(function SidebarSimpleGroupCard({
             onClick={selectGroup}
             className={cn("flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-left", SIMPLE_ROW_FOCUS)}
           >
-            <WorkspaceAvatar members={members} />
+            <GroupChatAvatar members={members} />
             <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-5 text-ink">
               {group.name}
             </span>
@@ -315,7 +314,7 @@ export const SidebarSimpleGroupCard = memo(function SidebarSimpleGroupCard({
                 }}
                 className="flex size-6 items-center justify-center rounded-lg bg-ink/[0.06] text-ink-secondary transition-colors hover:bg-ink hover:text-app"
               >
-                <Plus size={14} strokeWidth={2} aria-hidden="true" />
+                <NavigationIcon name="conversation" />
               </button>
             )}
           </div>
@@ -354,7 +353,7 @@ export const SidebarSimpleGroupCard = memo(function SidebarSimpleGroupCard({
         onClick={selectGroup}
         className={cn("flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left", SIMPLE_ROW_FOCUS)}
       >
-        <WorkspaceAvatar members={members} />
+        <GroupChatAvatar members={members} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-[13.5px] font-medium leading-5 text-ink">

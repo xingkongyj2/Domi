@@ -1,5 +1,5 @@
-import { AssistantWorkspaceLink } from "./assistant-workspaces/AssistantWorkspaceLink";
-import { Crown, Loader2, MoreHorizontal, Pin, Plus } from "lucide-react";
+import { SidebarBotActions } from "./SidebarBotActions";
+import { Crown, Loader2, Pin } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { cn } from "@/lib/cn";
@@ -21,7 +21,7 @@ import { SidebarChatItemActions } from "./SidebarChatItemActions";
 import { AvatarActivityDot, RowDot, rowSelectedSurface, rowSurface } from "./SidebarRowMarkers";
 import { SIMPLE_ROW_FOCUS } from "./SidebarSimpleTop";
 import { isWorking, threadRecency, useRelativeNow } from "./SidebarThreadRow";
-import { botChatGroups, openBotChatCount, selectBotChat, shortChatTime, type BotChatTask } from "./sidebar-bot-chats";
+import { botChatGroups, selectBotChat, shortChatTime, type BotChatTask } from "./sidebar-bot-chats";
 import { useBotUnread } from "./unread-notice";
 
 const ChatStatusDot = ({ task }: { task: BotChatTask }) => {
@@ -104,7 +104,6 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
   const tooltip = botTooltip(bot, instances);
   const now = useRelativeNow();
 
-  const chatCount = openBotChatCount(bot);
   const chatGroups = useMemo(
     () => (!threadTabs && focused ? botChatGroups(bot, pendingQueued) : null),
     [threadTabs, focused, bot, pendingQueued],
@@ -369,39 +368,7 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
               </div>
             </button>
           )}
-          {!renamingBot && !deleting && (
-            <div className="flex shrink-0 items-center gap-0.5">
-              <button
-                type="button"
-                data-bot-actions={bot.id}
-                aria-label={t("sidebar.bot.actions", { name: bot.name })}
-                title={t("sidebar.bot.actions", { name: bot.name })}
-                aria-haspopup="menu"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  onMenu({ botId: bot.id, x: rect.left, y: rect.bottom });
-                }}
-                className="flex size-6 items-center justify-center rounded-lg text-ink-tertiary opacity-0 transition-opacity hover:bg-ink/[0.06] hover:text-ink group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-70"
-              >
-                <MoreHorizontal size={15} aria-hidden="true" />
-              </button>
-              <AssistantWorkspaceLink bot={bot} dispatch={dispatch} active={workspaceActive} />
-              <button
-                type="button"
-                data-bot-new-thread={bot.id}
-                aria-label={t("task.newShort")}
-                title={t("task.newShort")}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  dispatch({ type: "newTask", botId: bot.id });
-                }}
-                className="flex size-6 items-center justify-center rounded-lg bg-ink/[0.06] text-ink-secondary transition-colors hover:bg-ink hover:text-app"
-              >
-                <Plus size={14} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </div>
-          )}
+          {!renamingBot && !deleting && <SidebarBotActions row={props} />}
         </div>
 
         {hasSubRows && (
@@ -475,31 +442,7 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
             </div>
           </button>
         )}
-        {!renamingBot && !deleting && (
-          <div className="flex shrink-0 items-center">
-            <AssistantWorkspaceLink bot={bot} dispatch={dispatch} active={workspaceActive} />
-            {!threadTabs && !unread && !waiting && chatCount > 1 && (
-              <span className="pe-1 text-[11px] tabular-nums text-ink-tertiary/75 group-hover:hidden group-focus-within:hidden">
-                {chatCount}
-              </span>
-            )}
-            <button
-              type="button"
-              data-bot-actions={bot.id}
-              aria-label={t("sidebar.bot.actions", { name: bot.name })}
-              title={t("sidebar.bot.actions", { name: bot.name })}
-              aria-haspopup="menu"
-              onClick={(event) => {
-                event.stopPropagation();
-                const rect = event.currentTarget.getBoundingClientRect();
-                onMenu({ botId: bot.id, x: rect.left, y: rect.bottom });
-              }}
-              className="hidden size-6 items-center justify-center rounded-lg text-ink-tertiary hover:bg-ink/[0.06] hover:text-ink group-hover:flex group-focus-within:flex touch:flex"
-            >
-              <MoreHorizontal size={15} aria-hidden="true" />
-            </button>
-          </div>
-        )}
+        {!renamingBot && !deleting && <SidebarBotActions row={props} />}
       </div>
     </div>
   );

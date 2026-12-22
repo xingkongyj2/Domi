@@ -2,12 +2,11 @@ import { t } from "@/lib/i18n";
 import { memo, useEffect, useRef, useState } from "react";
 import { CornerDownLeft, Loader2, MessageSquare, Search, X } from "lucide-react";
 import { BotAvatar } from "./Avatar";
-import { WorkspaceAvatar } from "./WorkspaceAvatar";
+import { GroupChatAvatar } from "./GroupChatAvatar";
 import { closeInbox } from "@/state/inbox";
 import { api, currentTaskBot, openBot, openBotThread, openRoomThread, visibleMessages, type Bot } from "@/state/store";
 import { useBotsApartFromTurns, useGroupsApartFromTurns, type BotApartFromTurns, type GroupApartFromTurns } from "@/state/apart-from-turns";
 import { useStoreRef } from "@/state/store-ref";
-import { useActiveLocale } from "@/lib/use-active-locale";
 import { rankByName } from "@/lib/palette-rank";
 import { roomThreadAttention, roomThreadWorking } from "@/lib/room-threads";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -59,7 +58,6 @@ function HighlightText({ text, query }: { text: string; query: string }) {
 
 export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
   const store = useStoreRef(), dispatch = store.dispatch, allBots = useBotsApartFromTurns(), groups = useGroupsApartFromTurns();
-  useActiveLocale();
   const showThreads = useShowThreads();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -317,7 +315,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
     <Layer modal>
     <div
       data-search-backdrop=""
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-5 backdrop-blur-[6px] sm:p-10 [:root[data-skin=midnight]_&]:bg-black/60"
+      className="ui-scrim fixed inset-0 z-50 flex items-center justify-center p-5 sm:p-10"
       onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
       onKeyDown={onKeyDown}
     >
@@ -327,7 +325,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
         data-search-modal=""
         aria-modal="true"
         aria-label={t("palette.label")}
-        className="popover-surface flex h-[min(640px,80vh)] w-full max-w-[760px] flex-col overflow-hidden rounded-[22px] bg-composer shadow-[0_24px_70px_-14px_rgba(20,18,15,0.24),0_2px_10px_rgba(20,18,15,0.06)] ring-[0.5px] ring-ink/10"
+        className="ui-modal flex h-[min(640px,80vh)] w-full max-w-[760px] flex-col overflow-hidden"
       >
         <div className="flex items-center gap-3.5 border-b border-hairline/35 px-6 py-4">
           <Search size={20} className="shrink-0 text-ink-tertiary" aria-hidden="true" />
@@ -444,7 +442,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
                       {thread.bot ? (
                         <BotAvatar bot={thread.bot} state="idle" size={24} animated={false} />
                       ) : (
-                        <WorkspaceAvatar members={thread.members ?? []} size="compact" />
+                        <GroupChatAvatar members={thread.members ?? []} size="compact" />
                       )}
                       <div className="flex min-w-0 flex-1 items-baseline gap-2">
                         <span className="truncate text-[14px] text-ink">
@@ -473,7 +471,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
                     index,
                     () => void activate({ kind: "room", group }),
                     <>
-                      <WorkspaceAvatar members={groupMembers(group.memberIds)} size="sm" />
+                      <GroupChatAvatar members={groupMembers(group.memberIds)} size="sm" />
                       <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">
                         <HighlightText text={group.name} query={q} />
                       </span>
@@ -506,7 +504,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
                         {hitBot ? (
                           <BotAvatar bot={hitBot} state="idle" size={18} animated={false} />
                         ) : hitGroup ? (
-                          <WorkspaceAvatar members={groupMembers(hitGroup.memberIds)} size="xs" />
+                          <GroupChatAvatar members={groupMembers(hitGroup.memberIds)} size="xs" />
                         ) : (
                           <MessageSquare size={13} className="shrink-0 text-ink-tertiary" aria-hidden="true" />
                         )}

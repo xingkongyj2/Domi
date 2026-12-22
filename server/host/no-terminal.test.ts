@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { addServerLinePacks } from "../server-lines.ts";
 import { createNoTerminal, modelSwitchNotice, triedCommand, type NoTerminalDeps, type TurnReach } from "./no-terminal.ts";
 
 const REFUSED = "{\"ok\":false,\"result\":\"The requested tool was not advertised for this turn\"}";
@@ -63,7 +62,7 @@ describe("a routine run's line ends with the app's sentence", () => {
   const refused: Line = { kind: "activity", at: T0 + 2, tool: { name: "exec", ok: false, output: REFUSED } };
   const said = (text: string): Line => ({ role: "bot", kind: "text", at: T0 + 3, text });
   const runOf = (status = "completed", routineId = "r1") => ({ routineId, threadId: "t1", startedAt: T0, status });
-  const SENTENCE = "This run couldn't run commands: gpt-5-mini has no terminal on My Cloud. To run them, this routine needs a model with a terminal, such as Claude or Codex.";
+  const SENTENCE = "这次执行无法运行命令：gpt-5-mini 在 My Cloud 上没有终端。要运行命令，这个例行任务需要有终端的模型，例如 Claude 或 Codex。";
 
   it("Case A: a run with no terminal whose bot tried its script, under its reply; and under the line saying it failed", () => {
     const one = host({ lines: [refused, said("No execution environment was mounted.")], run: () => runOf() });
@@ -72,7 +71,7 @@ describe("a routine run's line ends with the app's sentence", () => {
     expect(one.notes.take("run", undefined)).toBe(SENTENCE);
     const failed = host({ lines: [refused], run: () => runOf("failed") });
     failed.turn("t1", desk, reach, { ...prompt, routine: true }, T0 + 1);
-    expect(failed.notes.take("run", undefined)).toBe(SENTENCE.replace("Claude or Codex.", "Claude or Codex, or to run on the cloud desktop."));
+    expect(failed.notes.take("run", undefined)).toBe(SENTENCE.replace("Codex。", "Codex，或者在云端桌面上运行。"));
   });
 
   it("says it once per routine and model, never makes a line by itself, and never for a quiet run", () => {
@@ -84,7 +83,7 @@ describe("a routine run's line ends with the app's sentence", () => {
     h.turn("t1", noDesk, reach, prompt, T0 + 1);
     expect(h.notes.take("run", undefined), "the same routine on the same model again").toBeNull();
     h.turn("t1", noDesk, reach, { ...prompt, model: "other-model" }, T0 + 1);
-    expect(h.notes.take("run", undefined), "on another model").toContain("other-model has no terminal");
+    expect(h.notes.take("run", undefined), "on another model").toContain("other-model 在 My Cloud 上没有终端");
     run = runOf("completed", "r2");
     const quiet = host({ lines: [refused, said("Checked.\nNOTHING NEW")], run: () => run });
     quiet.turn("t1", noDesk, reach, prompt, T0 + 1);
@@ -99,7 +98,7 @@ describe("a routine run's line ends with the app's sentence", () => {
     const h = host({ lines: [refused, said("Couldn't.")], run: () => runOf() });
     h.turn("t1", noDesk, reach, { ...prompt, model: "routine-own-model" }, T0 + 1);
     const text = h.notes.take("run", undefined)!;
-    expect(text).toContain("routine-own-model has no terminal on My Cloud");
+    expect(text).toContain("routine-own-model 在 My Cloud 上没有终端");
     expect(text).not.toMatch(/switch/iu);
   });
 
@@ -123,10 +122,9 @@ describe("a routine run's line ends with the app's sentence", () => {
   });
 
   it("reads in the language of the chat it reports to", () => {
-    addServerLinePacks({ xx: { "server.reach.runNoTerminal": "· {model}" } });
     const h = host({ lines: [refused, said("Couldn't.")], run: () => runOf() });
     h.turn("t1", noDesk, reach, prompt, T0 + 1);
-    expect(h.notes.take("run", "xx")).toBe("· gpt-5-mini");
+    expect(h.notes.take("run", "xx")).toContain("这次执行无法运行命令：gpt-5-mini");
   });
 });
 
@@ -146,7 +144,7 @@ describe("switching a bot to a model with no terminal says so once, only where i
   it("names the routines that follow the bot's model and lose commands, in the conversation it was switched from", () => {
     const { h, notices } = switcher();
     h.modelSwitched("b1", "t1", claude, compat, true);
-    expect(notices).toEqual([["t1", "gpt-5-mini can't run commands on My Cloud by itself. Ledger has 2 routines; they will only be able to do work that needs no commands."]]);
+    expect(notices).toEqual([["t1", "gpt-5-mini 无法单独在 My Cloud 上运行命令。Ledger有 2 个例行任务；它们只能完成不需要命令的工作。"]]);
     h.modelSwitched("b1", "t2", compat, claude, true);
     h.modelSwitched("b1", "t3", compat, compat, true);
     expect(notices, "back to a terminal, or no change").toHaveLength(1);
@@ -168,15 +166,15 @@ describe("switching a bot to a model with no terminal says so once, only where i
   it("a conversation's own model reads as this chat only, and counts no routines", () => {
     const { h, notices } = switcher();
     h.modelSwitched("b1", "t4", claude, compat, false);
-    expect(notices).toEqual([["t4", "In this chat, gpt-5-mini can't run commands on My Cloud by itself, so scripts and programs can't run here."]]);
+    expect(notices).toEqual([["t4", "在这个聊天中，gpt-5-mini 无法单独在 My Cloud 上运行命令，所以这里无法运行脚本或程序。"]]);
   });
 
   it("says nothing when nothing is lost", () => {
     const base = { bot: "Ledger", model: "gpt-5-mini", hadShell: true, sameEngine: false, ownFolder: false, routines: 0, chatOnly: false };
-    expect(modelSwitchNotice(base, undefined)).toBe("gpt-5-mini can't run commands on My Cloud by itself, so Ledger can't run scripts or programs here anymore.");
+    expect(modelSwitchNotice(base, undefined)).toBe("gpt-5-mini 无法单独在 My Cloud 上运行命令，所以Ledger无法再在这里运行脚本或程序。");
     expect(modelSwitchNotice({ ...base, hadShell: false }, undefined), "chat to chat with nothing to run").toBeNull();
     expect(modelSwitchNotice({ ...base, hadShell: false, sameEngine: true, routines: 3 }, undefined), "another model of the same chat engine").toBeNull();
-    expect(modelSwitchNotice({ ...base, routines: 1 }, undefined)).toContain("Ledger has a routine; it will only");
+    expect(modelSwitchNotice({ ...base, routines: 1 }, undefined)).toContain("Ledger有一个例行任务；它只能");
     const desktop = switcher({ cloudHome: false });
     desktop.h.modelSwitched("b1", "t1", claude, compat, true);
     expect(desktop.notices).toEqual([]);

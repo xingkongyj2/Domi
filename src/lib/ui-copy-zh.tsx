@@ -1,7 +1,5 @@
 import { Fragment, type ReactNode } from "react";
 
-import { activeLocale } from "@/lib/i18n";
-import { useActiveLocale } from "@/lib/use-active-locale";
 
 export interface UiCopyOptions {
   /** Override used when an instruction refers to the generic "完成" button next to a card's actual primary done label. */
@@ -80,7 +78,7 @@ function rewriteZhProse(segment: string, doneLabel: string): string {
 
 /** Localizes mixed English panel/tab/button names in agent-written copy under Chinese locale and brackets UI labels with 「...」. */
 export function localizeZhUiMentions(text: string, options?: UiCopyOptions): string {
-  if (!text || !activeLocale().startsWith("zh")) return text;
+  if (!text) return text;
   const doneLabel = options?.doneLabel ?? "完成";
   const hidden: string[] = [];
   const masked = text.replace(PROTECTED_SEGMENT, (match) => {
@@ -98,8 +96,6 @@ const BRACKET_TOKEN = /(「[^」\n]+」)/g;
 
 /** Renders plain-text instructions with localized UI references and medium ink emphasis on bracketed buttons/tabs. */
 export function UiCopyText({ text, doneLabel }: { text: string; doneLabel?: string }): ReactNode {
-  const locale = useActiveLocale();
-  if (!locale.startsWith("zh")) return text;
   const normalized = localizeZhUiMentions(text, { doneLabel });
   const segments = normalized.split(BRACKET_TOKEN);
   if (segments.length <= 1) return normalized;

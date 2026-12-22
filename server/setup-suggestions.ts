@@ -1,3 +1,4 @@
+import { APP_LANGUAGE } from "../shared/app-language.ts";
 // Personal answers for a new bot's setup card, written by the bot's own engine (or the helper) as a side job. A new
 // card waits for them for at most 6 s, and renaming the bot while its card is unanswered writes them again for the new
 // name. While they are written the card takes no pick, and they change only in the change that ends that wait, so a
@@ -6,7 +7,7 @@
 import { redactSecretsInText } from "../shared/redact.ts";
 import type { AppConfig } from "./config.ts";
 import type { ProviderAdapter } from "./contracts.ts";
-import { hasSetupChoices, setupChoices } from "./initial-greeting.ts";
+import { setupChoices } from "./initial-greeting.ts";
 import { isPickedBotName } from "./names.ts";
 import { LEARNED_LINE } from "./profile-learned.ts";
 import { openSetupOffer, type SetupRequestStore } from "./setup-request.ts";
@@ -40,7 +41,7 @@ export function factLine(value: string | undefined, max: number): string {
 }
 
 export function setupSuggestionPrompt(facts: SuggestionFacts): string {
-  const language = factLine(facts.language, 40) || "English";
+  const language = factLine(facts.language, 40) || "Simplified Chinese";
   const named = [
     ["Bot name", factLine(facts.name, 80)],
     ["Bot's title", factLine(facts.title, 120)],
@@ -162,7 +163,6 @@ export function aboutMeExcerpt(text: string | undefined, redact: (text: string) 
 
 /** The fixed answers are as good when there is nothing to go on, and they show without a wait. */
 export function worthAsking(facts: SuggestionBasis, apps: SuggestionApps): boolean {
-  if (!hasSetupChoices(facts.languageCode)) return true;
   return Boolean(facts.name || facts.title || facts.department || facts.aboutMe || facts.otherJobs.length
     || (apps && ("later" in apps || apps.known.length)));
 }
@@ -363,8 +363,6 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
  * other people's bots: the card can reach other members. Never names the server picked, the profile's name, email
  * addresses or anything the person wrote in a chat. */
 export function suggestionBasis(bot: BotRecord, place: { bots: readonly BotRecord[]; shared: boolean; aboutMe?: string; languageCode: string }): SuggestionBasis {
-  let language = "English";
-  try { language = new Intl.DisplayNames(["en"], { type: "language" }).of(place.languageCode) ?? "English"; } catch { language = "English"; }
   const aboutMe = place.shared ? undefined : aboutMeExcerpt(place.aboutMe, redactSecretsInText);
   return {
     ...(typedName(bot.name) ? { name: bot.name } : {}),
@@ -374,7 +372,7 @@ export function suggestionBasis(bot: BotRecord, place: { bots: readonly BotRecor
     otherJobs: place.shared ? [] : place.bots
       .filter((other) => other.id !== bot.id && !other.hidden && !other.defaultBot && !other.chiefOfStaff)
       .map((other) => other.title?.trim() || other.description?.split("\n")[0]?.trim() || "").filter(Boolean),
-    language, languageCode: place.languageCode,
+    language: "Simplified Chinese", languageCode: APP_LANGUAGE,
   };
 }
 

@@ -1,12 +1,13 @@
+import { FLOAT_SURFACE } from "./elevated";
 import { AssistantWorkspaceLink } from "./assistant-workspaces/AssistantWorkspaceLink";
-import { Crown, Search, SquarePlus } from "lucide-react";
+import { Crown } from "lucide-react";
+import { NavigationIcon } from "./NavigationIcon";
 import { memo, type CSSProperties, type ReactNode } from "react";
 
 import { brandStatus, productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { stateForBot } from "@/lib/mascot";
-import { useActiveLocale } from "@/lib/use-active-locale";
 import { type Bot, type Group } from "@/state/store";
 import { BotAvatar } from "./Avatar";
 import { useMotionBeat } from "./mascot-beat";
@@ -19,9 +20,9 @@ import { SidebarInboxRow } from "./SidebarInboxRow";
 import { SidebarTodosRow } from "./todos/SidebarTodosRow";
 import { SidebarNotesRow } from "./notes/SidebarNotesRow";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
-import { WorkspaceAvatar } from "./SidebarSimpleGroupCard";
-import { DomiMark, SIMPLE_ROW_FOCUS, SidebarModeToggle, shortcutPrefix } from "./SidebarSimpleTop";
-import { openBotChatCount, selectBotChat } from "./sidebar-bot-chats";
+import { GroupChatAvatar } from "./GroupChatAvatar";
+import { SidebarWordmark, SIMPLE_ROW_FOCUS, SidebarModeToggle, shortcutPrefix } from "./SidebarSimpleTop";
+import { selectBotChat } from "./sidebar-bot-chats";
 import { useBotUnread } from "./unread-notice";
 
 export function SidebarRailSeparator() {
@@ -34,8 +35,6 @@ export const SidebarRailBotItem = memo(function SidebarRailBotItem(props: BotRow
   const { waiting, working, failed, teammateWait, queued } = sidebarBotStatus(bot, pendingQueued, visible);
   const { unread, noticing } = useBotUnread(bot);
   const beat = useMotionBeat(mascotMotion?.kind, mascotMotion?.nonce ?? 0);
-  const count = openBotChatCount(bot);
-  const title = count > 0 ? `${bot.name} · ${t("sidebar.chatCount", { count })}` : bot.name;
 
   return (
     <div className="relative flex w-full items-center justify-center py-0.5">
@@ -51,8 +50,8 @@ export const SidebarRailBotItem = memo(function SidebarRailBotItem(props: BotRow
         data-sidebar-bot-row={bot.id}
         data-sidebar-rail-bot={bot.id}
         data-look="sidebar-bot"
-        aria-label={title}
-        title={title}
+        aria-label={bot.name}
+        title={bot.name}
         aria-current={selected ? "page" : undefined}
         aria-busy={deleting || undefined}
         onClick={() => selectBotChat(dispatch, bot, pendingQueued, groups)}
@@ -135,7 +134,7 @@ export const SidebarRailGroupItem = memo(function SidebarRailGroupItem({
         )}
       >
         <span className="relative flex">
-          <WorkspaceAvatar members={members} size="rail" />
+          <GroupChatAvatar members={members} size="rail" />
           {group.unread && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-accent ring-[1.5px] ring-panel" />}
         </span>
       </button>
@@ -150,7 +149,7 @@ export function SimpleRailFooter({ archived }: {
   const account = useSimpleAccount(place, archived);
   return (
     <div data-sidebar-rail-footer="" className="relative flex flex-col items-center gap-2 px-1.5 pb-3 pt-2">
-      <div data-sidebar-footer-dock="" className="flex flex-col items-center gap-1 rounded-2xl bg-card p-1 ring-[0.5px] ring-ink/[0.08]">
+      <div data-sidebar-footer-dock="" className={cn(FLOAT_SURFACE, "flex flex-col items-center gap-1 rounded-2xl p-1")}>
         <SidebarUpdateButton variant="rail" />
         <SidebarSettingsButton variant="rail" />
         <SidebarProfileMenu iconOnly rail simple={account} />
@@ -186,7 +185,6 @@ export function SidebarRailTopBar({
   windowNoDragStyle?: CSSProperties;
 }) {
   const mod = shortcutPrefix();
-  useActiveLocale();
   const appTitle = productName();
   return (
     <>
@@ -212,7 +210,7 @@ export function SidebarRailTopBar({
             {brandStatus().source === "file" ? (
               <img src="/app-icon.svg" alt="" width={24} height={24} className="size-6 rounded-[7px]" />
             ) : (
-              <DomiMark className="size-[22px]" />
+              <SidebarWordmark className="w-9" />
             )}
           </div>
           {!topBar && onToggleMode && <SidebarModeToggle split rail onToggle={onToggleMode} />}
@@ -230,7 +228,7 @@ export function SidebarRailTopBar({
               "text-ink-secondary hover:bg-ink/[0.045] hover:text-ink",
             )}
           >
-            <Search size={17} strokeWidth={2} aria-hidden="true" />
+            <NavigationIcon name="search" />
           </button>
           {topBar && onCreate && (
             <button
@@ -247,7 +245,7 @@ export function SidebarRailTopBar({
                 "text-ink-secondary hover:bg-ink/[0.045] hover:text-ink",
               )}
             >
-              <SquarePlus size={17} strokeWidth={2} aria-hidden="true" />
+              <NavigationIcon name="create" />
             </button>
           )}
           <SidebarInboxRow icons={false} large={false} rail running={inboxRunning} />
@@ -308,7 +306,6 @@ export function SidebarStudioRail({
   windowDragStyle?: CSSProperties;
   windowNoDragStyle?: CSSProperties;
 }) {
-  useActiveLocale();
   const lookup = memberLookupBots ?? bots;
   return (
     <div data-sidebar-rail="" className="flex h-full w-[56px] shrink-0 flex-col items-center">
@@ -330,7 +327,7 @@ export function SidebarStudioRail({
             const row = botRow(bot);
             return <div key={bot.id} className="flex w-full flex-col items-center">
               <SidebarRailBotItem {...row} />
-              {showBotWorkspaceLinks && !row.deleting && <AssistantWorkspaceLink bot={bot} dispatch={row.dispatch} active={row.workspaceActive} compact />}
+              {showBotWorkspaceLinks && !row.deleting && <AssistantWorkspaceLink bot={bot} dispatch={row.dispatch} active={row.workspaceActive} />}
             </div>;
           })}
           {groups.length > 0 && (

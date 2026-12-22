@@ -47,7 +47,7 @@ export function DataResetSettings() {
                 setError(null);
                 setConfirmOpen(true);
               }}
-              className="ui-button ui-button-primary shrink-0 gap-1.5 !bg-danger !text-white hover:brightness-110"
+              className="ui-button ui-button-primary shrink-0 gap-1.5 !bg-danger !text-danger-ink hover:brightness-110"
             >
               {clearing ? <Loader2 aria-hidden="true" size={14} className="animate-spin" /> : <Trash2 aria-hidden="true" size={14} />}
               {clearing ? t("settings.data.clearing") : t("settings.data.clearButton")}
