@@ -1,3 +1,4 @@
+import { DOMI_MARK_SVG, DOMI_WORDMARK_SVG } from "./brand-mark.mjs";
 import { fileURLToPath } from "node:url";
 import nativeText from "./native-text.cjs";
 import skinOverlay from "./skin-overlay.cjs";
@@ -43,15 +44,6 @@ const HORIZON_BACKDROP_SVG = `<svg class="backdrop-svg" viewBox="0 0 440 300" pr
   <path class="arc-glint" d="M 16 116 A 340 340 0 0 1 424 116" fill="none" stroke="url(#sp-glint)" stroke-width="1.6" stroke-linecap="round" pathLength="100"/>
 </svg>`;
 
-const DOMI_MARK_SVG = `<svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-  <circle class="mark-ring mark-r1" cx="12" cy="12" r="9.2" stroke-width="1.95" pathLength="100"/>
-  <circle class="mark-ring mark-r2" cx="12.75" cy="11.25" r="5.8" stroke-width="1.65" stroke-opacity="0.78" pathLength="100"/>
-  <circle class="mark-ring mark-r3" cx="13.5" cy="10.5" r="2.9" stroke-width="1.4" stroke-opacity="0.58" pathLength="100"/>
-  <circle class="mark-core" cx="14.1" cy="9.9" r="1.15" fill="currentColor" stroke="none"/>
-</svg>`;
-
-const DOMI_WORDMARK_SVG = `<svg class="brand-wordmark" viewBox="0 0 72 18" fill="none" stroke="currentColor" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M 3 2 L 10 2 C 16.8 2 20 5 20 9 C 20 13 16.8 16 10 16 L 3 16 Z"/><circle cx="29" cy="11" r="4.8"/><path d="M 39 16 L 39 6 M 39 9 C 39 4.5 46 4.5 46 9 L 46 16 M 46 9 C 46 4.5 53 4.5 53 9 L 53 16"/><path d="M 60 7 L 60 16"/><circle cx="60" cy="3" r="1.05" fill="currentColor" stroke="none"/></svg>`;
-
 export function startupScreenHtml(_iconPath, { t = nativeText.t, lang = nativeText.intlTag(), skin = DEFAULT_SKIN, updatedTo = null } = {}) {
   const appName = attribute(t("native.appName"));
   const loadingAria = attribute(updatedTo ? t("native.splash.updatedOpening", { version: `v${updatedTo}` }) : t("native.splash.openingWorkspace"));
@@ -86,9 +78,6 @@ export function startupScreenHtml(_iconPath, { t = nativeText.t, lang = nativeTe
     --loader-track:rgba(11,11,12,.08);
     --loader-bar:linear-gradient(90deg,transparent 0%,rgba(11,11,12,.22) 22%,rgba(11,11,12,.86) 50%,rgba(11,11,12,.22) 78%,transparent 100%);
     --loader-glow:rgba(11,11,12,.12);
-    --emblem-bg:rgba(255,255,255,.82);
-    --emblem-ring:rgba(11,11,12,.07);
-    --emblem-shadow:0 1px 2px rgba(11,11,12,.04),0 10px 26px -8px rgba(45,38,30,.14);
   }
   :root[data-skin="midnight"]{
     --surface:linear-gradient(180deg,#1a1b1e 0%,#131315 55%,#0e0e10 100%);
@@ -117,9 +106,6 @@ export function startupScreenHtml(_iconPath, { t = nativeText.t, lang = nativeTe
     --loader-track:rgba(245,245,245,.1);
     --loader-bar:linear-gradient(90deg,transparent 0%,rgba(245,245,245,.28) 22%,rgba(245,245,245,.92) 50%,rgba(245,245,245,.28) 78%,transparent 100%);
     --loader-glow:rgba(220,232,255,.26);
-    --emblem-bg:rgba(28,29,33,.82);
-    --emblem-ring:rgba(255,255,255,.1);
-    --emblem-shadow:0 2px 6px rgba(0,0,0,.35),0 14px 32px -10px rgba(0,0,0,.65);
   }
   *{box-sizing:border-box}
   html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);background:transparent;-webkit-font-smoothing:antialiased}
@@ -128,15 +114,10 @@ export function startupScreenHtml(_iconPath, { t = nativeText.t, lang = nativeTe
   .backdrop-aura{animation:aura-breathe 5.6s ease-in-out infinite}
   .arc-glint{stroke-dasharray:18 120;stroke-dashoffset:118;animation:glint-glide 4.4s cubic-bezier(.45,.05,.55,.95) infinite}
   .stage{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;user-select:none}
-  .brand{display:flex;flex-direction:column;align-items:center;gap:16px;margin:0;color:var(--ink)}
-  .emblem{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:var(--emblem-bg);box-shadow:inset 0 0 0 1px var(--emblem-ring),var(--emblem-shadow);animation:emblem-in 520ms cubic-bezier(.22,1,.36,1) both}
-  .brand-mark{width:36px;height:36px;display:block}
-  .mark-ring{transform-box:fill-box;transform-origin:center}
-  .mark-r1{stroke-dasharray:100;animation:ring-draw 780ms cubic-bezier(.22,1,.36,1) both,ring-pulse 3.2s ease-in-out 900ms infinite}
-  .mark-r2{stroke-dasharray:100;animation:ring-draw 740ms cubic-bezier(.22,1,.36,1) 90ms both,ring-pulse 3.2s ease-in-out 1080ms infinite}
-  .mark-r3{stroke-dasharray:100;animation:ring-draw 700ms cubic-bezier(.22,1,.36,1) 180ms both,ring-pulse 3.2s ease-in-out 1260ms infinite}
-  .mark-core{transform-box:fill-box;transform-origin:center;animation:core-in 420ms cubic-bezier(.22,1,.36,1) 260ms both,core-pulse 3.2s ease-in-out 1400ms infinite}
-  .brand-wordmark{height:21px;width:auto;display:block;animation:wordmark-in 520ms cubic-bezier(.22,1,.36,1) 110ms both}
+  .brand{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;color:var(--ink)}
+  .emblem{width:66px;height:66px;display:grid;place-items:center;animation:emblem-in 480ms cubic-bezier(.22,1,.36,1) both}
+  .brand-mark{width:66px;height:66px;display:block;filter:drop-shadow(0 5px 8px #f5ac2024)}
+  .brand-wordmark{height:24px;width:auto;display:block;animation:wordmark-in 520ms cubic-bezier(.22,1,.36,1) 110ms both}
   .updated-pill{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:3px 10px;border-radius:999px;background:var(--pill-bg);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;font-weight:500;letter-spacing:.02em;color:var(--ink-secondary);animation:wordmark-in 420ms cubic-bezier(.22,1,.36,1) 160ms both}
   .updated-dot{width:6px;height:6px;border-radius:999px;background:var(--emerald);box-shadow:0 0 0 3px color-mix(in srgb,var(--emerald) 24%,transparent)}
   .loader{position:relative;margin-top:26px;width:112px;height:2.5px;border-radius:999px;background:var(--loader-track);overflow:hidden;animation:wordmark-in 460ms cubic-bezier(.22,1,.36,1) 190ms both}
@@ -150,15 +131,11 @@ export function startupScreenHtml(_iconPath, { t = nativeText.t, lang = nativeTe
   button svg{pointer-events:none}
   @keyframes emblem-in{from{opacity:0;transform:translateY(6px) scale(.94)}to{opacity:1;transform:none}}
   @keyframes wordmark-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-  @keyframes ring-draw{from{stroke-dashoffset:100;opacity:.15}to{stroke-dashoffset:0;opacity:1}}
-  @keyframes ring-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.028);opacity:.68}}
-  @keyframes core-in{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
-  @keyframes core-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.22);opacity:.72}}
   @keyframes aura-breathe{0%,100%{opacity:.78}50%{opacity:1}}
   @keyframes glint-glide{0%{stroke-dashoffset:118;opacity:0}14%{opacity:1}86%{opacity:1}100%{stroke-dashoffset:-22;opacity:0}}
   @keyframes loader-glide{0%{transform:translateX(-115%)}100%{transform:translateX(215%)}}
   @media(prefers-reduced-motion:reduce){
-    .backdrop-aura,.arc-glint,.emblem,.brand-wordmark,.updated-pill,.loader,.loader-bar,.mark-r1,.mark-r2,.mark-r3,.mark-core{animation:none}
+    .backdrop-aura,.arc-glint,.emblem,.brand-wordmark,.updated-pill,.loader,.loader-bar{animation:none}
     .arc-glint{opacity:0}
     .loader-bar{left:21%;width:58%;transform:none}
     button,.status{transition:none}

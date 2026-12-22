@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import { BOT_BODY_IDS } from "../shared/bot-body.ts";
 import { parseBotProfilePatch } from "./bot-profile.ts";
 
 describe("parseBotProfilePatch (strict — the paired boundary)", () => {
@@ -114,7 +113,7 @@ describe("mascotBody", () => {
   });
 
   it("maps an unknown body to a readable message", () => {
-    const expected = `mascotBody must be ${BOT_BODY_IDS.slice(0, -1).join(", ")}, or ${BOT_BODY_IDS.at(-1)}`;
+    const expected = "mascotBody must be a known body ID or a valid tuanzi-mix-<color>-<shape>-<charm> combination";
     expect(parseBotProfilePatch({ mascotBody: "hexagram" } as never, true)).toEqual({
       ok: false,
       error: expected,

@@ -1,54 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
-  <title id="title">小团子</title>
-  <desc id="desc">绿芽小团子（墨墨）个人 IP 图标：暖白圆角方底上的圆润墨黑小团子，头顶标志翠绿双叶豆芽与灵动大眼。</desc>
-
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-112 -112 224 224" role="img" aria-label="Domi">
   <defs>
-    <clipPath id="tile"><rect width="1024" height="1024" rx="224" /></clipPath>
-    <linearGradient id="bg" x1="15%" y1="8%" x2="85%" y2="96%">
-      <stop offset="0" stop-color="#FFFDF9" />
-      <stop offset="0.58" stop-color="#F5F3EC" />
-      <stop offset="1" stop-color="#EAE6DC" />
+    <linearGradient id="sun" x1=".25" y1="0" x2=".62" y2="1">
+      <stop stop-color="#fffacc"/><stop offset=".26" stop-color="#ffeb69"/>
+      <stop offset=".55" stop-color="#ffd123"/><stop offset=".9" stop-color="#ffac0a"/><stop offset="1" stop-color="#f49000"/>
     </linearGradient>
-    <linearGradient id="body-shade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0.45" stop-color="#000000" stop-opacity="0" />
-      <stop offset="1" stop-color="#000000" stop-opacity="0.72" />
-    </linearGradient>
+    <radialGradient id="cheek">
+      <stop stop-color="#ff663b" stop-opacity=".65"/><stop offset="1" stop-color="#ff663b" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-
-  <g clip-path="url(#tile)">
-    <rect width="1024" height="1024" fill="url(#bg)" />
-
-    <!-- 右上角靛蓝星火点缀 -->
-    <path d="M812 184 L826 220 L862 234 L826 248 L812 284 L798 248 L762 234 L798 220 Z" fill="#6265DC" opacity="0.92" />
-
-    <!-- 主体按 120×120 坐标等比缩放至 1024×1024 画布居中 -->
-    <g transform="translate(64 88) scale(7.466667)">
-      <!-- 地面软阴影 -->
-      <ellipse cx="60" cy="111.5" rx="30" ry="4.5" fill="#18181B" opacity="0.1" />
-
-      <!-- 左右小手 -->
-      <ellipse cx="19" cy="77" rx="6.2" ry="9.2" fill="#141417" transform="rotate(-24 19 77)" />
-      <ellipse cx="101" cy="77" rx="6.2" ry="9.2" fill="#141417" transform="rotate(24 101 77)" />
-
-      <!-- 圆润墨黑身体 -->
-      <path d="M60 22 C84 21 101 40 102 64 C103 90 88 107 60 107 C32 107 17 90 18 64 C19 40 36 23 60 22 Z" fill="#141417" />
-      <path d="M60 22 C84 21 101 40 102 64 C103 90 88 107 60 107 C32 107 17 90 18 64 C19 40 36 23 60 22 Z" fill="url(#body-shade)" />
-
-      <!-- 头顶标志绿豆芽 -->
-      <path d="M60 23 C60 16.5 60.6 11.5 62.2 6.5" stroke="#159A5D" stroke-width="2.9" fill="none" stroke-linecap="round" />
-      <path d="M62 8.8 C66.2 0.8 77.6 1.8 77.4 8.2 C72.2 13.4 65 13.2 62 8.8 Z" fill="#22B573" />
-      <path d="M61 12 C56.8 5.8 48.6 6.8 48.8 11.2 C52.8 15.2 58 15.2 61 12 Z" fill="#5FD39A" />
-
-      <!-- 灵动大眼睛 -->
-      <ellipse cx="47" cy="61.5" rx="10.8" ry="13.2" fill="#FFFFFF" />
-      <ellipse cx="73" cy="61.5" rx="10.8" ry="13.2" fill="#FFFFFF" />
-      <circle cx="48.5" cy="62.2" r="5.1" fill="#111113" />
-      <circle cx="74.5" cy="62.2" r="5.1" fill="#111113" />
-      <circle cx="46.8" cy="60" r="1.7" fill="#FFFFFF" />
-      <circle cx="72.8" cy="60" r="1.7" fill="#FFFFFF" />
-
-      <!-- 温暖小微笑 -->
-      <path d="M53.5 81 Q60 87.2 66.5 81" stroke="#FFFFFF" stroke-width="3.1" fill="none" stroke-linecap="round" opacity="0.9" />
+  <g transform="rotate(5)">
+    <path d="M-98 17C-98 -40 -61 -80 -7 -84C43 -87 97 -54 97 16C97 68 56 84 4 84C-52 84 -98 69 -98 17Z" fill="url(#sun)"/>
+    <ellipse cx="-49" cy="-50" rx="12" ry="5" fill="#fff" opacity=".85" transform="rotate(-38 -49 -50)"/>
+    <circle cx="-64" cy="-36" r="3.4" fill="#fff" opacity=".65"/>
+    <ellipse cx="-43" cy="9" rx="17" ry="10" fill="url(#cheek)"/>
+    <ellipse cx="43" cy="9" rx="17" ry="10" fill="url(#cheek)"/>
+    <g fill="#14101f">
+      <ellipse cx="-24" cy="-10" rx="10.6" ry="20"/>
+      <ellipse cx="24" cy="-10" rx="10.6" ry="20"/>
     </g>
+    <g fill="#fff"><ellipse cx="-26" cy="-19" rx="3" ry="4"/><ellipse cx="22" cy="-19" rx="3" ry="4"/></g>
+    <path d="M-18 17 Q-3 41 19 14" stroke="#14101f" fill="none" stroke-width="6.5" stroke-linecap="round"/>
   </g>
 </svg>

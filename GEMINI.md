@@ -14,8 +14,8 @@
 
 ## 个人品牌、IP 形象与统一视觉体系
 
-- **主 IP 形象**：**小团子（墨墨家族）**（源自用户项目 `/Users/xingkong/PycharmProjects/sheetmate`），作为用户的个人品牌与项目主形象，替代原 OpenMausBot 的 SupaMaus 鼠标指针形象。
-- **代码位置**：全套小团子 React IP 组件与 90 款变体目录位于 `src/components/tuanzi/`（含渲染引擎 `TuanziMascot`、加载器 `TuanziLoader`、状态徽章 `RunStatusTuanzi`、欢迎与空态场景插画、家族选择器 `TuanziPicker` 及玻璃球头像库 `avatar-orbs.ts`），协议层形象 ID 定义位于 `packages/phone-protocol/src/tuanzi-bodies.ts`（经 `shared/tuanzi-bodies.ts` 导出）。
+- **主 IP 形象**为 Domi 官网的黄色小团子，助手使用同一套立体造型和表情。
+- **代码位置**在 `src/components/tuanzi/`，形体、颜色、装饰和预设由 `shared/tuanzi-bodies.ts` 统一管理。新建助手默认随机搭配。已有头像编号仍然可读取，上传的照片单独保留。
 - **设计约定**：后续新增空状态、加载态、引导页、应用图标或自定义 Bot 外观时，优先复用 `src/components/tuanzi/` 中的小团子形象体系。
 - **统一视觉体系（与 SheetMate 同系）**：本项目与 SheetMate 归属同一套个人产品家族，默认使用 `sheetmate` 主题（`src/lib/skins.ts`、`src/styles.css`、`electron/skin-overlay.cjs`）：
   - **画布与悬浮面板结构**：底层画布与左侧边栏为温润浅暖灰 `#f5f4f2`，右侧主内容区与侧边详情面板为悬浮圆角暖白面板（`#fdfdfc`、`rounded-[16px]`、无边框线、轻暖阴影），侧栏选中项为纯白浮卡（`#ffffff` + 轻阴影）。

@@ -1,3 +1,4 @@
+import { DomiMark } from "./SidebarSimpleTop";
 import { useEffect, useRef } from "react";
 
 import { appVersion, platformLabel } from "@/lib/app-links";
@@ -79,13 +80,7 @@ function AboutDialogModal({ onClose }: { onClose: () => void }) {
         aria-labelledby="about-dialog-title"
         className="ui-modal animate-pop-in motion-reduce:animate-none w-full max-w-[360px] p-6 text-center outline-none"
       >
-        <img
-          src="/app-icon.svg"
-          alt=""
-          width={56}
-          height={56}
-          className="mx-auto size-14 rounded-[14px] shadow-[0_2px_10px_rgb(0_0_0/0.08),0_0_0_0.5px_rgb(0_0_0/0.06)]"
-        />
+        <DomiMark className="mx-auto size-14" />
         <h2 id="about-dialog-title" className="mt-3 text-[17px] font-semibold tracking-[-0.01em] text-ink">
           {productName()}
         </h2>

@@ -1,3 +1,4 @@
+import { TUANZI_PRESETS, tuanziBodyId, tuanziLook } from "../../../shared/tuanzi-bodies";
 import type { HomeWeather, WeatherCity } from "@/lib/home-weather";
 import { activeLocale } from "@/lib/i18n";
 import type { BotBodyId } from "../../../shared/bot-body";
@@ -198,8 +199,8 @@ export function sampleAssistantSummaries(): SampleAssistantSummary[] {
       assistantId: "habit-checkin",
       name: zh ? "习惯打卡" : "Habit check-in",
       role: zh ? "阶段小结" : "Daily digest",
-      color: "green",
-      mascotBody: "tuanzi-sage-leaf",
+      color: tuanziLook(TUANZI_PRESETS.habits).color,
+      mascotBody: tuanziBodyId(TUANZI_PRESETS.habits),
       badge: zh ? "连续 14 天" : "14-day streak",
       headline: zh ? "本周完成率 92%" : "92% completed this week",
       summary: zh ? "今天还差「睡前阅读 20 分钟」即可达成满勤。" : "One item left today: 20 min reading before sleep.",
@@ -212,8 +213,8 @@ export function sampleAssistantSummaries(): SampleAssistantSummary[] {
       assistantId: "meal-menu",
       name: zh ? "三餐菜单" : "Meal menu",
       role: zh ? "今日总结" : "Today's meals",
-      color: "yellow",
-      mascotBody: "tuanzi-oat-crave",
+      color: tuanziLook(TUANZI_PRESETS.recipes).color,
+      mascotBody: tuanziBodyId(TUANZI_PRESETS.recipes),
       headline: zh ? "今日三餐已归档" : "All three meals logged",
       summary: zh ? "营养均衡 · 约 1,680 kcal" : "Balanced · ~1,680 kcal",
       rows: zh
@@ -226,8 +227,8 @@ export function sampleAssistantSummaries(): SampleAssistantSummary[] {
       assistantId: "ppt-builder",
       name: zh ? "文档与 PPT" : "Docs & slides",
       role: zh ? "最近产出" : "Recent output",
-      color: "pink",
-      mascotBody: "tuanzi-party-love",
+      color: tuanziLook(TUANZI_PRESETS.slides).color,
+      mascotBody: tuanziBodyId(TUANZI_PRESETS.slides),
       headline: zh ? "Q4 产品复盘演示稿（12 页）" : "Q4 product review deck (12 slides)",
       summary: zh ? "已提炼 3 个核心增长结论与下季度路线图，图表页样式已对齐极简暖白主题。" : "Distilled 3 key growth insights and next-quarter roadmap with clean slide layouts.",
       footerLeft: zh ? "大纲与成稿就绪" : "Outline & draft ready",
@@ -237,8 +238,8 @@ export function sampleAssistantSummaries(): SampleAssistantSummary[] {
       assistantId: "cloud-drive-finder",
       name: zh ? "资源雷达" : "Resource finder",
       role: zh ? "最近整理" : "Latest collection",
-      color: "cyan",
-      mascotBody: "tuanzi-indigo-eureka",
+      color: tuanziLook(TUANZI_PRESETS.weather).color,
+      mascotBody: tuanziBodyId(TUANZI_PRESETS.weather),
       headline: zh ? "极简设计参考与字体合集" : "Minimal UI & font collection",
       summary: zh ? "汇总了 6 套开源无衬线字体与 14 组 Bento 排版灵感，已去重保存。" : "Collected 6 open-source sans fonts and 14 Bento layout references, deduplicated.",
       footerLeft: zh ? "共 20 条有效链接" : "20 verified links",

@@ -1,3 +1,4 @@
+import { TUANZI_PRESETS } from "../../shared/tuanzi-bodies";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, ArrowUp } from "lucide-react";
@@ -141,7 +142,7 @@ export function SidebarUpdateButton({ variant = "simple" }: { variant?: "simple"
         <>
           <div className="flex items-center gap-3 bg-ink/[0.025] px-4 py-3.5">
             <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-menu shadow-[0_2px_8px_rgb(28_24_20/0.07)]">
-              <TuanziMascot variant="blob" mood="happy" size={38} animated shadow={false} />
+              <TuanziMascot variant={TUANZI_PRESETS.sun} mood="happy" size={38} animated shadow={false} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-ink/[0.06] px-2 py-0.5 font-mono text-[10.5px] font-medium text-ink">
@@ -185,7 +186,7 @@ export function SidebarUpdateButton({ variant = "simple" }: { variant?: "simple"
         <div className="p-4">
           <div className="flex items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-ink/[0.04]">
-              <TuanziMascot variant="blob" mood="working" size={34} animated shadow={false} />
+              <TuanziMascot variant={TUANZI_PRESETS.sun} mood="working" size={34} animated shadow={false} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2">

@@ -40,9 +40,10 @@ export function DomiCustomize({ preview, name, nameRef, image, onName, onPatch }
       </label>
       <div>
         <TuanziPicker
-          selectedBody={picture ? null : (preview.mascotBody ?? "tuanzi-blob")}
+          color={preview.color}
+          selectedBody={picture ? null : (preview.mascotBody ?? "cursor")}
           compact
-          onSelect={(id) => shape({ mascotBody: id })}
+          onSelect={(id, color) => shape({ mascotBody: id, color })}
         />
       </div>
       <div>

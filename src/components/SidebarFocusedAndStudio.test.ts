@@ -305,7 +305,7 @@ describe("Sidebar A+C merged, animated Bot Home, and Workspace empty stage", () 
           expect(html.indexOf('data-sidebar-brand-icon=""')).toBeLessThan(html.indexOf('data-sidebar-brand-title=""'));
           expect(html).toContain('aria-label="Domi"');
           expect(html).toContain("<svg");
-          expect(html).toContain('stroke="currentColor"');
+          expect(html).toContain('data-tuanzi-variant="mix-yellow-mochi-plain"');
           expect(html).toContain(compact ? "size-5" : "size-[22px]");
           expect(html).toContain(compact ? "h-5" : "h-6");
           expect(html).toContain("-translate-y-0.5");

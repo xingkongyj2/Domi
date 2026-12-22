@@ -25,15 +25,17 @@ describe("MausAvatar body", () => {
     expect(render({ color: "chrome" })).toContain('data-tuanzi-variant="color:chrome"');
   });
 
-  it("renders explicit 小团子 IP presets from the 106-variant catalog", () => {
+  it("maps saved 小团子 presets to the new designs", () => {
     expect(render({ bodyId: "tuanzi-blob" })).toContain('data-tuanzi-variant="blob"');
     expect(render({ bodyId: "tuanzi-indigo-nerd" })).toContain('data-tuanzi-variant="indigo-nerd"');
     expect(render({ bodyId: "tuanzi-party-cool" })).toContain('data-tuanzi-variant="party-cool"');
   });
 
-  it("draws legacy shape bodies with the Open Bot Avatar engine", () => {
+  it("keeps legacy shape IDs and uses matching Domi silhouettes", () => {
     expect(render({ bodyId: "star" })).toContain('data-object-body="star"');
     expect(render({ bodyId: "circle" })).toContain('data-object-body="circle"');
+    expect(render({ bodyId: "star" })).toContain('data-tuanzi-shape="spark"');
+    expect(render({ bodyId: "circle" })).toContain('data-tuanzi-shape="mochi"');
     expect(render({})).not.toContain("data-object-body");
   });
 

@@ -69,29 +69,22 @@ describe("BotProfileAvatarCard framing", () => {
   });
 });
 
-function colorButton(markup: string, color: string): string {
-  const tag = markup.match(new RegExp(`<button[^>]*aria-label="Use ${color} mascot color"[^>]*>`))?.[0];
-  expect(tag, `${color} color button`).toBeDefined();
-  return tag ?? "";
-}
-
-describe("BotProfileAvatarCard color picker", () => {
-  it("keeps the color picker for a custom photo in every flat crop", () => {
+describe("BotProfileAvatarCard mascot editor", () => {
+  it("keeps uploaded photos separate from the mascot editor", () => {
     for (const crop of ["circle", "rounded", "square"] as const) {
       const markup = renderCard(makeBot({ avatarUrl: "/api/attachments/cat.webp", avatarCrop: crop, color: "blue" }));
-
-      expect(markup).toContain(">Color<");
-      expect(colorButton(markup, "blue")).toContain('aria-pressed="true"');
-      expect(colorButton(markup, "green")).toContain('aria-pressed="false"');
-      expect(markup).not.toContain(">Expression<");
+      expect(markup).toContain('src="/api/attachments/cat.webp"');
+      expect(markup).not.toContain("data-tuanzi-picker");
+      expect(markup).not.toContain("data-tuanzi-option");
     }
   });
 
-  it("shows the color picker for the mascot too", () => {
-    const markup = renderCard(makeBot());
-
-    expect(markup).toContain(">Expression<");
-    expect(markup).toContain(">Color<");
-    expect(markup).toContain('aria-label="Use green mascot color"');
+  it("selects the saved preset and exposes the three independently editable parts", () => {
+    const markup = renderCard(makeBot({mascotBody:"tuanzi-mix-green-square-specs"}));
+    for (const tab of ["presets", "color", "shape", "charm"]) {
+      expect(markup).toContain(`data-tuanzi-tab="${tab}"`);
+    }
+    expect(markup).toContain('data-tuanzi-shuffle');
+    expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-tuanzi-option="mix-green-square-specs"/);
   });
 });

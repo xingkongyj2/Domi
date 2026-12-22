@@ -79,12 +79,11 @@ const APP_ICON_PNG = path.join(__dirname, "resources/app-icon.png");
 const APP_ICON = process.platform === "win32"
   ? (fs.existsSync(unpackedResource("resources/app-icon.ico")) ? unpackedResource("resources/app-icon.ico") : APP_ICON_PNG)
   : APP_ICON_PNG;
-const TRAY_ICON = process.platform === "win32"
-  ? (fs.existsSync(unpackedResource("resources/tray-icon.ico")) ? unpackedResource("resources/tray-icon.ico") : APP_ICON)
-  : APP_ICON;
-const TRAY_BADGE_ICON = process.platform === "win32" && fs.existsSync(unpackedResource("resources/tray-icon-badge.ico"))
-  ? unpackedResource("resources/tray-icon-badge.ico")
-  : null;
+const trayExtension = process.platform === "win32" ? "ico" : "png";
+const trayIconPath = unpackedResource(`resources/tray-icon.${trayExtension}`);
+const trayBadgePath = unpackedResource(`resources/tray-icon-badge.${trayExtension}`);
+const TRAY_ICON = fs.existsSync(trayIconPath) ? trayIconPath : APP_ICON;
+const TRAY_BADGE_ICON = fs.existsSync(trayBadgePath) ? trayBadgePath : null;
 
 let cachedWindowIcon = null;
 function resolvedWindowIcon() {

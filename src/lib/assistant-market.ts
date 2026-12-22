@@ -5,7 +5,7 @@ import type { LocaleKey } from "@/locales";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { MausColor } from "../../shared/wire";
-import type { TuanziVariantKey } from "../../shared/tuanzi-bodies";
+import { mixTuanzi, TUANZI_PRESETS, tuanziLook, tuanziVariantFromBodyId, type TuanziVariantKey } from "../../shared/tuanzi-bodies";
 
 export type AssistantCategory = "all" | "resources" | "life" | "office" | "planning";
 
@@ -37,9 +37,10 @@ export interface MarketAssistant {
 }
 
 export function marketAssistantMatches(bot: Pick<Bot, "hidden" | "name" | "soul" | "mascotBody" | "marketAssistantId">, item: MarketAssistant): boolean {
+  const variant = tuanziVariantFromBodyId(bot.mascotBody);
   if (item.id === MOVIE_ASSISTANT_ID) return workspaceAssistantFor(bot) === MOVIE_ASSISTANT_ID;
   return !bot.hidden && (bot.name.trim().toLowerCase() === t(item.nameKey).trim().toLowerCase()
-    || Boolean(bot.soul?.includes(item.backendModule.moduleId) && bot.mascotBody === `tuanzi-${item.tuanziVariant}`));
+    || Boolean(bot.soul?.includes(item.backendModule.moduleId) && variant && mixTuanzi(tuanziLook(variant)) === item.tuanziVariant));
 }
 
 export const ASSISTANT_CATEGORIES: readonly { id: AssistantCategory; labelKey: LocaleKey }[] = [
@@ -58,8 +59,8 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     taglineKey: "assistantMarket.items.movieFinder.tagline",
     descriptionKey: "assistantMarket.items.movieFinder.description",
     sectionKey: "assistantMarket.section.resources",
-    tuanziVariant: "sprout-cool",
-    botColor: "purple",
+    tuanziVariant: TUANZI_PRESETS.cinema,
+    botColor: tuanziLook(TUANZI_PRESETS.cinema).color,
     capabilityKeys: [
       "assistantMarket.items.movieFinder.cap1",
       "assistantMarket.items.movieFinder.cap2",
@@ -85,8 +86,8 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     taglineKey: "assistantMarket.items.panFinder.tagline",
     descriptionKey: "assistantMarket.items.panFinder.description",
     sectionKey: "assistantMarket.section.resources",
-    tuanziVariant: "indigo-eureka",
-    botColor: "cyan",
+    tuanziVariant: TUANZI_PRESETS.weather,
+    botColor: tuanziLook(TUANZI_PRESETS.weather).color,
     capabilityKeys: [
       "assistantMarket.items.panFinder.cap1",
       "assistantMarket.items.panFinder.cap2",
@@ -115,8 +116,8 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     taglineKey: "assistantMarket.items.mealMenu.tagline",
     descriptionKey: "assistantMarket.items.mealMenu.description",
     sectionKey: "assistantMarket.section.life",
-    tuanziVariant: "oat-crave",
-    botColor: "yellow",
+    tuanziVariant: TUANZI_PRESETS.recipes,
+    botColor: tuanziLook(TUANZI_PRESETS.recipes).color,
     capabilityKeys: [
       "assistantMarket.items.mealMenu.cap1",
       "assistantMarket.items.mealMenu.cap2",
@@ -146,8 +147,8 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     taglineKey: "assistantMarket.items.habitCheckin.tagline",
     descriptionKey: "assistantMarket.items.habitCheckin.description",
     sectionKey: "assistantMarket.section.life",
-    tuanziVariant: "sage-leaf",
-    botColor: "green",
+    tuanziVariant: TUANZI_PRESETS.habits,
+    botColor: tuanziLook(TUANZI_PRESETS.habits).color,
     capabilityKeys: [
       "assistantMarket.items.habitCheckin.cap1",
       "assistantMarket.items.habitCheckin.cap2",
@@ -176,8 +177,8 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     taglineKey: "assistantMarket.items.docReader.tagline",
     descriptionKey: "assistantMarket.items.docReader.description",
     sectionKey: "assistantMarket.section.office",
-    tuanziVariant: "cream-monocle",
-    botColor: "silver",
+    tuanziVariant: TUANZI_PRESETS.notes,
+    botColor: tuanziLook(TUANZI_PRESETS.notes).color,
     capabilityKeys: [
       "assistantMarket.items.docReader.cap1",
       "assistantMarket.items.docReader.cap2",
@@ -206,8 +207,8 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     taglineKey: "assistantMarket.items.pptBuilder.tagline",
     descriptionKey: "assistantMarket.items.pptBuilder.description",
     sectionKey: "assistantMarket.section.office",
-    tuanziVariant: "party-love",
-    botColor: "pink",
+    tuanziVariant: TUANZI_PRESETS.slides,
+    botColor: tuanziLook(TUANZI_PRESETS.slides).color,
     capabilityKeys: [
       "assistantMarket.items.pptBuilder.cap1",
       "assistantMarket.items.pptBuilder.cap2",
@@ -236,8 +237,8 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     taglineKey: "assistantMarket.items.priceCompare.tagline",
     descriptionKey: "assistantMarket.items.priceCompare.description",
     sectionKey: "assistantMarket.section.life",
-    tuanziVariant: "party-money",
-    botColor: "orange",
+    tuanziVariant: TUANZI_PRESETS.shopping,
+    botColor: tuanziLook(TUANZI_PRESETS.shopping).color,
     capabilityKeys: [
       "assistantMarket.items.priceCompare.cap1",
       "assistantMarket.items.priceCompare.cap2",
@@ -266,8 +267,8 @@ export const MARKET_ASSISTANTS: readonly MarketAssistant[] = [
     taglineKey: "assistantMarket.items.tripPlanner.tagline",
     descriptionKey: "assistantMarket.items.tripPlanner.description",
     sectionKey: "assistantMarket.section.life",
-    tuanziVariant: "sprout-star",
-    botColor: "blue",
+    tuanziVariant: TUANZI_PRESETS.travel,
+    botColor: tuanziLook(TUANZI_PRESETS.travel).color,
     capabilityKeys: [
       "assistantMarket.items.tripPlanner.cap1",
       "assistantMarket.items.tripPlanner.cap2",

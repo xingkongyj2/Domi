@@ -12,7 +12,7 @@ import { avatarMarks, type AvatarKind } from "@/lib/avatar-marks";
 import { ACTIVE_STATES, type CursorAvatarHandle, type MausColor, type MausMotion, type MausState } from "@/lib/mascot";
 import { MOTION_FACE, useBeatState } from "./mascot-beat";
 import { avatarCropRadius, botAvatarProfile, clampAvatarFocus, clampAvatarZoom, mascotBodyColorSchema, type BotAvatarCrop, type MascotFaceColor, type MascotMaterial } from "../../shared/bot-avatar";
-import type { BotBodyId } from "../../shared/bot-body";
+import { MASCOT_BODY_IDS, type BotBodyId } from "../../shared/bot-body";
 import { tuanziVariantFromBodyId } from "../../shared/tuanzi-bodies";
 import { t } from "@/lib/i18n";
 import { TuanziMascot } from "./tuanzi";
@@ -110,11 +110,13 @@ function TuanziAvatarComponent(
   return (
     <span
       {...avatarMarks(kind, "mascot")}
+      data-object-body={bodyId && (MASCOT_BODY_IDS as readonly string[]).includes(bodyId) ? bodyId : undefined}
       className="inline-flex shrink-0 items-center justify-center"
     >
       <TuanziMascot
         ref={inner}
         variant={variant}
+        legacyBody={bodyId}
         color={color}
         bodyColor={custom ?? null}
         faceColor={faceColor}

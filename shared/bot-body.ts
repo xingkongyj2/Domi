@@ -29,7 +29,8 @@ export { isTuanziBody, TUANZI_BODY_IDS, type TuanziBodyId };
 
 export const EVERYDAY_BODY_IDS = [...MASCOT_BODY_IDS, ...OBJECT_BODY_IDS] as const;
 
-export const botBodySchema = z.enum(BOT_BODY_IDS);
+const bodyIds = new Set<string>(BOT_BODY_IDS);
+export const botBodySchema = z.custom<BotBodyId>((value) => typeof value === "string" && bodyIds.has(value));
 
 /** Runtime-safe read of an untrusted persisted or streamed body id. */
 export function botBodyId(value: unknown): BotBodyId {

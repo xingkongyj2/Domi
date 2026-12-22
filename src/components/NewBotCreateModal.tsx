@@ -19,7 +19,7 @@ import {
   type BotAvatarCrop,
 } from "../../shared/bot-avatar";
 import { BOT_PROFILE_LIMITS } from "../../shared/bot-profile";
-import { tuanziBodyId, type TuanziVariantKey } from "../../shared/tuanzi-bodies";
+import { displayedTuanzi, tuanziBodyId, tuanziVariantFromBodyId, type TuanziVariantKey } from "../../shared/tuanzi-bodies";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { cn } from "@/lib/cn";
 import { intlLocale, t } from "@/lib/i18n";
@@ -42,8 +42,7 @@ import {
   roleStarters,
   type RoleStarterId,
 } from "./new-bot-presets";
-import { TuanziMascot } from "./tuanzi";
-import { MASCOT_KEYS, mascotStyle } from "./tuanzi/mascots";
+import { TuanziPicker } from "./tuanzi";
 
 const ACCEPTED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 const MAX_AVATAR_BYTES = 10 * 1024 * 1024;
@@ -95,10 +94,7 @@ export function NewBotCreateModal({
   request: NewBotCreateRequest;
   onClose: () => void;
 }) {
-  const initialLook = useMemo(
-    () => pickFreshTuanzi(request.bots.map((bot) => bot.mascotBody)),
-    [request],
-  );
+  const existingBodies = useMemo(() => request.bots.map(displayedTuanzi), [request.bots]);
   const existingNames = useMemo(
     () => request.bots.map((bot) => bot.name),
     [request],
@@ -112,7 +108,7 @@ export function NewBotCreateModal({
   const [activePreset, setActivePreset] = useState<RoleStarterId | null>(null);
 
   const [avatarTab, setAvatarTab] = useState<"mascot" | "upload">("mascot");
-  const [variant, setVariant] = useState<TuanziVariantKey>(initialLook.variant);
+  const [variant, setVariant] = useState<TuanziVariantKey>(() => pickFreshTuanzi(existingBodies).variant);
 
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
@@ -128,7 +124,6 @@ export function NewBotCreateModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const avatarGridRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ x: number; y: number; focusX: number; focusY: number; pointer: number } | null>(null);
   const savingRef = useRef(false);
   const aliveRef = useRef(true);
@@ -162,12 +157,6 @@ export function NewBotCreateModal({
   useEffect(() => {
     nameInputRef.current?.focus();
   }, []);
-
-  useEffect(() => {
-    if (avatarTab !== "mascot") return;
-    const selectedTile = avatarGridRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    selectedTile?.scrollIntoView?.({ block: "nearest" });
-  }, [avatarTab]);
 
   const usesPhoto = avatarTab === "upload" && Boolean(avatarFile && avatarPreviewUrl);
   const activeColor = colorForTuanziVariant(variant);
@@ -448,37 +437,14 @@ export function NewBotCreateModal({
                   </div>
 
                   {avatarTab === "mascot" ? (
-                    <div
-                      ref={avatarGridRef}
-                      role="group"
-                      aria-label={t("newBot.setup.avatarFacesAria")}
-                      data-new-bot-tuanzi-grid=""
-                      className="mt-3 grid max-h-[228px] grid-cols-4 gap-1 overflow-y-auto pe-1"
-                    >
-                      {MASCOT_KEYS.map((key) => {
-                        const meta = mascotStyle(key);
-                        const selected = variant === key;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            disabled={saving}
-                            aria-pressed={selected}
-                            aria-label={meta.name}
-                            title={meta.name}
-                            data-new-bot-tuanzi={key}
-                            onClick={() => setVariant(key)}
-                            className={cn(
-                              "flex h-11 items-center justify-center rounded-xl transition-[transform,background-color,box-shadow] duration-[120ms] motion-reduce:transition-none",
-                              selected
-                                ? "bg-composer shadow-(--shadow-float) ring-[1.5px] ring-inset ring-ink"
-                                : "hover:scale-105 hover:bg-ink/[0.05]",
-                            )}
-                          >
-                            <TuanziMascot variant={key} size={30} animated={false} trackPointer={false} />
-                          </button>
-                        );
-                      })}
+                    <div className="mt-3" data-new-bot-tuanzi-grid="">
+                      <TuanziPicker
+                        compact
+                        selectedBody={activeBodyId}
+                        existingBodies={existingBodies}
+                        disabled={saving}
+                        onSelect={(body) => setVariant(tuanziVariantFromBodyId(body)!)}
+                      />
                     </div>
                   ) : (
                     <div className="mt-3 flex flex-1 flex-col">

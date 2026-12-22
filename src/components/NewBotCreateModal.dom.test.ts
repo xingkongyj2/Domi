@@ -78,7 +78,7 @@ afterEach(() => {
 });
 
 describe("NewBotCreateHost & NewBotCreateModal", () => {
-  it("opens with all avatars tiled flat, default selected, no input placeholders, and all fields required", async () => {
+  it("opens with a random look, editable presets, no input placeholders, and all fields required", async () => {
     const { calls, request } = makeServer();
     const dispatch = vi.fn<(action: Action) => void>();
 
@@ -90,11 +90,16 @@ describe("NewBotCreateHost & NewBotCreateModal", () => {
     // Only defaults prefetch may occur; zero POST /api/bots before user confirms.
     expect(calls.some((c) => c.method === "POST" && c.path === "/api/bots")).toBe(false);
 
-    // All Tuanzi avatars are tiled flat with one default selected.
-    const avatarButtons = document.body.querySelectorAll<HTMLButtonElement>("[data-new-bot-tuanzi]");
+    const avatarButtons = document.body.querySelectorAll<HTMLButtonElement>("[data-tuanzi-option]");
     expect(avatarButtons.length).toBe(MASCOT_KEYS.length);
-    const selectedAvatars = document.body.querySelectorAll<HTMLButtonElement>('[data-new-bot-tuanzi][aria-pressed="true"]');
-    expect(selectedAvatars.length).toBe(1);
+    const preview = () => document.querySelector("[data-new-bot-create-modal] [data-tuanzi-variant]")?.getAttribute("data-tuanzi-variant");
+    const initial = preview();
+    expect(initial).toMatch(/^mix-/);
+    flushSync(() => document.querySelector<HTMLButtonElement>("[data-tuanzi-shuffle]")!.click());
+    expect(preview()).not.toBe(initial);
+    flushSync(() => avatarButtons[1].click());
+    expect(avatarButtons[1].getAttribute("aria-pressed")).toBe("true");
+    expect(preview()).toBe(MASCOT_KEYS[1]);
 
     // No placeholders or visual asterisk markers inside labels/inputs, and all three fields are required.
     const nameInput = document.body.querySelector<HTMLInputElement>("#new-bot-name-input")!;
@@ -134,7 +139,7 @@ describe("NewBotCreateHost & NewBotCreateModal", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("lets the user pick an avatar from the flat grid, enter name, choose role preset, and creates the configured bot", async () => {
+  it("lets the user combine parts of an avatar, enter name, choose role preset, and creates the configured bot", async () => {
     const { calls, request } = makeServer();
     const dispatch = vi.fn<(action: Action) => void>();
     const onCreated = vi.fn();
@@ -144,10 +149,15 @@ describe("NewBotCreateHost & NewBotCreateModal", () => {
       expect(document.body.querySelector("[data-new-bot-create-modal]")).not.toBeNull();
     });
 
-    // Pick a Tuanzi avatar directly from the flat grid.
-    flushSync(() => {
-      document.body.querySelector<HTMLButtonElement>('[data-new-bot-tuanzi="peach-cheer"]')!.click();
-    });
+    const choose = (selector:string) => flushSync(() => document.querySelector<HTMLButtonElement>(selector)!.click());
+    choose('[data-tuanzi-option="mix-blue-spark-plain"]');
+    choose('[data-tuanzi-tab="color"]');
+    choose('[data-tuanzi-option="mix-orange-spark-plain"]');
+    choose('[data-tuanzi-tab="shape"]');
+    choose('[data-tuanzi-option="mix-orange-bunny-plain"]');
+    choose('[data-tuanzi-tab="charm"]');
+    choose('[data-tuanzi-option="mix-orange-bunny-specs"]');
+    expect(document.querySelector("[data-new-bot-create-modal] [data-tuanzi-variant]")?.getAttribute("data-tuanzi-variant")).toBe("mix-orange-bunny-specs");
 
     // Enter name and pick the research role preset.
     const nameInput = document.body.querySelector<HTMLInputElement>("#new-bot-name-input")!;
@@ -181,7 +191,7 @@ describe("NewBotCreateHost & NewBotCreateModal", () => {
       name: "松间月",
       title: "资料研究员",
       soul: soulInput.value,
-      mascotBody: "tuanzi-peach-cheer",
+      mascotBody: "tuanzi-mix-orange-bunny-specs",
       color: "orange",
       avatarCrop: "mascot",
     });

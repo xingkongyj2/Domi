@@ -117,9 +117,10 @@ export function BotProfileAvatarCard({
         {crop === "mascot" && (
           <div className="mt-3.5 rounded-xl bg-ink/[0.025] p-1.5 ring-1 ring-inset ring-ink/[0.05]">
             <TuanziPicker
-              selectedBody={bot.mascotBody ?? null}
+              color={bot.color}
+              selectedBody={bot.mascotBody ?? "cursor"}
               disabled={busy}
-              onSelect={(id) => onPatch({ mascotBody: id, avatarCrop: "mascot" })}
+              onSelect={(id, color) => onPatch({ mascotBody: id, color, avatarCrop: "mascot" })}
             />
           </div>
         )}

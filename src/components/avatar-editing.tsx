@@ -12,6 +12,7 @@ import {
   clampAvatarZoom,
   type BotAvatarCrop,
 } from "../../shared/bot-avatar";
+import { TUANZI_PRESETS, tuanziBodyId } from "../../shared/tuanzi-bodies";
 import { BotAvatar } from "./Avatar";
 import { useBotEditor } from "./bot-settings/BotEditorContext";
 import { useStoreActions } from "@/state/store-select";
@@ -20,7 +21,7 @@ export type AvatarPatch = Partial<
   Pick<Bot, "avatarCrop" | "avatarUrl" | "avatarZoom" | "avatarFocusX" | "avatarFocusY" | "color" | "mascotExpression" | "mascotBody" | "mascotFaceColor" | "mascotBodyColor" | "mascotMaterial">
 >;
 
-export const RESET_MASCOT_PATCH: AvatarPatch = { avatarCrop: "mascot", color: "chrome", mascotExpression: null, mascotBody: "tuanzi-blob", mascotFaceColor: null, mascotBodyColor: null, mascotMaterial: null };
+export const RESET_MASCOT_PATCH: AvatarPatch = { avatarCrop: "mascot", color: "yellow", mascotExpression: null, mascotBody: tuanziBodyId(TUANZI_PRESETS.sun), mascotFaceColor: null, mascotBodyColor: null, mascotMaterial: null };
 
 export const CROP_LABEL = {
   mascot: "Mascot",

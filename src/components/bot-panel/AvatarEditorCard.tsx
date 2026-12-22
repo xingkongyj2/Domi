@@ -6,6 +6,7 @@ import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { type MausState } from "@/lib/mascot";
 import { type Bot } from "@/state/store";
+import { displayedTuanzi, isTuanziBody } from "../../../shared/tuanzi-bodies";
 import { TuanziPicker } from "../tuanzi";
 import { AvatarImageGenerator } from "../AvatarImageGenerator";
 import { AvatarFraming, RESET_MASCOT_PATCH, useAvatarImage, type AvatarPatch } from "../avatar-editing";
@@ -44,9 +45,9 @@ export function AvatarEditorCard({ bot, activeState: _activeState, onPatch, onCl
     tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
   }, []);
   const pickMascot = (patch: AvatarPatch) => onPatch(crop === "mascot" ? patch : { ...patch, avatarCrop: "mascot" });
-  const body = bot.mascotBody ?? "tuanzi-blob";
+  const body = bot.mascotBody ?? "cursor";
   const bots = useBotsApartFromTurns(), dispatch = useStoreDispatch();
-  const othersToMatch = bots.filter((other) => other.id !== bot.id && (other.mascotBody ?? "tuanzi-blob") !== body);
+  const othersToMatch = bots.filter((other) => other.id !== bot.id && (other.mascotBody ?? "cursor") !== body);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape") return;
@@ -95,9 +96,11 @@ export function AvatarEditorCard({ bot, activeState: _activeState, onPatch, onCl
         {tab === "bot" && (
           <>
             <TuanziPicker
+              color={bot.color}
+              existingBodies={bots.map(displayedTuanzi)}
               selectedBody={showsImage ? null : body}
               disabled={busy}
-              onSelect={(id) => pickMascot({ mascotBody: id })}
+              onSelect={(id, color) => pickMascot({ mascotBody: id, color })}
             />
             {!showsImage && othersToMatch.length > 0 && (
               <button
@@ -105,7 +108,8 @@ export function AvatarEditorCard({ bot, activeState: _activeState, onPatch, onCl
                 data-avatar-body-everywhere
                 disabled={busy}
                 onClick={() => {
-                  for (const other of othersToMatch) dispatch({ type: "updateBot", botId: other.id, patch: { mascotBody: body } });
+                  const patch = isTuanziBody(body) ? { mascotBody: body, color: bot.color } : { mascotBody: body };
+                  for (const other of othersToMatch) dispatch({ type: "updateBot", botId: other.id, patch });
                 }}
                 className="mx-auto mt-2.5 flex rounded-full px-2.5 py-1 text-[12px] text-ink-secondary hover:bg-ink/[0.04] hover:text-ink disabled:opacity-50"
               >

@@ -1,6 +1,8 @@
 import { Search, SquarePlus, X } from "lucide-react";
 import type { CSSProperties, ReactNode, Ref } from "react";
 
+import { TUANZI_PRESETS } from "../../shared/tuanzi-bodies";
+import { TuanziMascot } from "./tuanzi/TuanziMascot";
 import { brandStatus, productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
@@ -11,20 +13,9 @@ import { SidebarModeIcon, type SidebarMode } from "./SidePanelIcon";
 
 export function DomiMark({ className }: { className?: string }) {
   return (
-    <svg
-      data-sidebar-brand-icon=""
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={cn("shrink-0 text-[#12B76A]", className)}
-    >
-      <path d="M 10.6 21.0 C 10.6 16.4 11.0 13.5 11.7 11.0" strokeWidth={1.95} />
-      <path d="M 11.0 14.4 C 10.3 8.4 5.6 5.2 2.5 7.0 C 2.5 11.5 5.8 15.1 11.0 14.4 Z" strokeWidth={1.95} />
-      <path d="M 11.7 11.3 C 12.3 4.1 18.1 2.1 21.5 4.8 C 21.1 10.8 16.6 14.0 11.7 11.3 Z" fill="currentColor" stroke="none" />
-    </svg>
+    <span data-sidebar-brand-icon="" className={cn("inline-flex shrink-0 items-center justify-center", className)} aria-hidden="true">
+      <TuanziMascot variant={TUANZI_PRESETS.sun} className="size-full" animated={false} trackPointer={false} />
+    </span>
   );
 }
 
@@ -32,23 +23,14 @@ export function DomiWordmark({ label = "Domi", className }: { label?: string; cl
   return (
     <svg
       data-sidebar-brand-title=""
-      viewBox="0 0 52 20"
+      viewBox="0 0 141 50"
       role="img"
       aria-label={label}
       fill="currentColor"
       className={cn("w-auto shrink-0 text-ink", className)}
     >
-      <text
-        x="26"
-        y="16.2"
-        textAnchor="middle"
-        fontSize="19.5"
-        fontWeight="700"
-        letterSpacing="-0.025em"
-        style={{ fontFamily: '"Avenir Next", "Outfit Variable", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif' }}
-      >
-        {label}
-      </text>
+      <path fillRule="evenodd" d="M2 4H19C34 4 41 12 41 25S33 46 19 46H2ZM14 14V36H19C26 36 29 32 29 25S26 14 19 14Z M57 14C68 14 74 21 74 30.5S68 47 57 47S40 40 40 30.5S46 14 57 14ZM57 22.5C53 22.5 51 25 51 30.5S53 38.5 57 38.5S63 36 63 30.5S61 22.5 57 22.5Z" />
+      <path d="M75 15H85.5V19C90 12 102 12 105 19C112 10 126 13 126 25V46H115V28C115 21 106 21 106 28V46H95V28C95 21 86 21 86 28V46H75ZM128 15H139V46H128ZM128 3H139V12H128Z" />
     </svg>
   );
 }

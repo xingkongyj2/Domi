@@ -9,15 +9,10 @@ import { keySection, type KeyEntry } from "../keys/key-catalog";
 import { preloadSettingsPage } from "./pages/SettingsPageBody";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "../GlassScrollFrame";
 import { SIDEBAR_NAV_HOVER, SIDEBAR_NAV_SHAPE, SidebarNavRow } from "../SidebarNavRow";
-import { SidebarNavHeader, SidebarSimpleSearchBar } from "../SidebarSimpleTop";
+import { DomiMark, SidebarNavHeader, SidebarSimpleSearchBar } from "../SidebarSimpleTop";
 
 export function AppIcon({ size }: { size: number }) {
-  return (
-    <span className="relative shrink-0" style={{ width: size, height: size }}>
-      <img src="/app-icon.svg" alt="" width={size} height={size} className="rounded-[6px]" style={{ width: size, height: size }} />
-      <span aria-hidden="true" className="absolute inset-0 rounded-[6px] shadow-[inset_0_0_0_0.5px_var(--settings-edge)]" />
-    </span>
-  );
+  return <span className="inline-flex shrink-0" style={{ width: size, height: size }}><DomiMark className="size-full" /></span>;
 }
 
 export function ownerLabel(owner: SettingsOwner, place: SettingsPlace, desktop: boolean): string {

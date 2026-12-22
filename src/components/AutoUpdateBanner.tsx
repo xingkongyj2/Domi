@@ -1,3 +1,4 @@
+import { TUANZI_PRESETS } from "../../shared/tuanzi-bodies";
 import { useEffect } from "react";
 import { Check, RefreshCw, X } from "lucide-react";
 import { useAutoUpdater } from "@/hooks/use-auto-updater";
@@ -32,7 +33,7 @@ export function AutoUpdateBanner() {
         className="animate-pop-in motion-reduce:animate-none fixed right-5 bottom-5 z-50 flex w-[320px] max-w-[calc(100vw-2rem)] items-center gap-3 rounded-[18px] bg-menu p-3.5 shadow-[0_4px_14px_rgb(28_24_20/0.06),0_18px_36px_-10px_rgb(28_24_20/0.16),0_0_0_0.5px_rgb(20_20_22/0.06)]"
       >
         <div className="relative flex size-10 shrink-0 items-center justify-center rounded-2xl bg-ink/[0.04]">
-          <TuanziMascot variant="blob" mood="happy" size={34} animated shadow={false} />
+          <TuanziMascot variant={TUANZI_PRESETS.sun} mood="happy" size={34} animated shadow={false} />
           <span
             aria-hidden="true"
             className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-[#22B573] text-white shadow-sm"

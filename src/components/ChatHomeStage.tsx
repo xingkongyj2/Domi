@@ -87,7 +87,6 @@ export function mascotHomePalette(bot: Pick<Bot, "mascotBody" | "mascotBodyColor
   const style = variant ? mascotStyle(variant) : tuanziStyleForColor(bot.color, custom);
   const [, s, l] = hexToHsl(style.body);
 
-  // Dark ink mascots (#111113): pair soft graphite mist with the mascot's own accessory accent (e.g. party blue or sprout green).
   if (l < 0.14) {
     const accent = style.accent || "#22b573";
     const [ah, as, al] = hexToHsl(accent);
@@ -97,7 +96,6 @@ export function mascotHomePalette(bot: Pick<Bot, "mascotBody" | "mascotBodyColor
     };
   }
 
-  // Light cream/white mascots (#fffdf8): pair warm shade tone with the mascot's authored blush or accent.
   if (l > 0.9 || s < 0.14) {
     const warmBase = style.shade && hexToHsl(style.shade)[1] >= 0.14 ? style.shade : "#dfd2c0";
     const [wh, ws] = hexToHsl(warmBase);

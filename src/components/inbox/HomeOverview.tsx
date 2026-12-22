@@ -45,8 +45,8 @@ function GreetingCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="home-sprout-plate flex size-9 shrink-0 items-center justify-center rounded-xl">
-            <DomiMark className="home-sprout-mark size-[22px]" />
+          <span className="home-domi-plate flex size-9 shrink-0 items-center justify-center rounded-xl">
+            <DomiMark className="home-domi-mark size-7" />
           </span>
           <div className="min-w-0">
             <h2

@@ -1,56 +1,180 @@
+import { useId, useState } from "react";
+import { Shuffle } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { tuanziBodyId, tuanziVariantFromBodyId, type TuanziBodyId, type TuanziVariantKey } from "../../../shared/tuanzi-bodies";
-import { MASCOT_KEYS, mascotStyle } from "./mascots";
+import { t } from "@/lib/i18n";
+import type { MausColor } from "../../../shared/wire";
+import {
+  freshTuanzi,
+  lookForColor,
+  mixTuanzi,
+  TUANZI_CHARMS,
+  TUANZI_COLORS,
+  TUANZI_SHAPES,
+  tuanziBodyId,
+  tuanziLook,
+  tuanziVariantFromBodyId,
+  type TuanziBodyId,
+  type TuanziLook,
+} from "../../../shared/tuanzi-bodies";
+import { MASCOT_KEYS } from "./mascots";
 import { TuanziMascot } from "./TuanziMascot";
+
+const modes = ["presets", "color", "shape", "charm"] as const;
+type Mode = (typeof modes)[number];
+
+function describe({ color, shape, charm }: TuanziLook) {
+  return [t(`tuanzi.color.${color}`), t(`tuanzi.shape.${shape}`), charm === "plain" ? "" : t(`tuanzi.charm.${charm}`)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function choices(mode: Mode, look: TuanziLook) {
+  switch (mode) {
+    case "presets":
+      return MASCOT_KEYS.map((key) => ({ key, title: describe(tuanziLook(key)) }));
+    case "color":
+      return TUANZI_COLORS.map((color) => ({
+        key: mixTuanzi({ ...look, color }),
+        title: t(`tuanzi.color.${color}`),
+      }));
+    case "shape":
+      return TUANZI_SHAPES.map((shape) => ({
+        key: mixTuanzi({ ...look, shape }),
+        title: t(`tuanzi.shape.${shape}`),
+      }));
+    case "charm":
+      return TUANZI_CHARMS.map((charm) => ({
+        key: mixTuanzi({ ...look, charm }),
+        title: t(`tuanzi.charm.${charm}`),
+      }));
+  }
+}
 
 export function TuanziPicker({
   selectedBody,
+  color = "yellow",
   disabled = false,
   compact = false,
+  existingBodies = [],
   onSelect,
 }: {
   selectedBody?: string | null;
+  color?: MausColor;
   disabled?: boolean;
   compact?: boolean;
-  onSelect: (bodyId: TuanziBodyId) => void;
+  existingBodies?: readonly (string | null | undefined)[];
+  onSelect: (bodyId: TuanziBodyId, color: TuanziLook["color"]) => void;
 }) {
-  const activeKey = tuanziVariantFromBodyId(selectedBody);
-  const iconSize = compact ? 32 : 38;
-  const cols = compact ? "grid-cols-6" : "grid-cols-5";
-
-  const renderTile = (key: TuanziVariantKey) => {
-    const id = tuanziBodyId(key);
-    const meta = mascotStyle(key);
-    const selected = activeKey === key;
-    return (
-      <button
-        key={id}
-        type="button"
-        disabled={disabled}
-        aria-pressed={selected}
-        aria-label={meta.name}
-        title={meta.name}
-        data-tuanzi-option={key}
-        onClick={() => onSelect(id)}
+  const id = useId();
+  const [mode, setMode] = useState<Mode>("presets");
+  const key = tuanziVariantFromBodyId(selectedBody);
+  const look = key ? tuanziLook(key) : lookForColor(color, selectedBody);
+  const active = mixTuanzi(look);
+  const select = (next: ReturnType<typeof mixTuanzi>) => onSelect(tuanziBodyId(next), tuanziLook(next).color);
+  const options = choices(mode, look);
+  return (
+    <div data-tuanzi-picker="" className="min-w-0">
+      <div className="mb-2 flex min-h-8 items-center gap-1">
+        {!compact && <TuanziMascot variant={active} animated={false} trackPointer={false} size={36} />}
+        <span
+          aria-live="polite"
+          className="min-w-0 flex-1 truncate text-[12px] text-ink-secondary"
+          title={describe(look)}
+        >
+          {describe(look)}
+        </span>
+        <button
+          type="button"
+          data-tuanzi-shuffle=""
+          disabled={disabled}
+          onClick={() => select(freshTuanzi(existingBodies, active))}
+          className="inline-flex min-h-8 shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-[12px] font-medium text-ink transition-colors duration-[120ms] hover:bg-ink/[0.06] disabled:opacity-50 motion-reduce:transition-none"
+        >
+          <Shuffle size={14} aria-hidden="true" />
+          {t("tuanzi.shuffle")}
+        </button>
+      </div>
+      <div
+        className="grid grid-cols-4 rounded-xl bg-ink/[0.045] p-0.5"
+        role="tablist"
+        aria-label={t("newBot.setup.avatarFacesAria")}
+      >
+        {modes.map((value, index) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            id={id + value}
+            aria-controls={id + "options"}
+            aria-selected={mode === value}
+            data-tuanzi-tab={value}
+            tabIndex={mode === value ? 0 : -1}
+            onClick={() => setMode(value)}
+            onKeyDown={(e) => {
+              const step = getComputedStyle(e.currentTarget).direction === "rtl" ? -1 : 1;
+              const next =
+                e.key === "Home"
+                  ? 0
+                  : e.key === "End"
+                    ? modes.length - 1
+                    : e.key === "ArrowLeft"
+                      ? index - step
+                      : e.key === "ArrowRight"
+                        ? index + step
+                        : null;
+              if (next === null) return;
+              e.preventDefault();
+              const target = modes[(next + modes.length) % modes.length];
+              setMode(target);
+              document.getElementById(id + target)?.focus();
+            }}
+            className={cn(
+              "min-h-8 truncate rounded-[10px] text-[12px] transition-colors duration-[120ms] motion-reduce:transition-none",
+              mode === value
+                ? "bg-composer font-medium text-ink shadow-(--shadow-float)"
+                : "text-ink-secondary hover:text-ink",
+            )}
+          >
+            {t(`tuanzi.tab.${value}`)}
+          </button>
+        ))}
+      </div>
+      <div
+        key={mode}
+        id={id + "options"}
+        role="tabpanel"
+        aria-labelledby={id + mode}
+        data-tuanzi-options={mode}
         className={cn(
-          "flex items-center justify-center rounded-xl transition-[transform,background-color,box-shadow] duration-150 hover:scale-105 disabled:opacity-50",
-          compact ? "h-10" : "h-12",
-          selected
-            ? "bg-composer shadow-(--shadow-float) ring-[1.5px] ring-inset ring-ink"
-            : "hover:bg-ink/[0.05]",
+          "mt-2 grid content-start gap-1 overflow-y-auto p-0.5",
+          compact
+            ? "max-h-[180px] grid-cols-[repeat(auto-fit,minmax(36px,1fr))]"
+            : "max-h-[240px] grid-cols-[repeat(auto-fit,minmax(44px,1fr))]",
         )}
       >
-        <TuanziMascot variant={key} size={iconSize} animated={false} trackPointer={false} />
-      </button>
-    );
-  };
-
-  return (
-    <div
-      data-tuanzi-picker=""
-      className={cn("grid gap-1 overflow-y-auto pr-1", cols, compact ? "max-h-[240px]" : "max-h-[340px]")}
-    >
-      {MASCOT_KEYS.map(renderTile)}
+        {options.map(({ key: option, title }) => {
+          const selected = option === active && selectedBody !== null;
+          return (
+            <button
+              type="button"
+              key={option}
+              aria-pressed={selected}
+              aria-label={title}
+              title={title}
+              disabled={disabled}
+              data-tuanzi-option={option}
+              onClick={() => select(option)}
+              className={cn(
+                "flex items-center justify-center rounded-xl transition-colors duration-[120ms] hover:bg-ink/[0.06] disabled:opacity-50 motion-reduce:transition-none",
+                compact ? "h-10" : "h-11",
+                selected && "bg-composer ring-[1.5px] ring-ink ring-inset",
+              )}
+            >
+              <TuanziMascot variant={option} size={compact ? 32 : 38} animated={false} trackPointer={false} />
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

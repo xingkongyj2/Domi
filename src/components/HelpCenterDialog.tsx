@@ -1,3 +1,4 @@
+import { TUANZI_PRESETS } from "../../shared/tuanzi-bodies";
 import { useEffect, useRef } from "react";
 
 import { t } from "@/lib/i18n";
@@ -62,7 +63,7 @@ function HelpCenterDialogModal({ onClose }: { onClose: () => void }) {
         className="ui-modal animate-pop-in motion-reduce:animate-none w-full max-w-[360px] p-6 text-center outline-none"
       >
         <div className="mx-auto flex justify-center" aria-hidden="true">
-          <TuanziMascot variant="blob" size={64} animated={false} trackPointer={false} />
+          <TuanziMascot variant={TUANZI_PRESETS.sun} size={64} animated={false} trackPointer={false} />
         </div>
         <h2 id="help-center-dialog-title" className="mt-3 text-[17px] font-semibold tracking-[-0.01em] text-ink">
           {t("sidebar.menu.help")}
