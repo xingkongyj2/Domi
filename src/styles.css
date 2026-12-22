@@ -4172,14 +4172,7 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
 .first-meet-tool:hover {
   background: color-mix(in srgb, var(--color-app) 93%, var(--color-ink));
 }
-.first-meet-pause {
-  z-index: 1;
-  top: clamp(42px, 5vh, 58px);
-  right: clamp(22px, 3vw, 54px);
-  background: color-mix(in srgb, var(--color-app) 65%, transparent);
-  box-shadow: inset 0 0 0 1px var(--meet-field);
-}
-.first-meet-form button:focus-visible, .first-meet-pause:focus-visible, .first-meet-zoom:focus-visible {
+.first-meet-form button:focus-visible, .first-meet-zoom:focus-visible {
   outline: 2px solid var(--color-focus); outline-offset: 4px;
 }
 .first-meet-form .onboarding-name-input, .first-meet-form .ui-button {
@@ -4312,7 +4305,7 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   .first-meet-star { top: 18%; left: 17%; --size: 37 }
   .first-meet-bloom { top: 16%; left: 92%; --size: 42 }
   .first-meet-square { top: 96%; left: 94% }
-  .first-meet-brand, .first-meet-pause { top: 40px }
+  .first-meet-brand { top: 40px }
   .first-meet-form { max-width: 286px }
 }
 @media (max-height: 620px) {
@@ -4320,7 +4313,7 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
   .first-meet-portrait { margin-block: 16px 24px }
   .first-meet-content { padding-block: 88px 40px }
   .first-meet-portrait:has(+ .first-meet-zoom) { margin-bottom: 8px }
-  .first-meet-brand, .first-meet-pause { top: 40px }
+  .first-meet-brand { top: 40px }
 }
 @media (max-height: 620px) and (max-width: 619px) {
   .first-meet-friend { opacity: .23; filter: blur(5px) }
@@ -4356,10 +4349,6 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
       .first-meet-star { animation: first-meet-bounce 3s linear -.75s infinite }
       .first-meet-mochi { animation: first-meet-cushion 3s ease-in-out -.75s infinite }
       .first-meet-mochi::after { animation: first-meet-contact 3s ease-in-out -.75s infinite }
-    }
-    &[data-paused="true"] .first-meet-scene :is(.first-meet-friend, .first-meet-eyes),
-    &[data-paused="true"] .first-meet-scene .first-meet-mochi::after {
-      animation-play-state: paused;
     }
   }
 }

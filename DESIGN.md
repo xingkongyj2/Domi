@@ -36,8 +36,8 @@ lists them. The rest rely on review.
 
 The first-run profile screen pairs a branded illustration with a short
 form. Its artwork, hand-lettered greeting and local colour tokens stay
-consistent across skins. Only the illustration may loop here. Provide
-a pause control and a still composition for reduced motion.
+consistent across skins. Only the illustration may loop here. Keep it
+still when reduced motion is enabled.
 
 ## 2. Where things go
 

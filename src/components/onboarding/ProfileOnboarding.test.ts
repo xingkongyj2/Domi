@@ -43,8 +43,7 @@ it.each([
   const original = avatar();
   act(() => host.querySelector<HTMLButtonElement>("[data-profile-avatar-next]")!.click());
   expect(avatar()).not.toBe(original);
-  act(() => host.querySelector<HTMLButtonElement>(".first-meet-pause")!.click());
-  expect(stage.dataset.paused).toBe("true");
+  expect(stage.querySelector(".first-meet-pause")).toBeNull();
   expect(stage.dataset.profileOnboarding).toBe(scene);
 });
 

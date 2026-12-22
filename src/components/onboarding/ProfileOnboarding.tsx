@@ -7,7 +7,7 @@ import {
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { ArrowRight, Camera, Loader2, Pause, Play, Shuffle } from "lucide-react";
+import { ArrowRight, Camera, Loader2, Shuffle } from "lucide-react";
 
 import { usePrefersReducedMotion } from "@/components/mascot-clock";
 import { profilePhotoFileProblem, profilePhotoSizeProblem } from "@/components/ProfileSettings";
@@ -93,7 +93,6 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
   const [name, setName] = useState(() => initialProfile?.name?.trim() ?? "");
   const [avatar, setAvatar] = useState<AvatarSource>(() => initialAvatarSource(initialProfile?.avatarUrl));
   const [theme] = useState<FirstMeetTheme>(() => Math.random() < 0.5 ? "sunlight" : "group");
-  const [paused, setPaused] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -232,7 +231,6 @@ export function ProfileOnboarding({ onComplete }: { onComplete: () => void }) {
   };
 
 const portrait = avatar.kind === "photo" ? avatar.draft.previewUrl : avatar.kind === "existing" ? avatar.url : portraits[avatar.index];
-  const pauseLabel = paused ? t("profileOnboarding.play") : t("profileOnboarding.pause");
 
   return (
     <div
@@ -242,7 +240,6 @@ const portrait = avatar.kind === "photo" ? avatar.draft.previewUrl : avatar.kind
       aria-label={t("profileOnboarding.title")}
       tabIndex={-1}
       data-profile-onboarding={theme}
-      data-paused={paused || reduced}
       onKeyDown={handleKeyDown}
       className={cn("onboarding-stage fixed inset-0 z-50 overflow-y-auto outline-none", leaving && "pointer-events-none")}
     >
@@ -254,17 +251,6 @@ const portrait = avatar.kind === "photo" ? avatar.draft.previewUrl : avatar.kind
           <path d="M8 1Q65 27 135 -1" stroke="currentColor" strokeWidth="5" strokeLinecap="round" fill="none" />
         </svg>
       </div>
-      {!reduced && (
-        <button
-          type="button"
-          aria-label={pauseLabel}
-          title={pauseLabel}
-          onClick={() => setPaused((current) => !current)}
-          className="first-meet-pause first-meet-tool absolute"
-        >
-          {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-        </button>
-      )}
       <div className="first-meet-content relative grid min-h-full place-items-center px-5">
         <form
           onSubmit={(event) => void handleSubmit(event)}
