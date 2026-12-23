@@ -12,11 +12,11 @@ describe("the server's bundle of the language packs", () => {
     expect(serverLinesOnly({ "server.reports.sent": "Sent", "chat.turnStopped": "Stopped", "serverish.key": "x" })).toEqual({ "server.reports.sent": "Sent" });
   });
 
-  it("carries Chinese server lines and legacy English matching text", async () => {
+  it("only ships Chinese server copy", async () => {
     const bundled = await build({ entryPoints: [SERVER_LINES], bundle: true, write: false, platform: "node", format: "esm", charset: "utf8", plugins: [serverLocalePlugin], logLevel: "silent" });
     const code = bundled.outputFiles[0]!.text;
     expect(code).toContain("已发送给Domi团队");
-    expect(code).toContain("Sent to the Domi team");
+    expect(code).not.toContain("Sent to the Domi team");
     expect(code).not.toContain("notice.openFailed");
     expect(code.length).toBeLessThan(1_000_000);
   });

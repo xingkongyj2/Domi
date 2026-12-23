@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import en from "./en.json";
+import zh from "./zh.json";
 
-const english = en as Record<string, string>;
+const english = zh as Record<string, string>;
 
 const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
   "the chat and the composer": [

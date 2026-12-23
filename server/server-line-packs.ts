@@ -1,2 +1,3 @@
-export { default as zh } from "../src/locales/zh.json" with { type: "json" };
-export { default as legacyEnglish } from "../src/locales/en.json" with { type: "json" };
+import { catalogSection } from "../shared/app-copy.ts";
+
+export const zh = catalogSection("server.");

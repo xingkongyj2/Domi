@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import englishCatalog from "../src/locales/en.json" with { type: "json" };
+import zhCatalog from "../src/locales/zh.json" with { type: "json" };
 import { clipRunOutput, codedLine, fittedLine, ROUTINE_LINE, routineLine } from "./routine-lines.ts";
 
 it("the catalog's routine lines are exactly the ones the server stores", () => {
-  const catalog = Object.fromEntries(Object.entries(englishCatalog).filter(([key]) => key.startsWith("routines.server.")));
+  const catalog = Object.fromEntries(Object.entries(zhCatalog).filter(([key]) => key.startsWith("routines.server.")));
   expect(catalog).toEqual(ROUTINE_LINE);
 });
 

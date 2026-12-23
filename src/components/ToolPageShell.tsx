@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from "react";
 import { NavigationIcon } from "./NavigationIcon";
 
-import { captionChrome, useDesktopCapabilities, windowFramed } from "@/components/DesktopCapabilities";
+import { captionChrome, useCaptionChrome, useDesktopCapabilities, windowFramed } from "@/components/DesktopCapabilities";
 import { cn } from "@/lib/cn";
 
 export const TOOL_PAGE_TITLE = "min-w-0 truncate text-[20px] font-semibold tracking-[-0.01em] text-ink";
@@ -20,6 +20,15 @@ export function ToolPage({ label, embedded = false, children, ...attributes }: T
     <Page {...attributes} aria-label={label} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-app text-ink animate-workspace-in motion-reduce:animate-none">
       {children}
     </Page>
+  );
+}
+
+export function WorkspaceTabRow({ children, className }: { children: ReactNode; className?: string }) {
+  const { dragProps } = useCaptionChrome();
+  return (
+    <div className={cn("flex h-16 shrink-0 items-center justify-center self-stretch md:h-14", className)} {...dragProps}>
+      {children}
+    </div>
   );
 }
 

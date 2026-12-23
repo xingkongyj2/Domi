@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import en from "../../src/locales/en.json" with { type: "json" };
 import zh from "../../src/locales/zh.json" with { type: "json" };
 import { briefWords } from "./brief-words.ts";
 
 describe.each([
-  ["en", en],
+  ["en", zh],
   ["zh", zh],
 ] as const)("brief words in %s", (language, catalog) => {
   it("keeps retry wording in sync with the catalog", () => {

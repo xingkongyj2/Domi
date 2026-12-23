@@ -59,7 +59,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "data", owner: "place", labelKey: "settings.page.data", icon: Database, when: adminPage,
     synonyms: ["data", "storage", "attachments", "cleanup", "retention"] },
   { id: "features", owner: "place", labelKey: "settings.page.features", icon: ToggleRight, when: adminPage,
-    synonyms: ["features", "turn off", "turn on", "hide", "skill burger", "skill burgers", "tabs", "thread tabs", "awake", "keep awake", "sleep", "唤醒", "保持唤醒"] },
+    synonyms: ["features", "turn off", "turn on", "hide", "skill burger", "skill burgers", "awake", "keep awake", "sleep", "唤醒", "保持唤醒"] },
   { id: "app", owner: "app", labelKey: "settings.page.app", icon: AppWindow, when: () => true,
     synonyms: ["this app", "version", "help", "about", "logs", "tour"] },
   { id: "general", owner: "app", labelKey: "settings.section.general", icon: SlidersHorizontal, when: () => true,
@@ -133,7 +133,7 @@ export interface SettingsIndexEntry {
   when?: (ctx: SettingsContext) => boolean;
   /** opens something outside Settings instead of a row */
   jump?: "automations" | "shortcuts" | "bot";
-  /** for bots only, in English: what the row is and the state it depends on, when its path alone would mislead */
+  /** for bots only: what the row is and the state it depends on, when its path alone would mislead */
   note?: string;
 }
 
@@ -183,7 +183,6 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "tool-calls", page: "appearance", anchor: "chat", labelKey: "settings.appearance.chat", synonyms: ["tool calls", "this run", "chat width", "font", "typeface"] },
   { id: "layout", page: "appearance", anchor: "appearance", labelKey: "settings.appearance.layout", synonyms: ["window frame", "title bar", "threads", "tools layout", "pinned", "circles", "universal pins", "pinned panels"] },
   { id: "skill-burger-switch", page: "features", anchor: "features", labelKey: "settings.features.skillBurger", topFor: ["skill burger", "skill burgers"], synonyms: ["burger", "saved runs", "workflows"] },
-  { id: "thread-tabs", page: "features", anchor: "features", labelKey: "settings.features.threadTabs", synonyms: ["tabs", "threads"] },
   { id: "suggested-replies", page: "features", anchor: "features", labelKey: "settings.features.suggestedReplies", synonyms: ["suggestions", "autocomplete", "next reply", "tab"] },
   { id: "bot-settings", page: "app", labelKey: "settings.search.bot", jump: "bot", synonyms: ["approvals", "safety", "routines", "memory", "bot's notifications"] },
   { id: "shortcuts", page: "app", labelKey: "sidebar.menu.shortcuts", jump: "shortcuts", synonyms: ["keyboard shortcuts", "hotkeys", "cheat sheet"] },

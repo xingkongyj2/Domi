@@ -1,10 +1,7 @@
 /** Values for the `{placeholders}` of a sentence the server words. */
 export type ServerTextParams = Record<string, string | number>;
 
-/** A sentence the server words for a person, named by its key in
- * src/locales/en.json so a client can say it in the person's language. The
- * server always sends the English beside it, which is what a client that does
- * not know the key shows. */
+/** A fixed message identified by its catalog key and interpolation parameters. */
 export interface ServerText {
   key: string;
   params?: ServerTextParams;
@@ -12,18 +9,15 @@ export interface ServerText {
 
 /** A message's `text` the server wrote from a fixed line. */
 export interface ServerTextLine {
-  /** Catalog key (`chat.notice.*`) for `text`. `text` keeps the English, which phones, exports, the bot's own context
-   * and older clients read. */
+  /** Catalog key for the accompanying message. */
   textCode?: string;
   /** Values for the placeholders of `textCode`. */
   textParams?: ServerTextParams;
 }
 
-/** The fixed name and summary of an activity chip, beside their English fallbacks. */
+/** The fixed name and summary of an activity chip, beside the stored text. */
 export interface ServerToolText {
-  /** Catalog key (`chat.notice.*`) for the words of `name` after any
-   * `error:` marker, when they are one of the server's fixed notices.
-   * `name` keeps the English, which phones, exports and older clients show. */
+  /** Catalog key for the accompanying message. */
   nameCode?: string;
   /** Values for the placeholders of `nameCode`. */
   nameParams?: ServerTextParams;
@@ -34,7 +28,7 @@ export interface ServerToolText {
 
 /** The JSON body of a refused request. */
 export interface ServerErrorBody {
-  /** English, always present: what a client that does not know `errorKey` shows. */
+  /** Message, always present: what a client that does not know `errorKey` shows. */
   error: string;
   /** A machine code clients branch on (`cloud_personal`, `managed_policy`, …). Never a catalog key. */
   code?: string;

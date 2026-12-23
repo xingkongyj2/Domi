@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Activity, type ReactNode, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Settings, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
@@ -21,11 +21,12 @@ function initialTarget(section: BotSettingsSection | null, link: PanelLink | nul
   return section ? linkTarget(section, link) : { tab: "details" };
 }
 
-export function BotPanel({ bot, derived, linkedSection, onClose }: {
+export function BotPanel({ bot, derived, linkedSection, onClose, children }: {
   bot: Bot;
   derived: ReturnType<typeof useBotSettingsDerived>;
   linkedSection: BotSettingsSection | null;
   onClose: () => void;
+  children?: ReactNode;
 }) {
   const { dragProps } = useCaptionChrome();
   const link = usePanelLink();
@@ -73,7 +74,7 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
 
   useEffect(() => {
     if (!anchor) return;
-    bodyRef.current?.querySelector(`[data-panel-card="${anchor}"]`)?.scrollIntoView({ block: "start" });
+    bodyRef.current?.querySelector(`[data-panel-card="${anchor}"], [data-bot-settings-section="${anchor}"]`)?.scrollIntoView({ block: "start" });
     setAnchor(null);
   }, [anchor, page, tab]);
 
@@ -96,7 +97,7 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
-      <div {...dragProps} className="flex h-[50px] shrink-0 items-start justify-end gap-2.5 px-[13px] pt-[13px]">
+      <div {...dragProps} data-panel-toolbar="" className="flex h-[50px] shrink-0 items-start justify-end gap-2.5 px-[13px] pt-[13px]">
         <ChatShareMenu bot={bot} className={roundButtonCls} />
         <button
           type="button"
@@ -114,7 +115,7 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
         </button>
       </div>
 
-      <div ref={bodyRef} className="@container relative min-h-0 flex-1 overflow-y-auto px-4 pb-7">
+      <div ref={bodyRef} data-bot-settings-scroller="" className="@container relative min-h-0 flex-1 overflow-y-auto px-4 pb-7">
         {page === null ? (
           <>
             <div className="relative mt-3.5" ref={editorRef}>
@@ -183,6 +184,7 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
             </div>
           </div>
         )}
+        {children && <Activity mode={page === null && tab === "details" ? "visible" : "hidden"}>{children}</Activity>}
       </div>
     </div>
   );

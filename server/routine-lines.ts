@@ -1,59 +1,10 @@
+import { catalogSection } from "../shared/app-copy.ts";
 import { redactParams, redactSecretsInText } from "../shared/redact.ts";
 import { formatServerText, isReferenceParam, type ServerText, type ServerTextParams } from "../shared/server-text.ts";
 import { CHAT_NOTICE } from "./chat-notices.ts";
 import type { RoutineCheckResult } from "./routines.ts";
 
-/** The client words each line by key and falls back to this English, which the server keeps storing for older clients. */
-export const ROUTINE_LINE = {
-  "routines.server.checksFailed": "The checks could not run; they try again at the next check.",
-  "routines.server.nothingNew": "Nothing new since the last check",
-  "routines.server.limitWait": "Waiting for the AI's usage limit to reset; this run starts again at {resets}",
-  "routines.server.retryAfter": "Starting again shortly after {why}: {failure}",
-  "routines.server.retryAfterRestart": "Starting again shortly after Domi restarted while it ran",
-  "routines.server.backupAi": "Starting again on the backup AI: this bot's AI reached its usage limit",
-  "routines.server.waitingToStart": "Waiting to start: {failure}",
-  "routines.server.stillBusy": "Did not start: still busy after {minutes} minutes ({failure})",
-  "routines.server.failedAfterRetry": "Failed after one automatic retry: {failure}",
-  "routines.server.signedOut": "This bot's AI is signed out. Sign in again in Settings → AI. The AI said: “{failure}”",
-  "routines.server.part.stalled": "the AI stalled",
-  "routines.server.part.rateLimited": "a rate limit",
-  "routines.server.part.provider": "a temporary error",
-  "routines.server.part.failed": "a failure",
-  "routines.server.backupSignedOut": "Starting again on the backup AI: this bot's AI is signed out",
-  "routines.server.busyTooLong": "Did not run: the bot was busy for more than {minutes} minutes",
-  "routines.server.overLimit": "Stopped: this run ran longer than the {hours}-hour limit",
-  "routines.server.overOwnLimit": "Stopped after reaching the {minutes}-minute run limit",
-  "routines.server.stopPending": "Its turn has not confirmed that it stopped. The next run waits for that, up to {minutes} minutes.",
-  "routines.server.stopUnconfirmed": "Its turn never confirmed that it stopped, so the next run started without that.",
-  "routines.server.skippedOne": "Skipped because {why}",
-  "routines.server.skippedMany": "Skipped {count} scheduled runs because {why}",
-  "routines.server.startSkippedOne": "Not run at this start because {why}",
-  "routines.server.startSkippedMany": "Not run at {count} starts because {why}",
-  "routines.server.part.stillWaiting": "the previous run of this routine is still waiting",
-  "routines.server.part.stillRunning": "the previous run of this routine is still running",
-  "routines.server.part.notStarted": "the previous run of this routine has not started yet",
-  "routines.server.part.computerNoStart": "its cloud desktop has not started, so its next tries are spaced out",
-  "routines.server.part.runsFailed": "its last runs failed, so its next tries are spaced out",
-  "routines.server.part.restartedSoon": "Domi started again soon after the start that last ran it",
-  "routines.server.capSkippedOne": "Skipped: {why} ({amount}) is reached. Runs start again after {resets}",
-  "routines.server.capSkippedMany": "Skipped {count} runs: {why} ({amount}) is reached. Runs start again after {resets}",
-  "routines.server.part.capServerDay": "the daily usage cap for all bots",
-  "routines.server.part.capServerMonth": "the monthly usage cap for all bots",
-  "routines.server.part.capBotDay": "this bot’s daily usage cap",
-  "routines.server.part.capBotMonth": "this bot’s monthly usage cap",
-  "routines.server.missedOne": "Missed because {why}",
-  "routines.server.missedMany": "Missed {count} scheduled runs because {why}",
-  "routines.server.missedTooLate": "Missed because {why} until more than {hours} hours after its time",
-  "routines.server.part.computerOff": "this computer was asleep or Domi was not running",
-  "routines.server.part.cloudDown": "this Cloud was asleep or restarting",
-  "routines.server.part.heldUp": "the scheduler was held up starting another run",
-  "routines.server.restored": "Not run again: this schedule was restored from a backup made before this run had its turn",
-  "routines.server.restoredMany": "Not run again: {count} scheduled runs from before this schedule was restored from a backup",
-  "routines.server.duplicate": "Not started: this scheduled run had already started once",
-  "routines.server.wakeRetry": "The cloud desktop did not wake, so this run has not started yet. It tries again at {resets}",
-  "routines.server.noWakeRetried": "The cloud desktop did not wake, even after more tries, so this run did not start. The next scheduled run tries again.",
-  "routines.server.noWakeRetriedLast": "The cloud desktop did not wake, even after more tries, so this run did not start.",
-} as const;
+export const ROUTINE_LINE = catalogSection("routines.server.");
 
 export type RoutineLineKey = keyof typeof ROUTINE_LINE;
 
@@ -64,7 +15,7 @@ export interface RoutineTroubleCode {
 }
 
 /** Catalog keys and params beside a run's fixed lines. A client words one only while its field still reads as that
- * line's English. */
+ * stored text. */
 export interface RoutineLineCodes {
   outputCode?: string;
   errorCode?: string;
@@ -90,8 +41,8 @@ export function routineLine(key: RoutineLineKey, params?: ServerTextParams): str
 export type RoutineLine = { text: string; codes: RoutineLineCodes };
 
 /** The code is kept only when its params rebuild the stored text byte for byte. */
-export function fittedLine(field: "error" | "attention", english: string, text: ServerText | undefined): RoutineLine {
-  const full = redactSecretsInText(english), stored = full.slice(0, RUN_LINE_MAX);
+export function fittedLine(field: "error" | "attention", message: string, text: ServerText | undefined): RoutineLine {
+  const full = redactSecretsInText(message), stored = full.slice(0, RUN_LINE_MAX);
   const none: RoutineLine = { text: stored, codes: { [`${field}Code`]: undefined, [`${field}Params`]: undefined } };
   if (!text || template(text.key) === undefined) return none;
   let params = text.params && redactParams(text.params);
@@ -109,8 +60,8 @@ export function codedLine(field: "error" | "attention", key: RoutineLineKey, par
   return fittedLine(field, routineLine(key, safe), { key, ...(safe ? { params: safe } : {}) });
 }
 
-export function runLineFields(field: "error" | "attention", english: string, text: ServerText | undefined): Partial<Record<"error" | "attention", string>> & RoutineLineCodes {
-  const line = fittedLine(field, english, text);
+export function runLineFields(field: "error" | "attention", message: string, text: ServerText | undefined): Partial<Record<"error" | "attention", string>> & RoutineLineCodes {
+  const line = fittedLine(field, message, text);
   return { ...line.codes, [field]: line.text };
 }
 

@@ -74,7 +74,7 @@ import { AttachmentGallery, collectMessageFiles, replyAttachmentGroup, splitMess
 import { CompactionChip, DigestChip } from "./DigestChip";
 import { RenameTitle } from "./RenameTitle"; import { ChatHeadRole, chiefOfStaffBadge } from "./BotRole";
 import { BotActivityPicker } from "./TaskPicker"; import { ChatHeadPill } from "./ChatHeadPill"; import { useStoreRef } from "@/state/store-ref"; import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select"; import { sameDrawnBots } from "@/lib/drawn-bots"; import { ChatActivityControls, chatActivityMessages, useChatActivity } from "./ChatActivity";
-import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated"; import { HeaderThreadTabs, useThreadTabsShown } from "./HeaderThreadTabs";
+import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated"; import { HeaderThreadTabs } from "./HeaderThreadTabs";
 import { SidePanelIcon } from "./SidePanelIcon"; import { useFailedTurnFix } from "./FailedTurnFix";
 import { ChatHeaderMenu, ChatMoreMenu } from "./ChatMoreMenu";
 import { useChatFindRequests, useChatFindShortcut } from "@/lib/chat-find";
@@ -677,7 +677,10 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
   const advanced = useAdvancedMode(), activity = useChatActivity(), skillBurger = useFeature("skillBurger");
   const phone = useMediaQuery(PHONE_LAYOUT);
   const phoneMenu = phone && !remoteClient;
-  const simpleHead = !advanced && !remoteClient, headTabs = useThreadTabsShown() && !inForkPanel; useTabsFrameOnRoot(headTabs && !topBar ? (simpleHead ? "simple" : "advanced") : undefined);
+  const simpleHead = !advanced && !remoteClient;
+  const headTabs = !topBar && !phone && !inForkPanel;
+  const tabsFrame = headTabs ? (simpleHead ? "simple" : "advanced") : undefined;
+  useTabsFrameOnRoot(tabsFrame);
   const mayWrite = true;
 
   const computerStarting: string | null = null;
@@ -865,7 +868,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
       <GlassBar edge="top" fade={!remoteClient && !isHome && !hideHeader} data-chathead-float={simpleHead && !topBar ? "" : undefined} className="z-[25]">
       {!hideHeader && <div
-        {...(topBar || inForkPanel ? {} : headerDragProps)} data-look="chat-header" data-chathead-tabs={headTabs && !topBar ? (simpleHead ? "simple" : "advanced") : undefined}
+        {...(topBar || inForkPanel ? {} : headerDragProps)} data-look="chat-header" data-chathead-tabs={tabsFrame}
         className={cn(
           // A container query never matches the container itself, so the row that wraps is the child below.
           "@container/chathead",
@@ -873,8 +876,8 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
         )}
       >
         <div data-chathead-row className={cn("flex items-center justify-between", phone ? "gap-2" : "@max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:gap-y-1 @min-[30rem]/chathead:grid @min-[30rem]/chathead:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]")}>{advanced && !inForkPanel && <ChatActivityControls key={bot.threadId} activity={activity} botId={bot.id} style={headerNoDragStyle} />}
-        <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1" : "@max-[30rem]/chathead:basis-full @min-[30rem]/chathead:col-start-2 @min-[30rem]/chathead:justify-self-center", simpleHead && phone && "justify-center")} style={headerNoDragStyle}>{headTabs && !topBar && <HeaderThreadTabs bot={bot} />}
-          {inTopBar ? null : simpleHead ? (!isHome && (
+        <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1" : "@max-[30rem]/chathead:basis-full @min-[30rem]/chathead:col-start-2 @min-[30rem]/chathead:justify-self-center", simpleHead && phone && "justify-center")} style={headerNoDragStyle}>
+          {headTabs ? <HeaderThreadTabs bot={bot} /> : simpleHead ? (!isHome && (
             <ChatHeadPill
               bot={bot} switcher={false}
               avatar={{ state: stateForBot({ ...bot, messages }), motion: headerMotion, motionKey: mascotMotion?.nonce ?? 0, animated: headerAnimated }}
@@ -934,9 +937,9 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
               <ChevronRight size={14} aria-hidden="true" className="-ml-2.5 w-0 shrink-0 text-ink-secondary opacity-0 transition-[width,margin,opacity] duration-150 group-hover:ml-0 group-hover:w-3.5 group-hover:opacity-100 group-focus-visible:ml-0 group-focus-visible:w-3.5 group-focus-visible:opacity-100" />
             </button>
           )}
-          {!phone && !simpleHead && !inTopBar && <ChatHeadRole bot={bot} />}<span role="status" className="sr-only" data-chathead-status>{bot.busy ? t("sidebar.preview.working") : ""}</span>
-          {!simpleHead && !inTopBar && !bot.busy && bot.waitingForTeammates && <span className="truncate text-[12px] text-ink-secondary" role="status">{t("chat.teammatesWorking")}</span>}
-          {(advanced || remoteClient) && !inTopBar && backToMain && (
+          {!phone && !simpleHead && !headTabs && <ChatHeadRole bot={bot} />}<span role="status" className="sr-only" data-chathead-status>{bot.busy ? t("sidebar.preview.working") : ""}</span>
+          {!simpleHead && !headTabs && !bot.busy && bot.waitingForTeammates && <span className="truncate text-[12px] text-ink-secondary" role="status">{t("chat.teammatesWorking")}</span>}
+          {(advanced || remoteClient) && !headTabs && backToMain && (
             <button
               type="button"
               data-chathead-back
@@ -973,7 +976,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
             onJump={(messageId) => dispatch({ type: "focusMessage", threadId: bot.threadId, messageId })}
             onUnpin={remoteClient ? undefined : () => dispatch({ type: "updateTask", botId: bot.id, threadId: bot.threadId, patch: { pinnedMessageId: "" } })}
           />
-          {!phoneMenu && !(topBar && !inForkPanel) && <button
+          {!phoneMenu && <button
             data-tour="computer"
             aria-pressed={state.computerOpen}
             onClick={(event) => { if (!state.computerOpen) rememberComputerPanelOpen({ botId: bot.id, opener: event.currentTarget, tabs: event.detail === 0 }); dispatch({ type: "toggleComputer" }); }}
@@ -1028,7 +1031,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
         <>
           <div
             ref={scrollRef}
-            className="glass-scroller h-full overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 [overflow-anchor:none]" data-top-fade={!topBar && !inForkPanel && simpleHead && !headTabs ? "" : undefined}
+            className="glass-scroller h-full overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 [overflow-anchor:none]" data-top-fade={phone && !topBar && !inForkPanel && simpleHead ? "" : undefined}
             data-card-top-fade={hideHeader ? "" : undefined}
             style={{ scrollPaddingBottom: composerDock.pad }}
             {...scrollHandlers}

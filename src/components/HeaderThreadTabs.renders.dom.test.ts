@@ -2,11 +2,10 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import type { Bot, Task } from "@/state/store";
 
 const drawn = vi.hoisted(() => ({ avatars: 0 }));
-vi.mock("@/lib/use-feature", () => ({ useFeature: (name: string) => name === "threadTabs" }));
 vi.mock("@/state/store-select", () => ({ useStoreDispatch: () => vi.fn(), useStoreSelector: () => undefined }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => { drawn.avatars++; return null; } }));
 
@@ -46,16 +45,12 @@ describe("thread tab strip while a reply streams", () => {
     expect(document.querySelector("[data-thread-tabs-bot]")?.textContent).toBe("Kiwi Two");
   });
 
-  it("draws its labels again in a new language, though the tabs did not change", () => {
+  it("keeps the tab list labelled with the current assistant's name", () => {
     root = createRoot(document.body.appendChild(document.createElement("div")));
     draw(kiwi());
     const list = () => document.querySelector('[role="tablist"]')?.getAttribute("aria-label");
-    expect(list()).toBe("Kiwi threads");
-    try {
-      act(() => { setLocale("pt-br"); });
-      expect(list()).toBe("Conversas de Kiwi");
-    } finally {
-      act(() => { setLocale("en"); });
-    }
+    expect(list()).toBe(t("task.namedList", { name: "Kiwi" }));
+    draw(kiwi({ name: "Kiwi Two" }));
+    expect(list()).toBe(t("task.namedList", { name: "Kiwi Two" }));
   });
 });

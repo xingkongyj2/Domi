@@ -11,8 +11,8 @@ export function windowEntries(windowPref: WindowPref): SettingEntry[] {
   return [
     flag("appearance.userBubbles", "Coloured messages", "Your own messages take the bot's colour.", "bubbles", ["bubbles", "message color", "my messages"],
       "Colour your messages with each bot's colour", "Show your messages in plain grey"),
-    flag("appearance.showThreads", "Threads in the sidebar", "List each bot's conversations under it in the sidebar.", "layout", ["threads", "conversations", "sidebar"],
-      "List each bot's threads in the sidebar", "Hide threads from the sidebar"),
+    flag("appearance.showThreads", "Threads in the sidebar", "List each bot's conversations in the phone sidebar. Desktop chats always use tabs.", "layout", ["threads", "conversations", "sidebar"],
+      "List each bot's threads in the phone sidebar", "Hide threads from the phone sidebar"),
     windowPref("appearance.toolsLayout", "Sidebar tools layout", "How the sidebar shows pinned pages: rows, or a toolbar of icons.", "layout", ["tools layout", "toolbar", "rows"], "rows or toolbar",
       { says: (layout: "rows" | "toolbar") => (layout === "rows" ? "Show pinned pages as rows in the sidebar" : "Show pinned pages as icons in the sidebar") }),
     flag("appearance.pinnedCircles", "Pinned bots as circles", "Pinned bots show as a row of circles at the top of the sidebar.", "layout", ["pinned", "circles", "pins"],

@@ -22,9 +22,9 @@ describe("the Skill Burger switch on the server", () => {
     expect(skillBurgerEnabled({ features: { skillBurger: false } })).toBe(false);
   });
 
-  it("is a config.json field Settings can patch, with thread tabs beside it", () => {
-    const patch = parseConfigPatch({ features: { skillBurger: true, threadTabs: true, roomFeed: false } });
-    expect(patch).toMatchObject({ features: { skillBurger: true, threadTabs: true } });
+  it("is a config.json field Settings can patch", () => {
+    const patch = parseConfigPatch({ features: { skillBurger: true, roomFeed: false } });
+    expect(patch).toMatchObject({ features: { skillBurger: true } });
     // The room feed's retired switch, from an older client, is dropped rather than refused.
     expect(patch.features).not.toHaveProperty("roomFeed");
   });

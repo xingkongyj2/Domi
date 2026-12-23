@@ -1,9 +1,9 @@
-import { useEffect, useState, type Dispatch } from "react";
+import type { Dispatch } from "react";
 import { intlLocale, t } from "@/lib/i18n";
 import { roomThreadAttention, roomThreadOfSpeaker, roomThreadWorking } from "@/lib/room-threads";
 import { openRoomThread } from "@/state/thread-navigation";
-import { api, currentTaskBot, visibleMessages, type Action, type AppState, type Bot, type Group, type GroupTask, type Message, type Task } from "@/state/store";
-import { isWorking, orderedByCreation, stampClock, threadRecency, threadUpdatedLabel } from "./SidebarThreadRow";
+import { currentTaskBot, visibleMessages, type Action, type AppState, type Bot, type Group, type GroupTask, type Message, type Task } from "@/state/store";
+import { isWorking, orderedByCreation, stampClock, threadUpdatedLabel } from "./SidebarThreadRow";
 
 export type BotChatTask = Task & {
   queued?: boolean;
@@ -23,8 +23,6 @@ export interface GroupChatGroups {
 }
 
 const UNTITLED_TITLES = new Set(["", "New thread", "New task"]);
-const PREVIEW_LIMIT = 8;
-const MAX_PREVIEW_CACHE = 200;
 
 const chatRecency = (task: { lastThreadOrderAt?: number; updatedAt?: number; createdAt?: number }): number =>
   Math.max(task.lastThreadOrderAt ?? 0, task.updatedAt ?? 0, task.createdAt ?? 0);
@@ -38,13 +36,6 @@ function sortChatsRecentFirst<T extends { pinned?: boolean; lastThreadOrderAt?: 
       chatRecency(b) - chatRecency(a),
   );
 }
-
-type MessagesPage = { messages?: Message[]; activeLeafId?: string | null };
-const previewCache = new Map<string, Message[]>();
-const previewPending = new Set<string>();
-
-const previewKey = (task: { threadId: string; updatedAt?: number; createdAt?: number }) =>
-  `${task.threadId}@${threadRecency(task)}`;
 
 const isRealChatMessage = (message: Pick<Message, "helperIntro" | "helperFollowup">): boolean =>
   !message.helperIntro && !message.helperFollowup;
@@ -219,36 +210,4 @@ export function shortChatTime(at: number, now: number): string {
   if (!Number.isFinite(at) || at <= 0) return "";
   if (stampClock(at, now) !== undefined) return threadUpdatedLabel(at, now);
   return new Date(at).toLocaleDateString(intlLocale(), { month: "numeric", day: "numeric" });
-}
-
-export function useBotChatPreviews(
-  bot: Bot,
-  threads: readonly Pick<Task, "threadId" | "updatedAt" | "createdAt">[],
-): (threadId: string) => Message[] | undefined {
-  const [, bump] = useState(0);
-  const missing = threads
-    .filter((task) => task.threadId !== bot.threadId)
-    .map(previewKey)
-    .filter((key) => !previewCache.has(key) && !previewPending.has(key))
-    .join(",");
-
-  useEffect(() => {
-    if (!missing) return;
-    for (const key of missing.split(",")) {
-      previewPending.add(key);
-      const threadId = key.slice(0, key.lastIndexOf("@"));
-      void api<MessagesPage>(`/api/threads/${encodeURIComponent(threadId)}/messages?limit=${PREVIEW_LIMIT}`, { background: true })
-        .then((page) => {
-          previewCache.set(key, visibleMessages({ messages: page.messages ?? [], activeLeafId: page.activeLeafId ?? undefined }));
-          if (previewCache.size > MAX_PREVIEW_CACHE) previewCache.delete(previewCache.keys().next().value!);
-          bump((n) => n + 1);
-        })
-        .catch(() => {})
-        .finally(() => previewPending.delete(key));
-    }
-  }, [missing]);
-
-  const currentMessages = visibleMessages(bot);
-  const keyById = new Map(threads.map((task) => [task.threadId, previewKey(task)]));
-  return (threadId) => (threadId === bot.threadId ? currentMessages : previewCache.get(keyById.get(threadId) ?? ""));
 }

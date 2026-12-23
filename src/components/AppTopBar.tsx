@@ -11,14 +11,11 @@ import { effectivePlace, liveScreenSurface } from "@/lib/place";
 import { closeRoomPanel, openRoomPanel } from "@/lib/room-panel";
 import { setSidebarDensity, useSidebarDensity } from "@/lib/sidebar-preferences";
 import { localizedTaskTitle } from "@/lib/task-title";
-import { isNewChatThread } from "@/state/new-chat";
 import { currentTaskBot, visibleMessages, type Bot, type Group } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { rememberComputerPanelOpen } from "@/lib/computer-panel-focus";
-import { BotAvatar } from "./Avatar";
 import { captionChrome, useDesktopCapabilities, windowFrameable, windowFramed } from "./DesktopCapabilities";
-import { HeaderThreadTabs, useThreadTabsShown } from "./HeaderThreadTabs";
-import { HomeTopTabs } from "./inbox/HomeTopTabs";
+import { HeaderThreadTabs } from "./HeaderThreadTabs";
 import { NavHistoryButtons } from "./NavHistoryButtons";
 import { NotificationBell } from "./NotificationsPanel";
 import { SidePanelIcon, SidebarModeIcon, type SidebarMode } from "./SidePanelIcon";
@@ -27,13 +24,6 @@ const TOP_BAR_ICON_BUTTON =
   "flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-secondary transition-colors duration-[120ms] hover:bg-ink/[0.06] hover:text-ink active:bg-ink/[0.08] disabled:pointer-events-none disabled:opacity-35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
 const UNTITLED_TASKS = new Set(["New thread", "New task"]);
-
-function botConversationTitle(bot: Bot): string {
-  if (isNewChatThread(bot.threadId)) return t("task.newShort");
-  const title = bot.tasks?.find((task) => task.threadId === bot.threadId)?.title?.trim();
-  if (title && !UNTITLED_TASKS.has(title)) return localizedTaskTitle(title);
-  return visibleMessages(bot).some((m) => !m.helperIntro && !m.helperFollowup) ? t("task.untitledChat") : t("task.newShort");
-}
 
 function groupConversationTitle(group: Group): string | null {
   const title = group.tasks?.find((task) => task.threadId === group.threadId)?.title?.trim();
@@ -80,12 +70,14 @@ export function AppTopBar({
   const macInset = mac && !framed;
   const win = capabilities.windowChrome === "win-caption";
   const { dragProps, noDragStyle } = captionChrome(capabilities.windowChrome);
-  const threadTabs = useThreadTabsShown();
-  const studioOpen = !advanced && split && !inboxOpen && activeView === "chat" && Boolean((bot && !threadTabs) || group);
+  const studioOpen = !advanced && split && !inboxOpen && activeView === "chat" && Boolean(group);
   const railOnly = split && !studioOpen;
   const macRailOnly = macInset && railOnly;
   const toolRail = sidebarOnly && railOnly;
-  const sidebarButtonClass = toolRail ? cn(TOP_BAR_ICON_BUTTON, "size-6") : TOP_BAR_ICON_BUTTON;
+  const sidebarButtonClass = cn(
+    TOP_BAR_ICON_BUTTON,
+    toolRail ? "size-6" : mac && !railOnly && "@max-[248px]/sidebar-bar:size-6",
+  );
 
   const sidebarMode: SidebarMode = split ? "split" : "single";
   const sidebarModeLabel = t(split ? "sidebar.expandToList" : "sidebar.collapseToRail");
@@ -114,9 +106,8 @@ export function AppTopBar({
   const botMessages = useMemo(() => (taskBot ? visibleMessages(taskBot) : []), [taskBot]);
   const liveTools = useLiveToolIds(botMessages, taskBot ?? {});
   const liveSurface = taskBot ? liveScreenSurface(botMessages, liveTools, place) : null;
-  const botThreadTitle = bot ? botConversationTitle(bot) : null;
   const groupThreadTitle = group ? groupConversationTitle(group) : null;
-  const showTopTabs = !page && threadTabs && !inboxOpen && activeView === "chat" && Boolean(bot);
+  const showTopTabs = !page && !inboxOpen && activeView === "chat" && Boolean(bot);
 
   const activeWebPanel = activeView === "web-panel" && webPanelId
     ? webPanels.find((panel) => panel.id === webPanelId)
@@ -146,9 +137,9 @@ export function AppTopBar({
               : "var(--app-sidebar-width, 280px)",
         }}
         className={cn(
-          "flex h-full shrink-0 items-center transition-[width] duration-200 motion-reduce:transition-none",
-          railOnly ? "justify-center px-1" : "justify-center px-3",
-          sidebarOnly && mac && (toolRail ? "pt-7" : "ps-20"),
+          "@container/sidebar-bar flex h-full shrink-0 items-center justify-center",
+          railOnly && "px-1",
+          toolRail && mac && "pt-7",
         )}
       >
         {toolRail ? (
@@ -160,10 +151,10 @@ export function AppTopBar({
             </div>
           </div>
         ) : !railOnly && (
-          <div className={cn("relative start-1 flex items-center", split ? "gap-0.5" : "gap-1.5")} style={noDragStyle}>
-            <NavHistoryButtons buttonClassName={TOP_BAR_ICON_BUTTON} />
+          <div className="relative flex items-center gap-0.5" style={noDragStyle}>
+            <NavHistoryButtons buttonClassName={sidebarButtonClass} />
             {sidebarModeButton}
-            {sidebarOnly && notifications && <NotificationBell bar={TOP_BAR_ICON_BUTTON} />}
+            {sidebarOnly && notifications && <NotificationBell bar={cn(TOP_BAR_ICON_BUTTON, "absolute start-full ms-1.5")} />}
           </div>
         )}
       </div>
@@ -188,42 +179,11 @@ export function AppTopBar({
           <HeaderThreadTabs bot={bot} />
         ) : (
         <div
-          className={cn(
-            "col-start-2 flex min-w-0 max-w-full justify-self-center",
-            !page && inboxOpen ? "h-full items-end" : "items-center",
-          )}
+          className="col-start-2 flex min-w-0 max-w-full items-center justify-self-center"
           style={noDragStyle}
         >
           {page ? (
             <span data-top-bar-title="" className="truncate px-2 text-[13.5px] font-medium leading-5 text-ink">{page.title}</span>
-          ) : inboxOpen ? (
-            <HomeTopTabs />
-          ) : activeView === "chat" && bot ? (
-            <button
-              type="button"
-              data-top-bar-title=""
-              onClick={() => dispatch({ type: "toggleSettings", open: !settingsOpen, botId: bot.id })}
-              title={t("chat.openProfile")}
-              aria-label={t("chat.openProfileAria", { name: bot.name })}
-              className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-ink transition-colors hover:bg-ink/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
-            >
-              <BotAvatar bot={bot} size={20} animated={false} />
-              <span dir="auto" className="shrink-0 truncate text-[13px] font-medium leading-5 text-ink">
-                {bot.name}
-              </span>
-              {botThreadTitle && (
-                <>
-                  <span aria-hidden="true" className="shrink-0 text-[12px] text-ink-tertiary/60">·</span>
-                  <span
-                    data-top-bar-conversation=""
-                    dir="auto"
-                    className="min-w-0 max-w-[260px] truncate text-[12.5px] font-normal leading-5 text-ink-secondary"
-                  >
-                    {botThreadTitle}
-                  </span>
-                </>
-              )}
-            </button>
           ) : activeView === "chat" && group ? (
             advanced ? (
               <span data-top-bar-title="" className="flex min-w-0 max-w-full items-center gap-1.5 px-2.5 py-0.5 text-ink">

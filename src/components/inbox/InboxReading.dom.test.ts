@@ -79,7 +79,7 @@ describe("the inbox's words", () => {
   it("marks the recommended choice, joins the choices and says what a line is about", () => {
     expect(recommendedOf("Small team (Recommended)")).toEqual({ label: "Small team", recommended: true });
     expect(recommendedOf("Enterprise")).toEqual({ label: "Enterprise", recommended: false });
-    expect(choicesLine(hoster)).toBe("Small team (recommended) / Enterprise / Solo developer");
+    expect(choicesLine(hoster)).toBe("Small team （推荐） / Enterprise / Solo developer");
     expect(choicesLine(news)).toBeNull();
     expect(headlineOf(hoster)).toBe("Q1: who is the self-hoster");
     expect(headlineOf(why)).toBe("Why are we doing it?");
@@ -100,8 +100,8 @@ describe("the inbox's words", () => {
     expect(answerKindOf(connect)).toBe("connect");
     expect(answerKindOf({ ...signIn, signIn: { ...signIn.signIn!, done: true } })).toBe("none");
     expect(answerKindOf({ ...secret, secret: { ...secret.secret!, provided: true } })).toBe("none");
-    expect(headlineOf(signIn)).toBe("Sign in to shop.test");
-    expect(headlineOf(connect)).toBe("Connect Gmail");
+    expect(headlineOf(signIn)).toBe("登录 shop.test");
+    expect(headlineOf(connect)).toBe("连接 Gmail");
   });
 });
 
@@ -109,20 +109,20 @@ describe("the inbox tab", () => {
   it("is a tab with its count that closes, and lists three-line rows a search filters", async () => {
     await mount();
     const chip = document.querySelector("[data-inbox-tab-chip]")!;
-    expect(chip.textContent).toContain("Home");
+    expect(chip.textContent).toContain("首页");
     expect(chip.querySelector("[data-inbox-tab-count]")!.textContent).toBe("2");
     expect(listed()).toEqual(["q1", "q2", "n1"]);
     const first = document.querySelector('[data-inbox-row="q1"]')!;
     expect(first.querySelector("[data-inbox-from]")!.textContent).toBe("Planner");
     expect(first.querySelector("[data-inbox-subject]")!.textContent).toBe("Q1: who is the self-hoster");
-    expect(first.querySelector("[data-inbox-choices]")!.textContent).toBe("Small team (recommended) / Enterprise / Solo developer");
+    expect(first.querySelector("[data-inbox-choices]")!.textContent).toBe("Small team （推荐） / Enterprise / Solo developer");
     expect(document.querySelector('[data-inbox-row="n1"] [data-inbox-choices]')).toBeNull();
     await type(document.querySelector<HTMLInputElement>('input[type="search"]')!, "digest");
     expect(listed()).toEqual(["n1"]);
     await type(document.querySelector<HTMLInputElement>('input[type="search"]')!, "nothing like it");
     expect(listed()).toEqual([]);
-    expect(document.body.textContent).toContain("No matching activity.");
-    await click('[aria-label="Close home"]');
+    expect(document.body.textContent).toContain("没有匹配的任务动态。");
+    await click('[aria-label="关闭首页"]');
     expect(currentInboxPanel().open).toBe(false);
   });
 });
@@ -135,7 +135,7 @@ describe("a line read in full", () => {
     ];
     await mount();
     await click('[data-inbox-row="q1"] > button');
-    expect(document.querySelector("[data-inbox-position]")!.textContent).toBe("1 of 3");
+    expect(document.querySelector("[data-inbox-position]")!.textContent).toBe("第 1 项，共 3 项");
     expect(document.querySelector("nav")!.textContent).toContain("Self-hosting setup");
     expect(document.querySelector("nav")!.textContent).toContain("Q1: who is the self-hoster");
     expect(server.calls).toContainEqual({ path: "/api/threads/plan-thread/messages?limit=8&before=q1", method: "GET" });
@@ -143,12 +143,12 @@ describe("a line read in full", () => {
     expect(words.textContent).toContain("Grilling round 1.");
     expect(words.querySelector("strong")?.textContent, "drawn as the chat's Markdown").toBe("A small team");
     expect(words.textContent, "what the person said is not the bot's").not.toContain("Set up self-hosting");
-    await click('[aria-label="Next"]');
+    await click('[aria-label="下一个"]');
     expect(currentInboxPanel().reading).toBe("q2");
-    expect(document.querySelector("[data-inbox-position]")!.textContent).toBe("2 of 3");
-    await click('[aria-label="Previous"]');
+    expect(document.querySelector("[data-inbox-position]")!.textContent).toBe("第 2 项，共 3 项");
+    await click('[aria-label="上一个"]');
     expect(currentInboxPanel().reading).toBe("q1");
-    await click('[aria-label="Back to the list"]');
+    await click('[aria-label="返回列表"]');
     expect(currentInboxPanel().reading).toBeNull();
   });
 
@@ -157,12 +157,12 @@ describe("a line read in full", () => {
     await click('[data-inbox-row="q1"] > button');
     const options = [...document.querySelectorAll<HTMLElement>("[data-inbox-option]")];
     expect(options.map((option) => option.dataset.inboxOption)).toEqual(["Small team", "Enterprise", "Solo developer"]);
-    expect(options[0]!.querySelector("[data-inbox-recommended]")?.textContent).toBe("Recommended");
+    expect(options[0]!.querySelector("[data-inbox-recommended]")?.textContent).toBe("推荐");
     expect(options[1]!.textContent).toContain("On-prem or private VPC");
     expect(document.querySelector<HTMLButtonElement>("[data-inbox-send]")!.disabled, "nothing to send yet").toBe(true);
     await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true })); });
     expect(options[1]!.getAttribute("aria-checked")).toBe("true");
-    await type(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Add a note"]')!, "Mostly agencies");
+    await type(document.querySelector<HTMLTextAreaElement>('textarea[aria-label="添加笔记"]')!, "Mostly agencies");
     await click("[data-inbox-send]");
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "plan-thread", requestId: "req-q1", behavior: "answer" }));
     const sent = dispatch.mock.calls.find(([action]) => action.type === "decideRequest")![0].message as string;

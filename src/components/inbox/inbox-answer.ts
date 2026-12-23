@@ -72,7 +72,7 @@ export function headlineOf(row: InboxRow): string {
 export function matchesSearch(row: InboxRow, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = [senderLabel(row), row.origin?.title ?? "", headlineOf(row), textOf(row), choicesLine(row) ?? ""].join(" ").toLowerCase();
+  const hay = [senderLabel(row), row.origin?.title ?? "", headlineOf(row), textOf(row), row.card && !row.card.tool ? singleQuestion(row)?.question ?? "" : "", choicesLine(row) ?? ""].join(" ").toLowerCase();
   return words.every((word) => hay.includes(word));
 }
 

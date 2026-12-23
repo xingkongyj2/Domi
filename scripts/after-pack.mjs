@@ -6,8 +6,8 @@ import { verifyBundledNpm } from "./prepare-npm.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const KEPT_MAC_LPROJ = new Set(["en.lproj", "en_US.lproj", "zh_CN.lproj", "zh_TW.lproj", "Base.lproj"]);
-const KEPT_PAK_LOCALES = new Set(["en-US.pak", "zh-CN.pak", "zh-TW.pak"]);
+const KEPT_MAC_LPROJ = new Set(["zh_CN.lproj", "Base.lproj"]);
+const KEPT_PAK_LOCALES = new Set(["zh-CN.pak"]);
 
 async function requireRealDirectory(directory, mode = 0o755) {
   const details = await lstat(directory);
@@ -17,8 +17,6 @@ async function requireRealDirectory(directory, mode = 0o755) {
   if (mode !== undefined) await chmod(directory, mode);
 }
 
-// Electron ships ~55 Chromium locales (~47 MB on macOS). Domi only ships en + zh,
-// so strip unused .lproj directories / .pak files before signing and archiving.
 async function pruneElectronLocales(appOutDir, platform) {
   if (platform === "darwin") {
     const appDir = path.join(appOutDir, "Domi.app");

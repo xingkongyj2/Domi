@@ -3,9 +3,11 @@ import { test } from "node:test";
 
 import approvalModule from "./approval-trusted-mode.cjs";
 import nativeText from "./native-text.cjs";
-import nativeCatalog from "./native-locales.json" with { type: "json" };
-
-const { legacyErrors } = nativeCatalog;
+const legacyErrors = {
+  "native.approval.allThreads": "Finish this bot's approval change first. Every thread's provider must support this approval level.",
+  "native.approval.pending": "Finish this bot's pending approval change first",
+  "native.approval.provider": "Use the bot's provider on this thread before applying its approval level"
+};
 
 test("trusted refusals translate only canonical whitelisted errors from the matching process", async () => {
   const text = nativeText;

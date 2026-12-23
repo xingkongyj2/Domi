@@ -16,8 +16,7 @@
 .todos-page .todo-header {
   flex-direction: column;
   flex-wrap: nowrap;
-  padding-block: 1.5rem 0.5rem;
-  gap: 1.75rem;
+  padding-block: 0 0.5rem;
 }
 .todo-content { padding-block: 0.25rem 5rem; }
 .todo-tools {
@@ -25,7 +24,7 @@
   align-items: center;
   width: 100%;
   gap: 1rem;
-  min-height: 2.5rem;
+  min-height: var(--todo-target);
 }
 .todo-tools > div:last-child { flex: none; flex-wrap: nowrap; gap: 0.25rem; }
 .todo-tools .todo-new {
@@ -34,50 +33,6 @@
   margin-inline-start: 0.25rem;
 }
 .todo-tools .todo-calendar-toggle[aria-pressed="true"] { background: var(--color-control); }
-.todo-header .todo-tabs {
-  --tab-inset: 0.125rem;
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(5.25rem, 1fr));
-  padding: var(--tab-inset);
-  overflow: visible;
-  font-size: 0.875rem;
-}
-.todo-tab-highlight {
-  pointer-events: none;
-  position: absolute;
-  inset-block: var(--tab-inset);
-  inset-inline-start: var(--tab-inset);
-  width: calc(50% - var(--tab-inset));
-  transition: transform 260ms var(--todo-ease), opacity 160ms ease-out;
-}
-:root[data-skin="midnight"] .todo-tab-highlight { background-color: var(--color-raised-hover); }
-.todo-tabs[data-view="habits"] .todo-tab-highlight { transform: translateX(100%); }
-.todo-tabs[data-view="habits"]:dir(rtl) .todo-tab-highlight { transform: translateX(-100%); }
-.todo-tabs[data-view="calendar"] .todo-tab-highlight { opacity: 0; }
-.todo-tabs button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  min-height: var(--todo-target);
-  padding-inline: 0.5rem 0.75rem;
-  color: var(--color-ink-secondary);
-  transition: color 120ms ease-out;
-}
-.todo-tabs button:is([aria-pressed="true"], :hover) { color: var(--color-ink); }
-.todo-mascot {
-  transform: scale(0.82);
-  opacity: 0.78;
-  transition: transform 260ms var(--todo-ease), opacity 120ms ease-out;
-}
-.todo-tabs button:is(:hover, :focus-visible) .todo-mascot { opacity: 1; }
-.todo-tabs button[aria-pressed="true"] .todo-mascot {
-  transform: rotate(-8deg);
-  opacity: 1;
-}
-.todo-tabs button:last-child[aria-pressed="true"] .todo-mascot { transform: rotate(8deg); }
-.todo-tabs[data-view="calendar"] .todo-mascot { opacity: 1; transform: scale(0.94); }
 .todo-views {
   display: flex;
   align-items: center;
@@ -436,7 +391,7 @@
 }
 @container todos (width < 36rem) {
   .todos-page .todo-header, .todo-content { --todo-inset: 1rem; }
-  .todos-page .todo-header { padding-block: 0.75rem 0.25rem; gap: 1rem; }
+  .todos-page .todo-header { padding-block-end: 0.25rem; }
   .todo-views { gap: 1rem; }
   .todo-tools { gap: 0.5rem; }
   .todo-views button, .todo-calendar-date { font-size: 0.9375rem; }

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import englishCatalog from "../src/locales/en.json" with { type: "json" };
+import zhCatalog from "../src/locales/zh.json" with { type: "json" };
 import { describedTool, describeTool, readBotActivity, type ActivityRow } from "./activity.ts";
 import type { DecisionRow } from "./decision-log.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
@@ -62,7 +62,7 @@ describe("describeTool", () => {
   });
 
   it("names this app's own tools by an activity.tool key whose English is exactly the label", () => {
-    const en: Record<string, string> = englishCatalog;
+    const en: Record<string, string> = zhCatalog;
     const goldens = ["full", "bridged"].flatMap((name) => [...readFileSync(new URL(`./drivers/agents-catalog-goldens/${name}.tools-list.json`, import.meta.url), "utf8").matchAll(/"name":\s*"([a-z_]+)"/g)].map((match) => match[1]!));
     const named = [
       "Bash", "Read", "Edit", "MultiEdit", "Write", "Glob", "Grep", "LS", "WebSearch", "WebFetch", "Skill", "Task", "Agent", "AskUserQuestion", "TodoWrite",
@@ -168,7 +168,7 @@ describe("readBotActivity", () => {
     toolRun("t1", "mail", tool, "2026-09-07T09:00:00.000Z", true);
     expect(read()).toEqual([expect.objectContaining({ tool, app: "Email", appKey: "activity.app.email", label, outcome: "ran" })]);
     expect(describeTool(tool)).toEqual({ app: "Email", label });
-    expect(englishCatalog["activity.app.email"]).toBe("Email");
+    expect(zhCatalog["activity.app.email"]).toBe("Email");
   });
 
   it("marks a tool that finished badly as failed, and one still going as running", () => {

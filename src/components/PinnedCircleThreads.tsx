@@ -12,7 +12,6 @@ import { lastNonReceipt } from "@/lib/receipts";
 import { t } from "@/lib/i18n";
 import { BotProjectDialog } from "./BotProjects";
 import { useShowThreads } from "@/lib/thread-preferences";
-import { useFeature } from "@/lib/use-feature";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { sidebarBotActivityTasks } from "./SidebarBotActivity";
 import { setPinnedCircleOrder, usePinnedCircleOrder, type SidebarDensity } from "@/lib/sidebar-preferences";
@@ -55,13 +54,12 @@ function chunkPinnedCircles<T>(items: readonly T[], columns: number): T[][] {
 
 export function PinnedCircleThreadPanel(props: BotRowProps) {
   const showThreads = useShowThreads();
-  const threadTabs = useFeature("threadTabs");
   const phone = useMediaQuery(PHONE_LAYOUT, false);
   const { bot, query, dispatch } = props;
   const visible = useVisibleMessages(bot);
   const last = lastNonReceipt(visible);
   const [creatingProject, setCreatingProject] = useState(false);
-  if (!showThreads || (threadTabs && !phone)) return null;
+  if (!showThreads || !phone) return null;
   return (
     <div id={pinnedCircleThreadPanelId(bot.id)} data-sidebar-pinned-circle-thread-list={bot.id} className="mt-1">
       <BotThreadList {...props} activityLabel={liveActivityLabel(sidebarMessage(last))} query={threadListQuery(bot, query)} />
@@ -182,9 +180,8 @@ export const PinnedBotCircle = memo(function PinnedBotCircle({
 }: BotRowProps & PinnedCircleDragProps & { threadPanelHost?: HTMLElement | null }) {
   const { bot, selected, mascotMotion, pendingQueued, groups, reveal, density, query, dispatch, onMenu } = props;
   const showThreads = useShowThreads();
-  const threadTabs = useFeature("threadTabs");
   const phone = useMediaQuery(PHONE_LAYOUT, false);
-  const showSidebarThreads = showThreads && !(threadTabs && !phone);
+  const showSidebarThreads = showThreads && phone;
   const visible = useVisibleMessages(bot);
   const [threadsOpen, setThreadsOpen] = useSearchDisclosure(`bot:${bot.id}`, showSidebarThreads ? query : "", searchMatchesThreads(query, bot.tasks, bot.projects));
   // nonce, not the thread id: a second jump to the same thread opens it again

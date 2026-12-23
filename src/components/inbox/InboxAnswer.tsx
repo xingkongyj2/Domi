@@ -53,8 +53,19 @@ function PasswordAnswer({ row, threadId, asker }: AnswerProps) {
   return botId && threadId ? <SecretRequestCard botId={botId} color={asker?.color} threadId={threadId} message={asMessage(row)} /> : null;
 }
 
-function ConnectAnswer(_props: AnswerProps) {
-  return null;
+function ConnectAnswer({ view, row }: AnswerProps) {
+  const { openInChat } = useInboxActions(view, { closeOnOpen: true });
+  if (!row.connector) return null;
+  return (
+    <div className="space-y-2 text-[14px] leading-6 text-ink">
+      <p className="font-medium">{t("inbox.headline.connect", { app: row.connector.label })}</p>
+      <p className="text-ink-secondary">{row.connector.description}</p>
+      {row.connector.error && <p role="alert" className="text-danger">{row.connector.error}</p>}
+      {(row.origin || view.threadId) && <button type="button" onClick={() => openInChat(row)} className={ASK_QUIET_ANSWER}>
+        <ExternalLink size={15} aria-hidden="true" />{t("inbox.action.openInChat")}
+      </button>}
+    </div>
+  );
 }
 
 function SignInAnswer({ row, threadId, asker }: AnswerProps) {

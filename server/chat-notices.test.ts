@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import englishCatalog from "../src/locales/en.json" with { type: "json" };
+import zhCatalog from "../src/locales/zh.json" with { type: "json" };
 import { failedTurnCause } from "../shared/failed-turn.ts";
 import { CHAT_NOTICE, failedNoticeTool, noticeTool } from "./chat-notices.ts";
 import "./server-line-packs.ts";
@@ -11,7 +11,7 @@ import { stoppedLine } from "./host/person-first.ts";
 describe("chat notices", () => {
   it("the catalog's chat notices are exactly the ones the server writes", () => {
     const clientLabels = new Set(["chat.notice.signIn", "chat.notice.signInHint"]);
-    const catalog = Object.fromEntries(Object.entries(englishCatalog).filter(([key]) => key.startsWith("chat.notice.") && !clientLabels.has(key)));
+    const catalog = Object.fromEntries(Object.entries(zhCatalog).filter(([key]) => key.startsWith("chat.notice.") && !clientLabels.has(key)));
     expect(catalog).toEqual(CHAT_NOTICE);
   });
 

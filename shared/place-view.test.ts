@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import en from "../src/locales/en.json";
+import zh from "../src/locales/zh.json";
 import {
-  cloudLimitFromBody, cloudLimitSentence, cloudRefusal, PLACE_EN, PLACE_STATES, PLACE_WORDS, placeRowText, placeRowView, placeState, placeView, placeViewOf,
+  cloudLimitFromBody, cloudLimitSentence, cloudRefusal, PLACE_COPY, PLACE_STATES, PLACE_WORDS, placeRowText, placeRowView, placeState, placeView, placeViewOf,
   type PlaceFacts, type PlaceParams, type PlaceSource, type PlaceState,
 } from "./place-view.ts";
 
@@ -52,10 +52,10 @@ describe("U1: one line and at most one action for every state", () => {
     }
   });
 
-  it("mirrors en.json exactly, key for key", () => {
-    const catalog = en as Record<string, string>;
-    for (const [key, value] of Object.entries(PLACE_EN)) expect(catalog[key], key).toBe(value);
-    const mirrored = new Set(Object.keys(PLACE_EN));
+  it("mirrors zh.json exactly, key for key", () => {
+    const catalog = zh as Record<string, string>;
+    for (const [key, value] of Object.entries(PLACE_COPY)) expect(catalog[key], key).toBe(value);
+    const mirrored = new Set(Object.keys(PLACE_COPY));
     const inCatalog = Object.keys(catalog).filter((key) => /^place\.(view|action)\./.test(key) || key === "place.askAdmin" || key === "place.backOnAuto");
     expect(inCatalog.filter((key) => !mirrored.has(key))).toEqual([]);
   });

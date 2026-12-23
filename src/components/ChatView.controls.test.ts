@@ -6,7 +6,7 @@ import type { ModelPicker } from "./ModelPicker";
 import { CODEX_USAGE_LIMIT_REACHED, CODEX_USAGE_URL } from "../../shared/codex-usage-limit";
 import { failedTurnTool } from "../../shared/failed-turn";
 import { PROVIDER_SAFETY_GUIDANCE } from "../../shared/provider-safety";
-import en from "@/locales/en.json";
+import zh from "@/locales/zh.json";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
@@ -229,28 +229,37 @@ describe("header name", () => {
     expect(pill).toContain("Rename Pepper");
   });
 
-  it("shows the bot's role beside the pill in Advanced mode, taking only the room the name leaves, and leaves it to the bot panel in Simple", () => {
+  it.each([true, false])("uses tabs without a duplicate pill in the standalone desktop header (advanced %s)", (advanced) => {
+    fixture.advanced = advanced;
+    const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, title: "Research" } }));
+    expect(markup).toContain("data-thread-tabs=");
+    expect(markup).toContain("data-thread-tabs-new=");
+    expect(markup).not.toContain("data-chathead-pill");
+    expect(markup).not.toContain("data-chathead-role");
+  });
+
+  it("shows the bot's role beside the fork panel pill in Advanced mode, taking only the room the name leaves, and leaves it to the bot panel in Simple", () => {
     fixture.advanced = false;
-    expect(renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, title: " Research " } }))).not.toContain("data-chathead-role");
+    expect(renderToStaticMarkup(createElement(ChatView, { inForkPanel: true, bot: { ...bot, title: " Research " } }))).not.toContain("data-chathead-role");
     for (const advanced of [true]) {
       fixture.advanced = advanced;
-      const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, title: " Research " } }));
+      const markup = renderToStaticMarkup(createElement(ChatView, { inForkPanel: true, bot: { ...bot, title: " Research " } }));
       const identity = markup.slice(markup.indexOf("data-chathead-identity"), markup.indexOf("data-chathead-controls"));
       const role = identity.match(/<span data-chathead-role="true" class="([^"]*)"><span title="Research" class="([^"]*)">Research<\/span><\/span>/);
       expect(role, `advanced ${advanced}`).toBeTruthy();
       expect(role![1].split(" ")).toEqual(expect.arrayContaining(["min-w-0", "max-w-fit", "grow", "basis-0"]));
       expect(role![2].split(" ")).toEqual(expect.arrayContaining(["truncate", "text-[13px]", "text-ink-secondary"]));
       expect(identity.indexOf("data-chathead-role")).toBeGreaterThan(identity.indexOf("Rename Pepper"));
-      expect(renderToStaticMarkup(createElement(ChatView, { bot }))).not.toContain("data-chathead-role");
+      expect(renderToStaticMarkup(createElement(ChatView, { inForkPanel: true, bot }))).not.toContain("data-chathead-role");
     }
     fixture.advanced = true;
   });
 
   it("leaves a Chief's role out of the header when it only repeats the Chief of Staff badge", () => {
-    const header = (title: string) => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, chiefOfStaff: true, title } }));
+    const header = (title: string) => renderToStaticMarkup(createElement(ChatView, { inForkPanel: true, bot: { ...bot, chiefOfStaff: true, title } }));
     expect(header("chief of staff ")).not.toContain("data-chathead-role");
     expect(header("Operations lead")).toContain('<span title="Operations lead"');
-    expect(renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, title: "Chief of Staff" } }))).toContain("data-chathead-role");
+    expect(renderToStaticMarkup(createElement(ChatView, { inForkPanel: true, bot: { ...bot, title: "Chief of Staff" } }))).toContain("data-chathead-role");
   });
 
   it("draws no working dots in the header pill, keeping one width, while a status still tells a screen reader", () => {
@@ -411,7 +420,7 @@ describe("thread control placement", () => {
     expect(renderToStaticMarkup(createElement(ErrorRow, { message: "Network timeout", onRetry: () => {} }))).toContain("<button");
   });
   it("shows the provider safety guidance from the catalog, word for word", () => {
-    expect(en["chat.providerSafety.guidance"]).toBe(PROVIDER_SAFETY_GUIDANCE);
+    expect(zh["chat.providerSafety.guidance"]).toBe(PROVIDER_SAFETY_GUIDANCE);
   });
   it("draws Retry and the next action on the 28px control step", () => {
     const retry = renderToStaticMarkup(createElement(ErrorRow, { message: "Network timeout", onRetry: () => {} }));
@@ -644,7 +653,7 @@ describe("thread control placement", () => {
     fixture.menus = [];
     renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: true, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: true })) } }));
     const level = fixture.menus.findLast((menu) => menu.ariaLabel === "Add")!.items.find((row) => row.key === "approval")!;
-    expect(level.note).toBe(en["approvalMode.whileWorking"]);
+    expect(level.note).toBe(zh["approvalMode.whileWorking"]);
     pickLevel("full");
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "updateTask", botId: "bot", threadId: "selected", patch: { approvalMode: "full" } });
   });

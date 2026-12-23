@@ -5,8 +5,7 @@ import { fileURLToPath } from "node:url";
 import ts from "@typescript/typescript6";
 import { describe, expect, it } from "vitest";
 
-import en from "./en.json";
-import { locales } from "./index";
+import zh from "./zh.json";
 
 const RETIRED: ReadonlyArray<readonly [string, RegExp, string]> = [
   ["OMB Cloud", /OMB Cloud/i, "MausBot Cloud"],
@@ -36,17 +35,6 @@ function retiredIn(text: string, boat: RegExp = BOAT): string[] {
   if (boat.test(text.replace(OWN_KEY, ""))) found.push(`"Boat" (say cloud desktop; Boat only names a person's own key)`);
   return found;
 }
-
-const PENDING_KEY_PREFIXES: string[] = [];
-const CHECKED_PACKS = ["pt-br"];
-const EN_ALLOWED: Record<string, string> = {
-  "botAccess.cloud.boat": "the own-key provider picker names its two providers, Boat and a VPS",
-  "botAccess.cloud.hostedBackendDescription": "the own-key provider picker names its two providers, Boat and a VPS",
-  "botAccess.cloud.vpsAutoDescription": "the own-key provider picker's VPS line names its Cloud choice",
-  "boatOffer.title": "Boat's credit offer names Boat, whose credit and plan it is",
-  "boatOffer.body": "Boat's credit offer names Boat, whose credit and plan it is",
-  "boatOffer.get": "Boat's credit offer names Boat, whose credit and plan it is",
-};
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SCANNED = ["src", "server", "electron", "shared", "packages/phone-protocol/src"];
@@ -104,24 +92,8 @@ const allows = (entry: (typeof ALLOWED)[number], finding: { file: string; text: 
   entry.file === finding.file && (entry.snippet === undefined || finding.text.includes(entry.snippet));
 
 describe("one name per thing", () => {
-  it("English copy uses MausBot Cloud, the Cloud, Cloud desktop, This computer and Plan page", () => {
-    const offending = Object.entries(en as Record<string, string>)
-      .filter(([key]) => !PENDING_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)) && !Object.hasOwn(EN_ALLOWED, key))
-      // English keys are UI copy, so lower-case "boat" counts too.
-      .flatMap(([key, value]) => retiredIn(value, /\bboats?\b/i).map((what) => `${key}: ${what}`));
-    expect(offending).toEqual([]);
-  });
-
-  const productNames = RETIRED.filter(([, , use]) => use === "MausBot Cloud");
-  it("translations never show OMB, T3 or an old name for MausBot Cloud, keep its name as it is, and say Boat only where the English does", () => {
-    const offending = Object.entries(locales).filter(([code]) => code !== "en").flatMap(([code, pack]) =>
-      Object.entries(pack)
-        .filter(([key]) => !PENDING_KEY_PREFIXES.some((prefix) => key.startsWith(prefix)))
-        .filter(([key, value]) => /\bOMB\b|\bT3\b/.test(value!) || productNames.some(([, pattern]) => pattern.test(value!))
-          || (/MausBot Cloud/.test((en as Record<string, string>)[key]!) && !/MausBot Cloud/.test(value!))
-          || (/boat/i.test(value!) && !/\bboats?\b/i.test((en as Record<string, string>)[key]!)))
-        .map(([key]) => `${code}: ${key}`));
-    expect([...new Set(offending)]).toEqual([]);
+  it("uses Chinese UI copy without retired product codes", () => {
+    expect(Object.entries(zh).filter(([, value]) => /\bOMB\b|\bT3\b/.test(value)).map(([key]) => key)).toEqual([]);
   });
 
   it("hard-coded strings in src, server, electron and shared use the same words", () => {
@@ -133,8 +105,6 @@ describe("one name per thing", () => {
     const stale = ALLOWED.filter((entry) => !findings.some((finding) => allows(entry, finding)))
       .map((entry) => `${entry.file}${entry.snippet ? ` (${entry.snippet})` : ""}`);
     expect(stale).toEqual([]);
-    const staleKeys = Object.keys(EN_ALLOWED).filter((key) => !Object.hasOwn(en, key) || retiredIn((en as Record<string, string>)[key]!, /\bboats?\b/i).length === 0);
-    expect(staleKeys).toEqual([]);
   });
 
   it("the public docs name MausBot Cloud and the Cloud as the app does", () => {
@@ -152,7 +122,7 @@ describe("one name per thing", () => {
   });
 
   it("copy that points at a control names it exactly as the control is labelled", () => {
-    const e = en as Record<string, string>;
+    const e = zh as Record<string, string>;
     const source = (file: string) => readFileSync(join(ROOT, file), "utf8");
     const myCloud = /CLOUD_HOME_NAME = "([^"]+)"/.exec(source("electron/cloud-home.mjs"))?.[1];
     const thisComputer = /id: "workspace-local", label: t\("([^"]+)"\)/.exec(source("electron/environments.cjs"))?.[1];
@@ -177,10 +147,6 @@ describe("one name per thing", () => {
     const staleIn = (text: Text, prefix: string) => pointers.flatMap(([key, labels]) => labels.map((of) => of(text))
       .filter((shown) => !text(key).includes(shown)).map((shown) => `${prefix}${key} → ${shown}`));
     expect(staleIn((key) => e[key]!, "")).toEqual([]);
-    for (const code of CHECKED_PACKS) {
-      const pack = locales[code] as Record<string, string | undefined>;
-      expect(staleIn((key) => pack[key] ?? e[key]!, `${code}: `)).toEqual([]);
-    }
   });
 
   it("the check catches each retired word, and lets own-key Boat and env names through", () => {

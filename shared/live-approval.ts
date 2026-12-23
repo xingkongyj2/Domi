@@ -1,6 +1,4 @@
 // What the harness tells GPT-Live about the bot's cards during a Live call.
-// English only (the voice speaks the user's language on its own), mirroring
-// src/locales/en.json approval.voice.* and approval.tool.*.
 import type { OptionCardData } from "./wire.ts";
 
 export type LiveCardKind = "approval" | "review" | "question";

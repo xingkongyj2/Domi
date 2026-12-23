@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import en from "@/locales/en.json";
+import zh from "@/locales/zh.json";
 import { BOT_SECTIONS } from "../bot-settings/sections";
 import { isSimplePage, PAGE_IDS, PAGES, PANEL_TABS, sectionTarget, SIMPLE_PAGES, TAB_LABEL } from "./page-registry";
 
@@ -21,11 +21,11 @@ describe("the bot panel's page registry", () => {
   });
 
   it.each([
-    ["overview", { tab: "details" }], ["identity", { tab: "details" }],
+    ["overview", { tab: "details", anchor: "overview" }], ["identity", { tab: "details", anchor: "identity" }],
     ["soul", { tab: "details", page: "settings", anchor: "instructions", editInstructions: true }],
     ["skills", { tab: "details", page: "skills" }], ["memory", { tab: "details", page: "memory" }], ["routines", { tab: "details", page: "routines" }],
     ["access", { tab: "computer" }], ["model", { tab: "details", anchor: "model" }], ["permissions", { tab: "details", page: "settings", anchor: "approval" }],
-    ["history", { tab: "details" }], ["usage", { tab: "details" }], ["slack", { tab: "details" }],
+    ["history", { tab: "details", anchor: "history" }], ["usage", { tab: "details" }], ["slack", { tab: "details", anchor: "slack" }],
   ] as const)("sends a %s link to %o", (section, target) => {
     expect(sectionTarget(section)).toEqual(target);
   });
@@ -40,14 +40,14 @@ describe("the bot panel's page registry", () => {
     expect(isSimplePage("mcp")).toBe(false);
   });
 
-  it("names every page, its intro and every tab in English copy", () => {
-    const keys = en as Record<string, string>;
+  it("names every page, its intro and every tab in Chinese copy", () => {
+    const keys = zh as Record<string, string>;
     for (const id of PAGE_IDS) {
       expect(keys[PAGES[id].title], id).toBeTruthy();
       if (PAGES[id].intro) expect(keys[PAGES[id].intro], id).toBeTruthy();
     }
     for (const tab of PANEL_TABS) expect(keys[TAB_LABEL[tab]]).toBeTruthy();
-    expect(PANEL_TABS.map((tab) => keys[TAB_LABEL[tab]])).toEqual(["Details", "Library", "Computer"]);
-    expect(keys[PAGES.settings.title]).toBe("Bot settings");
+    expect(PANEL_TABS.map((tab) => keys[TAB_LABEL[tab]])).toEqual(["详情", "资料库", "电脑"]);
+    expect(keys[PAGES.settings.title]).toBe("机器人设置");
   });
 });

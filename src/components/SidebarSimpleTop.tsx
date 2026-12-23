@@ -37,7 +37,7 @@ export function DomiWordmark({ label = "Domi", className }: { label?: string; cl
 
 export function SidebarWordmark({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex shrink-0 flex-col", className)}>
+    <span className={cn("relative inline-flex shrink-0 flex-col", className)}>
       <DomiWordmark className="w-full" />
       <svg aria-hidden="true" data-sidebar-brand-smile="" viewBox="0 0 141 17" className="w-full overflow-visible">
         <path d="M8 1Q65 27 135 -1" stroke="#ffc426" strokeWidth="5.5" strokeLinecap="round" fill="none" />
@@ -113,7 +113,7 @@ export function SidebarSimpleNavTop({
   const mod = shortcutPrefix();
   const buttonClass = cn(SIMPLE_CORNER_BUTTON, "size-9 touch:size-10");
   return (
-    <div data-sidebar-nav-top="" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center px-3 pb-0.5 pt-0">
+    <div data-sidebar-nav-top="" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center px-3 pb-1">
       <button
         type="button"
         data-sidebar-search-item=""
@@ -126,7 +126,7 @@ export function SidebarSimpleNavTop({
       >
         <NavigationIcon name="search" />
       </button>
-      <SidebarBrandHeader />
+      <SidebarBrandHeader className="[&_[data-sidebar-brand-smile]]:absolute [&_[data-sidebar-brand-smile]]:top-full" />
       <button
         type="button"
         data-sidebar-new-item=""

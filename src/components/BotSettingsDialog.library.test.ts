@@ -6,11 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Bot } from "@/state/store";
 
-// Advanced mode's fold-out settings list Library too, with what the bot made, as Simple mode's panel does.
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => true, setAdvancedMode: () => {} }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => false }));
 vi.mock("./bot-settings/useSlackManagement", () => ({ useSlackManagementUrl: () => null }));
-vi.mock("./bot-settings/useBotSettingsDerived", () => ({ useBotSettingsDerived: () => ({}) }));
+vi.mock("./bot-settings/useBotSettingsDerived", () => ({ useBotSettingsDerived: () => ({ patch: vi.fn(), botRoutines: [], activeState: "idle" }) }));
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }));
 vi.mock("@/state/store", async (importOriginal) => {
   const store = await importOriginal<typeof import("@/state/store")>();
@@ -21,28 +19,54 @@ import { BotSettingsDialog } from "./BotSettingsDialog";
 import { DesktopCapabilitiesProvider } from "./DesktopCapabilities";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const bot = { id: "bot-1", name: "Maily", threadId: "bot-1-main", messages: [], tasks: [] } as never as Bot;
+const bot: Bot = {
+  id: "bot-1", name: "Maily", threadId: "bot-1-main", title: "", description: "", soul: "",
+  notifications: true, color: "green", unread: false, messages: [],
+  modelSelection: { instanceId: "claude", model: "test" },
+};
 const dialog = () => createElement(DesktopCapabilitiesProvider, null, createElement(BotSettingsDialog, { bot }));
 
-describe("Advanced bot settings", () => {
-  it("has a Library section that shows the bot's library when open", () => {
+describe("Bot settings tabs", () => {
+  it("opens Library links on the dedicated tab", () => {
     const markup = renderToStaticMarkup(dialog());
-    expect(markup).toContain('data-bot-settings-section="library"');
+    expect(markup).toContain('data-panel-tab="library"');
     expect(markup).toContain('data-panel-tabpanel="library"');
+    expect(markup).not.toContain('data-bot-settings-section="library"');
   });
 
-  it("keeps memory, skills and the folder in their own sections, not as rows in Library, and their headers open them", async () => {
+  it("keeps quick links above searchable extra settings on Details", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ text: "", skills: [], pages: [], apps: [], files: [] }));
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
-    await act(async () => root.render(dialog()));
-    expect(host.querySelector('[data-bot-settings-section="library"] [data-panel-page]')).toBeNull();
-    for (const section of ["memory", "skills", "access"]) {
-      fixture.dispatch.mockClear();
-      await act(async () => host.querySelector<HTMLButtonElement>(`[data-bot-settings-section="${section}"] > button`)!.click());
-      expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleSettings", open: true, section });
+    try {
+      await act(async () => root.render(dialog()));
+      expect(host.querySelector('[data-panel-tab="library"]')?.getAttribute("aria-selected")).toBe("true");
+      await act(async () => host.querySelector<HTMLButtonElement>('[data-panel-tab="details"]')!.click());
+      for (const page of ["memory", "skills", "folder", "routines"]) {
+        expect(host.querySelector(`[data-panel-card="keeps"] [data-panel-page="${page}"]`)).toBeTruthy();
+      }
+      const more = host.querySelector('[data-panel-card="more"]')!;
+      const activity = more.querySelector<HTMLButtonElement>('[data-bot-settings-section="activity"] > button')!;
+      await act(async () => activity.click());
+      expect(activity.getAttribute("aria-expanded")).toBe("true");
+      const input = more.querySelector("input")!;
+      const history = more.querySelector('[data-bot-settings-section="history"] > button')!.textContent!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, history);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      expect(more.querySelectorAll("[data-bot-settings-section]:not([hidden])")).toHaveLength(1);
+      expect(more.querySelector('[data-bot-settings-section="history"]')).toBeTruthy();
+      await act(async () => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      });
+      expect(input.value).toBe("");
+      expect(fixture.dispatch).not.toHaveBeenCalledWith({ type: "toggleSettings", open: false });
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+      vi.unstubAllGlobals();
     }
-    await act(async () => root.unmount());
-    host.remove();
   });
 });

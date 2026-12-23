@@ -20,17 +20,6 @@ const SHARED_KEYS = new Set([
 ]);
 const kept = (key) => key.startsWith("native.") || key.startsWith("teamMove.") || SHARED_KEYS.has(key);
 
-const read = (code) => JSON.parse(readFileSync(join(localesDir, `${code}.json`), "utf8"));
-const zh = Object.fromEntries(Object.entries(read("zh")).filter(([key]) => kept(key)));
-const en = read("en");
-const legacyErrors = Object.fromEntries([
-  "native.approval.allThreads",
-  "native.approval.pending",
-  "native.approval.provider",
-  "native.decider.accountRequired",
-  "native.decider.jevRejected",
-  "native.decider.workersRejected",
-  "native.decider.routerRejected",
-].map((key) => [key, en[key]]));
-
-writeFileSync(outFile, `${JSON.stringify({ zh, legacyErrors })}\n`);
+const catalog = JSON.parse(readFileSync(join(localesDir, "zh.json"), "utf8"));
+const zh = Object.fromEntries(Object.entries(catalog).filter(([key]) => kept(key)));
+writeFileSync(outFile, `${JSON.stringify({ zh })}\n`);

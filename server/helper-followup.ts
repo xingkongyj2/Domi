@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { defaultBotPerson } from "../shared/default-bot.ts";
-import { englishFollowup, type HelperFollowupFacts } from "../shared/helper-followup.ts";
+import { helperFollowupText, type HelperFollowupFacts } from "../shared/helper-followup.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { BotRecord, Message } from "./store.ts";
 
@@ -49,5 +49,5 @@ export function helperFollowup(transcript: readonly Message[], facts: () => Help
   const existing = transcript.find((message) => message.helperFollowup);
   if (existing) return { existing };
   const found = facts();
-  return { append: { role: "bot", kind: "text", text: englishFollowup(found), helperFollowup: found } };
+  return { append: { role: "bot", kind: "text", text: helperFollowupText(found), helperFollowup: found } };
 }

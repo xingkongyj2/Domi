@@ -1,8 +1,5 @@
-// Where a bot works, said once: one plain line and at most one next action for
-// every state a place can be in. The server words a failed turn's row from it
-// in English; the app renders the same state in the person's language. The
-// English mirrors src/locales/en.json `place.*` exactly (a test holds them
-// together): the server has no i18n.
+import { catalogSection } from "./app-copy.ts";
+import { APP_LOCALE } from "./app-language.ts";
 
 export type Place = "cloud" | "local";
 
@@ -31,7 +28,7 @@ export const PLACE_ACTIONS = [
 ] as const;
 export type PlaceActionId = (typeof PLACE_ACTIONS)[number];
 
-/** What a failed-turn row stores about its place, beside its English words,
+/** What a failed-turn row stores about its place, beside its text,
  * so the app can word it again in the reader's language. */
 export interface PlaceRow {
   state: PlaceState;
@@ -108,120 +105,35 @@ export interface PlaceFacts {
   refusal?: { state: PlaceState; params: PlaceParams };
 }
 
-/** The English catalog, mirrored by en.json. */
-export const PLACE_EN = {
-  "place.view.auto.short": "Chooses for you",
-  "place.view.auto.lineMyCloud": "Uses its cloud desktop when a task needs desktop apps.",
-  "place.view.auto.lineDesktop": "Chooses an available desktop for the task.",
-  "place.view.auto.lineLinux": "Uses a running private desktop when a task needs one.",
-  "place.view.autoTeam.short": "Shared",
-  "place.view.autoTeam.line": "Uses {computer}, the cloud desktop this department shares.",
-  "place.view.ccCannot.short": "Not with this model",
-  "place.view.ccCannot.line": "{model} can't use a desktop. Choose a model that can, such as Claude or ChatGPT.",
-  "place.view.ccToolsOff.short": "Not allowed",
-  "place.view.ccToolsOff.line": "What {bot} can use doesn't include a desktop.",
-  "place.view.ccSignIn.short": "Sign in first",
-  "place.view.ccSignIn.line": "Sign in to {engine} first. {bot} uses it on its cloud desktop too.",
-  "place.view.ccSignIn.lineMyCloud": "Sign in to {engine} in the Cloud first. {bot} uses it on its cloud desktop too.",
-  "place.view.ccNew.short": "Ready",
-  "place.view.ccNew.line": "{bot} gets its own cloud desktop the first time a task needs one. The first start takes about a minute.",
-  "place.view.ccStarting.short": "Starting…",
-  "place.view.ccStarting.line": "Starting {bot}'s cloud desktop. The first start takes about a minute.",
-  "place.view.ccWaking.short": "Waking…",
-  "place.view.ccWaking.line": "Waking {bot}'s cloud desktop. This takes a few seconds.",
-  "place.view.ccOn.short": "On",
-  "place.view.ccOn.line": "{bot}'s cloud desktop is on. It goes to sleep after 10 minutes without use.",
-  "place.view.ccAsleep.short": "Asleep",
-  "place.view.ccAsleep.line": "{bot}'s cloud desktop is asleep. It wakes in a few seconds when {bot} needs it.",
-  "place.view.ccNoHours.short": "No hours left",
-  "place.view.ccNoHours.line": "This month's {hours} cloud desktop hours are used up. They come back on 1 {month}.",
-  "place.view.ccNoHours.lineUnknown": "This month's cloud desktop hours are used up.",
-  "place.view.ccNoHours.lineTrial": "The free trial's cloud desktop hours are used up. The full allowance starts with the first payment.",
-  "place.view.ccAtOnce.short": "In use",
-  "place.view.ccAtOnce.lineOne": "Your {plan} plan includes 1 cloud desktop, and {holders} has it.",
-  "place.view.ccAtOnce.lineMany": "Your {plan} plan includes {max} cloud desktops, and {holders} have them.",
-  "place.view.ccAtOnce.lineUnknown": "All the cloud desktops your plan includes are in use.",
-  "place.view.ccUnavailable.short": "Not available now",
-  "place.view.ccUnavailable.line": "Cloud desktops can't start right now. It isn't anything you did.",
-  "place.view.ccEnded.short": "Plan ended",
-  "place.view.ccEnded.line": "Your Domi Cloud plan has ended, so cloud desktops are off.",
-  "place.view.ccNoStart.short": "Didn't start",
-  "place.view.ccNoStart.line": "{bot}'s cloud desktop didn't start.",
-  "place.view.ccClearing.short": "Clearing up",
-  "place.view.ccClearing.line": "{bot}'s previous cloud desktop is still being removed.",
-  "place.view.ccProvider.short": "Couldn't start",
-  "place.view.ccProvider.line": "Your cloud sandbox account couldn't start {bot}'s cloud desktop: {words}",
-  "place.view.ccOnMyCloud.short": "For Cloud bots",
-  "place.view.ccOnMyCloud.line": "Cloud desktops from your plan work for Cloud bots for now.",
-  "place.view.ccNeedsKey.short": "Connect cloud desktop",
-  "place.view.ccNeedsKey.line": "Paste one API key from Alibaba Cloud Agent Sandbox Express or PPIO to give bots isolated cloud desktops.",
-  "place.view.vps.short": "Your own machine",
-  "place.view.vps.line": "Uses your own Linux machine, connected over SSH.",
-  "place.view.local.short": "Your files and apps",
-  "place.view.local.line": "{bot} can use your files and apps here.",
-  "place.view.localUnavailable.short": "Can't use it yet",
-  "place.view.localUnavailable.line": "{reason}",
-  "place.view.vm.short": "Can't see your files",
-  "place.view.vm.line": "A separate, sandboxed desktop. {bot} can't see your files there.",
-  "place.view.vmCannot.short": "Not with this model",
-  "place.view.vmCannot.line": "{model} can't use a private desktop. Choose a model that can, such as Claude or ChatGPT.",
-  "place.view.placeFailed.short": "Didn't start",
-  "place.view.placeFailed.line": "{cause}",
-  "place.view.off.short": "No screen",
-  "place.view.off.line": "{bot} has no screen. It can still chat and do anything that doesn't need one.",
-  "place.action.chooseModel": "Choose a model",
-  "place.action.openTools": "Change what {bot} can use",
-  "place.action.signIn": "Sign in",
-  "place.action.start": "Start it now",
-  "place.action.wake": "Wake it now",
-  "place.action.watch": "Watch",
-  "place.action.seePlan": "See your plan",
-  "place.action.manageComputers": "Manage cloud desktops",
-  "place.action.tryAgain": "Try again",
-  "place.action.openMyCloud": "Open the Cloud",
-  "place.action.addBoatKey": "Connect cloud desktop",
-  "place.action.openTeamMap": "Open Team map",
-  "place.action.openVmSettings": "Private desktop settings",
-  "place.action.clearPin": "Clear this conversation's place",
-  "place.action.usePlace": "Use {place}",
-  "place.action.changeRoutine": "Change where it runs",
-  "place.action.openComputerPanel": "Open bot sidebar",
-  "place.askAdmin": "Ask an Admin to change it.",
-  "place.backOnAuto": "This conversation is back on Auto.",
-} as const;
-export type PlaceKey = keyof typeof PLACE_EN;
+export const PLACE_COPY = catalogSection("place.");
+export type PlaceKey = keyof typeof PLACE_COPY;
 
-/** A stored row's next action as one English sentence: what a phone, which
- * shows only the row's words, reads instead of a button. English only, like
- * the row it ends. */
 export const PLACE_WORDS: Record<PlaceActionId, string> = {
-  "choose-model": "Choose another model in {bot}'s settings.",
-  "open-tools": "Change what {bot} can use in its settings.",
-  "sign-in": "Sign in to {engine} in Settings.",
-  start: "Check whether this computer can start.",
-  wake: "Check whether this computer can resume.",
-  watch: "The computer is preparing.",
-  "see-plan": "See your plan on the Plan page.",
-  "manage-computers": "Manage your cloud desktops in Settings → Desktops → Desktops.",
-  "try-again": "Try again.",
-  "open-my-cloud": "Open My Cloud from the menu at the top of the sidebar.",
-  "add-boat-key": "Connect your cloud desktop API key (Aliyun Agent Sandbox or PPIO) in Settings → AI → Other services.",
-  "open-team-map": "Open Team map to manage it.",
-  "open-vm-settings": "Check it in Settings → Desktops → Desktops.",
-  "clear-pin": "Clear this conversation's place in the composer to continue.",
-  "change-routine": "Change where this routine runs.",
-  "open-computer-panel": "Check the computer configuration and try again.",
+  "choose-model": "在{bot}的设置中选择其他模型。",
+  "open-tools": "在{bot}的设置里更改可用的工具。",
+  "sign-in": "在设置中登录{engine}。",
+  start: "请检查这台电脑能否启动。",
+  wake: "请检查这台电脑能否恢复运行。",
+  watch: "正在准备电脑。",
+  "see-plan": "在套餐页面查看你的套餐。",
+  "manage-computers": "在设置 → 桌面 → 桌面中管理云端桌面。",
+  "try-again": "请重试。",
+  "open-my-cloud": "从侧边栏顶部的菜单打开我的云端。",
+  "add-boat-key": "在设置 → 大模型 → 其他服务中连接云端桌面的 API 密钥（阿里云 Agent Sandbox 或 PPIO）。",
+  "open-team-map": "打开团队地图进行管理。",
+  "open-vm-settings": "请在设置 → 桌面 → 桌面中检查。",
+  "clear-pin": "在输入框中清除这个对话指定的位置以继续。",
+  "change-routine": "更改这个例行任务的运行位置。",
+  "open-computer-panel": "检查电脑配置后重试。",
 };
 
-/** The words a person reads, in some language: the app passes its t(), the
- * server the English mirror. */
 export type PlaceTranslate = (key: PlaceKey, params?: Record<string, string | number>) => string;
 
 function fill(template: string, params: Record<string, string | number> = {}): string {
   return template.replace(/\{(\w+)\}/g, (whole, name: string) => (Object.hasOwn(params, name) ? String(params[name]) : whole));
 }
 
-export const english: PlaceTranslate = (key, params) => fill(PLACE_EN[key], params);
+const translatePlace: PlaceTranslate = (key, params) => fill(PLACE_COPY[key], params);
 
 /** Each state's key segment, short and line keys, and own action. */
 const STATE: Record<PlaceState, { key: string; action: PlaceActionId | null }> = {
@@ -351,7 +263,7 @@ function lineKey(state: PlaceState, params: PlaceParams, server?: ServerKind): P
 }
 
 /** Join names the way a sentence lists them, in the reader's language. */
-export function listNames(names: readonly string[], locale = "en"): string {
+export function listNames(names: readonly string[], locale: string = APP_LOCALE): string {
   try {
     return new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(names);
   } catch {
@@ -381,8 +293,8 @@ export interface PlaceContext {
 
 /** One state, worded: its short label, its one line and its one action. */
 export function placeViewOf(state: PlaceState, params: PlaceParams, context: PlaceContext): PlaceView {
-  const translate = context.translate ?? english;
-  const values = templateParams(params, context.locale ?? "en");
+  const translate = context.translate ?? translatePlace;
+  const values = templateParams(params, context.locale ?? APP_LOCALE);
   const segment = STATE[state].key;
   let line = translate(lineKey(state, params, context.server), values);
   let action: PlaceActionId | null = context.source && PASSING.has(state) ? sourceAction(context.source, state) : STATE[state].action;
@@ -423,13 +335,13 @@ export function placeRowView(row: PlaceRow, context: Omit<PlaceContext, "source"
 }
 
 /** What the server stores as the row's words: the line and its action as a
- * sentence, in English, so a phone that reads only the words knows both. */
+ * sentence, so a phone that reads only the words knows both. */
 export function placeRowText(row: PlaceRow, server?: ServerKind): string {
   const view = placeViewOf(row.state, row.params, { server, role: "admin", source: row.source });
   if (!view.action) return view.line;
   const words = row.source === "auto-pin" && view.action.id === "try-again"
     ? "Send your message again."
-    : fill(PLACE_WORDS[view.action.id], templateParams(row.params, "en"));
+    : fill(PLACE_WORDS[view.action.id], templateParams(row.params, APP_LOCALE));
   return `${view.line} ${words}`;
 }
 

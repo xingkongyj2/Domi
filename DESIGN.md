@@ -27,7 +27,8 @@ rule in the same PR and say why in the description. Don't quietly break it.
 - **首页多卡**　主区域使用 `data-workspace-layout="cards"` 露出窗口底色，每张卡复用 [HOME_CARD](src/components/inbox/home-card.ts)。普通页面内需要分组时用 [CONTENT_CARD](src/components/elevated.ts)，组内靠间距或细分割线排版，避免层层套卡。
 - **新工具页**　复用 [ToolPage、ToolPageHeader、ToolPageActions](src/components/ToolPageShell.tsx) 和 `TOOL_PAGE_TITLE`。筛选用 `TOOL_PAGE_FILTER` 或 `Select`，操作用 `.ui-button`，弹窗用 `.ui-modal`。保留键盘焦点、触控尺寸和窗口按钮安全区。
 - **已有页面**　统一样式时保留原有布局、内容层次和操作位置。页面、空状态、详情与弹窗继承全局主题。只有主题预览可以局部设置 `data-skin`。功能页不强制 `color-scheme`，也不另写一套控件配色。
-- **助手行**　普通和悬停时都显示自定义页面入口和更多，不显示对话数量。选中助手或打开其自定义页面时，依次显示新建对话（圆形对话气泡）、自定义页面、更多。按钮尺寸和间距一致，更多始终靠右。没有自定义页面时省略该入口。
+- **助手详情**　顶部居中显示可编辑的头像、名称和职务，下方依次是详情、资料库和电脑。详情先展示常用项，对话活动和其他设置放在详情底部的“更多设置”中。
+- **助手行**　桌面端的助手对话统一用顶部标签页切换，左侧只列助手，不展开对话。每个会话标题都是独立的圆角悬浮卡片，未选中时底色和阴影较淡，打开右侧面板时样式保持一致。普通和悬停时都显示自定义页面入口和更多，不显示对话数量。选中助手或打开其自定义页面时，依次显示新建对话（圆形对话气泡）、自定义页面、更多。按钮尺寸和间距一致，更多始终靠右。没有自定义页面时省略该入口。
 - **影视库**　左侧助手行只显示带播放符号的银幕图标，提示和无障碍名称使用“影视库”。右侧保留随选片切换的背景图，左上角显示标题，顶部居中依次放返回对话、添加和搜索三个图标按钮。保留横向海报架、放大的选中海报、下方片名与进度，以及详情封面。影视库和首页影视卡有剧照时用深色衬底与浅色文字，保留图像的明暗和色彩。沿用[原版渐变](src/components/assistant-workspaces/media/media-library.css)，宽屏顶部从 45% 渐隐至 30% 高度处完全透明，画面中右侧保持清晰。不要用整层主题底色覆盖剧照。无图或加载失败时回到当前主题的卡片底色。
 
 验收时同时看两种主题、窄窗口和手机宽度，检查文字可读性、内容溢出和选中态。[第 15 节](#15-what-the-checks-enforce)列出自动检查。
@@ -69,8 +70,8 @@ where they belong instead of adding new places.
   pinned message) is fine: it opens a menu and is gone when there is nothing
   to show. One exception: **New thread** (a plus, also ⌘T) sits at the end of the
   header because starting a thread is an everyday action people
-  look for at the top. With Thread tabs on, the bot's threads take the pill's
-  place in the header as tabs, with the plus at their end.
+  look for at the top. On desktop, the bot's threads appear as tabs in
+  the header, with the plus at their end.
 - **No count badges and no "needs you" summaries** above the sidebar list or
   in the header. A status mark on the row it belongs to is fine.
 - **Settings for one bot live in its bot panel.** App-wide settings live in
@@ -79,7 +80,7 @@ where they belong instead of adding new places.
   the behaviour automatic with a good default. An optional field on something
   the person sets up is fine. One exception: **Settings → Features**, a short
   list of plain on/off switches for whole features some people don't want
-  (Skill Burger, thread tabs, room feed). A switch belongs here when turning
+  (Skill Burger, suggested replies). A switch belongs here when turning
   it off hides the whole feature and preserves the person's work.
 - **No new asks.** No new permission asks, approval cards, confirm dialogs,
   nags or waits that interrupt the person, and no default below Full access.
@@ -224,7 +225,7 @@ phone layouts can adjust the values.
 - **The sidebar stays open beside a side panel** while the chat keeps 440px:
   from 1040px with a 320px panel (a room, Simple's inbox, Notifications), from
   1280px with a wider one. Narrower, it folds to its avatars.
-- **Simple's bot panel never moves the sidebar.** Opening or closing it leaves
+- **The bot panel never moves the sidebar.** Opening or closing it leaves
   the sidebar's width and its pinned bots exactly as they were. The chat makes
   the room; under 920px, where the chat would get less than 320px, the panel
   floats over the chat's edge instead.
@@ -376,8 +377,7 @@ talks.
 - **Use "…" (one character)** for work in progress ("Saving…") and for a
   command that asks for more before acting ("Rename…").
 - **Every interface string goes through `t("…")`** with its Simplified Chinese
-  copy in `src/locales/zh.json`. Keep the English reference catalog in sync
-  for development checks and compatibility with older servers.
+  copy in `src/locales/zh.json`. This is the only application catalog.
   Placeholders are never labels: a field has a visible label or a clear
   `aria-label`.
 

@@ -66,7 +66,11 @@ export const InboxPanel = memo<{ fullPage?: boolean }>(function InboxPanel({ ful
   const groups = groupRows(listed.filter((row) => matchesSearch(row, query)));
   const rows = [...groups["for-you"], ...groups.activity];
   const done = rowsIn(view, "done").filter((row) => row.id !== held && matchesSearch(row, query)).sort((a, b) => b.at - a.at);
-  const ids = rows.map((row) => row.id);
+  const pageOrder = useRef<string[]>([]);
+  const available = new Map(rows.map(row => [row.id, row]));
+  const ids = fullPage && reading && pageOrder.current.includes(reading.id)
+    ? pageOrder.current.filter(id => available.has(id))
+    : rows.map(row => row.id);
   const at = reading ? ids.indexOf(reading.id) : -1;
 
   const order = useRef<string[]>([]);
@@ -84,7 +88,7 @@ export const InboxPanel = memo<{ fullPage?: boolean }>(function InboxPanel({ ful
   }, [reading, ids, view, pick]);
 
   const step = (by: -1 | 1) => {
-    const row = rows[at + by];
+    const row = available.get(ids[at + by]!);
     if (row) open(row);
   };
   const faces = useStoreSelector((state) => botFaces(state.bots), sameJson);
@@ -112,7 +116,7 @@ export const InboxPanel = memo<{ fullPage?: boolean }>(function InboxPanel({ ful
       <InboxWorkbench
         view={view}
         reading={reading}
-        readPosition={at >= 0 ? { index: at, count: rows.length } : null}
+        readPosition={at >= 0 ? { index: at, count: ids.length } : null}
         onStep={step}
         onKeyDown={onKeyDown}
         now={now}
@@ -122,7 +126,6 @@ export const InboxPanel = memo<{ fullPage?: boolean }>(function InboxPanel({ ful
         hasUnread={hasUnread}
         markingAll={markingAll}
         onMarkAllRead={markAllInboxRead}
-        forYouCount={count}
         inboxRows={rows}
         doneRows={done}
         pinnedRows={pinnedRows}
@@ -130,7 +133,7 @@ export const InboxPanel = memo<{ fullPage?: boolean }>(function InboxPanel({ ful
         finishedEntries={threads.allFinished}
         faces={faces}
         openThread={openThread}
-        onOpenRow={open}
+        onOpenRow={(row, order) => { pageOrder.current = order; open(row); }}
         onActionRow={act}
         onJumpThread={jump}
         onUnpinThread={(row) => dispatch(attentionUnpinAction(row))}

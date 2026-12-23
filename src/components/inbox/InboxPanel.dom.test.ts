@@ -326,21 +326,86 @@ describe("the inbox's bot and status filters", () => {
     expect(titles("data-inbox-active")).toEqual(["Ada asking", "Ada running"]);
   });
 
-  it("renders prominent summary card titles with custom Tuanzi status emblems and toggles scope on click", async () => {
+
+  it("keeps requests first and moves the status counts and switches into filters", async () => {
+    shown(inboxView([questionRow, reportRow, messageRow]));
     openInbox({ tab: "activity" });
     await mount(createElement(InboxPanel, { fullPage: true }), [ada, ben]);
-    const names = ["waiting", "working", "finished"] as const;
-    for (const name of names) {
-      const card = document.querySelector<HTMLButtonElement>(`[data-workbench-metric="${name}"]`);
-      expect(card).not.toBeNull();
-      expect(card!.querySelector(`[data-inbox-emblem="${name}"]`)).not.toBeNull();
-      expect(card!.innerHTML).toContain("text-[17px]");
-    }
+    expect(document.querySelector("[data-workbench-metric], [data-inbox-source-rail]")).toBeNull();
+    expect(document.querySelector("[data-inbox-tab-count]")?.textContent).toBe("2");
+    expect(document.querySelector('[data-inbox-list] [data-inbox-row="line-question"]')?.textContent).toContain(questionRow.text);
+    expect(document.querySelector('[data-inbox-list] [data-workbench-thread="ada-ask"]')).not.toBeNull();
+    expect(document.querySelector('[data-inbox-finished] [data-inbox-row="line-message"]')).not.toBeNull();
+    expect(document.querySelector('[data-inbox-finished] [data-inbox-row="line-report"]')).not.toBeNull();
+    await click("[data-inbox-filter-trigger]");
+    expect(document.querySelector('[data-workbench-scope="waiting"]')?.textContent).toContain("2");
+    await click('[data-workbench-scope="working"]');
+    expect(document.querySelector('[data-workbench-scope="working"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector("[data-inbox-list], [data-inbox-finished]")).toBeNull();
+    await click('[data-workbench-scope="working"]');
+    expect(document.querySelector('[data-workbench-scope="all"]')?.getAttribute("aria-pressed")).toBe("true");
+    await click('[data-workbench-source="bot:ben"]');
+    expect(document.querySelectorAll("[data-workbench-thread]")).toHaveLength(10);
+    await click("[data-inbox-filter-reset]");
+    await click("[data-inbox-filter-trigger]");
+    await click("[data-inbox-earlier]");
+    expect(document.querySelectorAll("[data-inbox-finished] [data-workbench-thread]")).toHaveLength(11);
+    await click("[data-inbox-earlier]");
+    expect(document.querySelectorAll("[data-inbox-finished] [data-workbench-thread]")).toHaveLength(3);
+    expect(document.querySelector('[data-inbox-finished] [data-inbox-row="line-report"]')).not.toBeNull();
+  });
 
-    await click('[data-workbench-metric="working"]');
-    expect(document.querySelector('[data-workbench-metric="working"]')?.getAttribute("aria-pressed")).toBe("true");
-    await click('[data-workbench-metric="working"]');
-    expect(document.querySelector('[data-workbench-metric="working"]')?.getAttribute("aria-pressed")).toBe("false");
+  it("keeps team waits out of requests, with a readable status and a working pinned filter", async () => {
+    const team = { ...ada, tasks: [
+      { threadId: "team", title: "Team lunch", createdAt: 0, updatedAt: minutes(1), waitingForTeammates: true },
+      { threadId: "pin", title: "Saved", createdAt: 0, updatedAt: minutes(2), pinned: true },
+    ] } as unknown as Bot;
+    shown(inboxView([]));
+    openInbox({ tab: "activity" });
+    await mount(createElement(InboxPanel, { fullPage: true }), [team]);
+    expect(document.querySelector("[data-inbox-list], [data-home-tab-badge]")).toBeNull();
+    expect(document.querySelector('[data-inbox-active] [data-workbench-thread="team"]')?.textContent).toContain("等其他人回复");
+    await click("[data-inbox-filter-trigger]");
+    await click('[data-inbox-filter-popover] input[type="checkbox"]');
+    expect(document.querySelector('[data-workbench-thread="team"]')).toBeNull();
+    expect(document.querySelector("[data-pinned-row]")?.textContent).toContain("Saved");
+    await click("[data-inbox-unpin]");
+    expect(dispatch).toHaveBeenCalled();
+  });
+
+  it("keeps approvals behind explicit actions and retains done history and mark-all", async () => {
+    shown(inboxView([approvalRow, settledRow, reportRow]));
+    openInbox({ tab: "activity" });
+    await mount(createElement(InboxPanel, { fullPage: true }));
+    await click('[data-inbox-row="line-approval"] [aria-haspopup="menu"]');
+    expect(document.querySelector('[data-menu-key="deny"]')).not.toBeNull();
+    expect(dispatch).not.toHaveBeenCalled();
+    await click('[data-menu-key="allow"]');
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", behavior: "allow" }));
+    await click("[data-inbox-mark-all]");
+    await settle();
+    expect(document.querySelector('[data-inbox-list] [data-inbox-row="line-approval"]')).not.toBeNull();
+    await click("[data-inbox-done-toggle]");
+    expect(document.querySelector('[data-inbox-done] [data-inbox-row="line-settled"]')).not.toBeNull();
+  });
+
+  it("steps through the filtered activity in display order and keeps the search on return", async () => {
+    const follow = { ...questionRow, id: "next", text: "Which alternative?", at: questionRow.at - 10 };
+    shown(inboxView([approvalRow, questionRow, follow, messageRow]));
+    openInbox({ tab: "activity" });
+    await mount(createElement(InboxPanel, { fullPage: true }));
+    const input = document.querySelector<HTMLInputElement>("[data-workbench-search]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "scout");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(document.querySelectorAll("[data-inbox-row]")).toHaveLength(2);
+    await click('[data-inbox-row="line-question"] button');
+    expect(document.querySelector("[data-inbox-position]")?.textContent).toBe("第 1 项，共 2 项");
+    await click('[aria-label="下一个"]');
+    expect(document.querySelector('[data-inbox-reading="next"]')).not.toBeNull();
+    await click('[aria-label="返回列表"]');
+    expect(document.querySelector<HTMLInputElement>("[data-workbench-search]")?.value).toBe("scout");
   });
 
   it("filters workbench messages by read and unread state and clears all filters together", async () => {
@@ -361,7 +426,7 @@ describe("the inbox's bot and status filters", () => {
     expect(document.querySelector("[data-inbox-filter-popover]")).toBeNull();
     const filterTrigger = document.querySelector("[data-inbox-filter-trigger]")!;
     const searchInput = document.querySelector("[data-workbench-search]")!;
-    expect(Boolean(filterTrigger.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(Boolean(searchInput.compareDocumentPosition(filterTrigger) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(document.querySelector(`[data-inbox-row="${approvalRow.id}"]`)).not.toBeNull();
     expect(document.querySelector(`[data-inbox-row="${questionRow.id}"]`)).not.toBeNull();
 
@@ -372,7 +437,7 @@ describe("the inbox's bot and status filters", () => {
 
     await click('[data-workbench-read="unread"]');
     expect(document.querySelector("[data-inbox-filter-active-count]")?.textContent).toBe("1");
-    expect(document.querySelector('[data-workbench-read="unread"]')?.getAttribute("aria-checked")).toBe("true");
+    expect(document.querySelector('[data-workbench-read="unread"]')?.getAttribute("aria-pressed")).toBe("true");
     expect(document.querySelector(`[data-inbox-row="${approvalRow.id}"]`)).not.toBeNull();
     expect(document.querySelector(`[data-inbox-row="${questionRow.id}"]`)).toBeNull();
     expect(document.querySelector("[data-inbox-active]")).toBeNull();
@@ -381,7 +446,7 @@ describe("the inbox's bot and status filters", () => {
     expect(document.querySelector("[data-inbox-done]")).toBeNull();
 
     await click('[data-workbench-read="read"]');
-    expect(document.querySelector('[data-workbench-read="read"]')?.getAttribute("aria-checked")).toBe("true");
+    expect(document.querySelector('[data-workbench-read="read"]')?.getAttribute("aria-pressed")).toBe("true");
     expect(document.querySelector(`[data-inbox-row="${approvalRow.id}"]`)).toBeNull();
     expect(document.querySelector(`[data-inbox-row="${questionRow.id}"]`)).not.toBeNull();
     expect(document.querySelector('[data-inbox-active] [data-workbench-thread="ada-run"]')).not.toBeNull();
@@ -391,7 +456,7 @@ describe("the inbox's bot and status filters", () => {
 
     await click("[data-inbox-filter-reset]");
     expect(document.querySelector("[data-inbox-filter-active-count]")).toBeNull();
-    expect(document.querySelector('[data-workbench-read="all"]')?.getAttribute("aria-checked")).toBe("true");
+    expect(document.querySelector('[data-workbench-read="all"]')?.getAttribute("aria-pressed")).toBe("true");
 
     await click('[data-workbench-read="unread"]');
     await act(async () => {
@@ -400,18 +465,19 @@ describe("the inbox's bot and status filters", () => {
     expect(document.querySelector("[data-inbox-filter-popover]")).toBeNull();
     expect(document.querySelector("[data-inbox-filter-active-count]")?.textContent).toBe("1");
 
+    await click("[data-inbox-filter-trigger]");
     await click('[data-workbench-scope="working"]');
     expect(document.querySelector("[data-inbox-filter-empty]")).not.toBeNull();
 
     await click("[data-inbox-filter-empty] button");
     expect(document.querySelector("[data-inbox-filter-empty]")).toBeNull();
     expect(document.querySelector("[data-inbox-filter-active-count]")).toBeNull();
-    expect(document.querySelector('[data-workbench-scope="all"]')?.getAttribute("aria-selected")).toBe("true");
+    expect(document.querySelector('[data-workbench-scope="all"]')?.getAttribute("aria-pressed")).toBe("true");
     expect(document.querySelector(`[data-inbox-row="${approvalRow.id}"]`)).not.toBeNull();
     expect(document.querySelector(`[data-inbox-row="${questionRow.id}"]`)).not.toBeNull();
   });
 
-  it("renders stacked group member avatars in workbench thread rows and the source rail, with fallback for empty rooms", async () => {
+  it("renders stacked group member avatars in workbench thread rows and the source filter, with fallback for empty rooms", async () => {
     const devA = { id: "dev-a", name: "Dev A", color: "blue", avatarUrl: "/api/attachments/dev-a.png", avatarCrop: "circle", threadId: "a-main", tasks: [] } as unknown as Bot;
     const devB = { id: "dev-b", name: "Dev B", color: "green", avatarUrl: "/api/attachments/dev-b.png", avatarCrop: "circle", threadId: "b-main", tasks: [] } as unknown as Bot;
     const teamRoom = {
@@ -453,6 +519,7 @@ describe("the inbox's bot and status filters", () => {
       "/api/attachments/dev-b.png",
     ]);
 
+    await click("[data-inbox-filter-trigger]");
     const teamSource = document.querySelector<HTMLElement>('[data-workbench-source="group:python-team"]')!;
     expect(teamSource.querySelector('[data-group-chat-avatar="paired"]')).not.toBeNull();
     expect([...teamSource.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([
@@ -473,12 +540,14 @@ describe("the inbox's bot and status filters", () => {
     expect(emptySource.querySelector("svg")).not.toBeNull();
   });
 
-  it("expands the selected home tab and keeps the activity alert accessible when collapsed", async () => {
+  it("keeps both Home labels and distinct mascots visible with an accessible activity alert", async () => {
     shown(inboxView([questionRow]));
     openInbox();
-    await mount(createElement(InboxPanel, { fullPage: true }), [ada, ben]);
+    await mount(createElement(InboxPanel, { fullPage: true }), [ben]);
     const workspace = document.querySelector<HTMLButtonElement>('[data-home-tab="workspace"]')!;
     const activity = document.querySelector<HTMLButtonElement>('[data-home-tab="activity"]')!;
+    expect([workspace, activity].map(tab => tab.querySelector("[data-home-tab-label]")?.textContent)).toEqual(["工作台", "动态"]);
+    expect([workspace, activity].map(tab => tab.querySelector("[data-tuanzi-shape]")?.getAttribute("data-tuanzi-shape"))).toEqual(["mochi", "bell"]);
     const selectedLabel = () => document.querySelector('[data-home-tab][aria-selected="true"] [data-home-tab-label]')?.textContent;
     expect(selectedLabel()).toBe("工作台");
     expect(activity.getAttribute("aria-label")).toBe("动态 (1)");

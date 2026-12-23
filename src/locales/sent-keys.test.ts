@@ -1,7 +1,3 @@
-// The keys the server, the shared code and the desktop app's main process send or read are catalog keys English has.
-// A code the app translates (an errorKey, a notice, a routine line, an activity label or app, a card's words, a server
-// line) that English lacks makes the app keep the English it was sent, silently untranslated; a key main reads that its
-// packs do not keep reads as the key itself in a menu or a dialog. Keys built from a template are not read here.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative } from "node:path";
@@ -9,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import en from "./en.json";
+import zh from "./zh.json";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SKIPPED = new Set(["node_modules", "dist", "vendor", "resources", "testing", "fixtures"]);
@@ -29,11 +25,11 @@ const SENT = /^(?:serverError|chat\.notice|routines\.server|activity\.tool|activ
 const FILE = /\.(?:json|jsonl|ndjson|log|md|txt)$/;
 
 describe("keys sent to the app or read by main", () => {
-  it("are all in the English catalog", () => {
+  it("are all in the Chinese catalog", () => {
     const missing = ["server", "shared", "electron"].flatMap(sources).flatMap(({ file, code }) =>
       [...code.matchAll(/["'`]([a-z][A-Za-z]*(?:\.[A-Za-z0-9]+)+)["'`]/g)]
         .map((match) => match[1]!)
-        .filter((key) => SENT.test(key) && !FILE.test(key) && !Object.hasOwn(en, key))
+        .filter((key) => SENT.test(key) && !FILE.test(key) && !Object.hasOwn(zh, key))
         .map((key) => `${file}: ${key}`));
     expect([...new Set(missing)]).toEqual([]);
   });

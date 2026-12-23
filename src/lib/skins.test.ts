@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SKINS, SKIN_IDS, DEFAULT_SKIN_CHOICE, PRIOR_INSTALL_SKIN, THEME_SKINS, resolveSkin } from "./skins";
-import en from "@/locales/en.json";
 import zh from "@/locales/zh.json";
 
 const css = readFileSync(
@@ -22,7 +21,7 @@ describe("skins", () => {
 
   it("keeps the skin catalogs in sync with the picker", () => {
     const taglines = new Set(SKINS.map((skin) => `skins.tagline.${skin.id}`));
-    for (const catalog of [en, zh]) {
+    for (const catalog of [zh]) {
       expect(new Set(Object.keys(catalog).filter((key) => key.startsWith("skins.tagline.")))).toEqual(taglines);
     }
   });

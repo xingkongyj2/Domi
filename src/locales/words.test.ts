@@ -2,19 +2,11 @@ import { readFileSync } from "node:fs";
 
 import { expect, it } from "vitest";
 
-import en from "./en.json";
 import zh from "./zh.json";
-
-it("English copy says Organization and installation, not Organisation or workspace", () => {
-  const offending = Object.entries(en)
-    .filter(([, value]) => /organis/i.test(value) || /(?<!Slack )\bworkspaces?\b/i.test(value))
-    .map(([key]) => key);
-  expect(offending).toEqual([]);
-});
 
 it("uses 群聊 consistently across navigation, mentions, settings and server messages", () => {
   const offending = (Object.keys(zh) as Array<keyof typeof zh>).filter((key) =>
-    /工作(?:空间|区)/.test(zh[key]) || (/\bgroup chats?\b/i.test(en[key]) && !zh[key].includes("群聊")),
+    /工作(?:空间|区)/.test(zh[key]),
   );
   expect(offending).toEqual([]);
   for (const key of ["sidebar.section.channels", "palette.groups", "composer.mention.channel", "server.teammates.room"] as const) {
@@ -54,8 +46,8 @@ it("hardcoded copy does not bring back the retired workspace and Organisation ph
   expect(offending).toEqual([]);
 });
 
-it("English welcome flow copy has no em dashes", () => {
-  const offending = Object.entries(en)
+it("Chinese welcome flow copy has no em dashes", () => {
+  const offending = Object.entries(zh)
     .filter(([key, value]) => key.startsWith("onboarding.") && value.includes("—"))
     .map(([key]) => key);
   expect(offending).toEqual([]);

@@ -36,9 +36,10 @@ describe("configuration boundaries", () => {
     expect(config.newBotDefaults?.profile).not.toHaveProperty("browserProfile");
   });
 
-  it("loads and takes a retired features.teamBoard without keeping it: the Team Board has no switch", () => {
-    expect(parseStoredConfig({ features: { teamBoard: true, threadTabs: true } }).features).toEqual({ threadTabs: true });
-    expect(parseConfigPatch({ features: { teamBoard: false } }).features).toEqual({});
+  it.each([true, false])("ignores retired feature switches set to %s without changing other preferences", (threadTabs) => {
+    const features = { teamBoard: true, threadTabs, suggestedReplies: false };
+    expect(parseStoredConfig({ features }).features).toEqual({ suggestedReplies: false });
+    expect(parseConfigPatch({ features }).features).toEqual({ suggestedReplies: false });
   });
 
   it("requires an explicit backup to opt into automatic recovery without reloading engines", () => {

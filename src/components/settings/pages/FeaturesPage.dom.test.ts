@@ -3,9 +3,13 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
-vi.mock("@/state/store-select", () => ({ useStoreSelector: () => undefined, useStoreDispatch: () => vi.fn() }));
+const legacyState = vi.hoisted(() => ({ config: { features: { threadTabs: false, skillBurger: false, suggestedReplies: true } } }));
+vi.mock("@/state/store-select", () => ({
+  useStoreSelector: (select: (state: typeof legacyState) => unknown) => select(legacyState),
+  useStoreDispatch: () => vi.fn(),
+}));
 
 const { FeaturesPage } = await import("./FeaturesPage");
 
@@ -18,14 +22,21 @@ const mount = async () => {
 };
 const autoStart = () => host.querySelector<HTMLButtonElement>("[data-feature-switch=autoStart]");
 
-beforeEach(() => { setLocale("en"); host = document.createElement("div"); document.body.append(host); });
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); });
+
+it("omits the retired thread tabs switch even when an older server reports it", async () => {
+  Object.assign(window, { ogb: {} });
+  await mount();
+  expect([...host.querySelectorAll<HTMLElement>("[data-feature-switch]")].map((row) => row.dataset.featureSwitch))
+    .toEqual(["skillBurger", "suggestedReplies"]);
+});
 
 it("shows Auto start with the state the shell reports, and flips it through the shell's bridge", async () => {
   const set = vi.fn(async (on: boolean) => ({ available: true, on, platform: "darwin", openAtLogin: false, awake: "off", updates: "by-itself" }));
   Object.assign(window, { ogb: { alwaysOnHome: { state: vi.fn(async () => ({ available: true, on: false, platform: "darwin", openAtLogin: false, awake: "off", updates: "by-itself" })), set } } });
   await mount();
-  expect(host.textContent).toContain("Auto start");
+  expect(host.textContent).toContain(t("alwaysOn.title"));
   expect(autoStart()?.getAttribute("aria-checked")).toBe("false");
   await act(async () => { autoStart()!.click(); await Promise.resolve(); });
   expect(set).toHaveBeenCalledWith(true);
@@ -39,13 +50,13 @@ it("says the switch could not change when the shell refuses it", async () => {
   } } });
   await mount();
   await act(async () => { autoStart()!.click(); await Promise.resolve(); });
-  expect(host.querySelector("[role=alert]")?.textContent).toBe("Could not change this. Try again.");
+  expect(host.querySelector("[role=alert]")?.textContent).toBe(t("alwaysOn.failed"));
   expect(autoStart()?.getAttribute("aria-checked")).toBe("false");
 });
 
 it("leaves the row out where the shell has no always-on bridge", async () => {
   Object.assign(window, { ogb: {} });
   await mount();
-  expect(host.textContent).not.toContain("Auto start");
+  expect(host.textContent).not.toContain(t("alwaysOn.title"));
   expect(autoStart()).toBeNull();
 });

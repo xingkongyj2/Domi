@@ -1,22 +1,24 @@
-export const DRIVER_NOTICE = {
-  "chat.notice.elicitationUrlDeclined": "{server} asked you to open a link to continue. Domi can't open it from here, so the request was declined. Open the link yourself, then ask the bot to try again.",
-  "chat.notice.elicitationUrlDeclinedWithUrl": "{server} asked you to open a link to continue: {url}. Domi can't open it from here, so the request was declined. Open the link yourself, then ask the bot to try again.",
-  "chat.notice.elicitationUrlDeclinedGeneric": "An MCP server asked you to open a link to continue. Domi can't open it from here, so the request was declined. Open the link yourself, then ask the bot to try again.",
-  "chat.notice.elicitationUrlDeclinedGenericWithUrl": "An MCP server asked you to open a link to continue: {url}. Domi can't open it from here, so the request was declined. Open the link yourself, then ask the bot to try again.",
-  "chat.notice.elicitationFormDeclinedOne": "{server} asked you to fill in a field. Domi can't show that form yet, so the request was declined.",
-  "chat.notice.elicitationFormDeclinedMany": "{server} asked you to fill in {fields} fields. Domi can't show that form yet, so the request was declined.",
-  "chat.notice.elicitationFormDeclinedOneMessage": "{server} asked you to fill in a field (\"{message}\"). Domi can't show that form yet, so the request was declined.",
-  "chat.notice.elicitationFormDeclinedManyMessage": "{server} asked you to fill in {fields} fields (\"{message}\"). Domi can't show that form yet, so the request was declined.",
-  "chat.notice.elicitationFormDeclinedGenericOne": "An MCP server asked you to fill in a field. Domi can't show that form yet, so the request was declined.",
-  "chat.notice.elicitationFormDeclinedGenericMany": "An MCP server asked you to fill in {fields} fields. Domi can't show that form yet, so the request was declined.",
-  "chat.notice.elicitationFormDeclinedGenericOneMessage": "An MCP server asked you to fill in a field (\"{message}\"). Domi can't show that form yet, so the request was declined.",
-  "chat.notice.elicitationFormDeclinedGenericManyMessage": "An MCP server asked you to fill in {fields} fields (\"{message}\"). Domi can't show that form yet, so the request was declined.",
-  "chat.notice.elicitationContinue": "{server} asks to continue",
-  "chat.notice.elicitationContinueGeneric": "An MCP server asks to continue",
-  "chat.notice.elicitationMessageGeneric": "An MCP server: {message}",
-  "chat.notice.appAccessRequested": "App access requested",
-  "chat.notice.codexModelUnavailable": "This model isn't available on your ChatGPT plan, so it's now hidden from this account's model list. Pick another model.",
-  "chat.notice.codexElicitationDeclined": "{server} asked for input Domi can't show yet, so the request was declined.",
-  "chat.notice.codexElicitationDeclinedGeneric": "An MCP server asked for input Domi can't show yet, so the request was declined.",
-  "chat.notice.usageLimitResets": "This {provider} account has reached its usage limit{detail}, which resets {resets}. Until then, switch this bot to another AI.",
-} as const;
+import type { ChatNoticeKey } from "../chat-notices.ts";
+
+export type DriverNoticeKey = Extract<ChatNoticeKey,
+  | "chat.notice.elicitationUrlDeclined"
+  | "chat.notice.elicitationUrlDeclinedWithUrl"
+  | "chat.notice.elicitationUrlDeclinedGeneric"
+  | "chat.notice.elicitationUrlDeclinedGenericWithUrl"
+  | "chat.notice.elicitationFormDeclinedOne"
+  | "chat.notice.elicitationFormDeclinedMany"
+  | "chat.notice.elicitationFormDeclinedOneMessage"
+  | "chat.notice.elicitationFormDeclinedManyMessage"
+  | "chat.notice.elicitationFormDeclinedGenericOne"
+  | "chat.notice.elicitationFormDeclinedGenericMany"
+  | "chat.notice.elicitationFormDeclinedGenericOneMessage"
+  | "chat.notice.elicitationFormDeclinedGenericManyMessage"
+  | "chat.notice.elicitationContinue"
+  | "chat.notice.elicitationContinueGeneric"
+  | "chat.notice.elicitationMessageGeneric"
+  | "chat.notice.appAccessRequested"
+  | "chat.notice.codexModelUnavailable"
+  | "chat.notice.codexElicitationDeclined"
+  | "chat.notice.codexElicitationDeclinedGeneric"
+  | "chat.notice.usageLimitResets"
+>;

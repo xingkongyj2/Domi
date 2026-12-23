@@ -1,180 +1,101 @@
-import { Crown, Plus, Settings2, Users } from "lucide-react";
-import type { ReactNode } from "react";
-
-import { cn } from "@/lib/cn";
+import { ChevronUp, Plus, Settings2, Users } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { groupResponseHint } from "@/lib/group-routing";
 import { t } from "@/lib/i18n";
 import type { Bot, Group } from "@/state/store";
 import { BotAvatar } from "./Avatar";
-import { GroupReliefBackdrop } from "./GroupReliefBackdrop";
+import { ConversationLandscape } from "./ConversationLandscape";
 
-function memberRoleSummary(bot: Bot): { title: string | null; detail: string } {
-  const title = bot.title?.trim() || null;
-  const description = bot.description?.trim() || "";
-  if (title && description && description !== title) {
-    return { title, detail: description };
-  }
-  if (title) return { title: null, detail: title };
-  if (description) return { title: null, detail: description };
-  return { title: null, detail: t("groupEmpty.noRole") };
-}
+const VISIBLE_MEMBERS = 4;
 
-function rosterGridClass(count: number): string {
-  if (count <= 1) return "max-w-[300px] grid-cols-1";
-  if (count === 2 || count === 4) return "max-w-[580px] grid-cols-1 sm:grid-cols-2";
-  return "max-w-[680px] grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
-}
-
-function composerWidthClass(count: number): string {
-  if (count === 3 || count >= 5) return "max-w-[680px]";
-  return "max-w-[580px]";
+function MemberRoster({ members, onMention }: { members: Bot[]; onMention: (bot: Bot) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? members : members.slice(0, VISIBLE_MEMBERS);
+  const more = members.length - VISIBLE_MEMBERS;
+  return (
+    <div data-group-member-roster="" className="mb-3 flex max-w-full flex-wrap items-center justify-center gap-1">
+      {visible.map((member) => {
+        const mention = t("groupEmpty.mentionTitle", { name: member.name });
+        const detail = [mention, member.title, member.description].filter(Boolean).join(" · ");
+        return (
+          <button
+            key={member.id}
+            type="button"
+            data-group-member-card={member.id}
+            onClick={() => onMention(member)}
+            title={detail}
+            aria-label={mention}
+            className="group relative flex w-[72px] flex-col items-center gap-1 rounded-xl px-1 py-1.5 hover:bg-ink/[0.06] active:bg-ink/[0.08] focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <BotAvatar bot={member} state="idle" size={48} motion="none" animated={false} />
+            <span dir="auto" className="max-w-full truncate text-[13px] font-medium leading-[18px] text-ink">
+              <span aria-hidden="true" className="hidden group-hover:inline group-focus-visible:inline touch:inline">@</span>{member.name}
+            </span>
+          </button>
+        );
+      })}
+      {more > 0 && <button
+        type="button" aria-expanded={expanded}
+        aria-label={expanded ? t("chat.showLess") : t("groupEmpty.memberCount", { count: members.length })}
+        onClick={() => setExpanded(!expanded)}
+        className="flex size-11 items-center justify-center rounded-full bg-composer text-[13px] font-medium text-ink-secondary shadow-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        {expanded ? <ChevronUp size={16} aria-hidden="true" /> : `+${more}`}
+      </button>}
+    </div>
+  );
 }
 
 export function GroupEmptyStage({
-  group,
-  members,
-  remoteClient,
-  composer,
-  onOpenMembers,
-  onOpenSettings,
-  onMentionBot,
+  group, members, remoteClient, composer, onOpenMembers, onOpenSettings, onMentionBot, jevOn,
 }: {
   group: Group;
-  members: readonly Bot[];
+  members: Bot[];
   remoteClient: boolean;
   composer: ReactNode;
   onOpenMembers: () => void;
   onOpenSettings: (anchor: HTMLButtonElement) => void;
   onMentionBot: (bot: Bot) => void;
+  jevOn?: boolean;
 }) {
   const canManage = !remoteClient && !group.dm;
-
+  const empty = members.length === 0;
   return (
-    <div
-      data-group-empty-stage=""
-      className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-app"
-    >
-      <GroupReliefBackdrop />
-
-      <div className="relative z-[2] flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-12 pt-14">
-        <div className="flex w-full max-w-[680px] flex-col items-center">
-          <div className="flex flex-col items-center text-center">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                data-group-empty-title=""
-                onClick={(event) => onOpenSettings(event.currentTarget)}
-                title={t("room.panel.open")}
-                aria-label={t("room.panel.openAria", { name: group.name })}
-                className="group inline-flex items-center gap-2 rounded-2xl px-3 py-1 transition-colors hover:bg-ink/[0.045] focus-visible:outline-2 focus-visible:outline-focus"
-              >
-                <h1 dir="auto" className="text-[26px] font-medium leading-[1.25] tracking-[-0.025em] text-ink">
-                  {group.name}
-                </h1>
-                <Settings2
-                  size={15}
-                  aria-hidden="true"
-                  className="shrink-0 text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 touch:opacity-100"
-                />
-              </button>
-            </div>
-
-            {group.description?.trim() && (
-              <p dir="auto" className="mt-1.5 max-w-[480px] text-[13px] leading-5 text-ink-secondary">
-                {group.description.trim()}
-              </p>
-            )}
-
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-              <span
-                data-group-member-count={members.length}
-                className="group-empty-pill inline-flex h-7 items-center gap-1.5 rounded-full bg-composer px-3 text-[12px] font-medium text-ink-secondary"
-              >
-                <Users size={12.5} aria-hidden="true" className="text-ink-tertiary" />
-                {t("groupEmpty.memberCount", { count: members.length })}
-              </span>
-              {canManage && (
-                <button
-                  type="button"
-                  data-group-manage-members=""
-                  onClick={onOpenMembers}
-                  className="inline-flex h-7 items-center gap-1 rounded-full bg-ink/[0.05] px-3 text-[12px] font-medium text-ink-secondary transition-colors hover:bg-ink/[0.09] hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
-                >
-                  <Plus size={12.5} aria-hidden="true" />
-                  {t("groupEmpty.manageMembers")}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {members.length > 0 ? (
-            <div
-              data-group-member-roster=""
-              className={cn("mt-6 grid w-full gap-2.5", rosterGridClass(members.length))}
+    <div data-group-empty-stage="" className="conversation-start">
+      <ConversationLandscape scene="group" />
+      <div className="conversation-viewport">
+        <div className="m-auto flex w-full max-w-[580px] shrink-0 flex-col items-center">
+          <div className="flex w-full flex-col items-center px-4 text-center">
+            {empty
+              ? <Users size={44} aria-hidden="true" className="mb-4 text-ink-secondary" />
+              : <MemberRoster key={group.id} members={members} onMention={onMentionBot} />}
+            <button
+              type="button" data-group-empty-title=""
+              onClick={(event) => onOpenSettings(event.currentTarget)}
+              title={group.name} aria-label={t("room.panel.openAria", { name: group.name })}
+              className="group relative max-w-full rounded-xl px-7 py-1 hover:bg-ink/[0.06] focus-visible:outline-2 focus-visible:outline-focus"
             >
-              {members.map((member) => {
-                const { title, detail } = memberRoleSummary(member);
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    data-group-member-card={member.id}
-                    onClick={() => onMentionBot(member)}
-                    title={t("groupEmpty.mentionTitle", { name: member.name })}
-                    className="group-member-card group relative flex flex-col gap-2 rounded-[16px] bg-composer p-3.5 text-left transition-all duration-150 hover:-translate-y-[1px] focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span className="relative flex shrink-0">
-                        <BotAvatar bot={member} state="idle" size={34} motion="none" motionKey={0} animated={false} />
-                        {member.chiefOfStaff && (
-                          <span className="absolute -bottom-0.5 -end-0.5 flex size-4 items-center justify-center rounded-full bg-[#E8993A] text-white ring-[1.5px] ring-composer">
-                            <Crown size={9} strokeWidth={2} fill="currentColor" aria-hidden="true" />
-                          </span>
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span dir="auto" className="truncate text-[14px] font-semibold leading-5 text-ink">
-                            {member.name}
-                          </span>
-                          <span className="ms-auto shrink-0 text-[11px] font-medium text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 touch:opacity-100">
-                            @
-                          </span>
-                        </div>
-                        {title && (
-                          <div dir="auto" className="truncate text-[11.5px] leading-4 text-ink-tertiary">
-                            {title}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <p dir="auto" className="line-clamp-2 text-[12px] leading-[1.45] text-ink-secondary">
-                      {detail}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="group-member-card mt-6 flex w-full max-w-[360px] flex-col items-center gap-3 rounded-[18px] bg-composer px-6 py-6 text-center">
-              <span className="flex size-10 items-center justify-center rounded-full bg-ink/[0.06] text-ink-secondary">
-                <Users size={18} aria-hidden="true" />
-              </span>
-              <p className="text-[13.5px] text-ink-secondary">{t("groupEmpty.noMembers")}</p>
-              {canManage && (
-                <button
-                  type="button"
-                  onClick={onOpenMembers}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-medium text-app transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-focus"
-                >
-                  <Plus size={13.5} aria-hidden="true" />
-                  {t("groupEmpty.addMembers")}
-                </button>
-              )}
-            </div>
-          )}
-
-          <div data-group-empty-composer="" className={cn("mt-5 w-full", composerWidthClass(members.length))}>
-            {composer}
+              <h1 dir="auto" className="truncate text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{group.name}</h1>
+              <Settings2 size={15} aria-hidden="true" className="absolute end-2 top-1/2 -translate-y-1/2 text-ink-secondary opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100" />
+            </button>
+            {group.description?.trim() && <p dir="auto" title={group.description} className="mt-1 line-clamp-2 max-w-[440px] text-[13px] leading-5 text-ink-secondary [overflow-wrap:anywhere]">
+              {group.description.trim()}
+            </p>}
+            <p className="mt-1 text-[13px] leading-5 text-ink-secondary [overflow-wrap:anywhere]">
+              {empty ? t("groupEmpty.noMembers") : groupResponseHint(group, members, { jevOn })}
+            </p>
+          </div>
+          <div data-group-empty-composer="" className="relative z-[1] mt-6 w-full">{composer}</div>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[12px] text-ink-secondary">
+            {!empty && <span data-group-member-count={members.length} className="inline-flex items-center gap-1.5">
+              <Users size={14} aria-hidden="true" />{t("groupEmpty.memberCount", { count: members.length })}
+            </span>}
+            {canManage && <button
+              type="button" data-group-manage-members="" onClick={onOpenMembers}
+              className="inline-flex min-h-8 items-center gap-1 rounded-full bg-composer px-3 font-medium shadow-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-focus touch:min-h-11"
+            >
+              <Plus size={14} aria-hidden="true" />{empty ? t("groupEmpty.addMembers") : t("groupEmpty.manageMembers")}
+            </button>}
           </div>
         </div>
       </div>

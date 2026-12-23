@@ -356,7 +356,7 @@ function Shell() {
   const todosPageOpen = shell.activeView === "todos";
   const assistantWorkspace = shell.activeView === "assistant-workspace" ? marketWorkspaceAssistantId(shell.assistantWorkspace) : undefined;
   const assistantWorkspaceOpen = Boolean(assistantWorkspace);
-  const toolWorkspace = unifiedTopBar && !settingsOpen && !inboxFullPage && (notesPageOpen || todosPageOpen || assistantWorkspaceOpen || shell.activeView === "routines");
+  const toolWorkspace = unifiedTopBar && !settingsOpen && (inboxFullPage || notesPageOpen || todosPageOpen || assistantWorkspaceOpen || shell.activeView === "routines");
   const toolCaption = toolWorkspace && capabilities.windowChrome === "win-caption";
   const notesVisible = notesPageOpen && !inboxFullPage && !settingsOpen;
   const [notesOpened, setNotesOpened] = useState(false);
@@ -365,7 +365,7 @@ function Shell() {
   const filePreview = useFilePreview();
   const preview = shell.activeView === "chat" && (appPreview !== null || filePreview !== null);
   const sidePanels: OpenSidePanels = {
-    simple: !advanced, remoteClient, bot: !inboxFullPage && Boolean(shell.settingsBotId) && shell.settingsOpen, room: !inboxFullPage && roomPanelOpen, inbox: inboxShown && !inboxFullPage, inboxWide: inboxPanel.wide === true,
+    remoteClient, bot: !inboxFullPage && Boolean(shell.settingsBotId) && shell.settingsOpen, room: !inboxFullPage && roomPanelOpen, inbox: inboxShown && !inboxFullPage, inboxWide: inboxPanel.wide === true,
     notifications: notificationFeed && shell.notificationsOpen,
     wide: (!inboxFullPage && Boolean(shell.botId) && (shell.computerOpen || shell.activityOpen)) || Boolean(shell.forkPanel) || (!inboxFullPage && preview),
   };

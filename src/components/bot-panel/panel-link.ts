@@ -56,6 +56,7 @@ const SIMPLE_ALIAS: Partial<Record<PageId, SimplePageId>> = { mcp: "apps" };
 export function linkTarget(section: BotSettingsSection, link: PanelLink | null): PanelTarget {
   const ours = link?.section === section ? link : null;
   const page = ours?.page && (SIMPLE_ALIAS[ours.page] ?? ours.page);
+  if (section === "access" && page === "tools") return { tab: "details", anchor: "access" };
   if (page && isSimplePage(page)) return { tab: PAGES[page].home, page };
   return ours?.anchor ? { ...sectionTarget(section), anchor: ours.anchor } : sectionTarget(section);
 }

@@ -49,7 +49,7 @@ function runGuards(guards, files, timeout) {
     if (JSON.parse(readFileSync(report, "utf8")).numFailedTests === 0) return {};
     const output = `${run.stdout}${run.stderr}`;
     // The vocabulary test names a catalog's key, not the catalog.
-    if (files.some((file) => output.includes(file) || file === "src/locales/en.json")) {
+    if (files.some((file) => output.includes(file) || file === "src/locales/zh.json")) {
       console.error(output);
       return { failed: true };
     }

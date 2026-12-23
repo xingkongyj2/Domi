@@ -1,11 +1,11 @@
 import { CalendarDays, Check, ChevronDown, Ellipsis, Folder, FolderPlus, Inbox, ListChecks, Pencil, Plus, Search, SlidersHorizontal, Sun, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "@/components/SidebarPopoverMenu";
-import { FLOAT_SURFACE } from "@/components/elevated";
+import { WorkspaceTab, WorkspaceTabs } from "@/components/WorkspaceTabs";
 import { TuanziMascot } from "@/components/tuanzi/TuanziMascot";
 import { TUANZI_PRESETS } from "../../../shared/tuanzi-bodies";
 import { captionChrome, useDesktopCapabilities } from "@/components/DesktopCapabilities";
-import { TOOL_PAGE_TITLE, ToolPageActions, ToolPageHeaderFrame } from "@/components/ToolPageShell";
+import { ToolPageActions, ToolPageHeaderFrame, WorkspaceTabRow } from "@/components/ToolPageShell";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { TODO_LIMITS, type Todo } from "../../../shared/todos";
@@ -35,19 +35,17 @@ export function TodoToolbar({ onHabit, onSearch, searching, disabled, onAdd, hab
   ];
   const add = modules[habit ? 1 : 0].action;
   return <ToolPageHeaderFrame className="todo-header">
-    <h1 className={cn(TOOL_PAGE_TITLE, "todo-tabs rounded-full bg-inset")} style={noDragStyle}
-      data-view={calendar ? "calendar" : habit ? "habits" : "list"}>
-      <span aria-hidden="true" className={cn(FLOAT_SURFACE, "todo-tab-highlight rounded-full")} />
-      {modules.map(({ label, character, isHabit }) => {
-        const active = !calendar && isHabit === habit;
-        return <button type="button" key={character} aria-pressed={active} className="relative rounded-full"
-          onClick={() => onHabit(isHabit)}>
-          <TuanziMascot size={28} variant={character} mood={active && completed ? "happy" : "idle"}
-            animated={false} trackPointer={false} className="todo-mascot" />
-          {label}
-        </button>;
-      })}
-    </h1>
+    <WorkspaceTabRow>
+      <WorkspaceTabs as="h1" className="todo-tabs" data-view={calendar ? "calendar" : habit ? "habits" : "list"}>
+        {modules.map(({ label, character, isHabit }) => {
+          const active = !calendar && isHabit === habit;
+          return <WorkspaceTab key={character} character={character} aria-pressed={active}
+            mood={active && completed ? "happy" : "idle"} onClick={() => onHabit(isHabit)}>
+            <span className="truncate">{label}</span>
+          </WorkspaceTab>;
+        })}
+      </WorkspaceTabs>
+    </WorkspaceTabRow>
     <div className="todo-tools" style={noDragStyle}>
       {children}
       <ToolPageActions>

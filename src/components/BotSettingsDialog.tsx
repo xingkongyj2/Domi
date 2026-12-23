@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react";
-import { ChevronDown, Search, X } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { ChevronDown, List, Search, type LucideIcon } from "lucide-react";
 
-import { type Bot } from "@/state/store";
+import type { Bot, BotSettingsSection } from "@/state/store";
 import { cn } from "@/lib/cn";
-import { BotAvatar } from "./Avatar";
+import { CardLabel, rowCls, RowIcon, RowText } from "./bot-panel/rows";
 import { ChatActivityPanelSection } from "./ChatActivity";
 import { ChatHeaderMenu } from "./ChatMoreMenu";
 import { settingsCardCls } from "./bot-settings/field";
-import { useCaptionChrome } from "./DesktopCapabilities";
 import { BOT_SECTIONS, searchEmptyText, sectionLabel, sectionMatches } from "./bot-settings/sections";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 import { OverviewSection } from "./bot-settings/OverviewSection";
@@ -23,54 +22,24 @@ import { ModelSection } from "./bot-settings/ModelSection";
 import { PermissionsSection } from "./bot-settings/PermissionsSection";
 import { HistorySection } from "./bot-settings/HistorySection";
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import type { LocaleKey } from "@/locales";
 import { BotPanel } from "./bot-panel/PanelShell";
-import { LibraryTab } from "./bot-panel/LibraryTab";
+import { openBotSettings, usePanelLink, linkTarget } from "./bot-panel/panel-link";
 import { BOT_PANEL_ID, sidePanelCls, useSidePanelLeave } from "./bot-panel/side-panel";
 import { SidePanelResizeHandle, useBotPanelWidth } from "./bot-panel/SidePanelResizeHandle";
 import { HistoryRollbackDialog, useBotHistory, useBotOverview } from "./bot-settings/useBotOverview";
-import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
-
-/** The avatar moves with every turn of the bot, so only this section follows its motion. */
-function MovingIdentitySection(props: Omit<ComponentProps<typeof IdentitySection>, "mascotMotion">) {
-  const mascotMotion = useStoreSelector((state) => state.mascotMotion?.botId === props.bot.id ? state.mascotMotion : null);
-  return <IdentitySection {...props} mascotMotion={mascotMotion} />;
-}
+import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
 export function BotSettingsDialog({ bot, overlay = false }: {
   bot: Bot;
   overlay?: boolean;
 }) {
-  const state = useStoreSelector((s) => ({ botSettingsExpandAccordion: s.botSettingsExpandAccordion, botSettingsExpandRemembered: s.botSettingsExpandRemembered, botSettingsSection: s.botSettingsSection, routineRuns: s.routineRuns }), sameFields), dispatch = useStoreDispatch();
-  const section = state.botSettingsSection;
+  const dispatch = useStoreDispatch();
+  const linkedSection = useStoreSelector((s) => s.botSettingsExpandAccordion && !s.botSettingsExpandRemembered ? s.botSettingsSection : null);
   const derived = useBotSettingsDerived(bot);
   const dialogRef = useRef<HTMLElement | null>(null);
   useSidePanelLeave(dialogRef);
   const panelSizing = useBotPanelWidth(dialogRef);
-  const { dragProps } = useCaptionChrome();
-  const [query, setQuery] = useState("");
-  const collapsed = !state.botSettingsExpandAccordion;
-  const q = query.trim().toLowerCase();
-  const advanced = useAdvancedMode();
-  const simpleView = !advanced;
-  const linkedSection = !collapsed && !state.botSettingsExpandRemembered ? section : null;
-  const slackUrl = useSlackManagementUrl(bot.id);
-  const sections = BOT_SECTIONS.filter((entry) => entry.id !== "slack" || slackUrl !== null);
-  const visibleSections = sections.filter((entry) => sectionMatches(entry, q));
-
-  const { overview, overviewError, prompt, promptError } = useBotOverview(bot, {
-    overview: section === "overview" && !simpleView,
-    prompt: section === "overview" && !simpleView,
-  });
-  const history = useBotHistory(bot, section === "history" && !simpleView);
-
-  useEffect(() => {
-    if (collapsed) return;
-    if (q) { setQuery(""); return; }
-    dialogRef.current?.querySelector(`[data-bot-settings-section="${section}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [collapsed, section, q]);
-
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = dialogRef.current;
@@ -95,8 +64,77 @@ export function BotSettingsDialog({ bot, overlay = false }: {
     };
   }, [dispatch]);
 
-  const renderSectionBody = (id: (typeof BOT_SECTIONS)[number]["id"]) => {
+  return (
+    <aside
+      ref={dialogRef}
+      id={BOT_PANEL_ID}
+      data-bot-settings-panel=""
+      role="dialog"
+      aria-labelledby="bot-settings-title"
+      tabIndex={-1}
+      style={{ "--side-panel-w": `${panelSizing.width}px` } as CSSProperties}
+      className={sidePanelCls(overlay)}
+    >
+      <SidePanelResizeHandle sizing={panelSizing} panelRef={dialogRef} />
+      <BotPanel bot={bot} derived={derived} linkedSection={linkedSection} onClose={() => dispatch({ type: "toggleSettings", open: false })}>
+        <MoreSettings bot={bot} derived={derived} linkedSection={linkedSection} />
+      </BotPanel>
+    </aside>
+  );
+}
+
+type ExtraSection = Exclude<BotSettingsSection, "library" | "usage"> | "activity";
+
+const extraLabels: Partial<Record<ExtraSection, LocaleKey>> = {
+  identity: "botPanel.more.identity",
+  soul: "botPanel.more.soul",
+  skills: "botPanel.more.skills",
+  memory: "memory.upkeep.title",
+  routines: "botPanel.more.routines",
+  access: "botPanel.more.access",
+  model: "model.section.default",
+};
+
+function MoreSettings({ bot, derived, linkedSection }: {
+  bot: Bot;
+  derived: ReturnType<typeof useBotSettingsDerived>;
+  linkedSection: BotSettingsSection | null;
+}) {
+  const dispatch = useStoreDispatch();
+  const link = usePanelLink();
+  const runs = useStoreSelector((s) => s.routineRuns);
+  const slackUrl = useSlackManagementUrl(bot.id);
+  const [query, setQuery] = useState("");
+  const [section, setSection] = useState<ExtraSection | null>(null);
+  const root = useRef<HTMLElement>(null);
+  const q = query.trim().toLowerCase();
+  const showActivity = t("chat.automation.activity").toLowerCase().includes(q) || "activity".includes(q);
+  const { overview, overviewError, prompt, promptError } = useBotOverview(bot, {
+    overview: section === "overview",
+    prompt: section === "overview",
+    followEdits: false,
+  });
+  const history = useBotHistory(bot, section === "history");
+
+  useEffect(() => {
+    if (!linkedSection || linkedSection === "library" || linkedSection === "usage") return;
+    const target = linkTarget(linkedSection, link);
+    if (target.anchor !== linkedSection) return;
+    setQuery("");
+    setSection(linkedSection);
+  }, [linkedSection, link]);
+
+  const pendingScroll = useRef(false);
+  useEffect(() => {
+    if (!pendingScroll.current || !section) return;
+    pendingScroll.current = false;
+    root.current?.querySelector(`[data-bot-settings-section="${section}"]`)?.scrollIntoView({ block: "start" });
+  }, [section]);
+
+  const renderSectionBody = (id: ExtraSection) => {
     switch (id) {
+      case "activity":
+        return <ChatActivityPanelSection botId={bot.id} />;
       case "overview":
         return overview === null && overviewError ? (
           <div className={cn(settingsCardCls, "text-[13px] text-ink-secondary")}>{t("botSettings.overviewFailed")}</div>
@@ -106,7 +144,7 @@ export function BotSettingsDialog({ bot, overlay = false }: {
             refreshError={overview !== null && overviewError}
             prompt={prompt}
             promptError={promptError}
-            onOpen={(target) => dispatch({ type: "toggleSettings", open: true, section: target })}
+            onOpen={(target) => openBotSettings(dispatch, target)}
             onSetup={derived.canCoordinate && !bot.busy ? () => {
               dispatch({ type: "toggleSettings", open: false });
               dispatch({ type: "send", botId: bot.id, text: "/setup", threadId: bot.threadId });
@@ -114,13 +152,7 @@ export function BotSettingsDialog({ bot, overlay = false }: {
           />
         );
       case "identity":
-        return (
-          <MovingIdentitySection
-            bot={bot}
-            patch={derived.patch}
-            activeState={derived.activeState}
-          />
-        );
+        return <IdentitySection bot={bot} patch={derived.patch} activeState={derived.activeState} mascotMotion={null} parts={["title", "blurb"]} />;
       case "soul":
         return <SoulSection bot={bot} patch={derived.patch} />;
       case "slack":
@@ -128,11 +160,9 @@ export function BotSettingsDialog({ bot, overlay = false }: {
       case "skills":
         return <SkillsSection bot={bot} />;
       case "memory":
-        return <MemorySection bot={bot} active={!collapsed && section === "memory"} onToggle={(enabled) => derived.patch({ memoryEnabled: enabled })} />;
-      case "library":
-        return <LibraryTab bot={bot} />;
+        return <MemorySection bot={bot} active={section === "memory"} onToggle={(enabled) => derived.patch({ memoryEnabled: enabled })} />;
       case "routines":
-        return <RoutinesSection bot={bot} routines={derived.botRoutines} runs={state.routineRuns} />;
+        return <RoutinesSection bot={bot} routines={derived.botRoutines} runs={runs} />;
       case "access":
         return <AccessSection bot={bot} derived={derived} />;
       case "model":
@@ -151,145 +181,68 @@ export function BotSettingsDialog({ bot, overlay = false }: {
             rollingBack={history.rollingBack || !history.revision}
           />
         );
-      case "usage":
-        return null;
-      default:
-        return null;
     }
   };
 
+  const entries: { id: ExtraSection; icon: LucideIcon; label: string; matched: boolean }[] = [
+    { id: "activity", icon: List, label: t("chat.automation.activity"), matched: showActivity },
+  ];
+  for (const entry of BOT_SECTIONS) {
+    const { id, icon } = entry;
+    if (id === "library" || id === "usage" || (id === "slack" && !slackUrl)) continue;
+    const labelKey = extraLabels[id];
+    const label = labelKey ? t(labelKey) : sectionLabel(entry);
+    entries.push({ id, icon, label, matched: label.toLowerCase().includes(q) || sectionMatches(entry, q) });
+  }
   return (
-    <>
-      <aside
-        ref={dialogRef}
-        id={simpleView ? BOT_PANEL_ID : undefined}
-        data-bot-settings-panel={simpleView ? undefined : ""}
-        role="dialog"
-        aria-labelledby="bot-settings-title"
-        tabIndex={-1}
-        style={{ "--side-panel-w": `${panelSizing.width}px` } as CSSProperties}
-        className={sidePanelCls(overlay, simpleView)}
-      >
-        <SidePanelResizeHandle sizing={panelSizing} panelRef={dialogRef} />
-        {simpleView ? (
-          <BotPanel
-            bot={bot}
-            derived={derived}
-            linkedSection={linkedSection}
-            onClose={() => dispatch({ type: "toggleSettings", open: false })}
-          />
-        ) : <>
-        <div {...dragProps} className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <BotAvatar bot={bot} size={24} animated={false} />
-            <span id="bot-settings-title" className="truncate text-[14.5px] font-semibold tracking-[-0.01em] text-ink">
-              {bot.name}
-            </span>
-          </div>
-          <span className="flex shrink-0 items-center gap-1">
-            <ChatHeaderMenu key={`menu:${bot.threadId}`} bot={bot} compact />
+    <section ref={root} data-panel-card="more" tabIndex={-1}>
+      <CardLabel action={<ChatHeaderMenu key={bot.threadId} bot={bot} compact />}>{t("botPanel.section.more")}</CardLabel>
+      <label className="mb-2 flex h-9 items-center gap-2 rounded-xl bg-ink/[0.045] px-3 text-ink-tertiary focus-within:ring-2 focus-within:ring-focus">
+        <Search size={14} className="shrink-0" aria-hidden="true" />
+        <input
+          value={query}
+          onChange={(event) => { setQuery(event.target.value); setSection(null); }}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !query) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setQuery("");
+          }}
+          placeholder={t("botSettings.searchAria")}
+          aria-label={t("botSettings.searchAria")}
+          className="min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-tertiary focus:outline-none"
+        />
+      </label>
+      {!entries.some((entry) => entry.matched) && (
+        <p className="px-3.5 py-4 text-[13px] text-ink-secondary">{searchEmptyText(query.trim())}</p>
+      )}
+      {entries.map(({ id, icon, label, matched }) => {
+        if (!matched && id !== "memory") return null;
+        const open = section === id;
+        return (
+          <div key={id} data-bot-settings-section={id} hidden={!matched} className="scroll-mt-14">
             <button
               type="button"
-              onClick={() => dispatch({ type: "toggleSettings", open: false })}
-              aria-label={t("botSettings.simple.close")}
-              className="flex size-7 items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/[0.06] hover:text-ink"
+              aria-expanded={open}
+              onClick={() => {
+                pendingScroll.current = !open;
+                setSection(open ? null : id);
+              }}
+              className={cn(rowCls, "w-full rounded-lg text-left transition-colors hover:bg-ink/[0.04]", open && "bg-ink/[0.05]")}
             >
-              <X size={16} className="pointer-events-none" />
+              <RowIcon icon={icon} />
+              <RowText title={label} />
+              <ChevronDown size={15} aria-hidden="true" className={cn("shrink-0 text-ink-tertiary transition-transform motion-reduce:transition-none", open && "rotate-180")} />
             </button>
-          </span>
-        </div>
-
-        <div className="mx-4 mb-2.5 flex h-9 shrink-0 items-center gap-2 rounded-xl bg-ink/[0.045] px-3 ring-1 ring-inset ring-ink/[0.05] transition-[background-color,box-shadow] focus-within:bg-composer focus-within:shadow-(--shadow-float) focus-within:ring-ink/20">
-          <Search size={14} className="shrink-0 text-ink-tertiary" />
-          <input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              dispatch({ type: "toggleSettings", open: true });
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== "Escape") return;
-              e.stopPropagation();
-              if (query) setQuery("");
-              else dispatch({ type: "toggleSettings", open: false });
-            }}
-            placeholder={t("botSettings.search")}
-            aria-label={t("botSettings.searchAria")}
-            className="w-full bg-transparent text-[13px] text-ink placeholder:text-ink-tertiary focus:outline-none"
-          />
-        </div>
-
-        <div data-bot-settings-scroller="" className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-4 pb-6 pt-0.5">
-          {(!q || t("chat.automation.activity").toLowerCase().includes(q) || "activity".includes(q)) && (
-            <ChatActivityPanelSection botId={bot.id} />
-          )}
-          {visibleSections.length === 0 && !(!q || t("chat.automation.activity").toLowerCase().includes(q) || "activity".includes(q)) && (
-            <div className="px-2 py-4 text-[13px] leading-relaxed text-ink-secondary">
-              {searchEmptyText(query.trim())}
-            </div>
-          )}
-          {sections.map((entry) => {
-            const { id, icon: Icon } = entry;
-            const label = sectionLabel(entry);
-            const matched = sectionMatches(entry, q);
-            if (!matched && id !== "memory") return null;
-            const open = !collapsed && section === id;
-            return (
-              <div
-                key={id}
-                data-bot-settings-section={id}
-                className="shrink-0"
-                hidden={!matched}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (section === id && !collapsed) {
-                      dispatch({ type: "toggleSettings", open: true });
-                      return;
-                    }
-                    dispatch({ type: "toggleSettings", open: true, section: id });
-                  }}
-                  aria-expanded={open}
-                  className={cn(
-                    "group flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13.5px] transition-all duration-150",
-                    open
-                      ? "computer-surface-card font-semibold text-ink"
-                      : "font-medium text-ink-secondary hover:bg-ink/[0.045] hover:text-ink",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex size-6 shrink-0 items-center justify-center rounded-lg transition-colors",
-                      open ? "bg-ink text-app" : "bg-ink/[0.05] text-ink-secondary group-hover:text-ink",
-                    )}
-                  >
-                    <Icon size={13.5} aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{label}</span>
-                  <ChevronDown
-                    size={14}
-                    className={cn(
-                      "shrink-0 text-ink-tertiary transition-transform duration-150",
-                      open && "rotate-180 text-ink",
-                    )}
-                  />
-                </button>
-                {/* Memory stays mounted (hidden when collapsed) so its unsaved draft survives. */}
-                {id === "memory" ? (
-                  <div hidden={!open} className="pb-2 pt-2.5">
-                    {renderSectionBody("memory")}
-                  </div>
-                ) : (
-                  open && <div className="pb-2 pt-2.5">{renderSectionBody(id)}</div>
-                )}
+            {(open || id === "memory") && (
+              <div hidden={!open} className="py-2.5">
+                {renderSectionBody(id)}
               </div>
-            );
-          })}
-        </div>
-        </>}
-      </aside>
-      <HistoryRollbackDialog history={history} returnFocusRef={dialogRef} />
-    </>
+            )}
+          </div>
+        );
+      })}
+      <HistoryRollbackDialog history={history} returnFocusRef={root} />
+    </section>
   );
 }

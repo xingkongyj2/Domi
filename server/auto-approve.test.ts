@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import englishCatalog from "../src/locales/en.json" with { type: "json" };
+import zhCatalog from "../src/locales/zh.json" with { type: "json" };
 
 import {
   HELD_NOTE,
@@ -158,7 +158,7 @@ describe("held notes", () => {
 
   // Both ways: the client translates every note by key, and a catalog note the server no longer sends describes behaviour that has gone.
   it("the catalog's held notes are exactly the ones the server sends", () => {
-    const catalog = Object.fromEntries(Object.entries(englishCatalog).filter(([key]) => key.startsWith("approval.held.")));
+    const catalog = Object.fromEntries(Object.entries(zhCatalog).filter(([key]) => key.startsWith("approval.held.")));
     expect(catalog).toEqual(HELD_NOTE);
   });
 });

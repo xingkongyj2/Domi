@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { credentialSaveError } from "./credential-patch.mjs";
 import nativeText from "./native-text.cjs";
-import nativeCatalog from "./native-locales.json" with { type: "json" };
-
-const { legacyErrors } = nativeCatalog;
+const legacyErrors = {
+  "native.decider.accountRequired": "Add your Cloudflare account ID with the token.",
+  "native.decider.jevRejected": "Jev rejected this key. Check it at typesafe.ai and paste it again.",
+  "native.decider.workersRejected": "Cloudflare rejected this token. Check that it has Workers AI permission and belongs to this account ID.",
+  "native.decider.routerRejected": "OpenRouter rejected this key. Check it at openrouter.ai/keys and paste it again."
+};
 
 test("a key the provider refused crosses IPC named KeyRejected, with the server's words", () => {
   const error = credentialSaveError(400, { error: "boat.dev rejected that key", code: "key_rejected" });

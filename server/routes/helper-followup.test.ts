@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { englishFollowup, FOLLOWUP_ENGLISH } from "../../shared/helper-followup.ts";
+import { helperFollowupText, FOLLOWUP_COPY } from "../../shared/helper-followup.ts";
 import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { createDefaultBot } from "../default-bot.ts";
@@ -64,7 +64,7 @@ describe("MausBot's follow-up", () => {
     const first = await post({ ai: "own", apps: ["Gmail", " GitHub\n"] });
     expect(first.status).toBe(201);
     expect(first.body.message?.helperFollowup).toEqual({ ai: "own", apps: ["Gmail", "GitHub"], bots: 1, routines: 1 });
-    expect(first.body.message?.text).toBe(englishFollowup({ ai: "own", apps: ["Gmail", "GitHub"], bots: 1, routines: 1 }));
+    expect(first.body.message?.text).toBe(helperFollowupText({ ai: "own", apps: ["Gmail", "GitHub"], bots: 1, routines: 1 }));
     const thread = store.messagesFor(maus.threadId);
     expect(thread.map((message) => [message.role, message.kind, Boolean(message.helperIntro), Boolean(message.helperFollowup)]))
       .toEqual([["bot", "options", true, false], ["bot", "text", false, true]]);
@@ -102,10 +102,10 @@ describe("MausBot's follow-up", () => {
   it("still asks someone who can connect an AI to sign in: an admin of the team, and everyone off a team", async () => {
     const admin = await fixture("ben@example.com", () => "Olive");
     const theirs = (await admin.post({ ai: "none" }, session("ben@example.com", true))).body.message;
-    expect(theirs?.text).toBe(FOLLOWUP_ENGLISH["helperIntro.followup.noAi"]);
+    expect(theirs?.text).toBe(FOLLOWUP_COPY["helperIntro.followup.noAi"]);
     expect(theirs?.helperFollowup).not.toHaveProperty("connects");
     const solo = await fixture();
-    expect((await solo.post({ ai: "none" })).body.message?.text).toBe(FOLLOWUP_ENGLISH["helperIntro.followup.noAi"]);
+    expect((await solo.post({ ai: "none" })).body.message?.text).toBe(FOLLOWUP_COPY["helperIntro.followup.noAi"]);
   });
 
   it("refuses another bot, a conversation without the intro, and a body it cannot read", async () => {
@@ -122,7 +122,7 @@ describe("MausBot's follow-up", () => {
 
 describe("its words", () => {
   it("are the English the app shows, so the model and the person read the same", () => {
-    const en = JSON.parse(readFileSync(new URL("../../src/locales/en.json", import.meta.url), "utf8")) as Record<string, string>;
-    for (const [key, value] of Object.entries(FOLLOWUP_ENGLISH)) expect(en[key], key).toBe(value);
+    const zh = JSON.parse(readFileSync(new URL("../../src/locales/zh.json", import.meta.url), "utf8")) as Record<string, string>;
+    for (const [key, value] of Object.entries(FOLLOWUP_COPY)) expect(zh[key], key).toBe(value);
   });
 });

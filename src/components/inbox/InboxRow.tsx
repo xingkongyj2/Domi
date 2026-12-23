@@ -8,7 +8,7 @@ import { threadUpdatedLabel } from "../SidebarThreadRow";
 import { choicesLine, headlineOf } from "./inbox-answer";
 import { placeOf, quickActions, reasonOf, senderLabel, textOf, type QuickAction } from "./inbox-view";
 
-const ACTION_LOOK: Record<QuickAction, { Icon: LucideIcon; label: LocaleKey }> = {
+export const ACTION_LOOK: Record<QuickAction, { Icon: LucideIcon; label: LocaleKey }> = {
   allow: { Icon: Check, label: "approval.action.allowOnce" },
   deny: { Icon: X, label: "approval.action.deny" },
   reply: { Icon: CornerUpLeft, label: "chat.reply" },

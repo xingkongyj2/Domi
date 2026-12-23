@@ -71,9 +71,9 @@ export interface PanelTarget {
 }
 
 const SECTION_TARGET: Record<BotSettingsSection, PanelTarget> = {
-  overview: { tab: "details" },
-  identity: { tab: "details" },
-  slack: { tab: "details" },
+  overview: { tab: "details", anchor: "overview" },
+  identity: { tab: "details", anchor: "identity" },
+  slack: { tab: "details", anchor: "slack" },
   soul: { tab: "details", page: "settings", anchor: "instructions", editInstructions: true },
   skills: { tab: "details", page: "skills" },
   memory: { tab: "details", page: "memory" },
@@ -82,7 +82,7 @@ const SECTION_TARGET: Record<BotSettingsSection, PanelTarget> = {
   access: { tab: "computer" },
   model: { tab: "details", anchor: "model" },
   permissions: { tab: "details", page: "settings", anchor: "approval" },
-  history: { tab: "details" },
+  history: { tab: "details", anchor: "history" },
   usage: { tab: "details" },
 };
 

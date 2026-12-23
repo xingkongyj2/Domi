@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import englishCatalog from "../../src/locales/en.json" with { type: "json" };
+import zhCatalog from "../../src/locales/zh.json" with { type: "json" };
 import type { WidgetText, WidgetTextParam } from "../../shared/widget-text.ts";
 import { parseWidgetInput, widgetActions } from "../../shared/widget.ts";
 import { WATCH_FAILURE } from "./brief.ts";
 import { briefCard, DISMISS_ACTION, DRAFT_ACTION, prepCard, reminderCard, type BriefFacts } from "./brief-cards.ts";
 
-const english = englishCatalog as Record<string, string>;
+const english = zhCatalog as Record<string, string>;
 const NOW = Date.UTC(2026, 9, 22, 13, 0);
 const event = {
   id: "e1", title: "Standup", start: NOW + 30 * 60_000, end: NOW + 60 * 60_000, attendees: [{ email: "me@x.test", self: true }, { email: "ada@x.test", name: "Ada" }, { email: "ben@x.test" }],

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readWidgetText } from "../../shared/widget-text.ts";
 import { parseWidgetInput } from "../../shared/widget.ts";
-import en from "../../src/locales/en.json" with { type: "json" };
+import zh from "../../src/locales/zh.json" with { type: "json" };
 import { LEAVE_ACTION, liveCard, notesCard } from "./cards.ts";
 import type { MeetingRecord } from "./manager.ts";
 
@@ -38,8 +38,8 @@ describe("meeting cards", () => {
       expect(parseWidgetInput(card)).toMatchObject({ ok: true });
       for (const node of nodes(card)) {
         for (const text of Object.values(readWidgetText(node.i18n) ?? {})) {
-          expect(Object.hasOwn(en, text.key)).toBe(true);
-          for (const param of Object.values(text.params ?? {})) if (typeof param === "object" && "key" in param) expect(Object.hasOwn(en, param.key)).toBe(true);
+          expect(Object.hasOwn(zh, text.key)).toBe(true);
+          for (const param of Object.values(text.params ?? {})) if (typeof param === "object" && "key" in param) expect(Object.hasOwn(zh, param.key)).toBe(true);
         }
       }
     }

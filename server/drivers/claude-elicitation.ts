@@ -5,7 +5,7 @@
 // becomes an approval card; a form with fields or a link to open is declined at once with a note in the chat.
 import type { RuntimeEvent } from "../../shared/runtime-events.ts";
 import { noticeFailure, noticeSummary } from "../chat-notices.ts";
-import type { DRIVER_NOTICE } from "./driver-notices.ts";
+import type { DriverNoticeKey } from "./driver-notices.ts";
 
 type Body<T> = T extends unknown ? Omit<T, "threadId" | "turnId" | "provider" | "providerInstanceId" | "createdAt" | "eventId"> : never;
 type ElicitationEvent = Body<Extract<RuntimeEvent, { type: "request.opened" | "request.resolved" | "runtime.notice" }>>;
@@ -53,7 +53,7 @@ export function claudeElicitations(write: (frame: unknown) => Promise<boolean>, 
         void reply(id, { action: "decline" });
         const url = text(r.url);
         const withUrl = /^https:\/\//i.test(url);
-        const key: keyof typeof DRIVER_NOTICE = r.mode === "url"
+        const key: DriverNoticeKey = r.mode === "url"
           ? `chat.notice.elicitationUrlDeclined${server ? "" : "Generic"}${withUrl ? "WithUrl" : ""}`
           : `chat.notice.elicitationFormDeclined${server ? "" : "Generic"}${fields === 1 ? "One" : "Many"}${message ? "Message" : ""}`;
         emit({

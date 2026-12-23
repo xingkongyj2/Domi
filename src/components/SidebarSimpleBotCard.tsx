@@ -1,15 +1,13 @@
 import { SidebarBotActions } from "./SidebarBotActions";
-import { Crown, Loader2, Pin } from "lucide-react";
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Crown } from "lucide-react";
+import { memo, useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { stateForBot } from "@/lib/mascot";
 import { nextRename } from "@/lib/rename";
 import { stepKey } from "@/lib/sidebar-bot-drop";
-import { localizedTaskTitle } from "@/lib/task-title";
-import { useFeature } from "@/lib/use-feature";
-import { api, openBotThread } from "@/state/store";
+import { api } from "@/state/store";
 import { BOT_PROFILE_LIMITS } from "../../shared/bot-profile";
 import { BotAvatar } from "./Avatar";
 import { botTooltip } from "./BotModelBadge";
@@ -17,25 +15,10 @@ import { useMotionBeat } from "./mascot-beat";
 import { openBotContextMenu, useVisibleMessages, type BotRowProps } from "./Sidebar";
 import { sidebarBotStatus } from "./SidebarBotActivity";
 import { botRowDropClass, BotDropLine } from "./SidebarBotDrag";
-import { SidebarChatItemActions } from "./SidebarChatItemActions";
 import { AvatarActivityDot, RowDot, rowSelectedSurface, rowSurface } from "./SidebarRowMarkers";
 import { SIMPLE_ROW_FOCUS } from "./SidebarSimpleTop";
-import { isWorking, threadRecency, useRelativeNow } from "./SidebarThreadRow";
-import { botChatGroups, selectBotChat, shortChatTime, type BotChatTask } from "./sidebar-bot-chats";
+import { selectBotChat } from "./sidebar-bot-chats";
 import { useBotUnread } from "./unread-notice";
-
-const ChatStatusDot = ({ task }: { task: BotChatTask }) => {
-  if (task.activity === "waiting-on-you") {
-    return <span className="size-1.5 shrink-0 rounded-full bg-warning" aria-label={t("task.waiting")} />;
-  }
-  if (isWorking(task)) {
-    return <Loader2 size={12} className="shrink-0 animate-spin text-success motion-reduce:animate-none" aria-label={t("chat.activity.working")} />;
-  }
-  if (task.unread) {
-    return <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-label={t("task.unread")} />;
-  }
-  return null;
-}
 
 export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
   manager = false,
@@ -44,7 +27,6 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
   const {
     bot,
     selected,
-    drafting = false,
     deleting,
     mascotMotion,
     pendingQueued,
@@ -58,16 +40,10 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
     botDragging: dragging,
   } = props;
   const remoteClient = false;
-  const threadTabs = useFeature("threadTabs");
   const [renamingBot, setRenamingBot] = useState(false);
   const [botDraft, setBotDraft] = useState(bot.name);
   const handledBotRename = useRef(renameRequest ?? 0);
   const finishingBotRename = useRef(false);
-  const [collapsedManually, setCollapsedManually] = useState(false);
-  const [renamingThreadId, setRenamingThreadId] = useState<string | null>(null);
-  const [threadDraft, setThreadDraft] = useState("");
-  const finishingRename = useRef(false);
-
   const workspaceActive = props.workspaceActive === true;
   const focused = selected || workspaceActive;
 
@@ -85,31 +61,11 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
     setRenamingBot(true);
   }, [renameRequest, bot.name]);
 
-  useEffect(() => {
-    if (!focused) {
-      setCollapsedManually(false);
-      setRenamingThreadId(null);
-    }
-  }, [focused]);
-
-  useEffect(() => {
-    if (drafting && focused) setCollapsedManually(false);
-  }, [drafting, focused]);
-
-  const expanded = !threadTabs && focused && !collapsedManually;
   const visible = useVisibleMessages(bot);
   const { waiting, working, failed, teammateWait, queued } = sidebarBotStatus(bot, pendingQueued, visible);
   const { unread, noticing } = useBotUnread(bot);
   const beat = useMotionBeat(mascotMotion?.kind, mascotMotion?.nonce ?? 0);
   const tooltip = botTooltip(bot, instances);
-  const now = useRelativeNow();
-
-  const chatGroups = useMemo(
-    () => (!threadTabs && focused ? botChatGroups(bot, pendingQueued) : null),
-    [threadTabs, focused, bot, pendingQueued],
-  );
-  const hasSubRows = Boolean(chatGroups && chatGroups.open.length > 0);
-  const activeThreadId = !drafting ? (bot.switchingTo ?? bot.threadId) : "";
 
   const commitBotName = (name: string) => {
     if (remoteClient) {
@@ -142,31 +98,7 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
       dispatch({ type: "select", id: bot.id });
       return;
     }
-    if (focused) {
-      if (!threadTabs && hasSubRows) setCollapsedManually((prev) => !prev);
-      return;
-    }
-    selectBotChat(dispatch, bot, pendingQueued, groups);
-  };
-
-  const startThreadRename = (task: BotChatTask) => {
-    if (task.sharedChat) return;
-    finishingRename.current = false;
-    setThreadDraft(task.title);
-    setRenamingThreadId(task.threadId);
-  };
-
-  const finishThreadRename = (task: BotChatTask, save: boolean) => {
-    if (finishingRename.current) return;
-    finishingRename.current = true;
-    const next = save ? nextRename(task.title, threadDraft) : null;
-    setRenamingThreadId(null);
-    if (next) dispatch({ type: "renameTask", botId: bot.id, threadId: task.threadId, title: next });
-  };
-
-  const openChat = (task: BotChatTask) => {
-    if (renamingThreadId === task.threadId) return;
-    openBotThread(dispatch, bot, task.threadId, false);
+    if (!selected) selectBotChat(dispatch, bot, pendingQueued, groups);
   };
 
   const avatar = (size: number) => (
@@ -228,162 +160,6 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
     />
   );
 
-  const renderChatRow = (task: BotChatTask) => {
-    const isCurrent = selected && !drafting && task.threadId === activeThreadId;
-    const displayTitle = localizedTaskTitle(task.title || t("task.newShort"));
-    const stamp = shortChatTime(threadRecency(task), now);
-    const isRenaming = renamingThreadId === task.threadId;
-
-    return (
-      <div
-        key={task.threadId}
-        role="listitem"
-        data-sidebar-chat-row={task.threadId}
-        data-active={isCurrent ? "" : undefined}
-        className={cn(
-          "group/chat relative flex h-[32px] min-w-0 items-center gap-1 rounded-[9px] ps-2.5 pe-1.5 text-left transition-colors duration-[120ms]",
-          isCurrent
-            ? "bg-ink/[0.06] font-medium text-ink"
-            : "font-normal text-ink-secondary hover:bg-ink/[0.035] hover:text-ink",
-        )}
-      >
-        {isRenaming ? (
-          <input
-            autoFocus
-            dir="auto"
-            value={threadDraft}
-            maxLength={80}
-            aria-label={t("task.renameAria")}
-            onFocus={(event) => event.currentTarget.select()}
-            onChange={(event) => setThreadDraft(event.target.value)}
-            onBlur={() => finishThreadRename(task, true)}
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                finishThreadRename(task, true);
-              } else if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                finishThreadRename(task, false);
-              }
-            }}
-            className="-ms-1 h-6 min-w-0 flex-1 rounded-md border border-focus bg-composer px-1.5 text-[12.5px] font-normal text-ink outline-none"
-          />
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => openChat(task)}
-              onDoubleClick={(event) => {
-                event.stopPropagation();
-                startThreadRename(task);
-              }}
-              title={displayTitle}
-              className={cn(
-                "flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-[7px] text-left",
-                SIMPLE_ROW_FOCUS,
-              )}
-            >
-              {task.pinned && <Pin size={10} aria-label={t("task.pinned")} className="shrink-0 text-ink-tertiary" />}
-              <span dir="auto" className="min-w-0 flex-1 truncate text-[12.5px] leading-[18px]">
-                {displayTitle}
-              </span>
-              <ChatStatusDot task={task} />
-              {stamp && (
-                <span className="shrink-0 pe-1 text-[10.5px] tabular-nums text-ink-tertiary/80 transition-opacity group-hover/chat:hidden group-focus-within/chat:hidden">
-                  {stamp}
-                </span>
-              )}
-            </button>
-            <div className="hidden shrink-0 group-hover/chat:flex group-focus-within/chat:flex touch:flex">
-              <SidebarChatItemActions
-                botId={bot.id}
-                task={task}
-                main={task.threadId === bot.mainThreadId}
-                dispatch={dispatch}
-                onStartRename={() => startThreadRename(task)}
-              />
-            </div>
-          </>
-        )}
-      </div>
-    );
-  };
-
-  if (expanded && chatGroups) {
-    const isAnyListedCurrent = !drafting && chatGroups.open.some((task) => task.threadId === activeThreadId);
-    const headerSelfActive = selected && hasSubRows && !isAnyListedCurrent;
-
-    return (
-      <div
-        data-sidebar-focused-card={bot.id}
-        data-bot-drop={drop ?? undefined}
-        {...(drag && !renamingBot ? drag.row(bot.id) : {})}
-        className={cn(
-          "relative bg-composer p-1 shadow-(--shadow-float) transition-shadow",
-          manager ? "rounded-[14px]" : "rounded-xl",
-          botRowDropClass(drop, dragging),
-        )}
-      >
-        <BotDropLine place={drop} />
-        <div
-          data-sidebar-bot-row={bot.id}
-          data-bot-self-active={headerSelfActive ? "" : undefined}
-          data-look="sidebar-bot"
-          aria-current={selected ? "page" : undefined}
-          onContextMenu={(event) => openBotContextMenu(onMenu, bot.id, event)}
-          className={cn(
-            "group flex w-full items-center gap-1 rounded-[10px] px-1.5 transition-colors [--row:var(--color-composer)]",
-            manager ? "h-[44px]" : "h-[34px]",
-            headerSelfActive ? "bg-ink/[0.06]" : "hover:bg-ink/[0.03]",
-          )}
-        >
-          {renamingBot ? (
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              {avatar(manager ? 32 : 28)}
-              {botNameInput}
-            </div>
-          ) : (
-            <button
-              type="button"
-              aria-expanded={hasSubRows ? "true" : undefined}
-              title={tooltip}
-              onClick={selectBot}
-              onDoubleClick={(event) => {
-                event.stopPropagation();
-                startBotRename();
-              }}
-              onKeyDown={onHeaderKeyDown}
-              className={cn(
-                "flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-left",
-                SIMPLE_ROW_FOCUS,
-              )}
-            >
-              {avatar(manager ? 32 : 28)}
-              <div className="min-w-0 flex-1">
-                <span className={cn("block truncate font-semibold leading-5 text-ink", manager ? "text-[14px]" : "text-[13.5px]")}>
-                  {bot.name}
-                </span>
-              </div>
-            </button>
-          )}
-          {!renamingBot && !deleting && <SidebarBotActions row={props} />}
-        </div>
-
-        {hasSubRows && (
-          <div
-            role="list"
-            aria-label={t("task.namedList", { name: bot.name })}
-            className="mt-1 flex flex-col gap-0.5 ps-2 pe-1 pb-0.5"
-          >
-            {chatGroups.open.map(renderChatRow)}
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
     <div
       className={cn("group relative", botRowDropClass(drop, dragging))}
@@ -413,7 +189,6 @@ export const SidebarSimpleBotCard = memo(function SidebarSimpleBotCard({
         ) : (
           <button
             type="button"
-            aria-expanded={threadTabs ? undefined : "false"}
             title={tooltip}
             onClick={selectBot}
             onDoubleClick={(event) => {

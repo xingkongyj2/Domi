@@ -201,7 +201,7 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     expect(otherHtml).toContain("max-w-[580px]");
     expect(otherHtml).not.toContain("home-caustics-backdrop");
     expect(otherHtml).not.toContain("tianshu-ring-backdrop");
-    expect(otherHtml).toContain("home-mascot-medallion");
+    expect(otherHtml).toContain('data-landscape="contours"');
     expect(otherHtml).toContain("data-home-avatar");
     expect(otherHtml).toContain("云旗");
     expect(otherHtml).toContain("data-home-subtitle");

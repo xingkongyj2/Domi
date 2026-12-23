@@ -9,6 +9,7 @@ import { LearnedSkillsSettings } from "./ShareLearnedSkillsSettings";
 import { effortLabel } from "./ModelPicker";
 import { EFFORT_LEVELS, isEffortLevel } from "../../shared/wire";
 import { setColorUserBubbles, useColorUserBubbles } from "@/lib/user-bubble-preference";
+import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { setShowThreads, useShowThreadsChoice } from "@/lib/thread-preferences";
 import { setPinnedCircles, setUniversalPins, usePinnedCircles, useUniversalPins } from "@/lib/sidebar-preferences";
 import { parseSendKey, SEND_KEYS, sendKeyLabel, setSendKey, useSendKey } from "@/lib/send-key";
@@ -186,6 +187,8 @@ export function ColorUserBubblesRow({ simple = false }: { simple?: boolean }) {
 
 export function ShowThreadsRow() {
   const enabled = useShowThreadsChoice();
+  const phone = useMediaQuery(PHONE_LAYOUT);
+  if (!phone) return null;
   return (
     <SettingRow title={t("settings.threadDisplay.title")} subtitle={t("settings.threadDisplay.short")}>
       <Switch

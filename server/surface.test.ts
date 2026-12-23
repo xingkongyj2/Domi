@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import englishCatalog from "../src/locales/en.json" with { type: "json" };
+import zhCatalog from "../src/locales/zh.json" with { type: "json" };
 import { chosenPin, cloudPlaceRefusal, computerSelectionPrompt, computerSkippedNote, computerToolsRefusal, handoffUsesOwnCloud, failedOnHostPath, isHandedWork, namesHostPath, ownCloudStateWithin, parseSurface, pinSource, placeUnavailable, resolveSurface, surfaceOfComputerKind, surfacePrompt, thisComputerSwitch, whereWorksControl } from "./surface.ts";
 
 describe("isHandedWork", () => {
@@ -377,7 +377,7 @@ describe("files on this computer while the bot works elsewhere", () => {
   const ON_CLOUD_DESKTOP = { thisComputer: { bot: "Ada", platform: "win32" as const } };
 
   it("names the real control, in the words the app shows", () => {
-    const catalog = englishCatalog as Record<string, string>;
+    const catalog = zhCatalog as Record<string, string>;
     const control = whereWorksControl("Ada");
     expect(control).toBe("attach the files that Ada needs to this conversation");
     expect(thisComputerSwitch({ place: "cloud", bot: "Ada", canSelect: false })).toContain(catalog["place.cloud"]);

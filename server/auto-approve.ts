@@ -1,3 +1,4 @@
+import { catalogSection } from "../shared/app-copy.ts";
 // Nothing here decides whether an action is safe: each level is the provider's own permission mode passed through, and a
 // request reaching this process is one the provider left for a person. The app's own grants are Full access, the person's
 // exact saved commands and remembered MCP tools that send nothing, Approve for me's web search, and a bot's plain reads of its own files
@@ -135,15 +136,7 @@ export function undeliveredApprovalTool(
   return { name: `The provider rejected this action despite ${grant}.`, ok: false };
 }
 
-/** The client translates by key and falls back to this text, which the server keeps sending for older cards. */
-export const HELD_NOTE = {
-  "approval.held.outbound": "This sends something on your behalf, so it asks you first.",
-  "approval.held.native": "The provider requires your approval for this action.",
-  "approval.held.sandbox":
-    "This loosens the AI's own safety limits, so only Full access can approve it automatically.",
-  "approval.held.undeliveredFull": "Full access couldn't deliver this approval.",
-  "approval.held.undelivered": "Approve for me couldn't answer this one.",
-} as const;
+export const HELD_NOTE = catalogSection("approval.held.");
 
 export type HeldNoteKey = keyof typeof HELD_NOTE;
 

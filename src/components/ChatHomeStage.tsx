@@ -1,7 +1,6 @@
-import { Crown } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
-import { useAssistantBackdropForBot, type AssistantBackdropStyle } from "@/lib/assistant-backdrop";
+import { useAssistantBackdropForBot } from "@/lib/assistant-backdrop";
 import { brandStatus, productName } from "@/lib/brand";
 import { DEFAULT_BOT_NAME } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
@@ -11,6 +10,7 @@ import { mascotBodyColorSchema } from "../../shared/bot-avatar";
 import { tuanziVariantFromBodyId } from "../../shared/tuanzi-bodies";
 import { AssistantHomeBackdrop } from "./AssistantHomeBackdrop";
 import { BotAvatar } from "./Avatar";
+import { ConversationLandscape } from "./ConversationLandscape";
 import { HomeRecentSessions } from "./HomeRecentSessions";
 import { DomiMark, DomiWordmark } from "./SidebarSimpleTop";
 import { mascotStyle, tuanziStyleForColor } from "./tuanzi/mascots";
@@ -111,73 +111,6 @@ export function mascotHomePalette(bot: Pick<Bot, "mascotBody" | "mascotBodyColor
   return silkPairFromHue(style.body, style.blush);
 }
 
-function TianshuHomeStage({
-  bot,
-  composer,
-  backdropStyle,
-  onOpenProfile,
-}: {
-  bot: Bot;
-  composer: ReactNode;
-  backdropStyle: AssistantBackdropStyle;
-  onOpenProfile: () => void;
-}) {
-  const customBrand = brandStatus().source === "file";
-  const brandName = productName();
-  const roleLabel = bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : bot.title?.trim() || "";
-  const subtitle = roleLabel ? `${bot.name} · ${roleLabel}` : bot.name;
-
-  return (
-    <div
-      data-home-stage="tianshu"
-      className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-app"
-    >
-      <AssistantHomeBackdrop style={backdropStyle} />
-
-      <div className="relative z-[2] flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-[14vh] pt-10 sm:px-6 sm:pb-[16vh]">
-        <div className="relative flex w-full max-w-[580px] flex-col items-center">
-          <div className="animate-rise flex flex-col items-center text-center motion-reduce:animate-none">
-            <button
-              type="button"
-              data-home-avatar=""
-              onClick={onOpenProfile}
-              title={t("chat.openBotPanel")}
-              aria-label={t("chat.openProfileAria", { name: bot.name })}
-              className="group flex cursor-pointer flex-col items-center rounded-2xl px-4 py-2 text-ink transition-opacity duration-[120ms] hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus motion-reduce:transition-none"
-            >
-              {!customBrand && (
-                <DomiMark className="mb-4 size-[42px] transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none" />
-              )}
-              {customBrand ? (
-                <span className="text-[28px] font-semibold uppercase leading-none tracking-[0.08em] text-ink">
-                  {brandName}
-                </span>
-              ) : (
-                <DomiWordmark label={brandName} className="h-[26px]" />
-              )}
-            </button>
-
-            <div
-              data-home-subtitle=""
-              className="mt-2 flex items-center gap-2.5 text-[12px] font-medium leading-4 tracking-[0.14em] text-ink-tertiary"
-            >
-              <span aria-hidden="true" className="h-px w-6 bg-ink/10" />
-              <span dir="auto">{subtitle}</span>
-              <span aria-hidden="true" className="h-px w-6 bg-ink/10" />
-            </div>
-          </div>
-
-          <div data-home-composer="tianshu" className="relative z-[1] mt-9 w-full sm:mt-10">
-            {composer}
-          </div>
-
-          <HomeRecentSessions excludeBotId={bot.id} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function cleanSummaryLine(line: string): string {
   return line
     .trim()
@@ -219,103 +152,58 @@ export function ChatHomeStage({
   const tianshu = isTianshuHomeBot(bot);
   const backdropStyle = useAssistantBackdropForBot(tianshu);
 
-  if (tianshu) {
-    return (
-      <TianshuHomeStage
-        bot={bot}
-        composer={composer}
-        backdropStyle={backdropStyle}
-        onOpenProfile={onOpenProfile}
-      />
-    );
-  }
-
-  const { primary, secondary } = mascotHomePalette(bot);
-  const section = bot.section?.trim() ?? "";
-  const title = bot.title?.trim() ?? "";
-  const roleMeta = section && title && section !== title
+  const customBrand = tianshu && brandStatus().source === "file";
+  const section = bot.section?.trim();
+  const title = bot.title?.trim();
+  const role = section && title && section !== title
     ? `${section} · ${title}`
-    : title || section || (bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : t("home.assistant.roleFallback"));
-  const caption = botHomeSummary(bot, [roleMeta]);
-
+    : title || section || t("home.assistant.roleFallback");
+  const caption = tianshu ? null : botHomeSummary(bot, [role]);
+  const subtitle = tianshu
+    ? [bot.name, bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : title].filter(Boolean).join(" · ")
+    : role;
+  const landscape = tianshu ? "horizon" : "contours";
+  const palette = tianshu ? undefined : mascotHomePalette(bot);
   return (
     <div
-      data-home-stage=""
-      style={{
-        "--home-primary": primary,
-        "--home-secondary": secondary,
-      } as CSSProperties}
-      className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-app"
+      data-home-stage={tianshu ? "tianshu" : ""}
+      className="conversation-start"
+      style={palette && { "--home-primary": palette.primary, "--home-secondary": palette.secondary } as CSSProperties}
     >
-      <AssistantHomeBackdrop style={backdropStyle} />
-
-      <div className="relative z-[2] flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-5 pb-[14vh] pt-10 sm:px-6 sm:pb-[16vh]">
-        <div className="relative flex w-full max-w-[580px] flex-col items-center">
-          <div className="animate-rise flex flex-col items-center text-center motion-reduce:animate-none">
-            <button
-              type="button"
-              data-home-avatar=""
-              onClick={onOpenProfile}
-              title={t("chat.openBotPanel")}
-              aria-label={t("chat.openProfileAria", { name: bot.name })}
-              className="group flex cursor-pointer flex-col items-center rounded-2xl px-4 py-1.5 text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
-            >
-              <span className="relative flex size-[104px] items-center justify-center">
-                <svg
-                  aria-hidden="true"
-                  width="104"
-                  height="104"
-                  viewBox="0 0 104 104"
-                  className="pointer-events-none absolute inset-0 text-ink transition-transform duration-500 ease-out group-hover:rotate-[14deg] motion-reduce:transition-none"
-                >
-                  <circle cx="52" cy="52" r="50.5" fill="none" stroke="currentColor" strokeOpacity="0.1" strokeWidth="1" />
-                  <circle cx="53.8" cy="50.2" r="45.5" fill="none" stroke="currentColor" strokeOpacity="0.06" strokeWidth="0.85" />
-                  <circle cx="87.7" cy="16.3" r="4.8" fill="var(--color-app)" />
-                  <circle cx="87.7" cy="16.3" r="2.8" fill="var(--home-primary)" fillOpacity="0.82" />
-                </svg>
-                <span className="home-mascot-medallion relative flex size-[80px] items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-[1.03] motion-reduce:transition-none">
-                  <BotAvatar bot={bot} state="idle" size={60} motion="none" motionKey={0} />
-                </span>
-                {bot.chiefOfStaff && (
-                  <span className="absolute bottom-2.5 end-2.5 flex size-[22px] items-center justify-center rounded-full bg-[#E8993A] text-white shadow-sm ring-2 ring-app">
-                    <Crown size={11} strokeWidth={2} fill="currentColor" aria-hidden="true" />
-                  </span>
-                )}
-              </span>
-              <h1
-                dir="auto"
-                className="mt-3.5 text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-ink transition-opacity duration-[120ms] group-hover:opacity-80 motion-reduce:transition-none sm:text-[26px]"
-              >
-                {bot.name}
-              </h1>
-            </button>
-
-            <div
-              data-home-subtitle=""
-              className="mt-1.5 flex items-center gap-2.5 text-[12px] font-medium leading-4 tracking-[0.14em] text-ink-tertiary"
-            >
-              <span aria-hidden="true" className="h-px w-6 bg-ink/10" />
-              <span dir="auto">{roleMeta}</span>
-              <span aria-hidden="true" className="h-px w-6 bg-ink/10" />
-            </div>
-
-            {caption && (
-              <p
-                dir="auto"
-                data-home-description=""
-                className="mt-2.5 max-w-[440px] line-clamp-2 text-[13px] leading-[1.6] text-ink-secondary"
-              >
-                {caption}
-              </p>
-            )}
-          </div>
-
-          <div
-            data-home-composer=""
-            className={caption ? "relative z-[1] mt-7 w-full sm:mt-8" : "relative z-[1] mt-8 w-full sm:mt-9"}
+      {backdropStyle === landscape
+        ? <ConversationLandscape key={bot.id} scene={landscape} />
+        : <AssistantHomeBackdrop style={backdropStyle} />}
+      <div className="conversation-viewport">
+        <div className="m-auto flex w-full max-w-[580px] shrink-0 flex-col items-center text-center">
+          <button
+            type="button"
+            data-home-avatar=""
+            onClick={onOpenProfile}
+            title={t("chat.openProfileAria", { name: bot.name })}
+            aria-label={t("chat.openProfileAria", { name: bot.name })}
+            className="flex max-w-full flex-col items-center gap-2 rounded-2xl px-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
           >
+            {tianshu && !customBrand && !bot.avatarUrl && !bot.mascotBody?.startsWith("tuanzi-") && !bot.mascotBodyColor
+              ? <DomiMark className="conversation-portrait size-20" />
+              : <span className="conversation-portrait flex size-20 items-center justify-center">
+                  <BotAvatar bot={bot} size={80} state="idle" motion="none" />
+                </span>}
+            {tianshu && !customBrand
+              ? <DomiWordmark label={productName()} className="h-6" />
+              : <h1 dir="auto" className="max-w-full truncate text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">
+                  {customBrand ? productName() : bot.name}
+                </h1>}
+          </button>
+          <div dir="auto" title={subtitle} data-home-subtitle="" className="mt-1.5 max-w-full truncate px-4 text-[13px] leading-5 text-ink-secondary">
+            {subtitle}
+          </div>
+          {caption && <p dir="auto" title={caption} data-home-description="" className="mt-1 line-clamp-2 max-w-[440px] px-4 text-[13px] leading-5 text-ink-secondary [overflow-wrap:anywhere]">
+            {caption}
+          </p>}
+          <div data-home-composer={tianshu ? "tianshu" : ""} className="relative z-[1] mt-6 w-full text-start">
             {composer}
           </div>
+          {tianshu && <HomeRecentSessions excludeBotId={bot.id} />}
         </div>
       </div>
     </div>

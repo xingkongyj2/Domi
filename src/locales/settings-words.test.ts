@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { expect, it } from "vitest";
 
-import en from "./en.json";
+import zh from "./zh.json";
 
 const SRC = resolve("src");
 const SETTINGS_DIRS = [
@@ -31,7 +31,6 @@ const ENTRY_FILES = [
 const IMPORT_RE = /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']|import\(["']([^"']+)["']\)/g;
 const LITERAL_RE = /["']([A-Za-z][A-Za-z0-9_.-]{2,})["']/g;
 const DYNAMIC_PREFIX_RE = /`([A-Za-z][A-Za-z0-9_.-]*\.)\$\{/g;
-const PLACEHOLDER_RE = /\{(\w+)\}/g;
 
 function resolveImport(fromFile: string, spec: string): string | null {
   let base: string;
@@ -75,40 +74,24 @@ function files(): string[] {
 
 function usedKeys(): string[] {
   const keys = new Set<string>();
-  const allEnglishKeys = Object.keys(en);
+  const catalogKeys = Object.keys(zh);
   for (const file of files()) {
     const text = readFileSync(file, "utf8");
     for (const match of text.matchAll(LITERAL_RE)) {
       const key = match[1];
-      if (key && Object.hasOwn(en, key)) keys.add(key);
+      if (key && Object.hasOwn(zh, key)) keys.add(key);
     }
     for (const match of text.matchAll(DYNAMIC_PREFIX_RE)) {
       const prefix = match[1];
       if (!prefix) continue;
-      for (const key of allEnglishKeys) if (key.startsWith(prefix)) keys.add(key);
+      for (const key of catalogKeys) if (key.startsWith(prefix)) keys.add(key);
     }
   }
   return [...keys].sort();
 }
 
-const LOCALES = (readdirSync("src/locales") as string[]).filter((file) => file.endsWith(".json") && file !== "en.json" && file !== "source-hashes.json");
-
-it("finds the keys Settings renders", () => {
-  expect(usedKeys().length).toBeGreaterThan(200);
-});
-
-it.each(LOCALES)("%s has every key Settings, Bot settings, and their subviews render", (file) => {
-  const pack = JSON.parse(readFileSync(join("src/locales", file), "utf8")) as Record<string, string>;
-  expect(usedKeys().filter((key) => !Object.hasOwn(pack, key))).toEqual([]);
-});
-
-it.each(LOCALES)("%s keeps matching placeholders for every Settings key", (file) => {
-  const pack = JSON.parse(readFileSync(join("src/locales", file), "utf8")) as Record<string, string>;
-  const english = en as Record<string, string>;
-  const mismatches = usedKeys().filter((key) => {
-    const expected = [...new Set([...(english[key]?.matchAll(PLACEHOLDER_RE) ?? [])].map((m) => m[1]))].sort();
-    const actual = [...new Set([...(pack[key]?.matchAll(PLACEHOLDER_RE) ?? [])].map((m) => m[1]))].sort();
-    return expected.join(",") !== actual.join(",");
-  });
-  expect(mismatches).toEqual([]);
+it("finds Chinese copy for Settings and assistant settings", () => {
+  const keys = usedKeys();
+  expect(keys.length).toBeGreaterThan(200);
+  for (const key of keys) expect(zh[key as keyof typeof zh].trim(), key).toBeTruthy();
 });

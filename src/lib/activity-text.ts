@@ -1,9 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import { hasLocaleKey, intlLocale, t, tFromServer } from "@/lib/i18n";
 import type { Message } from "@/state/store";
-import { formatServerText, isReferenceParam, type ServerTextParams } from "../../shared/server-text";
-
-declare const __LEGACY_ROUTINE_LINES__: Readonly<Record<string, string>>;
+import { isReferenceParam, type ServerTextParams } from "../../shared/server-text";
 
 type NoticeTool = Pick<NonNullable<Message["tool"]>, "nameCode" | "nameParams">;
 
@@ -33,16 +31,16 @@ function wordedParams(params: ServerTextParams | undefined): ServerTextParams | 
 }
 
 /** Only `chat.notice.*` keys are taken, so a stored row cannot make the app show any other catalog string. */
-export function noticeText(code: string | undefined, english: string, params?: ServerTextParams): string {
-  if (!isNoticeCode(code)) return english;
+export function noticeText(code: string | undefined, stored: string, params?: ServerTextParams): string {
+  if (!isNoticeCode(code)) return stored;
   try {
     return noticeWords(code, params);
   } catch {
-    return english;
+    return stored;
   }
 }
 
-/** Throws when this build lacks the key, a part or a param, so the caller keeps its English. */
+/** Throws when this build lacks the key, a part or a param, so the caller keeps the stored text. */
 export function noticeWords(code: string, params?: ServerTextParams): string {
   if (!isNoticeCode(code) || !hasLocaleKey(code)) throw new Error(`unknown notice ${code}`);
   const worded = wordedParams(params) ?? {};
@@ -50,28 +48,27 @@ export function noticeWords(code: string, params?: ServerTextParams): string {
   return t(code as LocaleKey, worded);
 }
 
-export function activityText(tool: NoticeTool, english: string): string {
-  return noticeText(tool.nameCode, english, tool.nameParams);
+export function activityText(tool: NoticeTool, stored: string): string {
+  return noticeText(tool.nameCode, stored, tool.nameParams);
 }
 
 
 const LINE_PREFIXES = ["routines.server.", "chat.notice."];
 
-function englishParams(params: ServerTextParams | undefined): ServerTextParams {
-  return Object.fromEntries(Object.entries(params ?? {}).map(([name, value]) =>
-    [name, isReferenceParam(name, value) && Object.hasOwn(__LEGACY_ROUTINE_LINES__, value) ? __LEGACY_ROUTINE_LINES__[value]! : value]));
+function matchesStoredLine(code: LocaleKey, stored: string, params: ServerTextParams): boolean {
+  const template = t(code);
+  const fields = [...template.matchAll(/\{(\w+)\}/g)].map((match) => match[1]!);
+  if (fields.some((name) => !Object.hasOwn(params, name))) return false;
+  if (t(code, wordedParams(params)) === stored) return true;
+  if (fields.length === 0) return stored === "Nothing new since the last check" && code === "routines.server.nothingNew";
+  return fields.every((name) => isReferenceParam(name, params[name]!) || stored.includes(String(params[name])));
 }
 
-/** A routine's stored line (`checkTroubleCode`, a run's `outputCode`, `errorCode`, `attentionCode`) in the reader's
- * language. Only `routines.server.*` and `chat.notice.*` keys are taken, and only while the field still reads as that
- * line's English: a later line the server wrote without a code is shown as written. */
-export function routineLineText(code: string | undefined, english: string, params?: ServerTextParams): string {
-  if (!code || !LINE_PREFIXES.some((prefix) => code.startsWith(prefix)) || !hasLocaleKey(code)) return english;
-  const enTemplate = __LEGACY_ROUTINE_LINES__[code];
-  if (enTemplate !== undefined && formatServerText(enTemplate, englishParams(params)) !== english) return english;
+export function routineLineText(code: string | undefined, stored: string, params: ServerTextParams = {}): string {
+  if (!code || !LINE_PREFIXES.some((prefix) => code.startsWith(prefix)) || !hasLocaleKey(code)) return stored;
   try {
-    return tFromServer(code, english, wordedParams(params));
+    return matchesStoredLine(code, stored, params) ? tFromServer(code, stored, wordedParams(params)) : stored;
   } catch {
-    return english;
+    return stored;
   }
 }

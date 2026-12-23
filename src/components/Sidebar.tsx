@@ -67,7 +67,6 @@ import { botListItemPointerIntent } from "@/lib/sidebar-selection";
 import { SidebarFooter } from "./SidebarFooter";
 import { SidebarProfileMenu } from "./SidebarProfileMenu";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
-import { useFeature } from "@/lib/use-feature";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
@@ -706,10 +705,8 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
   const advanced = useAdvancedMode();
   const { bot, selected, deleting, mascotMotion, reveal, pendingQueued, groups, instances, density, query, dispatch, onMenu, renameRequest, botDrag: drag, botDrop: drop, botDragging: dragging } = props;
   const showThreads = useShowThreads();
-  const threadTabs = useFeature("threadTabs");
   const phone = useMediaQuery(PHONE_LAYOUT, false);
-  const hideSidebarThreads = threadTabs && !phone;
-  const showSidebarThreads = showThreads && !hideSidebarThreads;
+  const showSidebarThreads = showThreads && phone;
   const remoteClient = false;
   const [renaming, setRenaming] = useState(false);
   const [threadsOpen, setThreadsOpen] = useSearchDisclosure(`bot:${bot.id}`, showSidebarThreads ? query : "", searchMatchesThreads(query, bot.tasks, bot.projects));
@@ -719,9 +716,9 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
   const expanded = showSidebarThreads && !iconOnly && threadsOpen && hasThreadList;
   useEffect(() => { if (iconOnly) setRenaming(false); }, [iconOnly]);
   const simpleRow = !advanced && !showThreads && density === "comfortable";
-  const fillOnLabel = useFillOnLabel(bot, props.drafting) && simpleRow && !hideSidebarThreads;
+  const fillOnLabel = useFillOnLabel(bot, props.drafting) && simpleRow && phone;
   const rowSelected = (selected && !fillOnLabel) || props.workspaceActive === true;
-  const showFold = simpleRow && !hideSidebarThreads && canUnfold(bot);
+  const showFold = simpleRow && phone && canUnfold(bot);
   const heroCard = hero && !iconOnly;
   const hasWorkspace = !deleting && Boolean(workspaceAssistantFor(bot));
   const avatarSize = iconOnly ? 30 : heroCard ? 32 : 28;
@@ -893,7 +890,7 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
     {advanced && !iconOnly && showSidebarThreads && threadsOpen && hasThreadList && <BotThreadList {...props} hidden={!showSidebarThreads}
       activityLabel={liveActivityLabel(sidebarMessage(last))}
       query={bot.name.toLowerCase().includes(query.toLowerCase()) || bot.title.toLowerCase().includes(query.toLowerCase()) ? "" : query} />}
-    {!hideSidebarThreads && (simpleRow ? <SidebarThreadLabels bot={bot} selected={selected} drafting={props.drafting} rowThreadId={bot.threadId} pendingQueued={pendingQueued} dispatch={dispatch} /> : (advanced || (!iconOnly && (waiting || unread || bot.tasks?.some(runningRoutineRun)))) && <SidebarBotActivity bot={bot} rowThreadId={bot.threadId} density={density} pendingQueued={pendingQueued} dispatch={dispatch} waitingOnly={!advanced} runsOnly={expanded} />)}
+    {phone && (simpleRow ? <SidebarThreadLabels bot={bot} selected={selected} drafting={props.drafting} rowThreadId={bot.threadId} pendingQueued={pendingQueued} dispatch={dispatch} /> : (advanced || (!iconOnly && (waiting || unread || bot.tasks?.some(runningRoutineRun)))) && <SidebarBotActivity bot={bot} rowThreadId={bot.threadId} density={density} pendingQueued={pendingQueued} dispatch={dispatch} waitingOnly={!advanced} runsOnly={expanded} />)}
     </>
   );
 }, sameBotRowProps);
@@ -909,7 +906,6 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
 }) {
   const state = useStoreSelector(sidebarState, sameSidebarState), dispatch = useStoreDispatch();
   const showThreads = useShowThreads();
-  const threadTabs = useFeature("threadTabs");
   const remoteClient = false;
   const { capabilities } = useDesktopCapabilities();
   const phone = useMediaQuery(PHONE_LAYOUT, false);
@@ -1076,11 +1072,10 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   ];
   const layout = sections.arrange(naturalSectionIds);
   const sectionIds = withUnreadSection(layout.sectionIds, unreadBots.length > 0);
-  const showPinnedCircleThreads = !simpleDesk && !rail && !(threadTabs && !phone) && pinnedCircleThreadListVisible(pinnedCircles, density, pinnedBots.length);
+  const showPinnedCircleThreads = phone && !rail && pinnedCircleThreadListVisible(pinnedCircles, density, pinnedBots.length);
   const managerBots = (simpleDesk || rail) ? [...(primary ? [primary] : []), ...pinnedBots] : [];
-  const selectedBot = state.activeView === "chat" || state.activeView === "assistant-workspace" ? state.bots.find((candidate) => candidate.id === state.selectedId) : undefined;
   const selectedGroup = state.activeView === "chat" ? state.groups.find((candidate) => candidate.id === state.selectedId) : undefined;
-  const studioOpen = rail && !phone && !inboxPage && Boolean((selectedBot && !threadTabs) || selectedGroup);
+  const studioOpen = rail && !phone && !inboxPage && Boolean(selectedGroup);
   const compactNavigation = density === "icons" && !studioOpen;
   const navigationRef = useCallback((node: HTMLDivElement | null) => {
     onNavigationSlot?.(node ? { node, compact: compactNavigation } : null);
@@ -1228,7 +1223,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
             onToggleMode={toggleCollapsed} onSearch={topBar ? openCommandPalette : railSearch} onCreate={openCreateModal} onSelectGroup={(groupId) => { const target = state.groups.find((candidate) => candidate.id === groupId); if (target) selectGroupDefaultChat(dispatch, target, state.bots); else dispatch({ type: "select", id: groupId }); }}
             onRoomMenu={setRoomMenu} plusControl={plusControl} archived={archivedEntry} windowDragStyle={windowDragStyle} windowNoDragStyle={windowNoDragStyle}
           />
-          {studioOpen && <SidebarStudioPane bot={selectedBot} workspaceActive={state.activeView === "assistant-workspace"} group={selectedGroup} drafting={state.newChat?.botId === selectedBot?.id} pendingQueued={state.pendingQueued} instances={state.instances} />}
+          {studioOpen && selectedGroup && <SidebarStudioPane group={selectedGroup} />}
           {resizeHandle}
         </>
       ) : (

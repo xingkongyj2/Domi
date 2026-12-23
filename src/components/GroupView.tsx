@@ -511,6 +511,7 @@ export function GroupView({ group, inForkPanel = false, bare = false, topBar = f
 
       {isEmptyStage ? (
         <GroupEmptyStage
+          jevOn={jevRoomRoutingOn(state.config)}
           group={group}
           members={members}
           remoteClient={remoteClient}

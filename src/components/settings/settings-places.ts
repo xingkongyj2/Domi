@@ -1,24 +1,21 @@
-// Every real place in Settings, as the person reads it in English: the list bots cite instead of guessing a menu path.
-// shared/settings-places.ts is this list written out (scripts/gen-settings-places.ts); settings-places.test.ts fails
-// when the two differ.
 import type { SettingsPlace } from "../../../shared/settings-places.ts";
 import { fullContext, pageById, SETTINGS_INDEX, SETTINGS_PAGES, type SettingsContext, type SettingsIndexEntry, type SettingsPage } from "./settings-index.ts";
 
-const HOW_TO_OPEN = "Settings opens from the menu under the person's name at the bottom of the sidebar (or Cmd+, on a Mac, Ctrl+, elsewhere).";
+const HOW_TO_OPEN = "点击侧边栏底部的「设置」打开设置。也可以按 ⌘,（Mac）或 Ctrl,（其他系统）。";
 
 const ARROW = " → ";
 const JUMPS: Record<NonNullable<SettingsIndexEntry["jump"]>, string> = {
-  automations: "Automations, in the sidebar",
-  bot: "a bot's own Settings (click the bot's name at the top of its chat)",
-  shortcuts: "the keyboard shortcut list (the menu under the person's name → Keyboard shortcuts)",
+  automations: "侧边栏 → 自动化",
+  bot: "助手详情（点击对话顶部的助手名称）",
+  shortcuts: "侧边栏底部的用户菜单 → 键盘快捷键",
 };
 
 const SEEN = { here: {}, elsewhere: { here: false }, browser: { desktop: false, here: false, home: false } } satisfies Record<string, Partial<SettingsContext>>;
 const SEEN_ON: Record<string, string> = {
-  here: "the desktop app, on this computer's own page", "here,elsewhere": "the desktop app", "elsewhere,browser": "a server's own page", browser: "in a browser",
+  here: "桌面应用的本机页面", "here,elsewhere": "桌面应用", "elsewhere,browser": "服务器页面", browser: "浏览器",
 };
 const KINDS: ReadonlyArray<{ only: string; ctx: Partial<SettingsContext> }> = [
-  { only: "a place with the skills library on", ctx: { skills: true } },
+  { only: "已开启技能库", ctx: { skills: true } },
 ];
 
 function onlyOn(shows: (ctx: SettingsContext) => boolean): string | undefined {
@@ -29,16 +26,16 @@ function onlyOn(shows: (ctx: SettingsContext) => boolean): string | undefined {
 }
 
 function fill(text: string): string {
-  return text.replaceAll("{app}", "Domi").replaceAll("{place}", "This computer");
+  return text.replaceAll("{app}", "Domi").replaceAll("{place}", "这台电脑");
 }
 
 export function buildSettingsPlaces(labels: Readonly<Record<string, string>>): SettingsPlace[] {
   const label = (key: string) => {
     const text = labels[key];
-    if (!text) throw new Error(`no English label for ${key}`);
+    if (!text) throw new Error(`缺少中文标签 ${key}`);
     return fill(text);
   };
-  const pagePath = (page: SettingsPage) => `Settings${ARROW}${label(page.labelKey)}`;
+  const pagePath = (page: SettingsPage) => `设置${ARROW}${label(page.labelKey)}`;
   const places: SettingsPlace[] = [];
   for (const page of SETTINGS_PAGES) {
     const only = onlyOn(page.when);
@@ -63,20 +60,18 @@ export function buildSettingsPlaces(labels: Readonly<Record<string, string>>): S
     });
   }
   places.push(
-    { id: "sidebar", path: "the sidebar", words: ["sidebar", "order", "pin", "group", "archive"] },
-    { id: "show-helper", path: "the helper's menu in the sidebar", words: [] },
-    { id: "domain", path: "the self-hosted server's configuration", words: [] },
-    { id: "tianshu-backdrop", path: "Duomi's chat background, via app_settings", words: [] },
-    { id: "other-assistant-backdrop", path: "the assistant's chat background, via app_settings", words: [] },
+    { id: "sidebar", path: "侧边栏", words: ["sidebar", "order", "pin", "group", "archive"] },
+    { id: "show-helper", path: "侧边栏的助手菜单", words: [] },
+    { id: "domain", path: "自托管服务器配置", words: [] },
+    { id: "tianshu-backdrop", path: "多米的聊天背景（app_settings）", words: [] },
+    { id: "other-assistant-backdrop", path: "助手的聊天背景（app_settings）", words: [] },
   );
   return places;
 }
 
 export function settingsPlacesFile(labels: Readonly<Record<string, string>>): string {
   return [
-    "// Written by scripts/gen-settings-places.ts from Settings' own index and the English catalog; edit those, then run it.",
-    "",
-    "/** A real place in Settings, as the person reads it in English. `only` limits the place to an app or environment.",
+    "/** A visible path in Settings. `only` limits the place to an app or environment.",
     " * `note` adds context to the path. */",
     "export interface SettingsPlace {",
     "  id: string;",

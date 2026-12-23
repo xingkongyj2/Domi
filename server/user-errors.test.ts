@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import englishCatalog from "../src/locales/en.json" with { type: "json" };
+import zhCatalog from "../src/locales/zh.json" with { type: "json" };
 import { redactSecretsInText } from "../shared/redact.ts";
 import { USER_ERROR, refusalBody, refusalText, userError, userErrorFields, userErrorThrown } from "./user-errors.ts";
 
 describe("user errors", () => {
   it("the catalog's server errors are exactly the ones the server sends", () => {
-    const catalog = Object.fromEntries(Object.entries(englishCatalog).filter(([key]) => key.startsWith("serverError.")));
+    const catalog = Object.fromEntries(Object.entries(zhCatalog).filter(([key]) => key.startsWith("serverError.")));
     expect(catalog).toEqual(USER_ERROR);
   });
 

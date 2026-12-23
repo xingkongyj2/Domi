@@ -5,43 +5,29 @@ import { t } from "@/lib/i18n";
 import { sameDrawnBot } from "@/lib/drawn-bots";
 import { nextRename } from "@/lib/rename";
 import { localizedTaskTitle } from "@/lib/task-title";
-import { useFeature } from "@/lib/use-feature";
 import type { Bot } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { BotAvatar } from "./Avatar";
+import { FLOAT_SURFACE } from "./elevated";
 import { reducedMotion } from "./MenuMotion";
-import { botShowsTabs, closeThreadTab, neighbourOf, openTabId, reopenThreadTab, sameTabs, stripTabs, useClosedThreadTabs, type ThreadTab } from "./thread-tabs";
+import { closeThreadTab, neighbourOf, openTabId, reopenThreadTab, sameTabs, stripTabs, useClosedThreadTabs, type ThreadTab } from "./thread-tabs";
 import { useSlidingIndicator, useTabMotion } from "./thread-tab-motion";
 import { UndoToast, useUndoToast } from "./UndoToast";
 
-const TAB = "thread-tab group/tab relative z-[1] flex h-8.5 min-w-24 max-w-42 shrink items-center rounded-t-lg ps-3 pe-1 pb-0.5 text-[13px] leading-[18px] outline-none transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
+const TAB_CARD = "h-7 rounded-[8px]";
+const TAB = "thread-tab group/tab relative z-[1] flex min-w-24 max-w-42 shrink items-center ps-3 pe-1 text-[13px] leading-[18px] outline-none transition-colors duration-[120ms] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none";
 const CLOSE = "pointer-events-none ms-1 flex size-5 shrink-0 items-center justify-center rounded-full text-ink-tertiary opacity-0 transition-opacity duration-[120ms] hover:bg-ink/[0.08] hover:text-ink group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 group-focus-within/tab:pointer-events-auto group-focus-within/tab:opacity-100 touch:pointer-events-auto touch:opacity-100 motion-reduce:transition-none";
 const FADE = 24;
 
-/** Whether the chat header shows the thread tab strip in place of the bot's pill and New thread, in windows wide enough
- * for it: whenever Thread tabs is on, so a bot with one thread still has the strip's + to make another. */
-export function useThreadTabsShown(): boolean {
-  return useFeature("threadTabs");
-}
-
-/** Whether this bot has two threads or more to switch between, its blank New thread chat counted: Simple's pill
- * switcher shows for these, whether or not Thread tabs is on. */
-export function useBotHasThreads(botId: string): boolean {
-  return useStoreSelector((state) => botShowsTabs(state.bots.find((bot) => bot.id === botId), state.newChat));
-}
-
-/** A bot's threads as tabs in the chat header, with a + for a new one, once Thread tabs is on. */
 export function HeaderThreadTabs({ bot }: { bot: Bot }) {
-  const on = useFeature("threadTabs");
   const closed = useClosedThreadTabs(bot.id);
   const active = openTabId(bot);
   const prevActive = useRef(active);
   useEffect(() => {
     const changed = prevActive.current !== active;
     prevActive.current = active;
-    if (on && changed && active && closed.has(active)) reopenThreadTab(bot.id, active);
-  }, [on, bot.id, active, closed]);
-  if (!on) return null;
+    if (changed && active && closed.has(active)) reopenThreadTab(bot.id, active);
+  }, [bot.id, active, closed]);
   return <Strip bot={bot} tabs={stripTabs(bot, closed)} active={active} />;
 }
 
@@ -64,7 +50,6 @@ const sameStrip = (a: StripProps, b: StripProps) => a.active === b.active && sam
 const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
   const dispatch = useStoreDispatch();
   const panelOpen = useStoreSelector((state) => state.settingsOpen);
-  const panelBeside = useStoreSelector((state) => state.settingsOpen || state.computerOpen || state.inspectorOpen || state.activityOpen);
   const scroller = useRef<HTMLDivElement>(null);
   const { shown, entering } = useTabMotion(tabs, scroller);
   const indicator = useSlidingIndicator(scroller, active);
@@ -153,17 +138,17 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
   };
 
   return (
-    <div data-thread-tabs={bot.id} data-panel-beside={panelBeside ? "" : undefined} className="flex h-full min-w-0 flex-1 items-end max-md:hidden">
+    <div data-thread-tabs={bot.id} className="flex h-full min-w-0 flex-1 items-center max-md:hidden">
       <button type="button" data-thread-tabs-bot aria-label={t("chat.openProfileAria", { name: bot.name })} title={t("chat.openBotPanel")} aria-expanded={panelOpen}
         onClick={() => dispatch({ type: "toggleSettings", open: !panelOpen })}
-        className="mb-0.5 flex h-8 max-w-40 shrink-0 items-center gap-1.5 rounded-full ps-1.5 pe-2.5 text-[13px] font-medium leading-[18px] text-ink outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06] active:bg-ink/[0.08] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
+        className="flex h-[30px] max-w-40 shrink-0 items-center gap-1.5 rounded-full ps-1.5 pe-2.5 text-[13px] font-medium leading-[18px] text-ink outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06] active:bg-ink/[0.08] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
         <BotAvatar bot={bot} size={20} />
         <span dir="auto" className="min-w-0 truncate">{bot.name}</span>
       </button>
       <div ref={scroller} role="tablist" aria-label={t("task.namedList", { name: bot.name })} onKeyDown={onKey} onScroll={measure} onWheel={scrollSideways}
         style={{ maskImage: fade, WebkitMaskImage: fade }}
-        className="relative flex h-full min-w-0 items-end gap-0.5 overflow-x-auto overflow-y-hidden px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {indicator.box && <span aria-hidden="true" data-tab-indicator data-glide={indicator.glide ? "" : undefined} className="thread-tab-indicator"
+        className="relative flex h-full min-w-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden scroll-px-2.5 px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {indicator.box && <span aria-hidden="true" data-tab-indicator data-glide={indicator.glide ? "" : undefined} className={cn("thread-tab-indicator pointer-events-none absolute left-0", TAB_CARD, FLOAT_SURFACE)}
           style={{ transform: `translateX(${indicator.box.left}px)`, width: indicator.box.width }} />}
         {shown.map((tab) => {
           const selected = tab.threadId === active && !tab.leaving;
@@ -174,7 +159,7 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
               data-entering={entering.has(tab.threadId) ? "" : undefined} data-leaving={tab.leaving ? "" : undefined} aria-hidden={tab.leaving || undefined}
               onClick={() => { if (renaming !== tab.threadId) open(tab); }} onDoubleClick={() => startRename(tab)}
               onMouseDown={(event) => { if (event.button === 1) event.preventDefault(); }} onAuxClick={(event) => onAuxClick(event, tab)}
-              className={cn(TAB, selected ? "font-medium text-ink" : "cursor-default text-ink-secondary hover:text-ink")}>
+              className={cn(TAB, TAB_CARD, selected ? "font-medium text-ink" : "cursor-default bg-composer/55 text-ink-secondary shadow-xs hover:bg-composer/85 hover:text-ink")}>
               {renaming === tab.threadId ? (
                 <input autoFocus dir="auto" value={draft} maxLength={80} aria-label={t("task.renameAria")}
                   onFocus={(event) => event.currentTarget.select()} onChange={(event) => setDraft(event.target.value)}
@@ -207,7 +192,7 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
       </div>
       {canWrite && (
         <button type="button" data-thread-tabs-new aria-label={t("task.newShort")} title={t("task.newShort")} onClick={() => dispatch({ type: "newTask", botId: bot.id })}
-          className="mb-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors duration-[120ms] hover:bg-ink/[0.06] hover:text-ink active:bg-ink/[0.08] motion-reduce:transition-none">
+          className="flex size-[30px] shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors duration-[120ms] hover:bg-ink/[0.06] hover:text-ink active:bg-ink/[0.08] motion-reduce:transition-none">
           <Plus size={16} aria-hidden="true" />
         </button>
       )}

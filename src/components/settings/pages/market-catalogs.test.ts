@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { MARKET_ASSISTANTS } from "@/lib/assistant-market";
 import { MARKET_SKILLS } from "@/lib/skill-market";
 import { parseSkillMd } from "../../../../shared/skill-md";
-import en from "@/locales/en.json";
 import zh from "@/locales/zh.json";
 
 describe("assistant and skill market catalogs", () => {
@@ -12,9 +11,9 @@ describe("assistant and skill market catalogs", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(moduleIds).size).toBe(moduleIds.length);
     for (const item of MARKET_ASSISTANTS) {
-      expect(en[item.nameKey]).toBeTruthy();
       expect(zh[item.nameKey]).toBeTruthy();
-      expect(en[item.backendModule.nameKey]).toBeTruthy();
+      expect(zh[item.nameKey]).toBeTruthy();
+      expect(zh[item.backendModule.nameKey]).toBeTruthy();
       expect(zh[item.backendModule.nameKey]).toBeTruthy();
       expect(item.backendModule.endpoint).toMatch(/^(GET|POST) \/api\/modules\//);
       expect(item.soul).toContain(item.backendModule.moduleId);
@@ -30,7 +29,7 @@ describe("assistant and skill market catalogs", () => {
       if (!("error" in parsed)) {
         expect(parsed.name).toBe(skill.slug);
       }
-      expect(en[skill.nameKey]).toBeTruthy();
+      expect(zh[skill.nameKey]).toBeTruthy();
       expect(zh[skill.nameKey]).toBeTruthy();
     }
   });

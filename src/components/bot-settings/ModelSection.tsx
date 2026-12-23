@@ -23,16 +23,12 @@ export function ModelSection({ bot }: { bot: Bot }) {
         <ModelPicker
           bot={bot}
           contained
-          label={
-            <div>
-              <div className={settingsSectionTitleCls}>{t("model.section.default")}</div>
-              <div className="mt-0.5 text-[12.5px] text-ink-secondary">
-                {draft ? t("model.section.starting") : t("model.section.threads")}
-              </div>
-              <ProposalStatus bot={bot} kind="chief" />
-            </div>
-          }
+          label={<div className={cn(settingsSectionTitleCls, "shrink-0")}>{t("model.section.default")}</div>}
         />
+        <div className="mt-1 text-[12.5px] text-ink-secondary">
+          {draft ? t("model.section.starting") : t("model.section.threads")}
+        </div>
+        <ProposalStatus bot={bot} kind="chief" />
         {!draft && <ThreadModelsLine bot={bot} className="mt-3" />}
         {!draft && <div className="mt-3 text-[12px] text-ink-tertiary">{t("model.section.installationDefault")}</div>}
       </div>

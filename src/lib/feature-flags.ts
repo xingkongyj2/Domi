@@ -1,6 +1,6 @@
 
 export interface FeatureFlagConfig {
-  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; sharedComputers?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; roomMemoryCapture?: boolean; savedSteps?: boolean; savedStepsHere?: boolean; usbPhoneTakeover?: boolean; skillBurger?: boolean; threadTabs?: boolean; roomFeed?: boolean; roomFeedSince?: number; suggestedReplies?: boolean };
+  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; sharedComputers?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; roomMemoryCapture?: boolean; savedSteps?: boolean; savedStepsHere?: boolean; usbPhoneTakeover?: boolean; skillBurger?: boolean; roomFeed?: boolean; roomFeedSince?: number; suggestedReplies?: boolean };
 }
 
 export function skillAuthoringEnabled(config: FeatureFlagConfig | null | undefined): boolean {
@@ -81,10 +81,6 @@ export function skillBurgerEnabled(config: FeatureFlagConfig | null | undefined)
  * server that doesn't report it has no suggestions to give. */
 export function suggestedRepliesEnabled(config: FeatureFlagConfig | null | undefined): boolean {
   return config?.features?.suggestedReplies === true;
-}
-
-export function threadTabsEnabled(config: FeatureFlagConfig | null | undefined): boolean {
-  return config?.features?.threadTabs === true;
 }
 
 /** Whether this home shows rooms as their feed: one from this version on reports `features.roomFeedSince` (and

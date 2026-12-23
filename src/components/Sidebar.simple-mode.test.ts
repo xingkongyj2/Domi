@@ -4,11 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initialState, type AppState, type Bot, type Group } from "@/state/store";
 import type { SidebarDensity } from "@/lib/sidebar-preferences";
 
-const fixture = vi.hoisted(() => ({ advanced: false, showThreads: true, admin: true as boolean | null, state: {} as Partial<AppState>, dispatch: vi.fn() }));
+const fixture = vi.hoisted(() => ({ phone: false, advanced: false, showThreads: true, admin: true as boolean | null, state: {} as Partial<AppState>, dispatch: vi.fn() }));
 vi.mock("@/lib/interface-mode", async (original) => ({
   ...await original<typeof import("@/lib/interface-mode")>(),
   useAdvancedMode: () => fixture.advanced,
 }));
+vi.mock("@/lib/use-media-query", async (original) => {
+  const media = await original<typeof import("@/lib/use-media-query")>();
+  return { ...media, useMediaQuery: (query: string, fallback = false) => query === media.PHONE_LAYOUT ? fixture.phone : fallback };
+});
 vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => fixture.showThreads }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
@@ -56,6 +60,7 @@ function findElement(tree: ReactNode, attribute: string, value: string): ReactEl
 }
 
 beforeEach(() => {
+  fixture.phone = false;
   fixture.advanced = false;
   fixture.showThreads = true;
   fixture.admin = true;
@@ -592,11 +597,13 @@ describe("bot-first sidebar", () => {
     forgetSearchDisclosuresForTests();
   });
 
-  it("reveals a matching sole thread when searching a bot", () => {
+  it("reveals a matching thread in the phone sidebar only", () => {
     fixture.advanced = true;
     const single = { ...bot, projects: [], tasks: [bot.tasks![0]], unread: false };
-    const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", single, "last selected")));
-    expect(markup).toContain('data-sidebar-thread-row="last-selected"');
+    const render = () => renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", single, "last selected")));
+    expect(render()).not.toContain("data-sidebar-thread-row");
+    fixture.phone = true;
+    expect(render()).toContain('data-sidebar-thread-row="last-selected"');
   });
 
   it("does not change group collaboration histories or creation", () => {
@@ -669,8 +676,9 @@ describe("activity-only escape hatch", () => {
       { threadId: "run", title: "Morning report", createdAt: 2, routineRunId: "run-1", busy: true, activity: "working" },
     ] };
     const ended: Bot = { ...runner, tasks: runner.tasks!.map((task) => task.routineRunId ? { ...task, busy: false, activity: "idle" as const, unread: true } : task) };
-    // Searching "Main" opens the thread tree, which itself keeps routine runs out: the row is the only way in.
     const rows = (candidate: Bot, query = "") => renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate, query))).split('data-sidebar-activity-row="run"').length - 1;
+    expect(rows(runner)).toBe(0);
+    fixture.phone = true;
     for (const showThreads of [false, true]) for (const advanced of [false, true]) {
       fixture.showThreads = showThreads;
       fixture.advanced = advanced;
@@ -691,6 +699,8 @@ describe("activity-only escape hatch", () => {
     };
     fixture.advanced = true;
     fixture.showThreads = false;
+    expect(rows()).toEqual([]);
+    fixture.phone = true;
     expect(rows()).toEqual(["main-chat"]);
     fixture.state.selectedId = left.id;
     expect(rows()).toEqual(["main-chat"]);

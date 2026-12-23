@@ -288,8 +288,8 @@ describe("launch bundle", () => {
     expect(["App.tsx", "state/store.tsx", "components/Sidebar.tsx", "components/ChatView.tsx"].filter((file) => page.has(file))).toEqual([]);
   });
 
-  it("carries English and no other language: the one a person chose loads before the first render", () => {
-    expect([...launchModules()].filter((file) => file.startsWith("locales/")).sort()).toEqual(["locales/en.json", "locales/index.ts"]);
+  it("ships only the Simplified Chinese catalog", () => {
+    expect([...launchModules()].filter((file) => file.startsWith("locales/")).sort()).toEqual(["locales/index.ts", "locales/zh.json"]);
   });
 
   it("gives the window's rail a page of its own that leaves the app out", () => {
@@ -297,6 +297,6 @@ describe("launch bundle", () => {
     expect(rail.has("components/PlacesRail.tsx")).toBe(true);
     expect(rail.has("components/PlaceAddSheet.tsx")).toBe(true);
     expect(["App.tsx", "state/store.tsx", "components/Sidebar.tsx", "components/ChatView.tsx"].filter((file) => rail.has(file))).toEqual([]);
-    expect([...rail].filter((file) => file.startsWith("locales/")).sort()).toEqual(["locales/en.json", "locales/index.ts"]);
+    expect([...rail].filter((file) => file.startsWith("locales/")).sort()).toEqual(["locales/index.ts", "locales/zh.json"]);
   });
 });

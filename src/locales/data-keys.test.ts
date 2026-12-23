@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, it } from "vitest";
 
-import en from "./en.json";
+import zh from "./zh.json";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 function sources(dir: string): string[] {
@@ -18,7 +18,7 @@ function sources(dir: string): string[] {
 
 it("keeps no Data string that nothing reads", () => {
   const code = sources(root).join("\n");
-  const unread = Object.keys(en).filter((key) => key.startsWith("data.")).filter((key) => {
+  const unread = Object.keys(zh).filter((key) => key.startsWith("data.")).filter((key) => {
     const parent = key.slice(0, key.lastIndexOf(".") + 1);
     return !code.includes(`"${key}"`) && !code.includes(`\`${parent}\${`);
   });

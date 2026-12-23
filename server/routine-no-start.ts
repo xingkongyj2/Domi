@@ -2,7 +2,7 @@
 // before it fails, so after a few in a row its scheduled runs are spaced out instead, and every occurrence held back is
 // counted on one `missed` row (routine-skips.ts). The first run whose computer starts, turning the routine on again, or
 // any change to it ends the spacing.
-import { PLACE_EN } from "../shared/place-view.ts";
+import { PLACE_COPY } from "../shared/place-view.ts";
 import { outcomesNewestFirst } from "./routine-outcomes.ts";
 import type { RoutineAlert } from "./routine-recovery.ts";
 
@@ -15,11 +15,11 @@ export const NO_START_RUNS_BEFORE_SPACING = 3;
 export const NO_START_FIRST_SPACING_MS = 60 * 60_000;
 export const NO_START_SPACING_MS = 4 * 60 * 60_000;
 
-const [beforeBot, afterBot] = PLACE_EN["place.view.ccNoStart.line"].split("{bot}").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+const [beforeBot, afterBot] = PLACE_COPY["place.view.ccNoStart.line"].split("{bot}").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
 const NO_START = new RegExp(`^${beforeBot}.+${afterBot}`);
 
 /** The run failed because its cloud computer did not start. A busy or unavailable Cloud service reads differently and is not this. */
-export const failedToStartComputer = (run: Pick<Outcome, "status" | "error">): boolean => run.status === "failed" && Boolean(run.error) && NO_START.test(run.error!);
+export const failedToStartComputer = (run: Pick<Outcome, "status" | "error">): boolean => run.status === "failed" && !!run.error && (NO_START.test(run.error) || /^.+'s cloud desktop didn't start\./.test(run.error));
 
 /** The routine's newest outcomes, since it was last turned on or changed, that all failed because its cloud computer did not start. */
 export function noStartRuns<T extends Outcome>(routine: Spaced, runs: readonly T[]): T[] {

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { activityText, routineLineText } from "./activity-text";
 import { formatServerText } from "../../shared/server-text";
 import { redactParams } from "../../shared/redact";
-import en from "@/locales/en.json";
 import zh from "@/locales/zh.json";
 import { botLineText } from "./transcript-derivations";
 import { routineRunText } from "./routine-display";
@@ -16,13 +15,13 @@ afterEach(() => setLocale("en"));
 
 describe("a delegating bot's resumed line", () => {
   it("shows the line in the language the server used without translating it twice", () => {
-    const english = serverLine(undefined, "server.teammates.resumedQuestionRestart", { who: "Scout, Ada" });
-    expect(english).toBe("Resumed with a question from Scout, Ada after a restart, reviewing");
-    expect(activityText({}, english)).toBe(english);
+    const text = serverLine(undefined, "server.teammates.resumedQuestionRestart", { who: "Scout, Ada" });
+    expect(text).toBe("重启后已带着Scout, Ada的问题继续，正在查看");
+    expect(activityText({}, text)).toBe(text);
     setLocale("zh");
     const chinese = serverLine("zh", "server.teammates.resumedQuestionRestart", { who: "Scout, Ada" });
     expect(activityText({}, chinese)).toBe("重启后已带着Scout, Ada的问题继续，正在查看");
-    expect(activityText({}, english)).toBe(english);
+    expect(activityText({}, text)).toBe(text);
   });
 });
 
@@ -41,8 +40,7 @@ describe("server notices", () => {
       .toBe("这个 Grok 账号已达到使用上限 (Grok says: \"quota\")。请等它重置，或把这个机器人切换到别的 AI。");
   });
 
-  it("show the server's own English in English, and when a part or the zone cannot be worded", () => {
-    expect(activityText(resets, english)).toBe(english);
+  it("preserve the original text when a part or the zone cannot be worded", () => {
     setLocale("zh");
     expect(activityText({ ...resets, nameParams: { ...resets.nameParams, timeZone: "Not/AZone" } }, english)).toBe(english);
     expect(activityText({ ...resets, nameParams: { ...resets.nameParams, limit: "chat.notice.part.inventedLater" } }, english)).toBe(english);
@@ -58,7 +56,6 @@ describe("server notices", () => {
 
 describe("a routine's fixed lines", () => {
   it("are worded by their code, and only a routines.server code", () => {
-    expect(routineLineText("routines.server.nothingNew", "Nothing new since the last check")).toBe("Nothing new since the last check");
     setLocale("zh");
     expect(routineLineText("routines.server.nothingNew", "Nothing new since the last check")).toBe("自上次检查以来没有新内容");
     expect(routineLineText("chat.notice.resumingAfterRestart", "x")).toBe("x");
@@ -116,7 +113,7 @@ describe("what a reader is shown of a stored line", () => {
   it("is worded at the length limit, where the server cut the quoted failure to fit", () => {
     setLocale("zh");
     const params = { why: "routines.server.part.provider", failure: `${"x".repeat(450)}…` };
-    const english = formatServerText(en["routines.server.retryAfter"], { ...params, why: en["routines.server.part.provider"] });
+    const english = `Starting again shortly after a temporary error: ${params.failure}`;
     expect(english.length).toBeLessThanOrEqual(500);
     expect(routineLineText("routines.server.retryAfter", english, params)).toBe(formatServerText(zh["routines.server.retryAfter"], { ...params, why: zh["routines.server.part.provider"] }));
   });

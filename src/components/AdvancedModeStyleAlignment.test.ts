@@ -12,17 +12,12 @@ vi.mock("@/lib/interface-mode", async (original) => ({
   readAdvancedMode: () => true,
 }));
 
-const featureFixture = { threadTabs: false };
-
-vi.mock("@/lib/use-feature", () => ({
-  useFeature: (name: string) => name === "threadTabs" && featureFixture.threadTabs,
-}));
-
 import { AppTopBar } from "./AppTopBar";
 import { ActivityRun } from "./ActivityRun";
 import { BotSettingsDialog } from "./BotSettingsDialog";
 import { ChatView } from "./ChatView";
 import { GroupView } from "./GroupView";
+import { InboxPanel } from "./inbox/InboxPanel";
 import { chiefOfStaffBadge } from "./BotRole";
 import { buildCreateHubActions } from "./CreateHubModal";
 import { plainBotBubble } from "./chat-bubble";
@@ -75,7 +70,7 @@ const makeGroup = (): Group => ({
 });
 
 describe("Advanced mode visual style alignment with Simple mode", () => {
-  it("renders unified AppTopBar for bots, groups, and inbox without Simple RoomPanel toggle", () => {
+  it("renders assistant tabs and group titles in the top bar and Home tabs in the workspace without the Simple RoomPanel toggle", () => {
     const botHtml = renderToStaticMarkup(
       createElement(StoreProvider, null, createElement(AppTopBar, {
         bot: makeBot(),
@@ -84,7 +79,9 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       })),
     );
     expect(botHtml).toContain("data-app-top-bar=");
-    expect(botHtml).toContain("data-top-bar-title=");
+    expect(botHtml).toContain("data-thread-tabs=");
+    expect(botHtml).toContain("data-thread-tabs-new=");
+    expect(botHtml).not.toContain("data-top-bar-title=");
     expect(botHtml).toContain("data-top-bar-panel=");
     expect(botHtml).toContain("lucide-chevron-left");
     expect(botHtml).toContain("lucide-chevron-right");
@@ -104,16 +101,19 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       createElement(StoreProvider, null, createElement(AppTopBar, {
         activeView: "chat",
         inboxOpen: true,
+        sidebarOnly: true,
         roomPanelOpen: false,
-      })),
+      }), createElement(InboxPanel, { fullPage: true })),
     );
+    expect(inboxHtml).not.toContain("data-top-bar-right=");
+    expect(inboxHtml.match(/data-home-top-tabs=/g)).toHaveLength(1);
     expect(inboxHtml).toContain("data-top-bar-title=");
-    expect(inboxHtml).toContain("lucide-layers-2");
-    expect(inboxHtml).toContain("lucide-inbox");
+    expect(inboxHtml).toContain("workspace-tab-highlight");
+    expect(inboxHtml).toContain('data-tuanzi-variant="mix-yellow-mochi-plain"');
+    expect(inboxHtml).toContain('data-tuanzi-variant="mix-purple-bell-plain"');
   });
 
-  it("renders multi-tab HeaderThreadTabs in AppTopBar without duplicating tabs or bot pill in ChatView when threadTabs is enabled", () => {
-    featureFixture.threadTabs = true;
+  it("renders multi-tab HeaderThreadTabs in AppTopBar without duplicating tabs or bot pill in ChatView by default", () => {
     vi.stubGlobal("window", { ogb: undefined, location: { protocol: "http:", search: "" }, innerWidth: 1280 });
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
     try {
@@ -151,17 +151,6 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       expect(chatHtml).toContain('data-home-stage="tianshu"');
       expect(chatHtml).toContain('data-tianshu-composer=""');
 
-      featureFixture.threadTabs = false;
-      const chatNoTabsHtml = renderToStaticMarkup(
-        createElement(StoreProvider, null, createElement(ChatView, {
-          bot: multiThreadBot,
-          topBar: true,
-        })),
-      );
-      expect(chatNoTabsHtml).not.toContain('data-look="chat-header"');
-      expect(chatNoTabsHtml).not.toContain("data-chathead-pill=");
-      expect(chatNoTabsHtml).toContain('data-home-stage="tianshu"');
-
       const regularBotHtml = renderToStaticMarkup(
         createElement(StoreProvider, null, createElement(ChatView, {
           bot: makeBot({ id: "bot-regular", name: "月白风清", chiefOfStaff: false }),
@@ -187,17 +176,26 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
         })),
       );
       expect(panelHtml).toContain('data-testid="chat-more"');
-      expect(panelHtml).toContain('data-bot-settings-activity=""');
+      expect(panelHtml).toContain('data-panel-avatar="true"');
+      expect(panelHtml).toContain('data-panel-tab="details"');
+      expect(panelHtml).toContain('data-panel-tab="library"');
+      expect(panelHtml).toContain('data-panel-tab="computer"');
+      expect(panelHtml).toContain('data-bot-settings-section="activity"');
       expect(panelHtml).toContain('data-bot-settings-scroller=""');
-      expect(panelHtml).toContain("space-y-1.5 overflow-y-auto");
-      expect(panelHtml).not.toContain("flex-col gap-1 overflow-y-auto");
+      expect(panelHtml).toContain('data-panel-card="keeps"');
+      expect(panelHtml).toContain('data-panel-card="conversation"');
+      const more = panelHtml.indexOf('data-panel-card="more"');
+      expect(more).toBeGreaterThan(panelHtml.indexOf('data-panel-card="keeps"'));
+      expect(more).toBeGreaterThan(panelHtml.indexOf('data-panel-card="conversation"'));
+      for (const id of ["activity", "overview", "permissions", "history"]) {
+        expect(panelHtml.indexOf(`data-bot-settings-section="${id}"`)).toBeGreaterThan(more);
+      }
     } finally {
-      featureFixture.threadTabs = false;
       vi.unstubAllGlobals();
     }
   });
 
-  it("hides bot threads in the left sidebar in both Simple and Advanced modes when threadTabs is enabled", () => {
+  it("hides bot threads in the left sidebar in both Simple and Advanced modes by default", () => {
     vi.stubGlobal("window", { ogb: undefined, location: { protocol: "http:", search: "" }, innerWidth: 1280 });
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
     const multiThreadBot = makeBot({
@@ -222,31 +220,19 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       renameRequest: 0,
     };
     try {
-      featureFixture.threadTabs = false;
-      const simpleOff = renderToStaticMarkup(createElement(StoreProvider, null, createElement(SidebarSimpleBotCard, rowProps)));
-      expect(simpleOff).toContain("data-sidebar-focused-card=");
-      expect(simpleOff).toContain("data-sidebar-chat-row=");
-      expect(simpleOff).toContain("日常协调");
+      const simpleRow = renderToStaticMarkup(createElement(StoreProvider, null, createElement(SidebarSimpleBotCard, rowProps)));
+      expect(simpleRow).not.toContain("data-sidebar-focused-card=");
+      expect(simpleRow).not.toContain("data-sidebar-chat-row=");
+      expect(simpleRow).not.toContain("日常协调");
+      expect(simpleRow).toContain("data-sidebar-bot-row=");
 
-      const advOff = renderToStaticMarkup(createElement(StoreProvider, null, createElement(BotListItem, rowProps)));
-      expect(advOff).toContain("aria-expanded=");
-      expect(advOff).toContain("data-sidebar-bot-activity=");
-
-      featureFixture.threadTabs = true;
-      const simpleOn = renderToStaticMarkup(createElement(StoreProvider, null, createElement(SidebarSimpleBotCard, rowProps)));
-      expect(simpleOn).not.toContain("data-sidebar-focused-card=");
-      expect(simpleOn).not.toContain("data-sidebar-chat-row=");
-      expect(simpleOn).not.toContain("日常协调");
-      expect(simpleOn).toContain("data-sidebar-bot-row=");
-
-      const advOn = renderToStaticMarkup(createElement(StoreProvider, null, createElement(BotListItem, rowProps)));
-      expect(advOn).not.toContain("aria-expanded=");
-      expect(advOn).not.toContain("data-sidebar-bot-activity=");
-      expect(advOn).not.toContain("data-sidebar-thread-row=");
-      expect(advOn).not.toContain("方案评审");
-      expect(advOn).toContain("data-sidebar-bot-row=");
+      const advancedRow = renderToStaticMarkup(createElement(StoreProvider, null, createElement(BotListItem, rowProps)));
+      expect(advancedRow).not.toContain("aria-expanded=");
+      expect(advancedRow).not.toContain("data-sidebar-bot-activity=");
+      expect(advancedRow).not.toContain("data-sidebar-thread-row=");
+      expect(advancedRow).not.toContain("方案评审");
+      expect(advancedRow).toContain("data-sidebar-bot-row=");
     } finally {
-      featureFixture.threadTabs = false;
       vi.unstubAllGlobals();
     }
   });
@@ -360,7 +346,7 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
     const dialogSrc = readFileSync(resolve(process.cwd(), "src/components/BotSettingsDialog.tsx"), "utf8");
     expect(dialogSrc).toContain("useBotPanelWidth");
     expect(dialogSrc).toContain("SidePanelResizeHandle");
-    expect(dialogSrc).toContain("computer-surface-card");
+    expect(dialogSrc).toContain("<BotPanel");
 
     const avatarCardSrc = readFileSync(resolve(process.cwd(), "src/components/BotProfileAvatarCard.tsx"), "utf8");
     expect(avatarCardSrc).toContain("settingsCardCls");
@@ -465,7 +451,6 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
     vi.stubGlobal("window", { ogb: undefined, location: { protocol: "http:", search: "" }, innerWidth: 1280 });
     vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
     try {
-      featureFixture.threadTabs = true;
       const idleBot = makeBot({
         messages: [{ id: "m1", role: "bot", kind: "text", text: "早上好，现在是上午 9:30，今天", at: 1_700_000_000_000 }],
       });
@@ -580,7 +565,6 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
           { threadId: "t-2", title: "在干嘛", createdAt: 90, updatedAt: 200, busy: false, activity: "idle", archivedAt: 250 },
         ],
       });
-      featureFixture.threadTabs = false;
       const flatCardHtml = renderToStaticMarkup(
         createElement(StoreProvider, null, createElement(SidebarSimpleBotCard, {
           bot: archivedBot,
@@ -599,10 +583,10 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
           manager: true,
         })),
       );
-      expect(flatCardHtml).toContain("你能干什么");
-      expect(flatCardHtml).toContain("在干嘛");
-      expect(flatCardHtml).toContain("p-1 ");
-      expect(flatCardHtml).toContain("h-[44px]");
+      expect(flatCardHtml).not.toContain("你能干什么");
+      expect(flatCardHtml).not.toContain("在干嘛");
+      expect(flatCardHtml).not.toContain("data-sidebar-chat-row=");
+      expect(flatCardHtml).toContain("h-[52px]");
       expect(flatCardHtml).not.toContain("my-1 ");
       expect(flatCardHtml).not.toContain("已归档");
       expect(flatCardHtml).not.toContain("Archived (");
@@ -619,7 +603,6 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       expect(sidebarSrc).not.toContain("<BotModelBadge");
       expect(sidebarSrc).not.toContain("flex h-[30px] items-center ps-2 pe-2.5");
     } finally {
-      featureFixture.threadTabs = false;
       vi.unstubAllGlobals();
     }
   });
@@ -646,7 +629,8 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       const topBarHtml = renderToStaticMarkup(
         createElement(StoreProvider, null, createElement(AppTopBar, { bot: introOnlyBot, activeView: "chat", roomPanelOpen: false })),
       );
-      expect(topBarHtml).not.toContain("未命名对话");
+      expect(topBarHtml).toContain('data-tab-id="t-intro"');
+      expect(topBarHtml).toContain("未命名对话");
 
       const realBot = makeBot({
         messages: [{ id: "u-1", role: "user", kind: "text", at: 100, text: "hi" }],

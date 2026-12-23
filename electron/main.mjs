@@ -157,6 +157,7 @@ function applyUnreadBadge(win = mainWindow, { notify = false } = {}) {
 }
 
 // GNOME groups the window with its desktop entry only when both identities match; set before ready.
+app.commandLine.appendSwitch("lang", nativeText.intlTag());
 const linuxSoftwareRendering = process.platform === "linux" && (linuxDisablesGpu() || app.commandLine.hasSwitch("disable-gpu"));
 if (linuxSoftwareRendering) app.disableHardwareAcceleration();
 if (process.platform === "linux") {

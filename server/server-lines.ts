@@ -1,5 +1,5 @@
 import { APP_LANGUAGE } from "../shared/app-language.ts";
-import { legacyEnglish, zh } from "./server-line-packs.ts";
+import { zh } from "./server-line-packs.ts";
 
 export type ServerLineKey = Extract<keyof typeof zh, `server.${string}`>;
 
@@ -20,9 +20,17 @@ function matcherOf(template: string): RegExp {
   return matcher;
 }
 
-/** Matches stored system lines in both Chinese and legacy English, with any placeholder values. */
+const storedLines: Partial<Record<ServerLineKey, RegExp>> = {
+  "server.rooms.held": /^.+ is held \(stopped by you\) — @mention it or say resume$/s,
+  "server.rooms.turnStalled.one": /^.+'s room turn made no progress for \d+ minute and was stopped$/s,
+  "server.rooms.turnStalled.many": /^.+'s room turn made no progress for \d+ minutes and was stopped$/s,
+  "server.teammates.waitCardClosed": /^The card it waited on was replaced or closed$/,
+  "server.rooms.postedIn": /^Posted in .+$/s,
+  "server.reports.when.minutes": /^in about \d+ minutes$/,
+};
+
 export function isServerLine(key: ServerLineKey, text: string): boolean {
-  return matcherOf(zh[key]).test(text) || matcherOf(legacyEnglish[key]).test(text);
+  return matcherOf(zh[key]).test(text) || storedLines[key]?.test(text) === true;
 }
 
 export const conversationLanguage = (_threadId: string): string => APP_LANGUAGE;

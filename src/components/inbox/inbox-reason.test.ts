@@ -33,7 +33,7 @@ describe("why a line is in the inbox", () => {
 
   it("says it in the person's words", () => {
     expect([questionRow, approvalRow, line({ reason: "mentioned" }), line({ reason: "replied" }), messageRow, line({ kind: "notice" }), reportRow, line({ kind: "notice", reason: "shared" })].map(reasonOf))
-      .toEqual(["Asked you", "Needs your OK", "Mentioned you", "Replied to you", "Messaged you", "Needs a look", "Finished", "Shared with you"]);
+      .toEqual(["向你提问", "等待确认", "提到了你", "回复了你", "给你发了消息", "需要查看", "已完成", "与你共享"]);
   });
 });
 

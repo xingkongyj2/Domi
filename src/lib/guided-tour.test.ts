@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_ONBOARDING } from "./onboarding";
-import en from "@/locales/en.json";
+import zh from "@/locales/zh.json";
 import { ANCHOR_EFFECTS, currentStep, stepNumber, TOUR_STEPS, tourSteps, withTourFinished, withTourReset } from "./guided-tour";
 
 const withDone = (ids: string[]) => ({ ...EMPTY_ONBOARDING, hintsSeen: ids });
@@ -71,9 +71,9 @@ describe("guided tour", () => {
     for (const id of ["tour.model", "tour.computer"]) {
       const simpleStep = simple.find((s) => s.id === id)!;
       expect(simpleStep.skipIfMissing, id).toBe(true);
-      expect((en as Record<string, string>)[simpleStep.copy!], id).toBeTruthy();
+      expect((zh as Record<string, string>)[simpleStep.copy!], id).toBeTruthy();
     }
-    const simpleModel = (en as Record<string, string>)[simple.find((s) => s.id === "tour.model")!.copy!]!;
+    const simpleModel = (zh as Record<string, string>)[simple.find((s) => s.id === "tour.model")!.copy!]!;
     expect(simpleModel, "Simple mode picks no model, so its tour never points at one").not.toMatch(/\bmodel\b/i);
     expect(simple.find((s) => s.id === "tour.computer")!.onExit).toBe("openComputer");
     expect(simple.find((s) => s.id === "tour.model")!.placement).toBe("below");
