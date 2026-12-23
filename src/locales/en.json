@@ -1568,7 +1568,7 @@
   "notes.placeholder": "Type / to insert content",
   "notes.empty": "No notes yet",
   "notes.startWriting": "Create a note to start writing",
-  "notes.selectNote": "Choose a note to open it",
+  "notes.noFileOpen": "No file open",
   "notes.loading": "Loading…",
   "notes.retry": "Try again",
   "notes.listError": "Couldn’t load the notes list.",

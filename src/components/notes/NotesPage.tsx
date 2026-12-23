@@ -4,9 +4,8 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNod
 import { ToolPage } from "@/components/ToolPageShell";
 import { t } from "@/lib/i18n";
 import { MAX_NOTE_BYTES, MAX_NOTE_FOLDER_DEPTH, type NoteFolderPath } from "../../../shared/notes";
-import { TUANZI_PRESETS } from "../../../shared/tuanzi-bodies";
-import { TuanziMascot } from "../tuanzi/TuanziMascot";
 import { NewNoteFolder } from "./NewNoteFolder";
+import domiFolder from "./domi-folder.webp";
 import { NoteWorkspace } from "./NoteWorkspace";
 import { NoteNavigation } from "./NoteLinks";
 import { NoteSearch } from "./NoteSearch";
@@ -133,7 +132,7 @@ export function NotesPage({ visible }: { visible: boolean }) {
         aria-label={t("notes.expand")} aria-controls={listId} aria-expanded={false} onClick={() => setCollapsed(false)}>
         <PanelLeft size={16} aria-hidden="true" />
       </button>}
-      <NotesBreadcrumb folder={folder} title={selection ? noteTitle : undefined} onOpen={open} />
+      {(selection || !atRoot) && <NotesBreadcrumb folder={folder} title={selection ? noteTitle : undefined} onOpen={open} />}
       <div className="notes-header-actions">
         {showFolder && <div className="notes-view-switch" role="group" aria-label={t("notes.display")}>
           <button type="button" aria-pressed={gallery} aria-label={t("notes.gallery")} title={t("notes.gallery")}
@@ -210,8 +209,8 @@ export function NotesPage({ visible }: { visible: boolean }) {
             <NoteList {...list} view={gallery ? "gallery" : "list"} />
           </div> : listStatus === "ready" && (
             <div className="notes-empty-state notes-idle" role="status">
-              <TuanziMascot variant={TUANZI_PRESETS.notes} size={104} animated={false} trackPointer={false} shadow />
-              <span className="sr-only">{t(!atRoot ? "notes.emptyFolder" : empty ? "notes.empty" : "notes.selectNote")}</span>
+              <img src={domiFolder} width={672} height={448} alt="" draggable={false} />
+              <p>{t(!atRoot ? "notes.emptyFolder" : empty ? "notes.empty" : "notes.noFileOpen")}</p>
             </div>
           )}
         </>}

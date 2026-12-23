@@ -42,7 +42,7 @@ export function TodoToolbar({ onHabit, onSearch, searching, disabled, onAdd, hab
         const active = !calendar && isHabit === habit;
         return <button type="button" key={character} aria-pressed={active} className="relative rounded-full"
           onClick={() => onHabit(isHabit)}>
-          <TuanziMascot size={40} variant={character} mood={active && completed ? "happy" : "idle"}
+          <TuanziMascot size={28} variant={character} mood={active && completed ? "happy" : "idle"}
             animated={false} trackPointer={false} className="todo-mascot" />
           {label}
         </button>;

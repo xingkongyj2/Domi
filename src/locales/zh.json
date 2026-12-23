@@ -1568,7 +1568,7 @@
   "notes.placeholder": "输入 “/” 快速插入内容",
   "notes.empty": "还没有笔记",
   "notes.startWriting": "新建一篇笔记，开始写吧",
-  "notes.selectNote": "从列表打开一篇笔记",
+  "notes.noFileOpen": "暂未打开文件",
   "notes.loading": "正在加载…",
   "notes.retry": "重试",
   "notes.listError": "无法加载笔记列表。",

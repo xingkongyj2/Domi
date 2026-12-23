@@ -3,7 +3,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { t } from "@/lib/i18n";
-import { TUANZI_PRESETS } from "../../../shared/tuanzi-bodies";
 import { NotesPage } from "./NotesPage";
 import { notesApi } from "./notes-api";
 
@@ -41,7 +40,7 @@ afterEach(() => {
 
 function expectMascot() {
   const pane = container.querySelector(".notes-document")!;
-  expect(pane.querySelector("[data-tuanzi-variant]")?.getAttribute("data-tuanzi-variant")).toBe(TUANZI_PRESETS.notes);
+  expect(pane.querySelector(".notes-idle img[alt='']")?.getAttribute("src")).toBeTruthy();
   expect(pane.querySelector(".notes-view-switch, .notes-list-row")).toBeNull();
 }
 
@@ -49,10 +48,14 @@ it("keeps the complete tree on the left and only lists the selected folder on th
   localStorage.setItem("domi.notes.view", "list");
   await open();
   expectMascot();
+  expect(container.querySelector(".notes-document-header")?.textContent).toBe("");
+  expect(container.querySelector(".notes-idle p")?.textContent).toBe(t("notes.noFileOpen"));
+  expect(container.querySelector(".notes-idle .sr-only")).toBeNull();
   expect(container.querySelector(".notes-list")?.textContent).toContain("Outside");
   expect(notesApi.read).not.toHaveBeenCalled();
   await click('.notes-list [aria-label="Work"]');
   const pane = container.querySelector(".notes-document")!;
+  expect(pane.querySelector(".notes-breadcrumb-current")?.textContent).toBe("Work");
   expect(pane.querySelectorAll(".notes-list-row")).toHaveLength(1);
   expect(pane.textContent).toContain("Inside");
   expect(pane.textContent).not.toContain("Outside");
@@ -62,15 +65,17 @@ it("keeps the complete tree on the left and only lists the selected folder on th
   expect(pane.querySelectorAll(".notes-card")).toHaveLength(1);
   await click(".notes-breadcrumb button");
   expectMascot();
+  expect(pane.querySelector(".notes-breadcrumb")).toBeNull();
   await click('.notes-list [aria-label="Empty"]');
   expectMascot();
-  expect(pane.textContent).toContain(t("notes.emptyFolder"));
+  expect(pane.querySelector(".notes-idle p")?.textContent).toBe(t("notes.emptyFolder"));
 });
 
 it("shows the notes mascot and keeps creation available in an empty library", async () => {
   vi.mocked(notesApi.list).mockResolvedValue({ folders: [], notes: [] });
   await open();
   expectMascot();
-  expect(container.querySelector(".notes-idle")?.textContent).toBe(t("notes.empty"));
+  expect(container.querySelector(".notes-breadcrumb")).toBeNull();
+  expect(container.querySelector(".notes-idle p")?.textContent).toBe(t("notes.empty"));
   expect(container.querySelector<HTMLButtonElement>(`[aria-label="${t("notes.new")}"]`)?.disabled).toBe(false);
 });
