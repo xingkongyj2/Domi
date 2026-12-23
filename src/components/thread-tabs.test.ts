@@ -8,9 +8,9 @@ const task = (threadId: string, at: number, extra: Partial<Task> = {}): Task => 
 const bot = (tasks: Task[], extra: Partial<TabsBot> = {}): TabsBot => ({ id: "kiwi", threadId: tasks[0]?.threadId ?? "", tasks, ...extra });
 
 describe("thread tabs", () => {
-  it("lists pinned threads first, then the rest by recent use, as the sidebar does", () => {
+  it("keeps pinned threads first and appends newer conversations after older ones", () => {
     const tabs = threadTabs(bot([task("old", 1), task("launch", 2, { pinned: true }), task("new", 5), task("mid", 3)], { threadId: "mid" }));
-    expect(tabs.map((tab) => tab.threadId)).toEqual(["launch", "new", "mid", "old"]);
+    expect(tabs.map((tab) => tab.threadId)).toEqual(["launch", "old", "mid", "new"]);
     expect(tabs[0].pinned).toBe(true);
   });
 
@@ -20,21 +20,21 @@ describe("thread tabs", () => {
       task("burst", 5, { openedBy: { botId: "b", name: "Rio", at: 1, burstId: "x" } }), task("closed", 4, { closedBy: { botId: "b", name: "Rio", at: 1 } }),
     ];
     expect(threadTabs(bot(tasks, { threadId: "mine" })).map((tab) => tab.threadId)).toEqual(["mine"]);
-    expect(threadTabs(bot(tasks, { threadId: "gone" })).map((tab) => tab.threadId)).toEqual(["mine", "gone"]);
-    expect(threadTabs(bot(tasks, { threadId: "mine", switchingTo: "run" })).map((tab) => tab.threadId)).toEqual(["mine", "run"]);
+    expect(threadTabs(bot(tasks, { threadId: "gone" })).map((tab) => tab.threadId)).toEqual(["gone", "mine"]);
+    expect(threadTabs(bot(tasks, { threadId: "mine", switchingTo: "run" })).map((tab) => tab.threadId)).toEqual(["run", "mine"]);
   });
 
   it("counts a thread another bot opened while it is still going, so a bot whose work comes from teammates gets its switcher", () => {
     const lead = { botId: "lead", name: "Lead", at: 1 };
     const tasks = [task("main", 1, { openedBy: lead }), task("steer", 3, { openedBy: lead }), task("gemini", 2, { openedBy: lead }), task("done", 4, { openedBy: lead, closedBy: lead })];
     const helper = bot(tasks, { threadId: "main", mainThreadId: "main" });
-    expect(threadTabs(helper).map((tab) => tab.threadId)).toEqual(["steer", "gemini", "main"]);
+    expect(threadTabs(helper).map((tab) => tab.threadId)).toEqual(["main", "gemini", "steer"]);
     expect(showsTabs(threadTabs(helper))).toBe(true);
   });
 
   it("keeps the main thread whoever opened it, even when another thread is on screen", () => {
     const tasks = [task("main", 1, { routineRunId: "r" }), task("other", 2)];
-    expect(threadTabs(bot(tasks, { threadId: "other", mainThreadId: "main" })).map((tab) => tab.threadId)).toEqual(["other", "main"]);
+    expect(threadTabs(bot(tasks, { threadId: "other", mainThreadId: "main" })).map((tab) => tab.threadId)).toEqual(["main", "other"]);
   });
 
   it("shows the pill switcher only for two threads or more, the blank New thread chat counted", () => {
@@ -49,19 +49,23 @@ describe("thread tabs", () => {
     expect(stripTabs(one)).toEqual([expect.objectContaining({ threadId: "only", closable: false, draft: false })]);
   });
 
-  it("gives the strip a tab for the open thread before it has a thread row, after the pinned ones", () => {
+  it("appends the open thread before its row arrives", () => {
     expect(stripTabs(bot([], { threadId: "fresh", busy: true }))).toEqual([
       { threadId: "fresh", title: "New thread", pinned: false, working: true, draft: false, closable: false, renamable: false },
     ]);
     const tabs = stripTabs(bot([task("pin", 1, { pinned: true }), task("a", 2)], { threadId: "fresh" }));
-    expect(tabs.map((tab) => tab.threadId)).toEqual(["pin", "fresh", "a"]);
+    expect(tabs.map((tab) => tab.threadId)).toEqual(["pin", "a", "fresh"]);
     expect(stripTabs(bot([], { threadId: "" }))).toEqual([]);
   });
 
-  it("puts the blank New thread tab where its thread will land: after the pinned ones", () => {
-    const tabs = threadTabs(bot([task("pin", 1, { pinned: true }), task("a", 3), task("b", 2)], { threadId: newChatThreadId("kiwi") }));
-    expect(tabs.map((tab) => tab.threadId)).toEqual(["pin", newChatThreadId("kiwi"), "a", "b"]);
-    expect(tabs[1]).toMatchObject({ draft: true, closable: true, renamable: false });
+  it("keeps the draft and its saved thread at the end even if the server returns the newest thread first", () => {
+    const tasks = [task("pin", 1, { pinned: true }), task("a", 3), task("b", 2)];
+    const draft = newChatThreadId("kiwi");
+    const tabs = stripTabs(bot(tasks, { threadId: draft }));
+    expect(tabs.map((tab) => tab.threadId)).toEqual(["pin", "b", "a", draft]);
+    expect(tabs.at(-1)).toMatchObject({ draft: true, closable: true, renamable: false });
+    const saved = stripTabs(bot([task("saved", 4), ...tasks], { threadId: "saved" }));
+    expect(saved.map((tab) => tab.threadId)).toEqual(["pin", "b", "a", "saved"]);
   });
 
   it("has no close on the main thread, a running one, a shared chat or the last one left", () => {
@@ -74,11 +78,11 @@ describe("thread tabs", () => {
 
   it("marks the open thread running while its bot is busy", () => {
     const tabs = threadTabs(bot([task("a", 2), task("b", 1)], { threadId: "a", busy: true }));
-    expect(tabs.map((tab) => tab.working)).toEqual([true, false]);
+    expect(tabs.map((tab) => tab.working)).toEqual([false, true]);
   });
 
   it("moves to the tab after a closed one, else the one before", () => {
-    const tabs = threadTabs(bot([task("a", 3), task("b", 2), task("c", 1)]));
+    const tabs = threadTabs(bot([task("a", 1), task("b", 2), task("c", 3)]));
     expect(neighbourOf(tabs, "a")).toBe("b");
     expect(neighbourOf(tabs, "c")).toBe("b");
     expect(neighbourOf(tabs, "nope")).toBeUndefined();

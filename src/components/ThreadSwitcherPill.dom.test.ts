@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "@/lib/i18n";
 import type { Action, Bot, Task } from "@/state/store";
 
 const dispatch = vi.hoisted(() => vi.fn());
@@ -51,16 +52,16 @@ describe("the pill's thread switcher", () => {
     act(() => { q("[data-chathead-threads]")!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
     expect(q("[role=listbox]")).toBeNull();
     act(() => q("[data-chathead-threads]")!.click());
-    expect(chips().map((chip) => chip.textContent)).toEqual(["Launch plan", "Weekly sales", "Berlin trip"]);
+    expect(chips().map((chip) => chip.textContent)).toEqual(["Launch plan", "Berlin trip", "Weekly sales"]);
     expect(chips()[0].getAttribute("aria-selected")).toBe("true");
-    expect(chips()[1].querySelector('[aria-label="Working"]')).not.toBeNull();
-    expect(chips()[0].querySelector('[aria-label="Pinned"]')).not.toBeNull();
+    expect(chips()[2].querySelector(`[aria-label="${t("chat.activity.working")}"]`)).not.toBeNull();
+    expect(chips()[0].querySelector(`[aria-label="${t("task.pinned")}"]`)).not.toBeNull();
   });
 
   it("switches to a picked thread and folds back", () => {
     render(pepper(THREADS, "launch"));
     act(() => q("[data-chathead-threads]")!.click());
-    act(() => chips()[2].click());
+    act(() => chips()[1].click());
     expect(sent()).toEqual([{ type: "switchTask", botId: "pepper", threadId: "trip" }]);
     expect(q("[role=listbox]")).toBeNull();
   });
@@ -87,7 +88,7 @@ describe("the pill's thread switcher", () => {
     const lead = { botId: "lead", name: "Lead", at: 1 };
     render(pepper([task("sales", "Weekly sales", 5), task("brief", "Launch brief", 3, { openedBy: lead })], "sales"));
     act(() => q("[data-chathead-threads]")!.click());
-    expect(chips().map((chip) => chip.textContent)).toEqual(["Weekly sales", "Launch brief"]);
+    expect(chips().map((chip) => chip.textContent)).toEqual(["Launch brief", "Weekly sales"]);
   });
 
   it("Ctrl+Tab walks the threads in the order the pill lists them, wrapping", () => {
@@ -96,7 +97,7 @@ describe("the pill's thread switcher", () => {
     render(pepper(threads, "launch"));
     act(() => q("[data-chathead-threads]")!.click());
     const order = chips().map((chip) => chip.dataset.threadChip!);
-    expect(order).toEqual(["launch", "sales", "brief", "trip"]);
+    expect(order).toEqual(["launch", "trip", "brief", "sales"]);
     const visited: string[] = [];
     let open = order[0]!;
     for (let step = 0; step < order.length; step += 1) {

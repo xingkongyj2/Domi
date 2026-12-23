@@ -31,7 +31,7 @@ describe("Ctrl+Tab through a bot's threads", () => {
       thread("burst", 8, { openedBy: { botId: "x", name: "X", at: 1, burstId: "z" } }), thread("helper", 7, { openedBy: { botId: "x", name: "X", at: 1 } })];
     const bot = { id: "b", threadId: "main", tasks };
     expect(threadCycleOrder(bot)).toEqual(threadTabs(bot).map((tab) => tab.threadId));
-    expect(threadCycleOrder(bot)).toEqual(["pin", "new", "helper", "mid", "main"]);
+    expect(threadCycleOrder(bot)).toEqual(["pin", "main", "mid", "helper", "new"]);
   });
 
   it("leaves out the blank New thread chat's tab", () => {

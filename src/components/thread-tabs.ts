@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Bot, Task } from "@/state/store";
 import { isNewChatThread } from "@/state/new-chat";
-import { isArchived, isSnoozed, isWorking, orderedByCreation } from "./SidebarThreadRow";
+import { isArchived, isSnoozed, isWorking } from "./SidebarThreadRow";
 
 const CLOSED_TABS_KEY = "domi:closed-thread-tabs";
 const MAX_CLOSED_TABS_PER_BOT = 200;
@@ -121,17 +121,17 @@ const stillOpen = (task: Task) => !task.routineRunId && !task.openedBy?.burstId 
 const tabbed = (task: Task, open: string, main: string | undefined) =>
   task.threadId === open || task.threadId === main || task.pinned === true || stillOpen(task);
 
-/**
- * A bot's threads as tabs, in its sidebar order: pinned first, then by when each was created. The blank New thread chat
- * sits where its thread will land once the first message makes it, after the pinned ones.
- */
+function tabOrder(a: Task, b: Task): number {
+  const pinned = Number(b.pinned === true) - Number(a.pinned === true);
+  if (pinned) return pinned;
+  return a.pinned ? b.createdAt - a.createdAt : a.createdAt - b.createdAt;
+}
+
 export function threadTabs(bot: TabsBot, closedThreadIds?: ReadonlySet<string>): ThreadTab[] {
   const open = openTabId({ threadId: bot.threadId, switchingTo: bot.switchingTo });
-  const tasks = orderedByCreation(
-    (bot.tasks ?? []).filter(
-      (task) => tabbed(task, open, bot.mainThreadId) && (task.threadId === open || !closedThreadIds?.has(task.threadId)),
-    ),
-  );
+  const tasks = (bot.tasks ?? [])
+    .filter((task) => tabbed(task, open, bot.mainThreadId) && (task.threadId === open || !closedThreadIds?.has(task.threadId)))
+    .sort(tabOrder);
   const main = bot.mainThreadId;
   const real = tasks.length;
   const tabs: ThreadTab[] = tasks.map((task) => {
@@ -143,9 +143,7 @@ export function threadTabs(bot: TabsBot, closedThreadIds?: ReadonlySet<string>):
     };
   });
   if (isNewChatThread(open)) {
-    const at = tabs.findIndex((tab) => !tab.pinned);
-    const draft: ThreadTab = { threadId: open, title: "", pinned: false, working: false, draft: true, closable: true, renamable: false };
-    tabs.splice(at < 0 ? tabs.length : at, 0, draft);
+    tabs.push({ threadId: open, title: "", pinned: false, working: false, draft: true, closable: true, renamable: false });
   }
   return tabs;
 }
@@ -166,11 +164,10 @@ export function stripTabs(bot: TabsBot, closedThreadIds?: ReadonlySet<string>): 
   const tabs = threadTabs(bot, closedThreadIds);
   const open = openTabId({ threadId: bot.threadId, switchingTo: bot.switchingTo });
   if (!open || tabs.some((tab) => tab.threadId === open)) return tabs;
-  const at = tabs.findIndex((tab) => !tab.pinned);
-  const tab: ThreadTab = {
+  tabs.push({
     threadId: open, title: UNTITLED, pinned: false, working: open === bot.threadId && Boolean(bot.busy), draft: false, closable: false, renamable: false,
-  };
-  return [...tabs.slice(0, at < 0 ? tabs.length : at), tab, ...tabs.slice(at < 0 ? tabs.length : at)];
+  });
+  return tabs;
 }
 
 /** Where closing a tab goes when it was the open one: the tab after it, else the one before. */

@@ -55,7 +55,7 @@ describe("thread tab strip", () => {
 
   it("lists pinned threads first, then by creation time, with the open one selected", () => {
     render(kiwi(FIVE, "launch"));
-    expect(tabs().map((element) => element.querySelector("[data-tab-label]")?.textContent)).toEqual(["Launch plan", "Weekly sales", "Invoice for Acme", "Berlin trip", "Call notes"]);
+    expect(tabs().map((element) => element.querySelector("[data-tab-label]")?.textContent)).toEqual(["Launch plan", "Call notes", "Berlin trip", "Invoice for Acme", "Weekly sales"]);
     expect(tab("Launch plan").getAttribute("aria-selected")).toBe("true");
     expect(tab("Weekly sales").querySelector(`[aria-label="${t("chat.activity.working")}"]`)).not.toBeNull();
     expect(tab("Launch plan").querySelector(`[aria-label="${t("task.pinned")}"]`)).not.toBeNull();
@@ -64,7 +64,7 @@ describe("thread tab strip", () => {
 
   it("keeps the same titles in place during a switch and replaces the whole row when changing assistants", () => {
     const first = kiwi(FIVE, "launch");
-    const second = { ...kiwi([task("a", "A", 2), task("b", "B", 1)], "b"), id: "miso", name: "Miso" };
+    const second = { ...kiwi([task("a", "A", 1), task("b", "B", 2)], "b"), id: "miso", name: "Miso" };
     render(first);
     const original = tabs();
     render({ ...first, switchingTo: "trip" });
@@ -96,13 +96,14 @@ describe("thread tab strip", () => {
     render(kiwi(FIVE, "invoice"));
     act(() => closeOf("Invoice for Acme").click());
     expect(sent().map((action) => action.type)).toEqual(["switchTask"]);
-    expect(sent()[0]).toMatchObject({ botId: "kiwi", threadId: "trip" });
+    expect(sent()[0]).toMatchObject({ botId: "kiwi", threadId: "main" });
     expect(closedThreadTabsFor("kiwi").has("invoice")).toBe(true);
   });
 
   it("closes the blank New thread tab by going back to the thread open before it, archiving nothing", () => {
     store.state = { bots: [{ id: "kiwi", threadId: "launch" }], newChat: null };
     render(kiwi(FIVE, newChatThreadId("kiwi")));
+    expect(tabs().at(-1)?.title).toBe(t("task.newShort"));
     expect(tab(t("task.newShort")).getAttribute("aria-selected")).toBe("true");
     act(() => closeOf(t("task.newShort")).click());
     expect(sent()).toEqual([{ type: "switchTask", botId: "kiwi", threadId: "launch" }]);

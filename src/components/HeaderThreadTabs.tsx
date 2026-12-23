@@ -149,7 +149,7 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
       </button>
       <div key={bot.id} ref={scroller} role="tablist" aria-label={t("task.namedList", { name: bot.name })} onKeyDown={onKey} onScroll={measure} onWheel={scrollSideways}
         style={{ maskImage: fade, WebkitMaskImage: fade }}
-        className="relative flex h-full min-w-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden scroll-px-2.5 px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        className="relative flex h-full min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden scroll-px-2.5 px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tabs.map((tab) => {
           const selected = tab.threadId === active;
           const title = tab.draft ? t("task.newShort") : localizedTaskTitle(tab.title);

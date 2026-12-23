@@ -106,7 +106,7 @@ describe("CreateHubModal", () => {
       "new-group-chat",
     ]);
     expect(items.map((el) => el.textContent?.trim())).toEqual([
-      "在「Launch」新建对话",
+      "在「Launch」开始新对话",
       "新建助手",
       "新建群聊",
     ]);
