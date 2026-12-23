@@ -85,3 +85,25 @@ describe("bundled npm package gate", () => {
       .rejects.toThrow(/Bundled npm resource is missing/);
   });
 });
+
+describe("packaged language resources", () => {
+  it.each(["linux", "win32"])("keeps only Simplified Chinese on %s", async (electronPlatformName) => {
+    const { appOutDir } = fixture();
+    const dir = path.join(appOutDir, "locales");
+    fs.mkdirSync(dir);
+    for (const name of ["en-US", "en-GB", "zh-CN", "zh-TW"]) fs.writeFileSync(path.join(dir, name + ".pak"), "");
+    await afterPack({ electronPlatformName, appOutDir });
+    expect(fs.readdirSync(dir)).toEqual(["zh-CN.pak"]);
+  });
+
+  it("keeps Simplified Chinese and Base in both macOS resource folders", async () => {
+    const { appOutDir } = fixture();
+    const contents = path.join(appOutDir, "Domi.app", "Contents");
+    const dirs = [path.join(contents, "Resources"), path.join(contents, "Frameworks", "Electron Framework.framework", "Versions", "A", "Resources")];
+    for (const dir of dirs) {
+      for (const name of ["Base", "en", "en_US", "zh_CN", "zh_TW"]) fs.mkdirSync(path.join(dir, name + ".lproj"), { recursive: true });
+    }
+    await afterPack({ electronPlatformName: "darwin", appOutDir });
+    for (const dir of dirs) expect(fs.readdirSync(dir).sort()).toEqual(["Base.lproj", "zh_CN.lproj"]);
+  });
+});

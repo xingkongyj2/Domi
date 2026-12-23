@@ -85,8 +85,8 @@ describe("reviewed Chief team setup", () => {
     const h = harness(); h.peer.section = "Engineering";
     const before = structuredClone(h.store.bots);
     const request = h.propose([{ action: "update", botId: h.peer.id, fields: { chiefOfStaff: true } }]);
-    expect(request.detail).toContain("Chief of Staff: No → Yes");
-    expect(request.detail).toContain("May coordinate and configure bots in this department");
+    expect(request.detail).toContain("主管：否 → 是");
+    expect(request.detail).toContain("可以协调和配置本部门的助手");
     expect(h.store.bots).toEqual(before);
     expect((await h.resolve(request.requestId, "deny"))?.result.state).toBe("denied");
     expect(h.store.bots).toEqual(before);
@@ -97,18 +97,18 @@ describe("reviewed Chief team setup", () => {
       codex: { driverKind: "codex", agentsMcp: false },
     });
     const card = h.propose([{ action: "update", botId: h.peer.id, fields: { modelSelection: { instanceId: "codex", model: "gpt-fixture" } } }]);
-    expect(card.detail).toContain("Default AI and model");
-    expect(card.detail).toContain("Loses peer coordination and every team tool");
+    expect(card.detail).toContain("默认 AI 和模型");
+    expect(card.detail).toContain("将失去队友协作和全部团队工具权限");
     expect(card.detail).toContain("coordinate_bots");
-    expect(card.detail).toContain("Loses approval levels: edits.");
-    expect(card.detail).toContain("Gains approval levels: custom.");
+    expect(card.detail).toContain("将移除审批级别：自动接受编辑。");
+    expect(card.detail).toContain("将新增审批级别：自定义。");
   });
   it("renders nothing extra for a model-only change on the same engine", () => {
     const h = harness({ claude: { driverKind: "claudeAgent", agentsMcp: true } });
     const card = h.propose([{ action: "update", botId: h.peer.id, fields: { modelSelection: { instanceId: "claude", model: "opus" } } }]);
-    expect(card.detail).toContain("Default AI and model");
-    expect(card.detail).not.toContain("peer coordination");
-    expect(card.detail).not.toContain("approval levels");
+    expect(card.detail).toContain("默认 AI 和模型");
+    expect(card.detail).not.toContain("队友协作");
+    expect(card.detail).not.toContain("审批级别");
   });
   it("explains at proposal time that a team listed as new already exists, instead of the stale-card message", async () => {
     const h = harness();
@@ -131,7 +131,7 @@ describe("reviewed Chief team setup", () => {
       { action: "update", botId: h.peer.id, fields: { chiefOfStaff: true } },
       { action: "update", botId: h.chief.id, fields: { chiefOfStaff: false } },
     ]);
-    expect(replace.detail).toContain("Access to additional departments is removed");
+    expect(replace.detail).toContain("已移除对其他部门的访问权限");
     expect((await h.resolve(replace.requestId))?.result.state).toBe("applied");
     expect(h.chief.chiefOfStaff).toBe(false);
     expect(h.peer.chiefOfStaff).toBe(true);
@@ -162,24 +162,24 @@ describe("reviewed Chief team setup", () => {
   it("does not advertise new team access for a Chief being demoted in the same plan", () => {
     const h = harness();
     const card = h.propose([specialist("Mira", "Research"), { action: "update", botId: h.chief.id, fields: { chiefOfStaff: false } }], ["Research"]);
-    expect(card.detail).toContain('Create departments: "Research"');
-    expect(card.detail).not.toContain("Authorize @Clive");
+    expect(card.detail).toContain('创建部门："Research"');
+    expect(card.detail).not.toContain("授权 @Clive");
   });
-  it("shows what stays owner-owned after creation on create cards, and keeps update cards lean", () => {
+  it("shows what stays 归所有者所有 after creation on create cards, and keeps update cards lean", () => {
     const h = harness();
     const create = h.propose([specialist("Mira", "Work")]);
-    expect(create.detail).toContain("New bots stay owner-owned after creation: the same connected apps as @Clive, the workspace's default access level, a private workspace by default, avatar untouched.");
-    expect(create.detail).toContain("Existing execution permissions are unchanged.");
+    expect(create.detail).toContain("新助手归所有者所有，与 @Clive 使用相同的已连接应用，采用工作区默认权限，默认使用私有工作区，头像保持不变。");
+    expect(create.detail).toContain("现有执行权限保持不变。");
     const update = h.propose([{ action: "update", botId: h.peer.id, fields: { title: "Research lead" } }]);
-    expect(update.detail).not.toContain("owner-owned");
-    expect(update.detail).toContain("Existing execution permissions are unchanged.");
+    expect(update.detail).not.toContain("归所有者所有");
+    expect(update.detail).toContain("现有执行权限保持不变。");
   });
   it("accepts a working folder on create only, with the profile path's exact validation copy", () => {
     const h = harness();
     const mira = specialist("Mira", "Work");
     const folder = mkdtempSync(join(tmpdir(), "omb-team-cwd-"));
     const withFolder = h.propose([{ ...mira, fields: { ...mira.fields, cwd: folder } }]);
-    expect(withFolder.detail).toContain(`Working folder: "${folder}"`);
+    expect(withFolder.detail).toContain(`工作文件夹："${folder}"`);
     expect(() => h.propose([{ ...mira, fields: { ...mira.fields, cwd: "relative/path" } }]))
       .toThrow("working folder must be an absolute path");
     expect(() => h.propose([{ ...mira, fields: { ...mira.fields, cwd: join(folder, "missing") } }]))
@@ -190,8 +190,8 @@ describe("reviewed Chief team setup", () => {
   it("carries a model variant through the plan instead of dropping it", () => {
     const h = harness();
     const card = h.propose([{ action: "update", botId: h.peer.id, fields: { modelSelection: { instanceId: "claude", model: "sonnet", variant: "stable" } } }]);
-    expect(card.detail).toContain("Default AI and model:");
-    expect(card.detail).toContain("claude/sonnet (no variant) → claude/sonnet (variant stable)");
+    expect(card.detail).toContain("默认 AI 和模型：");
+    expect(card.detail).toContain("claude/sonnet（无变体） → claude/sonnet（变体 stable）");
   });
   it("coalesces each bot's fields into one review and applies once with a durable receipt", async () => {
     const h = harness();
@@ -212,8 +212,8 @@ describe("reviewed Chief team setup", () => {
   it("reviews Research, Engineering and Growth with multiple providers and explicit new-team access", async () => {
     const h = harness();
     const request = h.propose([specialist("Mira", "Research"), specialist("Patch", "Engineering", { instanceId: "codex", model: "gpt-fixture" }), specialist("Quill", "Growth")], ["Research", "Growth"]);
-    expect(request.detail).toContain('Create departments: "Research", "Growth"');
-    expect(request.detail).toContain("Authorize @Clive");
+    expect(request.detail).toContain('创建部门："Research", "Growth"');
+    expect(request.detail).toContain("授权 @Clive");
     expect(h.store.bots).toHaveLength(2);
     expect((await h.resolve(request.requestId))?.result.bots).toHaveLength(3);
   });
@@ -306,7 +306,7 @@ describe("reviewed Chief team setup", () => {
     const h = harness();
     expect(() => h.service.proposeDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.chief.id, reason: "remove" })).toThrow(/authorized/);
     const request = h.service.proposeDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "User asked to remove Ada" });
-    expect(request.detail).toContain("Permanently removes this bot");
+    expect(request.detail).toContain("将永久删除此助手");
     expect(h.deleteBot).not.toHaveBeenCalled();
     expect((await h.resolve(request.requestId))?.result.bots).toEqual([{ id: h.peer.id, name: "Ada", action: "deleted" }]);
     await h.resolve(request.requestId); expect(h.deleteBot).toHaveBeenCalledTimes(1);
@@ -355,9 +355,9 @@ describe("reviewed Chief team setup", () => {
     const card = h.propose([{ action: "update", botId: h.peer.id, fields: {
       title: "Research lead", section: "Engineering", modelSelection: { instanceId: "codex", model: "gpt-fixture" },
     } }]);
-    expect(card.detail).toContain('Title: "Researcher" → "Research lead"');
-    expect(card.detail).toContain('Department: "Work" → "Engineering"');
-    expect(card.detail).toContain("Default AI and model: claude/sonnet (no variant) → codex/gpt-fixture (no variant)");
+    expect(card.detail).toContain('头衔："Researcher" → "Research lead"');
+    expect(card.detail).toContain('部门："Work" → "Engineering"');
+    expect(card.detail).toContain("默认 AI 和模型：claude/sonnet（无变体） → codex/gpt-fixture（无变体）");
   });
   it("shows the model variant on the current selection and its absence on the proposed one", () => {
     const h = harness();
@@ -365,7 +365,7 @@ describe("reviewed Chief team setup", () => {
     const card = h.propose([{ action: "update", botId: h.peer.id, fields: {
       modelSelection: { instanceId: "codex", model: "gpt-fixture" },
     } }]);
-    expect(card.detail).toContain("Default AI and model: claude/sonnet (variant high) → codex/gpt-fixture (no variant)");
+    expect(card.detail).toContain("默认 AI 和模型：claude/sonnet（变体 high） → codex/gpt-fixture（无变体）");
   });
 
   it("switches the model of 40 existing bots in one setup, while still reviewing at most eight new bots", async () => {
@@ -418,7 +418,7 @@ describe("team setup that applies on its own", () => {
     const h = harness(); h.autoApply.mockReturnValue("full-access"); h.peer.section = "Engineering";
     const response = await h.submit([{ action: "update", botId: h.peer.id, fields: { chiefOfStaff: true } }]);
     expect(response).toMatchObject({ applied: true, state: "applied" });
-    expect(response.detail).toContain("Chief of Staff: No → Yes");
+    expect(response.detail).toContain("主管：否 → 是");
     expect(h.peer.chiefOfStaff).toBe(true);
     expect(h.peer.managedSections).toBeUndefined();
   });
@@ -622,8 +622,8 @@ describe("a bot's MCP servers in team setup", () => {
     const h = harness(); h.autoApply.mockReturnValue("full-access");
     const response = await h.submit([{ action: "update", botId: h.peer.id, fields: { mcpServers: ["linear", "hindsight", "linear"] } }]);
     expect(response).toMatchObject({ applied: true, state: "applied" });
-    expect(response.detail).toContain("MCP servers it can use: every enabled server → linear, hindsight");
-    expect(response.detail).toContain("Other execution permissions are unchanged.");
+    expect(response.detail).toContain("可用的 MCP 服务器：所有已启用的服务器 → linear, hindsight");
+    expect(response.detail).toContain("其他执行权限保持不变。");
     expect(h.peer.mcpServers).toEqual(["linear", "hindsight"]);
     expect(await h.service.undo({ botId: h.chief.id, threadId: h.chief.threadId, requestId: response.requestId })).toMatchObject({ state: "undone" });
     expect(Array.isArray(h.apply.mock.calls.at(-1)![0].operations[0].fields.mcpServers)).toBe(false);

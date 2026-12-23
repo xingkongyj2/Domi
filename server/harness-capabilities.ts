@@ -18,23 +18,24 @@ const ENVELOPE: CatalogProfile = {
   botId: "",
 };
 
+const approvalLabels: Record<ApprovalMode, string> = {
+  ask: "每次询问", edits: "自动接受编辑", auto: "代我审批", full: "完全访问", custom: "自定义",
+};
+
 export function harnessCapabilityLines(from: DriverCapabilities | undefined, to: DriverCapabilities | undefined): string[] {
   if (!from || !to) return [];
   const lines: string[] = [];
   if (from.agentsMcp !== to.agentsMcp) {
     const names = availableTools(ENVELOPE).map((tool) => tool.name);
     const coordination = ["coordinate_bots", "assignment_status"].filter((name) => names.includes(name));
-    lines.push(
-      to.agentsMcp
-        ? "Gains peer coordination and the other team tools: " + names.length + " tools including " + coordination.join(", ") + "."
-        : "Loses peer coordination and every team tool: " + names.length + " tools including " + coordination.join(", ") + " go away.",
-    );
+    const tools = `共 ${names.length} 项工具，包括 ${coordination.join("、")}。`;
+    lines.push(to.agentsMcp ? `将获得队友协作和团队工具权限，${tools}` : `将失去队友协作和全部团队工具权限，${tools}`);
   }
   if (from.driverKind !== to.driverKind) {
     const lost = APPROVAL_MODES.filter((mode) => driverKindSupportsApprovalMode(from.driverKind, mode) && !driverKindSupportsApprovalMode(to.driverKind, mode));
     const gained = APPROVAL_MODES.filter((mode) => !driverKindSupportsApprovalMode(from.driverKind, mode) && driverKindSupportsApprovalMode(to.driverKind, mode));
-    if (lost.length) lines.push("Loses approval levels: " + lost.join(", ") + ".");
-    if (gained.length) lines.push("Gains approval levels: " + gained.join(", ") + ".");
+    if (lost.length) lines.push(`将移除审批级别：${lost.map((mode) => approvalLabels[mode]).join("、")}。`);
+    if (gained.length) lines.push(`将新增审批级别：${gained.map((mode) => approvalLabels[mode]).join("、")}。`);
   }
   return lines;
 }

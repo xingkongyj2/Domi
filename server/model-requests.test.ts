@@ -78,10 +78,10 @@ describe("ModelRequestService", () => {
       selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked",
     });
     expect(proposal.detail).toContain("默认 AI 和模型：");
-    expect(proposal.detail).toContain("Loses peer coordination and every team tool");
+    expect(proposal.detail).toContain("将失去队友协作和全部团队工具权限");
     expect(proposal.detail).toContain("coordinate_bots");
-    expect(proposal.detail).toContain("Loses approval levels: edits.");
-    expect(proposal.detail).toContain("Gains approval levels: custom.");
+    expect(proposal.detail).toContain("将移除审批级别：自动接受编辑。");
+    expect(proposal.detail).toContain("将新增审批级别：自定义。");
     const result = service.resolve({ botId: bot.id, threadId: bot.threadId, requestId: proposal.requestId, behavior: "allow" });
     expect(result).toMatchObject({ claimed: true, state: "applied", targetBotId: bot.id });
     expect(bot.modelSelection).toEqual({ instanceId: "codex", model: "gpt-fixture" });
@@ -98,8 +98,8 @@ describe("ModelRequestService", () => {
       selection: { instanceId: "claude", model: "opus" }, reason: "asked",
     });
     expect(proposal.detail).toContain("默认 AI 和模型：");
-    expect(proposal.detail).not.toContain("peer coordination");
-    expect(proposal.detail).not.toContain("approval levels");
+    expect(proposal.detail).not.toContain("队友协作");
+    expect(proposal.detail).not.toContain("审批级别");
   });
 
   it("fails closed when the default moved after the card was prepared", () => {

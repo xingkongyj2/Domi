@@ -16,9 +16,9 @@ import type { TeamSetupFields, TeamSetupOperation, TeamSetupRequest, TeamSetupRe
 
 const section = (value?: string) => value?.trim() || "";
 const teamName = z.string().trim().min(1).max(60).refine(fitsOnOneLine).refine((value) => redactSecretsInText(value) === value, "Team names cannot contain credentials");
-const FIELD_LABELS: Record<string, string> = { name: "Name", title: "Title", description: "Description", section: "Department", cwd: "Working folder" };
+const FIELD_LABELS: Record<string, string> = { name: "名称", title: "头衔", description: "描述", section: "部门", cwd: "工作文件夹" };
 const modelSelectionText = (selection: ModelSelection) =>
-  `${selection.instanceId}/${selection.model}${selection.variant ? ` (variant ${selection.variant})` : " (no variant)"}${selection.effort ? ` (effort ${selection.effort})` : ""}`;
+  `${selection.instanceId}/${selection.model}${selection.variant ? `（变体 ${selection.variant}）` : "（无变体）"}${selection.effort ? `（推理强度 ${selection.effort}）` : ""}`;
 /** One setup may edit a whole department at once (a model switch, an added rule), but each new bot still needs a close review. */
 const MAX_SETUP_BOTS = 40;
 const MAX_NEW_BOTS = 8;
@@ -309,26 +309,26 @@ export class TeamSetupRequestService {
     const permission = this.options.canPersist(request.botId, request.threadId);
     if (!permission.ok) throw new TeamSetupError(permission.error, permission.status);
     const chief = this.chief(request.botId);
-    const lines = [`Why: ${request.reason}`];
-    if (request.deletion) lines.push(`Delete @${request.deletion.name} (${request.deletion.botId}).`, "Permanently removes this bot, all its conversations, memory, instructions, skills, and any computer owned only by it. Generated project files and shared department computers remain. Active work or an unavailable provider can block deletion safely.");
+    const lines = [`原因：${request.reason}`];
+    if (request.deletion) lines.push(`删除 @${request.deletion.name}（${request.deletion.botId}）。`, "将永久删除此助手及其所有对话、记忆、指令、技能和专属电脑。生成的项目文件和部门共享电脑会保留。任务仍在进行或服务商不可用时，系统可能会阻止删除。");
     if (request.newTeams.length) {
-      lines.push(`Create departments: ${request.newTeams.map((name) => JSON.stringify(name)).join(", ")}.`);
+      lines.push(`创建部门：${request.newTeams.map((name) => JSON.stringify(name)).join(", ")}。`);
       if (!request.operations.some(op => op.botId === chief.id && op.fields.chiefOfStaff === false)) {
-        lines.push(`Authorize @${chief.name} to coordinate and propose setup changes in these new departments.`);
+        lines.push(`授权 @${chief.name} 在新部门中协调工作并提出设置变更。`);
       }
     }
     for (const operation of request.operations) {
       const current = this.options.store.bot(operation.botId);
-      lines.push(`\n${operation.action === "create" ? "Create" : "Update"} @${operation.fields.name ?? current?.name} (${operation.action === "create" ? "new bot" : operation.botId})`);
+      lines.push(`\n${operation.action === "create" ? "创建" : "更新"} @${operation.fields.name ?? current?.name} (${operation.action === "create" ? "新助手" : operation.botId})`);
       for (const [key, value] of Object.entries(operation.fields)) {
         if (key === "chiefOfStaff") {
-          lines.push(`Chief of Staff: ${current?.chiefOfStaff ? "Yes" : "No"} → ${value ? "Yes" : "No"}.${value ? " May coordinate and configure bots in this department." : " Access to additional departments is removed."}`);
+          lines.push(`主管：${current?.chiefOfStaff ? "是" : "否"} → ${value ? "是" : "否"}。${value ? "可以协调和配置本部门的助手。" : "已移除对其他部门的访问权限。"}`);
           continue;
         }
         if (key === "soul") {
           lines.push(...soulDiffLines(current?.soul ?? "", value as string));
         } else if (key === "modelSelection") {
-          lines.push(`Default AI and model: ${current ? `${modelSelectionText(current.modelSelection)} → ` : ""}${modelSelectionText(value as ModelSelection)}`);
+          lines.push(`默认 AI 和模型：${current ? `${modelSelectionText(current.modelSelection)} → ` : ""}${modelSelectionText(value as ModelSelection)}`);
           if (current && typeof value === "object" && value !== null &&
               (value as ModelSelection).instanceId !== current.modelSelection.instanceId && this.options.driverCapabilities) {
             lines.push(...harnessCapabilityLines(
@@ -337,23 +337,23 @@ export class TeamSetupRequestService {
             ));
           }
         } else if (key === "mcpServers") {
-          const list = (names?: string[] | null) => names == null ? "every enabled server" : names.length ? names.join(", ") : "none";
-          lines.push(`MCP servers it can use: ${current ? `${list(current.mcpServers)} → ` : ""}${list(value as string[])}`);
+          const list = (names?: string[] | null) => names == null ? "所有已启用的服务器" : names.length ? names.join(", ") : "无";
+          lines.push(`可用的 MCP 服务器：${current ? `${list(current.mcpServers)} → ` : ""}${list(value as string[])}`);
         } else {
-          const before = current ? (key === "section" ? current.section || "General" : String(current[key as keyof BotRecord] ?? "")) : undefined;
-          const after = key === "section" ? (value as string) || "General" : String(value);
-          lines.push(`${FIELD_LABELS[key] ?? key}: ${current ? `"${before}" → ` : ""}"${after}"`);
+          const before = current ? (key === "section" ? current.section || "常规" : String(current[key as keyof BotRecord] ?? "")) : undefined;
+          const after = key === "section" ? (value as string) || "常规" : String(value);
+          lines.push(`${FIELD_LABELS[key] ?? key}：${current ? `"${before}" → ` : ""}"${after}"`);
         }
       }
     }
     if (!request.deletion) {
       lines.push("\n默认模型用于群组和新对话，现有对话保留原来的模型和权限。");
       if (request.operations.some((operation) => operation.action === "create")) {
-        lines.push(`New bots stay owner-owned after creation: the same connected apps as @${chief.name}, the workspace's default access level, a private workspace by default, avatar untouched.`);
+        lines.push(`新助手归所有者所有，与 @${chief.name} 使用相同的已连接应用，采用工作区默认权限，默认使用私有工作区，头像保持不变。`);
       }
-      lines.push(touchesMcp(request) ? "Other execution permissions are unchanged." : "Existing execution permissions are unchanged.");
+      lines.push(touchesMcp(request) ? "其他执行权限保持不变。" : "现有执行权限保持不变。");
     }
-    if (!immediate) lines.push("After this decision the Chief continues once with the result.");
+    if (!immediate) lines.push("你决定后，主管会根据结果再执行一轮。");
     const title = request.deletion ? `删除 @${request.deletion.name} 吗？`
       : `将设置应用到 ${request.operations.length} 个助手吗？`;
     const detail = lines.join("\n");
