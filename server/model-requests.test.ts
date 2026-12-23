@@ -77,7 +77,7 @@ describe("ModelRequestService", () => {
       botId: bot.id, threadId: bot.threadId,
       selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked",
     });
-    expect(proposal.detail).toContain("Default AI and model:");
+    expect(proposal.detail).toContain("默认 AI 和模型：");
     expect(proposal.detail).toContain("Loses peer coordination and every team tool");
     expect(proposal.detail).toContain("coordinate_bots");
     expect(proposal.detail).toContain("Loses approval levels: edits.");
@@ -97,7 +97,7 @@ describe("ModelRequestService", () => {
       botId: bot.id, threadId: bot.threadId,
       selection: { instanceId: "claude", model: "opus" }, reason: "asked",
     });
-    expect(proposal.detail).toContain("Default AI and model:");
+    expect(proposal.detail).toContain("默认 AI 和模型：");
     expect(proposal.detail).not.toContain("peer coordination");
     expect(proposal.detail).not.toContain("approval levels");
   });
@@ -130,7 +130,7 @@ describe("ModelRequestService", () => {
       selection: { instanceId: "codex", model: "gpt-fixture" }, reason: "asked",
     });
     expect(validateTarget).toHaveBeenCalledTimes(1);
-    expect(proposal.detail).toContain("Whose default model: @Ada");
+    expect(proposal.detail).toContain("助手：@Ada");
     refuse = "that bot is not in a team this Chief is allowed to manage";
     const result = service.resolve({ botId: chief.id, threadId: chief.threadId, requestId: proposal.requestId, behavior: "allow" });
     expect(result).toMatchObject({ claimed: true, state: "invalid", status: 404 });

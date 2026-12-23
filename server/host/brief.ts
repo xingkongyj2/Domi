@@ -1,3 +1,4 @@
+import { catalogSection } from "../../shared/app-copy.ts";
 import type { ServerText } from "../../shared/server-text.ts";
 // The main agent's brief: one server-built card a day in a fixed chat of the proactive bot's, edited in place, rendered
 // with no AI from what the checks found and what the watch run sorted. It exists only once it has something for the person, opens
@@ -140,10 +141,11 @@ export interface PresenceAnswer {
   open?: { botId: string; threadId: string };
 }
 
+const briefRows = catalogSection("brief.row.");
 export const WATCH_FAILURE = {
-  "brief.row.watchUnreadable": "The watch's answer could not be read, so nothing was posted. Its emails and meetings wait for the next check.",
-  "brief.row.watchRestarted": "Domi restarted before this run's answer was read; its emails and meetings wait for the next check.",
-} as const;
+  "brief.row.watchUnreadable": briefRows["brief.row.watchUnreadable"],
+  "brief.row.watchRestarted": briefRows["brief.row.watchRestarted"],
+};
 const watchFailureWords = (note: string): { note?: WidgetText } => {
   const key = (Object.keys(WATCH_FAILURE) as Array<keyof typeof WATCH_FAILURE>)
     .find((one) => WATCH_FAILURE[one] === note || (note.endsWith("…") && WATCH_FAILURE[one].startsWith(note.slice(0, -1))));

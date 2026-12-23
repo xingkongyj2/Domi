@@ -20,8 +20,10 @@ it("every native key main asks for is in the Chinese catalog", () => {
   expect([...used].filter((key) => !Object.hasOwn(zh, key))).toEqual([]);
 });
 
-it("every native key in the Chinese catalog is one main asks for", () => {
-  expect(catalog.filter((key) => !used.has(key))).toEqual([]);
+it("ships the generated Chinese menu and dialog strings", () => {
+  const pack = JSON.parse(readFileSync(join(ELECTRON, "native-locales.json"), "utf8"));
+  expect(Object.keys(pack)).toEqual(["zh"]);
+  expect(Object.keys(pack.zh).filter((key) => key.startsWith("native.")).sort()).toEqual(catalog.sort());
 });
 
 it("main uses the Simplified Chinese catalog for all its strings", () => {

@@ -8,8 +8,8 @@ it("the catalog's routine lines are exactly the ones the server stores", () => {
   expect(catalog).toEqual(ROUTINE_LINE);
 });
 
-it("words a part a line names in its English", () => {
-  expect(routineLine("routines.server.retryAfter", { why: "routines.server.part.stalled", failure: "x" })).toBe("Starting again shortly after the AI stalled: x");
+it("resolves the reference in the Chinese sentence", () => {
+  expect(routineLine("routines.server.retryAfter", { why: "routines.server.part.stalled", failure: "x" })).toBe("在 AI 停滞了 之后不久重新开始：x");
 });
 
 const SECRET = `ghp_${"Z9y8".repeat(6)}`;
@@ -21,9 +21,9 @@ it("scrubs a quoted failure in the line and in its params alike", () => {
 });
 
 describe("a long line", () => {
-  const retry = (failure: string) => `Starting again shortly after a temporary error: ${failure}`.slice(0, 500);
-  const busy = (failure: string) => `Did not start: still busy after 60 minutes (${failure})`.slice(0, 500);
-  const signedOut = (failure: string) => `This bot's AI is signed out. Sign in again in Settings → AI. The AI said: “${failure}”`.slice(0, 500);
+  const retry = (failure: string) => `在 临时错误 之后不久重新开始：${failure}`.slice(0, 500);
+  const busy = (failure: string) => `没有开始：忙了 60 分钟后仍然忙碌（${failure}）`.slice(0, 500);
+  const signedOut = (failure: string) => `这个机器人的 AI 已退出登录。请在设置 → AI 中重新登录。AI 说：“${failure}”`.slice(0, 500);
 
   it.each([470, 500, 1000])("stores the old first 500 characters of a line ending in its failure, with a code that rebuilds them (%i)", (length) => {
     const failure = "x".repeat(length);
@@ -33,7 +33,7 @@ describe("a long line", () => {
     expect(routineLine("routines.server.retryAfter", line.codes.attentionParams)).toBe(line.text);
   });
 
-  it.each([1000, 470])("stores the old cut, and no code, where the cut lands where params cannot rebuild it (%i)", (length) => {
+  it.each([1000, 490])("stores the old cut, and no code, where the cut lands where params cannot rebuild it (%i)", (length) => {
     const failure = "x".repeat(length);
     const stalled = codedLine("error", "routines.server.stillBusy", { minutes: 60, failure });
     expect(stalled.text).toBe(busy(failure));
@@ -44,7 +44,7 @@ describe("a long line", () => {
 
   it("keeps the code when nothing is cut", () => {
     expect(codedLine("error", "routines.server.stillBusy", { minutes: 60, failure: "busy" })).toEqual({
-      text: "Did not start: still busy after 60 minutes (busy)", codes: { errorCode: "routines.server.stillBusy", errorParams: { minutes: 60, failure: "busy" } },
+      text: "没有开始：忙了 60 分钟后仍然忙碌（busy）", codes: { errorCode: "routines.server.stillBusy", errorParams: { minutes: 60, failure: "busy" } },
     });
   });
 });

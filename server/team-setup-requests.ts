@@ -347,18 +347,18 @@ export class TeamSetupRequestService {
       }
     }
     if (!request.deletion) {
-      lines.push("\nDefault models apply to groups and new threads. Every existing thread keeps its current model and permissions.");
+      lines.push("\n默认模型用于群组和新对话，现有对话保留原来的模型和权限。");
       if (request.operations.some((operation) => operation.action === "create")) {
         lines.push(`New bots stay owner-owned after creation: the same connected apps as @${chief.name}, the workspace's default access level, a private workspace by default, avatar untouched.`);
       }
       lines.push(touchesMcp(request) ? "Other execution permissions are unchanged." : "Existing execution permissions are unchanged.");
     }
     if (!immediate) lines.push("After this decision the Chief continues once with the result.");
-    const title = request.deletion ? `Delete @${request.deletion.name}?`
-      : `Apply setup for ${request.operations.length} ${request.operations.length === 1 ? "bot" : "bots"}?`;
+    const title = request.deletion ? `删除 @${request.deletion.name} 吗？`
+      : `将设置应用到 ${request.operations.length} 个助手吗？`;
     const detail = lines.join("\n");
     return {
-      title, subtitle: detail, options: request.deletion ? ["Delete bot", "Cancel"] : ["Apply setup", "Cancel"], requestId: request.requestId,
+      title, subtitle: detail, options: request.deletion ? ["删除助手", "取消"] : ["应用设置", "取消"], requestId: request.requestId,
       tool: request.deletion ? "delete_bot" : "set_up_team", teamSetupRequest: request,
     };
   }
@@ -410,7 +410,7 @@ export class TeamSetupRequestService {
     const before = request.deletion ? undefined : this.undoBefore(request);
     let result = await this.apply(request, true, canCommit);
     const undo = before && result.state === "applied" && !result.error ? this.undoRecord(result, before) : undefined;
-    const title = result.state === "applied" ? (request.deletion ? `Deleted @${request.deletion.name}` : "Team setup applied") : "Team setup not applied";
+    const title = result.state === "applied" ? (request.deletion ? `已删除 @${request.deletion.name}` : "已应用团队设置") : "未应用团队设置";
     let messageId: string | undefined;
     try {
       messageId = this.options.store.appendMessage(request.threadId, { role: "bot", kind: "options", ...(from ? { from } : {}), card: {

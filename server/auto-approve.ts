@@ -131,9 +131,9 @@ export function undeliveredApprovalTool(
   source: AutoVerdictSource,
 ): FailedTurnTool | { name: string; ok: false } {
   if (outcome !== "rejected") return failedTurnTool("could not deliver approval to the provider; retry the task after reconnecting.");
-  const grant = source === "command-allowlist" ? "the saved command permission"
-    : source === "tool-allowlist" ? "the saved tool permission" : "Full access";
-  return { name: `The provider rejected this action despite ${grant}.`, ok: false };
+  const grant = source === "command-allowlist" ? "已保存的命令权限"
+    : source === "tool-allowlist" ? "已保存的工具权限" : "完全访问权限";
+  return { name: `尽管已有${grant}，服务商仍拒绝了此操作。`, ok: false };
 }
 
 export const HELD_NOTE = catalogSection("approval.held.");

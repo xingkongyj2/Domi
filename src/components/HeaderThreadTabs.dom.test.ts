@@ -24,7 +24,7 @@ const FIVE = [
 
 let root: Root | null = null;
 const render = (bot: Bot) => {
-  root = createRoot(document.body.appendChild(document.createElement("div")));
+  root ??= createRoot(document.body.appendChild(document.createElement("div")));
   act(() => root!.render(createElement(HeaderThreadTabs, { bot })));
 };
 const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')];
@@ -53,13 +53,32 @@ describe("thread tab strip", () => {
     expect(document.querySelector("[data-thread-tabs-new]")).not.toBeNull();
   });
 
-  it("lists pinned threads first, then by recent use, with the open one selected", () => {
+  it("lists pinned threads first, then by creation time, with the open one selected", () => {
     render(kiwi(FIVE, "launch"));
-    expect(tabs().map((element) => element.querySelector("[data-tab-label] > span")?.textContent)).toEqual(["Launch plan", "Weekly sales", "Invoice for Acme", "Berlin trip", "Call notes"]);
+    expect(tabs().map((element) => element.querySelector("[data-tab-label]")?.textContent)).toEqual(["Launch plan", "Weekly sales", "Invoice for Acme", "Berlin trip", "Call notes"]);
     expect(tab("Launch plan").getAttribute("aria-selected")).toBe("true");
     expect(tab("Weekly sales").querySelector(`[aria-label="${t("chat.activity.working")}"]`)).not.toBeNull();
     expect(tab("Launch plan").querySelector(`[aria-label="${t("task.pinned")}"]`)).not.toBeNull();
     expect(closeOf("Weekly sales"), "no close on the main or a running thread").toBeNull();
+  });
+
+  it("keeps the same titles in place during a switch and replaces the whole row when changing assistants", () => {
+    const first = kiwi(FIVE, "launch");
+    const second = { ...kiwi([task("a", "A", 2), task("b", "B", 1)], "b"), id: "miso", name: "Miso" };
+    render(first);
+    const original = tabs();
+    render({ ...first, switchingTo: "trip" });
+    expect(tab("Berlin trip").getAttribute("aria-selected")).toBe("true");
+    render(kiwi(FIVE, "trip"));
+    expect(tab("Berlin trip").getAttribute("aria-selected")).toBe("true");
+    expect(tabs()).toHaveLength(original.length);
+    tabs().forEach((element, index) => expect(element).toBe(original[index]));
+
+    render(second);
+    expect(tabs().map((element) => element.title)).toEqual(["A", "B"]);
+    expect(tab("B").getAttribute("aria-selected")).toBe("true");
+    render(first);
+    expect(tabs().map((element) => element.title)).toEqual(original.map((element) => element.title));
   });
 
   it("closes a tab locally with ✕ without archiving or deleting, and gives Undo", () => {

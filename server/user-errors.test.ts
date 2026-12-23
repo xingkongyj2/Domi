@@ -10,37 +10,37 @@ describe("user errors", () => {
     expect(catalog).toEqual(USER_ERROR);
   });
 
-  it("fills in the English and keeps the key and params beside it", () => {
+  it("fills in Chinese text and keeps the key and params beside it", () => {
     expect(userError("serverError.pair.tooMany", { time: "11:19 UTC" })).toEqual({
-      error: "Too many wrong codes. Try again at 11:19 UTC.",
+      error: "错误的代码太多。请在 11:19 UTC 再试一次。",
       errorKey: "serverError.pair.tooMany",
       errorParams: { time: "11:19 UTC" },
     });
     expect(userError("serverError.pair.codeWrong")).toEqual({
-      error: "pairing code is wrong or has expired; create a new one on the server",
+      error: "配对码错误或已过期；请在服务器上重新创建一个",
       errorKey: "serverError.pair.codeWrong",
     });
   });
 
-  it("keeps the English the department and page refusals had", () => {
-    expect(userError("serverError.department.shareSkillLimit", { count: 64 }).error).toBe("A department can share at most 64 skills. Choose fewer skills and try again.");
+  it("keeps Chinese text the department and page refusals had", () => {
+    expect(userError("serverError.department.shareSkillLimit", { count: 64 }).error).toBe("一个部门最多能分享 64 个技能。请减少技能后重试。");
     expect(userError("serverError.department.shareSkillClash", { skill: "pricing" }).error)
-      .toBe('Two bots in this department have different skills named "pricing". Leave that skill out and try again.');
-    expect(userError("serverError.page.versionGone")).toEqual({ error: "That version of the page is no longer kept.", errorKey: "serverError.page.versionGone" });
-    expect(refusalBody(userError("serverError.team.noSuchPhone"))).toEqual({ error: "no such phone", errorKey: "serverError.team.noSuchPhone" });
+      .toBe('这个部门里有两个机器人的技能同名“pricing”。请去掉该项技能后重试。');
+    expect(userError("serverError.page.versionGone")).toEqual({ error: "那个版本的页面已不再保留。", errorKey: "serverError.page.versionGone" });
+    expect(refusalBody(userError("serverError.team.noSuchPhone"))).toEqual({ error: "没有这部手机", errorKey: "serverError.team.noSuchPhone" });
   });
 
-  it("scrubs a secret in a param from both the English and the params, and leaves secret-free words alone", () => {
+  it("scrubs a secret in a param from both Chinese text and the params, and leaves secret-free words alone", () => {
     const secret = `sk-${"a1B2c3D4".repeat(3)}`;
     const masked = redactSecretsInText(secret);
     expect(masked).not.toContain(secret);
     const said = userError("serverError.chat.busyInRoom", { room: `Launch ${secret}` });
-    expect(said).toEqual({ error: `this bot is working in channel Launch ${masked}`, errorKey: "serverError.chat.busyInRoom", errorParams: { room: `Launch ${masked}` } });
+    expect(said).toEqual({ error: `这个助手正在群聊「Launch ${masked}」中工作`, errorKey: "serverError.chat.busyInRoom", errorParams: { room: `Launch ${masked}` } });
     const thrown = userErrorThrown("serverError.email.unavailable", { detail: secret });
     expect(JSON.stringify([thrown.message, { ...thrown }])).not.toContain(secret);
     expect(refusalBody({ error: "x", errorKey: "serverError.team.signInFirst", errorParams: { team: secret } }).errorParams).toEqual({ team: masked });
     expect(userError("serverError.chat.busyInRoom", { room: "Launch" })).toEqual({
-      error: "this bot is working in channel Launch", errorKey: "serverError.chat.busyInRoom", errorParams: { room: "Launch" },
+      error: "这个助手正在群聊「Launch」中工作", errorKey: "serverError.chat.busyInRoom", errorParams: { room: "Launch" },
     });
     expect(userError("serverError.pair.tooMany", { seconds: 42 }).errorParams).toEqual({ seconds: 42 });
   });
@@ -54,7 +54,7 @@ describe("user errors", () => {
 
   it("a guest pressing a card on someone's My Cloud is told in their own language why only the owner answers it", () => {
     expect(refusalText(USER_ERROR["serverError.card.cloudOwnerOnly"])).toEqual({
-      error: "Only the owner of this Cloud can answer this card. Chats started by other people always ask the owner first, whatever the bot's access level.",
+      error: "只有这个 Cloud 的所有者可以回应这张卡片。由其他人发起的对话总是会先请求所有者批准，无论机器人的访问级别如何。",
       errorKey: "serverError.card.cloudOwnerOnly",
     });
     expect(refusalText("Only a workspace admin can review shared team memory.")).toEqual({ error: "Only a workspace admin can review shared team memory." });

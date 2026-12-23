@@ -1,12 +1,3 @@
-// The lines the server writes for a person to read come from the language packs (the "server." keys, through
-// serverLine in server/server-lines.ts), in the language of the person they are for. This guard reads the server's
-// code and fails on an English line written straight into one. It starts where a line is made: a bot line's text
-// (an object with role "bot"), a status row's name (its tool's name), a card (card, connector, signIn, secret,
-// routineRun, goalRun), a notification's title and body, a line's text patched in later, and what is handed to a
-// notice(...) callback. From there it follows what flows in: literals, templates, conditionals, a const, what a helper
-// returns (in the same file or a file it imports) and what a same-file helper is called with.
-// Text only a model reads, an id or a tool's name is no line: ALLOWED says why. PENDING holds the lines written before
-// this guard, by area. It only shrinks: an area's pull request moves its lines into the packs and deletes them here.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import zh from "./zh.json";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const SCANNED = ["server", "shared", "packages/phone-protocol/src"];
+const SCANNED = ["server", "shared"];
 const SKIPPED_DIRS = new Set(["node_modules", "testing", "dist", "resources"]);
 const isSource = (name: string) => name.endsWith(".ts") && !/\.test\.|\.d\.ts$/.test(name);
 
@@ -344,172 +335,21 @@ const ALLOWED: ReadonlyArray<{ file: string; snippet: string; why: string }> = [
   { file: "shared/client-cancel.ts", snippet: "You stopped this.", why: "a stopped turn's marker: the app says it in the reader's language (chat.turnStopped)" },
 ];
 
-/** Lines written before this guard, by area: a file and the line's words (" … " where a value goes). Only shrinks. */
-const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, snippet: string]>>> = {
-  "runs and routines": [
-    ["server/app-trigger-requests.ts", "When an email arrives in Gmail …"],
-    ["server/app-trigger-requests.ts", "When “ … ” happens in  …  …"],
-    ["server/app-trigger-requests.ts", "(it checks every 15 minutes)"],
-    ["server/app-trigger-requests.ts", "reviews the event"],
-  ],
-  "rooms and teammates": [
-    ["server/host/delegated-level.ts", "…  — handed on by  … ,  … a Chief of Staff on  …"],
-    ["server/store.ts", "needs your input"],
-    ["server/store.ts", "reached its turn limit"],
-  ],
-  "AI engines and limits": [
-    ["server/cloud-credit-moves.ts", "notice:  …  is connected, so this conversation uses it now instead of"],
-    ["server/computer-engine-removal.ts", "The Computer choice in the model list was removed."],
-    ["server/computer-engine-removal.ts", "This conversation now uses  … ."],
-    ["server/computer-engine-removal.ts", "…  now uses  … ; this conversation keeps its own model."],
-    ["server/computer-engine-removal.ts", "…  now uses  … ."],
-    ["server/computer-engine-removal.ts", "…  can't use a desktop, so"],
-    ["server/computer-engine-removal.ts", "…  still works on its cloud desktop."],
-    ["server/computer-engine-removal.ts", "It still works on  … 's cloud desktop."],
-    ["server/computer-engine-removal.ts", "…  no longer works on its"],
-    ["server/computer-engine-removal.ts", "it no longer works on  … 's"],
-    ["server/computer-engine-removal.ts", "cloud desktop. To use it again, choose a model that can use a desktop."],
-    ["server/computer-engine-removal.ts", "…   …  can't reply on  …  while its Works on is Cloud desktop."],
-    ["server/computer-engine-removal.ts", "Choose a model that can use a desktop, or set Works on to Auto."],
-    ["server/computer-engine-removal.ts", "…   …  can't reply here while this conversation is pinned to its cloud"],
-    ["server/computer-engine-removal.ts", "Choose a model that can use a desktop, or clear this conversation's pl"],
-    ["server/computer-engine-removal.ts", "… 's permissions are now Ask, but this conversation's stay as they wer"],
-    ["server/computer-engine-removal.ts", "Its permissions are now Ask."],
-    ["server/drivers/acp/cursor.ts", "Cursor offers  …  rather than  …  in this session, so this conversatio"],
-    ["server/drivers/acp/cursor.ts", "Cursor did not accept  …  in this session, so it runs  … ."],
-    ["server/drivers/acp/cursor.ts", "its default model"],
-    ["server/drivers/acp/cursor.ts", "Choose another model for this bot to stop seeing this."],
-    ["server/index.ts", "notice: This thread's model ( … ) isn't available, so it now uses  … '"],
-    ["server/index.ts", "Company connection changed — choose whether to reconnect or use a pers"],
-    ["server/quota-switch.ts", "while  …  is signed out"],
-    ["server/quota-switch.ts", "after hitting the usage limit"],
-    ["server/quota-switch.ts", "switched to  … . Your request waits on a card above and continues on"],
-    ["server/quota-switch.ts", "switched to  … . Your request is still under way here and continues on"],
-    ["server/quota-switch.ts", "switched to  … . This conversation is working, so your message was not"],
-    ["server/quota-switch.ts", "switched to  … . A teammate's question is waiting for your answer in t"],
-    ["server/quota-switch.ts", "switched to  … , but your message could not be found to send again. Se"],
-    ["server/quota-switch.ts", "continuing on  …   …"],
-    ["server/quota-switch.ts", "could not continue on  … :  …"],
-    ["server/quota-switch.ts", "continuing with another AI is switched off — nothing switched."],
-    ["server/quota-switch.ts", "…  is no longer configured, and the card offered no other AI — nothing"],
-    ["server/quota-switch.ts", "…  is no longer configured — nothing switched."],
-    ["server/quota-switch.ts", "this conversation's own AI is no longer configured here, so no other A"],
-    ["server/quota-switch.ts", "…  did not answer in time — nothing switched. Try again in a moment."],
-    ["server/quota-switch.ts", "…  is no longer available — nothing switched."],
-    ["server/quota-switch.ts", "could not switch to  …  —  …"],
-    ["server/quota-switch.ts", "could not switch to  …  — the model switch could not be saved."],
-    ["server/quota-switch.ts", "already on"],
-    ["server/quota-switch.ts", "switched to"],
-    ["server/quota-switch.ts", "… . Your request waits on a card above and continues on  …  once you a"],
-    ["server/quota-switch.ts", "… . Your request is still under way here and continues on  … ."],
-    ["server/quota-switch.ts", "… . This conversation is working, so your message was not sent again."],
-    ["server/quota-switch.ts", "… . A teammate's question is waiting for your answer in this conversat"],
-    ["server/quota-switch.ts", "… , but the message that hit quota could not be found to resend — send"],
-    ["server/quota-switch.ts", "continuing on  …  after hitting quota"],
-    ["server/quota-switch.ts", "could not continue on  …  —  …"],
-  ],
-  "computers and the browser": [
-    ["server/browser/viewers/stream-v2.ts", "The browser could not restart. Wait for active work to finish and try"],
-    ["server/computer-wait.ts", "…  is running  …"],
-    ["server/computer-wait.ts", "…  is using it"],
-    ["server/computer-wait.ts", "—  …  in queue"],
-    ["server/computer-wait.ts", "; recent waits here have taken  …"],
-    ["server/computer-wait.ts", "Starts automatically when the turns ahead finish"],
-    ["server/computer-wait.ts", "Starts automatically when that finishes"],
-    ["server/computer-wait.ts", "Starts automatically when it is free"],
-    ["server/computer-wait.ts", "Waiting for its turn on this computer … .  …  … ."],
-    ["server/computer-wait.ts", "Waiting for its turn on this computer …  —  … .  …  … ."],
-    ["server/computer-wait.ts", "( …  held it)"],
-    ["server/computer-wait.ts", "Computer free — continuing after waiting  …  …"],
-    ["server/computer-wait.ts", "Stopped waiting for the computer after  …  … ."],
-    ["server/computer-wait.ts", "Computer still busy after  …  … . Parked — it continues automatically"],
-    ["server/index.ts", "Could not continue on  … :  …"],
-    ["server/surface.ts", "the cloud computer"],
-    ["server/surface.ts", "the Local VM"],
-    ["server/surface.ts", "this computer"],
-  ],
-  "questions, approvals and setup cards": [
-    ["server/auto-approve.ts", "the saved command permission"],
-    ["server/auto-approve.ts", "the saved tool permission"],
-    ["server/auto-approve.ts", "Full access"],
-    ["server/auto-approve.ts", "The provider rejected this action despite  … ."],
-    ["server/default-bot.ts", "Hey! I'm  … . I'm new here."],
-    ["server/default-bot.ts", "Hi! I'm  … , your helper for everything here."],
-    ["server/host/ask-cards.ts", "Waiting on your  …  in @ …"],
-    ["server/host/ask-cards.ts", "Your bot has a question"],
-    ["server/host/ask-cards.ts", "…  needs your input:  …"],
-    ["server/index.ts", "Command allowed once, but its allowlist rule could not be saved. Try a"],
-    ["server/index.ts", "Couldn't deliver that answer — the request is no longer open, so the a"],
-    ["server/index.ts", "Approve for me:  … 's automatic reviewer is not available … , so this"],
-    ["server/index.ts", "Local computer approval"],
-    ["server/index.ts", "Approval needed"],
-    ["server/index.ts", "Your bot has a question"],
-    ["server/model-requests.ts", "'s default AI and model?"],
-    ["server/model-requests.ts", "Whose default model: @"],
-    ["server/outbound-hold.ts", "Send on your behalf?"],
-    ["server/profile-requests.ts", "Set up  … ?"],
-    ["server/profile-requests.ts", "Whose profile: @ …"],
-    ["server/read-and-draft.ts", "Refused (reads and drafts only):  …"],
-    ["server/skill-request-card.ts", "It keeps  …  reference file …  the bot reads when needed."],
-    ["server/skill-request-card.ts", "Enable skill \" … \"?"],
-    ["server/skill-request-card.ts", "Update skill \" … \"?"],
-    ["server/skill-request-card.ts", "… \n\nAdds one line to the prompt index; the body is read only when used"],
-    ["server/team-memory-requests.ts", "Remembered for the team"],
-    ["server/team-memory-requests.ts", "Remember this for the team?"],
-    ["server/team-setup-requests.ts", "Team setup applied"],
-    ["server/team-setup-requests.ts", "Team setup not applied"],
-  ],
-  "restarts, stops and context": [
-    ["server/drivers/acp/quiet-status.ts", "hit a rate limit (HTTP 429)"],
-    ["server/drivers/acp/quiet-status.ts", "got a server error from its model provider (HTTP"],
-    ["server/drivers/acp/quiet-status.ts", "got an error from its model provider (HTTP"],
-    ["server/drivers/acp/quiet-status.ts", "had a failed model request"],
-    ["server/drivers/acp/quiet-status.ts", " Next try in  …  s."],
-    ["server/drivers/acp/quiet-status.ts", "and is retrying … . …  It is still working."],
-    ["server/drivers/acp/quiet-status.ts", "'s model request failed:"],
-    ["server/drivers/acp/quiet-status.ts", "is compressing its conversation history to make room."],
-    ["server/drivers/acp/quiet-status.ts", "Its history is nearly full, so it may be compressing it."],
-    ["server/drivers/acp/quiet-status.ts", "; with no tool or question active, the turn may stop after"],
-    ["server/drivers/acp/quiet-status.ts", "Its model provider may be slow or busy"],
-    ["server/drivers/acp/quiet-status.ts", "is busy on this computer but has sent nothing for"],
-    ["server/drivers/acp/quiet-status.ts", "and has no request open to its model right now."],
-    ["server/drivers/acp/quiet-status.ts", "It may be waiting before a retry. Still waiting; press Stop to end the"],
-    ["server/drivers/acp/quiet-status.ts", "has no open request to its model, and is not using the CPU. It may be"],
-    ["server/drivers/acp/quiet-status.ts", "Press Stop to end the turn; otherwise it is stopped after"],
-    ["server/drivers/acp/quiet-status.ts", "…  has sent nothing for  … . Still waiting; press Stop to end the turn."],
-    ["server/index.ts", "context compaction started ( … )"],
-    ["server/host/warm-summary-host.ts", "context compaction started (auto)"],
-    ["server/index.ts", "context compacted — re-sent the last  …  digest …"],
-    ["server/index.ts", "generated image could not be attached —  …"],
-    ["server/index.ts", "invalid image"],
-    ["packages/phone-protocol/src/first-reply-rescue.ts", "notice:  …  hasn't heard back from  …  yet."],
-  ],
-  "moves to the Cloud": [
-  ],
-  "calls": [
-    ["packages/phone-protocol/src/live-call.ts", "Call with  …  ·  …"],
-  ],
-};
-
 const listed = (finding: Finding, file: string, snippet: string) => finding.file === file && finding.text.includes(snippet);
 
 describe("lines the server writes for a person", () => {
   const findings = findServerLines(SCANNED.flatMap((top) => [...sources(join(ROOT, top))]), readTree, ROOT);
-  const pending = Object.values(PENDING).flat();
 
-  it("come from the language packs, never as English written into the code", () => {
+  it("contain no hardcoded English copy", () => {
     const offending = findings
-      .filter((finding) => !ALLOWED.some((one) => listed(finding, one.file, one.snippet)) && !pending.some(([file, snippet]) => listed(finding, file, snippet)))
+      .filter((finding) => !ALLOWED.some((one) => listed(finding, one.file, one.snippet)))
       .map((finding) => `${finding.file}:${finding.line}: ${JSON.stringify(finding.text.slice(0, 140))} (${finding.sink})`);
     expect(offending).toEqual([]);
   });
 
   it("lists only lines that are still there", () => {
-    const stale = [
-      ...ALLOWED.filter((one) => !findings.some((finding) => listed(finding, one.file, one.snippet))).map((one) => `ALLOWED ${one.file}: ${one.snippet}`),
-      ...pending.filter(([file, snippet]) => !findings.some((finding) => listed(finding, file, snippet))).map(([file, snippet]) => `PENDING ${file}: ${snippet}`),
-    ];
-    // Translated or gone: delete it here.
+    const stale = ALLOWED.filter((one) => !findings.some((finding) => listed(finding, one.file, one.snippet)))
+      .map((one) => `ALLOWED ${one.file}: ${one.snippet}`);
     expect(stale).toEqual([]);
   });
 

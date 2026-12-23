@@ -87,6 +87,8 @@ mac:
     - from: dist-native/duckdb/darwin-${arch}/node_modules
       to: duckdb/node_modules
   extendInfo:
+    CFBundleDevelopmentRegion: zh_CN
+    CFBundleLocalizations: [zh_CN]
     NSRemindersFullAccessUsageDescription: 经你批准后，Domi 的机器人可以读取和创建这台 Mac 上的提醒事项。
     # macOS 13 and older still read the legacy Reminders key.
     NSRemindersUsageDescription: Domi lets your bots read and create Reminders on this Mac with your approval.

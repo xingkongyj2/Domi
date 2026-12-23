@@ -1,3 +1,4 @@
+import { chatNotice } from "../../chat-notices.ts";
 import { RuntimeNoticeError } from "../runtime-notice-error.ts";
 // What a quiet ACP agent is doing. ACP has no "still working" message, and agents go silent for minutes
 // (Qwen Code 0.24 while it waits out a rate limit, retries, or runs a slow call), so a quiet turn is
@@ -22,7 +23,7 @@ export const promptIdleTimeoutMs = (): number => {
   return Number.isFinite(ms) && ms > 0 ? ms : 0;
 };
 export const formatQuietLimit = (ms: number): string =>
-  ms >= 120_000 && ms % 60_000 === 0 ? `${ms / 60_000} min` : `${Math.round(ms / 1000)} s`;
+  ms >= 120_000 && ms % 60_000 === 0 ? `${ms / 60_000} 分钟` : `${Math.round(ms / 1000)} 秒`;
 
 /** Silence before the first "what is it doing" notice (OMB_ACP_QUIET_NOTICE_MS overrides). */
 export const DEFAULT_QUIET_NOTICE_MS = 60_000;
@@ -348,10 +349,10 @@ export function quietVerdict(input: {
   const limited = input.logged && waitingOutLimit(input.logged.signal) && input.now - input.logged.at >= limitQuietMs() ? input.logged.signal : null;
   if (limited) {
     const said = limited.kind === "provider-error" ? ` (“${limited.message}”)` : "";
-    return { next, noSignsSince, stop: Object.assign(new RuntimeNoticeError(`${input.name} reached a usage limit${said} and is waiting it out without replying, so this turn was stopped.`, "chat.notice.acpQuietUsageLimit", { name: input.name, said }), { acpUsageLimit: true }) };
+    return { next, noSignsSince, stop: Object.assign(new RuntimeNoticeError(chatNotice("chat.notice.acpQuietUsageLimit", { name: input.name, said }), "chat.notice.acpQuietUsageLimit", { name: input.name, said }), { acpUsageLimit: true }) };
   }
   if (noSignsSince !== null && input.now - noSignsSince >= noSignsStopMs()) {
-    return { next, noSignsSince, stop: Object.assign(new RuntimeNoticeError(`${input.name} sent nothing for ${formatQuietLimit(input.quietMs)} with no tool running, no open request to its model and no CPU use, so the turn was stopped as stuck. Send the message again to retry.`, "chat.notice.acpQuietStuck", { name: input.name, quiet: formatQuietLimit(input.quietMs) }), { acpPromptStall: true }) };
+    return { next, noSignsSince, stop: Object.assign(new RuntimeNoticeError(chatNotice("chat.notice.acpQuietStuck", { name: input.name, quiet: formatQuietLimit(input.quietMs) }), "chat.notice.acpQuietStuck", { name: input.name, quiet: formatQuietLimit(input.quietMs) }), { acpPromptStall: true }) };
   }
   return { next, noSignsSince, stop: null };
 }
@@ -385,8 +386,8 @@ export function quietKey(state: QuietState): string {
 }
 
 const minutes = (ms: number): string => {
-  if (ms < 90_000) return `${Math.max(1, Math.round(ms / 1000))} s`;
-  return `${Math.round(ms / 60_000)} min`;
+  if (ms < 90_000) return `${Math.max(1, Math.round(ms / 1000))} 秒`;
+  return `${Math.round(ms / 60_000)} 分钟`;
 };
 
 /** One sentence for the notice row: what a quiet turn is doing, and what ends it. */
@@ -394,35 +395,32 @@ export function describeQuiet(name: string, state: QuietState, quietMs: number, 
   const quiet = minutes(quietMs);
   switch (state.kind) {
     case "retrying": {
-      const why = state.status === 429 ? "hit a rate limit (HTTP 429)"
-        : state.status !== null && state.status >= 500 ? `got a server error from its model provider (HTTP ${state.status})`
-        : state.status !== null ? `got an error from its model provider (HTTP ${state.status})`
-        : "had a failed model request";
-      const next = state.delayMs !== null ? ` Next try in ${Math.max(1, Math.round(state.delayMs / 1000))} s.` : "";
-      const attempt = state.attempt !== null ? ` (attempt ${state.attempt + 1})` : "";
-      return `${name} ${why} and is retrying${attempt}.${next} It is still working.`;
+      const why = state.status === 429 ? "触发频率限制（HTTP 429）"
+        : state.status !== null && state.status >= 500 ? `遇到模型服务端错误（HTTP ${state.status}）`
+        : state.status !== null ? `收到模型服务错误（HTTP ${state.status}）`
+        : "请求模型失败";
+      const next = state.delayMs !== null ? `${Math.max(1, Math.round(state.delayMs / 1000))} 秒后重试。` : "";
+      const attempt = state.attempt !== null ? `（第 ${state.attempt + 1} 次尝试）` : "";
+      return `${name} ${why}，正在重试${attempt}。${next}任务仍在进行。`;
     }
     case "provider-error":
-      return `${name}'s model request failed: "${state.message}" ${name} may retry or stop; no reply for ${quiet} so far.`;
+      return chatNotice("chat.notice.acpModelRequestFailed", { name, message: state.message, quiet });
     case "compressing":
-      return `${name} is compressing its conversation history to make room. This can take a few minutes; it is still working.`;
+      return `${name} 正在压缩对话记录以腾出空间，可能需要几分钟。`;
     case "waiting-model": {
-      if (state.nearFullContext) {
-        return `${name} is waiting on its model: no reply for ${quiet}, but its request is still open. Its history is nearly full, so it may be compressing it.`;
-      }
-      const ownStop = stopAfterMs > 0 ? `; with no tool or question active, the turn may stop after ${formatQuietLimit(stopAfterMs)} of silence` : "";
-      return `${name} is waiting on its model: no reply for ${quiet}, but its request is still open. Its model provider may be slow or busy${ownStop}.`;
+      const wait = `${name} 已有 ${quiet} 没收到模型回复，请求仍在进行。`;
+      if (state.nearFullContext) return `${wait}上下文即将用满，可能正在压缩。`;
+      const ownStop = stopAfterMs > 0 ? `如果没有工具在运行，也没有待回答的问题，连续 ${formatQuietLimit(stopAfterMs)} 无响应后可能停止本轮。` : "";
+      return `${wait}模型服务可能较慢或繁忙。${ownStop}`;
     }
     case "busy":
-      return `${name} is busy on this computer but has sent nothing for ${quiet}.`;
+      return `${name} 正在此电脑上工作，已有 ${quiet} 没有回复。`;
     case "between-requests":
-      return `${name} has sent nothing for ${quiet} and has no request open to its model right now. ` +
-        "It may be waiting before a retry. Still waiting; press Stop to end the turn.";
+      return `${name} 已有 ${quiet} 没有回复，当前没有进行中的模型请求，可能在等待重试。点击「停止」可结束本轮。`;
     case "no-signs":
-      return `${name} has sent nothing for ${quiet}, has no open request to its model, and is not using the CPU. It may be stuck. ` +
-        `Press Stop to end the turn; otherwise it is stopped after ${minutes(stopAfterMs)} of silence.`;
+      return `${name} 已有 ${quiet} 没有回复，也没有进行中的模型请求或 CPU 占用，可能已卡住。点击「停止」可结束本轮，连续 ${minutes(stopAfterMs)} 无响应后会自动停止。`;
     case "unknown":
-      return `${name} has sent nothing for ${quiet}. Still waiting; press Stop to end the turn.`;
+      return `${name} 已有 ${quiet} 没有回复。正在等待，点击「停止」可结束本轮。`;
   }
 }
 

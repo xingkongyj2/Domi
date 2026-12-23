@@ -106,8 +106,8 @@ describe("createOutboundHold", () => {
       role: "bot",
       kind: "options",
       card: {
-        title: "Send on your behalf?",
-        options: ["Allow", "Deny"],
+        title: "允许代你发送吗？",
+        options: ["允许", "拒绝"],
         requestId: expect.any(String),
         tool: "GMAIL_SEND_EMAIL",
         heldCode: "approval.held.outbound",
@@ -150,7 +150,7 @@ describe("createOutboundHold", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await expect(waiting).resolves.toEqual({ ok: false, text: expect.stringMatching(/nobody answered/) });
     expect(timed.patches).toHaveLength(1);
-    expect(timed.patches[0]).toMatchObject({ threadId: "t1", messageId: timed.appended[0].message.id, patch: { card: { answered: "unavailable", dismissed: true, title: "Send on your behalf?" } } });
+    expect(timed.patches[0]).toMatchObject({ threadId: "t1", messageId: timed.appended[0].message.id, patch: { card: { answered: "unavailable", dismissed: true, title: "允许代你发送吗？" } } });
   });
 
   it("refuses at dispatch when the hold was not approved and the policy is ask", async () => {

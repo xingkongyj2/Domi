@@ -116,17 +116,13 @@ export function modelCardCopy(args: {
   reason: string;
   capabilityLines: string[];
 }): { title: string; summary: string; detail: string } {
-  const title = args.crossBot
-    ? "Change @" + args.targetName + "'s default AI and model?"
-    : "Change " + args.targetName + "'s default AI and model?";
-  const lines: string[] = args.crossBot
-    ? ["Whose default model: @" + args.targetName, "Why: " + args.reason]
-    : ["Why: " + args.reason];
-  lines.push("Default AI and model: " + JSON.stringify(args.before) + " → " + JSON.stringify(args.selection));
+  const title = `更改 ${args.crossBot ? "@" : ""}${args.targetName} 的默认 AI 和模型吗？`;
+  const lines: string[] = args.crossBot ? [`助手：@${args.targetName}`] : [];
+  lines.push(`原因：${args.reason}`, `默认 AI 和模型：${JSON.stringify(args.before)} → ${JSON.stringify(args.selection)}`);
   lines.push(...args.capabilityLines);
-  lines.push("Default models apply to groups and new threads. Every existing thread keeps its current model and permissions.");
-  lines.push("Nothing runs.");
-  return { title, summary: title + " · default AI and model", detail: lines.join("\n") };
+  lines.push("默认模型用于群组和新对话，现有对话保留原来的模型和权限。");
+  lines.push("不会执行任何操作。");
+  return { title, summary: title + " · 默认 AI 和模型", detail: lines.join("\n") };
 }
 
 export class ModelRequestService {
@@ -215,7 +211,7 @@ export class ModelRequestService {
       card: {
         title: copy.title,
         subtitle: copy.detail,
-        options: automatic ? [] : ["Confirm", "Cancel"],
+        options: automatic ? [] : ["确认", "取消"],
         ...(automatic ? { dismissed: true } : {}),
         requestId,
         tool: "update_model",

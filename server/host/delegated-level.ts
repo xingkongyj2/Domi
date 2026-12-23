@@ -23,7 +23,7 @@ export interface DelegatedLevelDeps {
   handsNoLevel: (threadId: string) => boolean;
 }
 
-const NAMES: Partial<Record<ApprovalMode, string>> = { edits: "Auto-accept edits", auto: "Approve for me", full: "Full access" };
+const NAMES: Partial<Record<ApprovalMode, string>> = { edits: "自动接受编辑", auto: "代我审批", full: "完全访问" };
 const MAX_HOPS = 32;
 
 export function createDelegatedLevel(deps: DelegatedLevelDeps) {
@@ -63,11 +63,11 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
     if (!passed || (opened ? approvalModeWidens(passed.level, saved ?? own) : saved === passed.level)) return;
     store.patchTask(target.id, threadId, { approvalMode: passed.level, autoApprove: false, alwaysAllow: [] });
     const name = NAMES[passed.level] ?? passed.level;
-    const via = passed.chief.id === from.id ? "" : `from ${passed.chief.name}, `;
+    const via = passed.chief.id === from.id ? "" : `（来自 ${passed.chief.name}）`;
     store.appendMessage(threadId, {
       role: "bot",
       kind: "activity",
-      tool: { name: `${name} — handed on by ${from.name}, ${via}a Chief of Staff on ${name}`, ok: true },
+      tool: { name: `${from.name} 转交了主管的「${name}」权限${via}`, ok: true },
     });
   }
 

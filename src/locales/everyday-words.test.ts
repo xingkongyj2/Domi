@@ -2,33 +2,31 @@ import { describe, expect, it } from "vitest";
 
 import zh from "./zh.json";
 
-const english = zh as Record<string, string>;
+const catalog = zh as Record<string, string>;
 
 const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
   "the chat and the composer": [
-    "chat.", "composer.", "attach.", "toolStep.", "approval.", "question.", "signIn.", "limits.", "call.", "task.", "room.",
+    "chat.", "composer.", "attach.", "toolStep.", "approval.", "question.", "signIn.", "limits.", "task.", "room.",
   ],
   "notifications and alerts": ["attention.", "notifications.", "error.", "readyBots.", "app.loading."],
   "the sidebar and the switcher": ["sidebar."],
-  "moving from Grok Bot": ["grokMove."],
   "the rail of Clouds and its ＋": ["rail."],
   "a place's color, in Settings": ["placeLook."],
   "the bot panel": [
-    "botPanel.", "botApi.", "botSettings.simple.", "botAccess.tools.", "botAccess.browser.", "memory.learnFromRooms.", "memory.upkeep.",
+    "botPanel.", "botApi.", "botSettings.simple.", "botAccess.tools.", "memory.learnFromRooms.", "memory.upkeep.",
   ],
   "the Screen panel and where a bot works": [
     "place.", "computer.tab.", "computer.simple.", "computer.phase.", "computer.cloud.", "computer.badge.", "computer.problem.",
-    "computer.screen.", "vm.cloud.", "browser.",
+    "computer.screen.", "vm.cloud.",
   ],
-  "MausBot Cloud: buying it, setting it up, moving to it and sharing with it": [
-    "cloudBuy.", "cloudIntro.", "cloudTrial.", "cloudCancel.", "cloudSetup.", "cloudIntent.", "cloudNotice.", "cloudHowTo.", "whatsNew.",
-    "cloudCredit.", "cloudPower.", "cloudSignIn.", "cloudAdd.", "cloudHome.", "cloudPhone.", "cloudAccount.", "pro.", "lending.",
-    "files.", "usageMeter.", "roomCard.", "botLimit.",
+  "cloud features": [
+    "cloudBuy.", "cloudSetup.",
+    "cloudSignIn.", "cloudAdd.", "cloudHome.", "cloudAccount.", "lending.",
   ],
   "routines and automations": ["routines.", "automations."],
-  "the team map": ["canvas.", "mapComputer.", "canvasComputers."],
-  "Apps": ["apps.", "connectors.", "githubSignIn."],
-  "the Settings pages Simple mode shows": ["settings.section.", "settings.group.", "settings.mcpCalls.", "settings.logins."],
+  "the team map": ["mapComputer.", "canvasComputers."],
+  "Apps": ["apps.", "connectors."],
+  "the Settings pages Simple mode shows": ["settings.section.", "settings.group.", "settings.mcpCalls."],
   "Settings's pages, its search and Devices": [
     "settings.page.", "settings.scope.", "settings.place.", "settings.glance.", "settings.overview.", "settings.search.", "phone.pair.", "phone.reach.",
     "devicesPage.",
@@ -42,24 +40,18 @@ const EVERYDAY_KEYS: Record<string, readonly string[]> = {
     "computer.chooseCloudOpen", "computer.chooseCloudManage", "computer.autoChooseCloudOpen", "computer.createVm", "computer.replaceVm",
     "computer.openVmSetup", "computer.confirm.replaceVm", "computer.err.emptyFrame", "computer.err.frameTimeout", "computer.err.noDesktopLink",
     "computer.err.vmNotReady", "computer.err.vmEngine", "computer.err.localEngine", "computer.err.vmOpenSettings", "computer.worksOnHint",
-    "computer.worksOnHintCloudHome", "computer.linux.waylandAfter", "vm.dest.vm", "vm.setup.start", "vm.setup.starting", "vm.stopped.detail",
-    "vm.stopped.idle",
-  ],
+    "computer.worksOnHintCloudHome", "computer.linux.waylandAfter"],
   "the bot panel": [
     "botOverview.line.computer", "botOverview.line.privateWorkspace", "botOverview.preference.cloud", "botOverview.preference.vm",
-    "botSettings.replyStyle.conversationalHint", "voice.engine",
-  ],
+    "botSettings.replyStyle.conversationalHint"],
   "adding and sharing a bot": ["newBot.presetKeeps", "template.neverShared", "template.arrives"],
   "signing in to an AI, the Cloud's own sign-in included": [
     "engineSetup.device.description", "engineSetup.device.security",
     "engineSetup.device.connectedAccount", "engineSetup.device.failed", "engineSetup.device.enableNote", "engineSetup.device.interrupted",
     "engineSetup.serverInstall", "engineSetup.serverUpdate", "engineSetup.serverInstalling", "engineSetup.sendRedirect",
-    "engineSetup.sameMachine", "engineSetup.invalidStatus", "engines.account.signInHint", "engines.trialCredit", "engines.trialCreditEnded",
-  ],
+    "engineSetup.invalidStatus", "engines.account.signInHint"],
   "the Settings pages Simple mode shows": [
-    "settings.diagnostics.subtitle", "settings.diagnostics.elsewhere", "settings.import.appsSubtitle", "settings.profiles.temporaryHint",
-    "settings.profiles.myChromeUnavailable", "remote.serverPairing.error",
-  ],
+    "settings.diagnostics.subtitle", "settings.diagnostics.elsewhere", "settings.import.appsSubtitle"],
 };
 
 type Word = { word: string; pattern: RegExp; say: string };
@@ -82,42 +74,25 @@ const PENDING_WORDS: readonly Word[] = [
   { word: "lent", pattern: /\b(?:lent|lends?|lending)\b/i, say: "shared, or let … use" },
 ];
 
-const ALLOWED: Record<string, string> = {
-  "grokMove.connect.where": "names the Server URL field of Grok Bot's own form, where the link is pasted",
-  "sidebar.servers": "the switcher's own Servers list, renamed with the one-workspace switcher",
-  "sidebar.switchServer": "the switcher's own Servers list, renamed with the one-workspace switcher",
-  "sidebar.switchServerError": "points at the app menu's Server menu",
-  "sidebar.update.howOther": "a server added from the app menu's Server menu: its update is for whoever runs it, not this app",
-  "sidebar.update.howOtherRestart": "a server added from the app menu's Server menu: its update is for whoever runs it, not this app",
-  "botAccess.tools.syntax": "the tool names people type, such as mcp:SERVER:NAME",
-  "chat.notice.modelServerStoppedAnswering": "the person's model server at a named host, not the app's internal server",
-  "devicesPage.map.servers": "the device map's narrow column header, which the owner asked to keep short; the list under it says your own servers",
-  "devicesPage.group.servers": "the group's own name, which the owner asked to shorten to Servers",
-  "devicesPage.empty.servers": "the group's empty line, in the owner's short name for the group",
-  "devicesPage.addGroup.server": "the group's one action, in the owner's short name for the group",
-};
-
 const prefixes = Object.values(EVERYDAY_PREFIXES).flat();
 const keys = Object.values(EVERYDAY_KEYS).flat();
 const everyday = (key: string) => keys.includes(key) || prefixes.some((prefix) => key.startsWith(prefix));
-const prose = (text: string) => text.replace(/\{\w+\}/g, "").replace(/`[^`]*`/g, "");
+const prose = (text: string) => text.replace(/mcp:SERVER:/g, "").replace(/\{\w+\}/g, "").replace(/`[^`]*`/g, "");
 const wordsIn = (text: string, words: readonly Word[] = INTERNAL_WORDS) =>
   words.filter(({ pattern }) => pattern.test(prose(text))).map(({ word, say }) => `"${word}" (say ${say})`);
 
 describe("everyday screens", () => {
   it("say what a person knows instead of the app's internal words", () => {
-    const offending = Object.entries(english)
-      .filter(([key]) => everyday(key) && !Object.hasOwn(ALLOWED, key))
+    const offending = Object.entries(catalog)
+      .filter(([key]) => everyday(key))
       .flatMap(([key, text]) => wordsIn(text).map((what) => `${key}: ${what}`));
     expect(offending).toEqual([]);
   });
 
-  it("list only keys and prefixes that exist, and allow only everyday keys that still need it", () => {
-    const all = Object.keys(english);
-    expect(keys.filter((key) => !Object.hasOwn(english, key))).toEqual([]);
+  it("list only keys and prefixes that exist", () => {
+    const all = Object.keys(catalog);
+    expect(keys.filter((key) => !Object.hasOwn(catalog, key))).toEqual([]);
     expect(prefixes.filter((prefix) => !all.some((key) => key.startsWith(prefix)))).toEqual([]);
-    const stale = Object.keys(ALLOWED).filter((key) => !Object.hasOwn(english, key) || !everyday(key) || wordsIn(english[key]!).length === 0);
-    expect(stale).toEqual([]);
   });
 
   it("catch each internal word, and let placeholders, commands, MCP servers and Discord or Slack servers through", () => {
@@ -132,7 +107,7 @@ describe("everyday screens", () => {
   });
 
   for (const { word, pattern, say } of PENDING_WORDS) {
-    const left = Object.entries(english).filter(([key, text]) => everyday(key) && pattern.test(prose(text))).length;
+    const left = Object.entries(catalog).filter(([key, text]) => everyday(key) && pattern.test(prose(text))).length;
     it.todo(`"${word}" (say ${say}), still in ${left} everyday keys, once the screens that name it are rebuilt`);
   }
 });

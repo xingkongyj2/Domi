@@ -11,6 +11,7 @@ import { ensureSections, readSections, changeEmptySection, reorderSectionNames }
 import { removeBotFolder, soulFile, soulHash, writeSoulMirror } from "./bot-folder.ts";
 import type { BotProfilePatch } from "./bot-profile.ts";
 import { DATA_DIR, EVENTS_DIR, NATIVE_DIR } from "./config.ts";
+import { GOAL_STATE, serverLine } from "./server-lines.ts";
 import * as mdb from "./message-db.ts";
 import { forgetBotMemoryJournal, journalFile } from "./memory-journal.ts";
 import { runCommand, type Command } from "./commands.ts";
@@ -957,13 +958,8 @@ export class Store {
         detail: fallbackDetail,
         finishedAt: fallbackFinishedAt,
       };
-      const state = resolution.status === "needs-input"
-        ? "needs your input"
-        : resolution.status === "limit-reached"
-          ? "reached its turn limit"
-          : resolution.status;
       this.patchMessage(hit.threadId, hit.message.id, {
-        text: `Goal ${state}: ${resolution.detail}`,
+        text: serverLine(undefined, GOAL_STATE[resolution.status], { detail: resolution.detail }),
         goalRun: {
           ...hit.message.goalRun,
           status: resolution.status,

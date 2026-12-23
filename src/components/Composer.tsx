@@ -133,7 +133,7 @@ export function Composer({
   const { threads, currentBotId } = useThreadRefs();
   const tianshuCard = Boolean(tianshuHome && !group);
   // On a phone the composer is a dock: a round + (attach and every other tool), then one pill with the field, the mic and the voice button.
-  const singleRow = useMediaQuery(PHONE_LAYOUT) && !tianshuCard;
+  const singleRow = useMediaQuery(PHONE_LAYOUT) && !tianshuCard && !(home && group);
   // Wide desktop composer: one unified pill holding a round +, the field, and the round Send button.
   const simpleDock = !singleRow && !tianshuCard;
   const sendKey = useSendKey(); const followUpDefault = useFollowUpDefault();

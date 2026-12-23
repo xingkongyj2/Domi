@@ -1,3 +1,5 @@
+import { catalogSection } from "../shared/app-copy.ts";
+import { formatServerText } from "../shared/server-text.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -17,7 +19,8 @@ const STARTER_COLOR = "silver";
 const LEGACY_DEFAULT_BOT_NAMES = new Set(["MausBot", "天枢"]);
 const isLegacyDefaultBotName = (name: string): boolean => LEGACY_DEFAULT_BOT_NAMES.has(name.trim());
 
-export const HELPER_ASKS = ["What are my bots up to?", "Set up a bot for my inbox", "Make me a morning routine", "How do I connect my email?"];
+const intro = catalogSection("helperIntro.");
+export const HELPER_ASKS = [intro["helperIntro.ask.overview"], intro["helperIntro.ask.inbox"], intro["helperIntro.ask.routine"], intro["helperIntro.ask.howto"]];
 
 export function defaultBotRefusal(name: string): string {
   return `${name} can't be deleted or archived. To take it off the sidebar, choose Hide in its menu, or turn off "Show ${name} in the sidebar" in Settings → General.`;
@@ -36,19 +39,13 @@ export function ownsDefaultBot(bot: BotRecord | null | undefined, email: string 
   return Boolean(email && bot?.defaultBot && defaultBotPerson(bot) === email.trim().toLowerCase());
 }
 
-/** The English intro: who MausBot is, what it does here, and that it is looking around (its follow-up comes after, from
- * helper-followup.ts). Clients that know `helperIntro` say it in the viewer's own language. */
 export function helperIntroMessage(bot: Pick<BotRecord, "name" | "chiefOfStaff">, team?: string | null): Omit<Message, "id" | "at"> {
-  const title = bot.chiefOfStaff ? `Hey! I'm ${bot.name}. I'm new here.` : `Hi! I'm ${bot.name}, your helper for everything here.`;
+  const title = formatServerText(intro[bot.chiefOfStaff ? "helperIntro.hello" : "helperIntro.hi.helper"], { name: bot.name });
   const subtitle = [
-    bot.chiefOfStaff
-      ? "I'm here to be your Chief of Staff. I can manage your other bots. Task me with anything. I'll make sure it gets to the right bot."
-      : team
-        ? "Ask me how to do anything here. I can set up bots, apps and routines with you."
-        : "Ask me how to do anything here. I can set up bots, apps and routines with you, and keep an eye on your day.",
-    team ? `On ${team}, I'm here for you and look after your own bots.` : "",
-    "I'm taking a look around to see if there's anything I can pick up for you. I'll follow up in a moment.",
-  ].filter(Boolean).join(" ");
+    intro[bot.chiefOfStaff ? "helperIntro.lead.chiefOfStaff" : team ? "helperIntro.lead.member" : "helperIntro.lead.helper"],
+    team ? formatServerText(intro["helperIntro.team"], { team }) : "",
+    intro["helperIntro.lookingAround"],
+  ].join("");
   return { role: "bot", kind: "options", text: `${title} ${subtitle}`, helperIntro: true, card: { title, subtitle, options: [...HELPER_ASKS], fixedOptions: true } };
 }
 

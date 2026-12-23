@@ -30,7 +30,7 @@ export const NATIVE_SOON_MARGIN = 7_000;
  * the default. */
 export const NATIVE_AHEAD_MARGIN = 27_000;
 /** The line Claude Code's own PreCompact hook puts in the chat; a turn waiting for a summary shows the same one. */
-export const COMPACTION_STARTED_LINE = "context compaction started (auto)";
+export const COMPACTION_STARTED_LINE = "开始自动压缩上下文";
 /** Kept word for word after a summary: the person's last two messages and everything since. */
 export const KEPT_EXCHANGES = 2;
 /** Domi's fold runs while idle once a conversation is this close to where the next turn would fold it. */

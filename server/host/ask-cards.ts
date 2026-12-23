@@ -114,7 +114,7 @@ export function createAskCards(deps: AskCardsDeps) {
     if (!delegator || delegator.threadId === threadId || deps.copiedInto(delegator.threadId, asker.id, threadId)) return;
     const chip = store.appendMessage(delegator.threadId, { role: "bot", kind: "activity",
       from: { botId: asker.id, name: asker.name, color: asker.color },
-      tool: { name: `Waiting on your ${kind} in @${asker.name}`, nameCode: kind === "approval" ? "chat.notice.waitingApprovalElsewhere" : "chat.notice.waitingAnswerElsewhere", nameParams: { name: asker.name } },
+      tool: noticeTool(kind === "approval" ? "chat.notice.waitingApprovalElsewhere" : "chat.notice.waitingAnswerElsewhere", { name: asker.name }, {}),
       threadRef: { botId: asker.id, threadId, title: store.taskByThread(asker.id, threadId)?.title ?? asker.name },
     });
     waitingOnPersonChips.set(`${threadId}:${requestId}`, { threadId: delegator.threadId, messageId: chip.id, name: asker.name, kind });
@@ -187,7 +187,7 @@ export function createAskCards(deps: AskCardsDeps) {
     const asked = withDefault(question);
     const bot = store.bot(node.botId);
     const options = asked.default && !card.answeredBy ? [asked.default] : [];
-    const full: OptionCardData = { title: "Your bot has a question", subtitle: asked.question, options, requestId, requestType: "question", ...card };
+    const full: OptionCardData = { title: "助手有问题想问你", subtitle: asked.question, options, requestId, requestType: "question", ...card };
     const from = node.groupId && bot ? { from: { botId: bot.id, name: bot.name, color: bot.color } } : {};
     const since = node.startedAt ?? node.createdAt;
     const asking = askersLines(node).findLast((message) => message.role === "bot" && message.kind === "text" && message.at >= since
@@ -219,20 +219,20 @@ export function createAskCards(deps: AskCardsDeps) {
       return;
     }
     const parent = node.parentId ? deps.node(node.parentId) : undefined;
-    const title = store.taskByThread(bot.id, node.threadId)?.title ?? "Teammate work";
-    const chip = `${bot.name} needs your input: ${withDefault(question).question.slice(0, 180)}`;
+    const title = store.taskByThread(bot.id, node.threadId)?.title ?? "队友任务";
+    const chip = noticeTool("chat.notice.teammateNeedsInput", { name: bot.name, question: withDefault(question).question.slice(0, 180) }, { ok: true });
     const group = parent?.groupId ? store.group(parent.groupId) : undefined;
     let liveParent: HandoffView | undefined;
     if (parent?.groupId) liveParent = group && store.groupTaskByThread(group.id, parent.threadId) ? parent : undefined;
     else if (parent) liveParent = store.taskByThread(parent.botId, parent.threadId) ? parent : undefined;
     const asksWithCard = Boolean(node.parentId && !node.cards?.length);
     const posted = asksWithCard && questionCard(node, question);
-    if (restored && (asksWithCard ? !posted : !liveParent || chipShown(liveParent.threadId, node, chip))) return;
+    if (restored && (asksWithCard ? !posted : !liveParent || chipShown(liveParent.threadId, node, chip.name))) return;
     if (liveParent && !(asksWithCard && deps.copiedInto(liveParent.threadId, bot.id, node.threadId))) {
       store.appendMessage(liveParent.threadId, {
         role: "bot", kind: "activity",
         from: { botId: bot.id, name: bot.name, color: bot.color },
-        tool: { name: chip, ok: true, nameCode: "chat.notice.teammateNeedsInput", nameParams: { name: bot.name, question: withDefault(question).question.slice(0, 180) } },
+        tool: chip,
         ...(node.groupId ? { comm: { groupId: node.groupId, threadId: node.threadId, withBotId: bot.id, withName: bot.name, withColor: bot.color } }
           : { threadRef: { botId: bot.id, threadId: node.threadId, title } }),
       });

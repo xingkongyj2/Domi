@@ -156,7 +156,7 @@ export function whereWorksControl(bot: string): string {
 
 /** Each place as the person's Screen panel names it. */
 const PLACE_NAMES: Record<Surface, string> = {
-  cloud: "its Cloud desktop", local: "This computer",
+  cloud: "its Cloud desktop (云端桌面)", local: "This computer",
 };
 
 /** What a bot says and does when work needs this computer's own files but the turn works elsewhere. `canSelect`: this

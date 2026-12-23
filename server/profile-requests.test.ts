@@ -121,7 +121,7 @@ describe("ProfileRequestService", () => {
     const ask = service.submit({ botId: bot.id, threadId: bot.threadId, changes: { title: "Review me" }, reason: "requested" });
     expect(ask.state).toBe("pending");
     expect(bot.title).toBe("");
-    expect(appended[0]).toMatchObject({ options: ["Confirm", "Cancel"] });
+    expect(appended[0]).toMatchObject({ options: ["确认", "取消"] });
 
     const full = service.submit({ botId: bot.id, threadId: "full-thread", changes: { name: "Kiwi" }, reason: "requested" });
     expect(full).toMatchObject({ state: "applied", result: { state: "applied", targetBotId: bot.id, fields: ["name"] } });
@@ -178,7 +178,7 @@ describe("ProfileRequestService", () => {
     });
     const card = store.messagesFor(bot.threadId).at(-1)!.card!;
     expect(card.tool).toBe("update_profile");
-    expect(card.options).toEqual(["Confirm", "Cancel"]);
+    expect(card.options).toEqual(["确认", "取消"]);
     expect(card.profileRequest).toMatchObject({
       version: 1,
       botId: bot.id,
@@ -190,10 +190,10 @@ describe("ProfileRequestService", () => {
     });
     expect(card.profileRequest!.changes.soul).not.toContain("sk-ant-api03-AAAA");
     expect(card.profileRequest!.expectedRevision).toBe(profileRevision(bot));
-    expect(result.title).toBe("Set up Scout?");
-    expect(card.subtitle).toContain('Name: "Scout" → "Kiwi"');
+    expect(result.title).toBe("设置 Scout 的资料吗？");
+    expect(card.subtitle).toContain('名称："Scout" → "Kiwi"');
     expect(card.subtitle).toContain("+File bugs.");
-    expect(card.subtitle).toContain("Changes what Scout is told on every turn. Nothing runs.");
+    expect(card.subtitle).toContain("这会更改每轮发送给 Scout 的指令，不会执行任何操作。");
   });
 
   it("refuses unsupported fields, over-cap values, a missing reason, and empty changes with the boundary's copy", () => {
@@ -213,9 +213,9 @@ describe("ProfileRequestService", () => {
     const proposed = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { notifications: false }, reason: "r" });
     expect(proposed.summary).toContain("notifications");
     const card = store.messagesFor(bot.threadId).at(-1)!.card!;
-    expect(card.subtitle).toContain("Notifications: on → off");
-    expect(card.subtitle).toContain("Nothing runs.");
-    expect(card.subtitle).not.toContain("Changes what Scout is told");
+    expect(card.subtitle).toContain("通知：开启 → 关闭");
+    expect(card.subtitle).toContain("不会执行任何操作。");
+    expect(card.subtitle).not.toContain("这会更改每轮发送给 Scout 的指令");
     expect(card.profileRequest!.before).toEqual({ notifications: true });
     expect(service.resolve({ botId: bot.id, threadId: bot.threadId, requestId: proposed.requestId, behavior: "allow" }))
       .toMatchObject({ claimed: true, state: "applied", fields: ["notifications"] });
@@ -229,19 +229,19 @@ describe("ProfileRequestService", () => {
     const dir = mkdtempSync(join(tmpdir(), "omb-cwd-"));
     try {
       const mixed = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { cwd: dir, notifications: false }, reason: "r" });
-      expect(mixed.detail).toContain(`Working folder: its private workspace → ${dir}`);
-      expect(mixed.detail).toContain("Notifications: on → off");
-      expect(mixed.detail).toContain("Scout's tools will read and write files in that folder.");
-      expect(mixed.detail).not.toContain("told on every turn");
-      expect(mixed.detail).toContain("Nothing runs.");
+      expect(mixed.detail).toContain(`工作文件夹：私有工作区 → ${dir}`);
+      expect(mixed.detail).toContain("通知：开启 → 关闭");
+      expect(mixed.detail).toContain("Scout 的工具会在此文件夹中读写文件。");
+      expect(mixed.detail).not.toContain("每轮发送给 Scout 的指令");
+      expect(mixed.detail).toContain("不会执行任何操作。");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
 
     const combined = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { title: "Tracker", notifications: false }, reason: "r" });
-    expect(combined.detail).toContain('Title: "" → "Tracker"');
-    expect(combined.detail).toContain("Notifications: on → off");
-    expect(combined.detail).toContain("Changes what Scout is told on every turn. Nothing runs.");
+    expect(combined.detail).toContain('头衔："" → "Tracker"');
+    expect(combined.detail).toContain("通知：开启 → 关闭");
+    expect(combined.detail).toContain("这会更改每轮发送给 Scout 的指令，不会执行任何操作。");
   });
 
   it("fails a toggle card closed when the toggle moved after the card was prepared", () => {
@@ -389,9 +389,9 @@ describe("ProfileRequestService", () => {
     let refuse: string | null = null;
     service.validateTarget = () => refuse;
     const { requestId, title } = service.propose({ botId: bot.id, threadId: bot.threadId, targetBotId: peer.id, changes: { title: "Analyst" }, reason: "r" });
-    expect(title).toBe("Update @Peer's profile?");
+    expect(title).toBe("更新 @Peer 的资料吗？");
     const card = store.messagesFor(bot.threadId).at(-1)!.card!;
-    expect(card.subtitle.split("\n")[0]).toBe("Whose profile: @Peer");
+    expect(card.subtitle.split("\n")[0]).toBe("助手：@Peer");
     refuse = "@Peer is no longer in this section";
     expect(service.resolve({ botId: bot.id, threadId: bot.threadId, requestId, behavior: "allow" }))
       .toMatchObject({ claimed: true, state: "invalid", status: 404 });
@@ -410,16 +410,16 @@ describe("ProfileRequestService", () => {
     const established = harness({ name: "Kiwi" });
     established.store.patchBot(established.bot.id, { title: "Tracker" });
     const rename = established.service.propose({ botId: established.bot.id, threadId: established.bot.threadId, changes: { name: "Kiwi2" }, reason: "r" });
-    expect(rename.title).toBe("Update Kiwi's profile?");
+    expect(rename.title).toBe("更新 Kiwi 的资料吗？");
 
     const blank = harness({ name: "Scout" });
     const first = blank.service.propose({ botId: blank.bot.id, threadId: blank.bot.threadId, changes: { title: "Tracker" }, reason: "r" });
-    expect(first.title).toBe("Set up Scout?");
+    expect(first.title).toBe("设置 Scout 的资料吗？");
 
     const chief = harness({ name: "Chief", chiefOfStaff: true });
     const peer = chief.addBot({ name: "Peer" });
     const cross = chief.service.propose({ botId: chief.bot.id, threadId: chief.bot.threadId, targetBotId: peer.id, changes: { name: "Peer2" }, reason: "r" });
-    expect(cross.title).toBe("Update @Peer's profile?");
+    expect(cross.title).toBe("更新 @Peer 的资料吗？");
   });
 
   it("rejects a payload whose requestId no longer matches its card", () => {
@@ -454,17 +454,17 @@ describe("propose_profile working folder (cwd)", () => {
     const dir = mkdtempSync(join(tmpdir(), "omb-cwd-"));
     try {
       const result = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { cwd: dir }, reason: "You said the site lives there." });
-      expect(result.detail).toContain(`Working folder: its private workspace → ${dir}`);
-      expect(result.detail).toContain("Scout's tools will read and write files in that folder.");
-      expect(result.detail).not.toContain("told on every turn");
-      expect(result.detail).toContain("Nothing runs.");
+      expect(result.detail).toContain(`工作文件夹：私有工作区 → ${dir}`);
+      expect(result.detail).toContain("Scout 的工具会在此文件夹中读写文件。");
+      expect(result.detail).not.toContain("每轮发送给 Scout 的指令");
+      expect(result.detail).toContain("不会执行任何操作。");
       expect(store.bot(bot.id)!.cwd).toBeUndefined();
       const applied = service.resolve({ botId: bot.id, threadId: bot.threadId, requestId: result.requestId, behavior: "allow" });
       expect(applied).toEqual({ claimed: true, state: "applied", targetBotId: bot.id, fields: ["cwd"] });
       expect(store.bot(bot.id)!.cwd).toBe(dir);
 
       const clear = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { cwd: "" }, reason: "r" });
-      expect(clear.detail).toContain(`Working folder: ${dir} → its private workspace`);
+      expect(clear.detail).toContain(`工作文件夹：${dir} → 私有工作区`);
       service.resolve({ botId: bot.id, threadId: bot.threadId, requestId: clear.requestId, behavior: "allow" });
       expect(store.bot(bot.id)!.cwd).toBeUndefined();
     } finally {

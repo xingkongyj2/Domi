@@ -145,7 +145,7 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     expect(split).not.toContain('d="M11.75 9.25 14.5 12l-2.75 2.75"');
   });
 
-  it("renders Horizon backdrop by default for Duomi and Contours backdrop for other bots, and lets each change independently", async () => {
+  it("pairs the default mochi and star, gives assistants their own plush theme and respects backdrop overrides", async () => {
     const {
       OTHER_ASSISTANT_DEFAULT_BACKDROP,
       TIANSHU_DEFAULT_BACKDROP,
@@ -164,14 +164,16 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
       }),
     );
     expect(tianshuHtml).toContain('data-home-stage="tianshu"');
+    expect(tianshuHtml).toContain('data-plush="mochi"');
     expect(tianshuHtml).toContain('data-home-wallpaper="horizon"');
     expect(tianshuHtml).toContain('data-home-backdrop="horizon"');
     expect(tianshuHtml).toContain("max-w-[580px]");
     expect(tianshuHtml).not.toContain('data-tianshu-orbit="outer"');
     expect(tianshuHtml).toContain("data-home-avatar");
-    expect(tianshuHtml).toContain('data-sidebar-brand-icon=""');
-    expect(tianshuHtml).toContain('data-sidebar-brand-title=""');
-    expect(tianshuHtml).toContain("多米");
+    expect(tianshuHtml).toContain("plush-mochi");
+    expect(tianshuHtml).toContain("plush-starlet");
+    expect(tianshuHtml).toContain("plush-curtain");
+    expect(tianshuHtml).toContain("你好，我是多米");
     expect(tianshuHtml).toContain('data-home-composer="tianshu"');
     expect(tianshuHtml).not.toContain("data-home-hints");
     expect(tianshuHtml).not.toContain(">/<");
@@ -183,6 +185,7 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     const assistant = sampleBot({
       id: "yunqi",
       name: "云旗",
+      mascotBody: "tuanzi-mix-pink-bloom-plain",
       section: "增长团队",
       title: "产品策略",
       description: "负责增长方案与竞品分析",
@@ -201,12 +204,14 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     expect(otherHtml).toContain("max-w-[580px]");
     expect(otherHtml).not.toContain("home-caustics-backdrop");
     expect(otherHtml).not.toContain("tianshu-ring-backdrop");
-    expect(otherHtml).toContain('data-landscape="contours"');
+    expect(otherHtml).toContain("plush-solo");
+    expect(otherHtml).toContain('data-plush="bloom"');
+    expect(otherHtml).not.toContain("plush-starlet");
     expect(otherHtml).toContain("data-home-avatar");
     expect(otherHtml).toContain("云旗");
     expect(otherHtml).toContain("data-home-subtitle");
     expect(otherHtml).toContain("增长团队 · 产品策略");
-    expect(otherHtml).toContain("data-home-description");
+    expect(otherHtml).toContain("plush-plane");
     expect(otherHtml).toContain("负责增长方案与竞品分析");
     expect(otherHtml).toContain("data-home-composer");
     expect(otherHtml).not.toContain("data-home-hints");
@@ -236,6 +241,8 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     );
     expect(overriddenTianshu).toContain('data-home-wallpaper="dotwave"');
     expect(overriddenOther).toContain('data-home-wallpaper="inkwash"');
+    expect(overriddenTianshu).not.toContain("data-plush=");
+    expect(overriddenOther).not.toContain("data-plush=");
     setTianshuBackdrop(TIANSHU_DEFAULT_BACKDROP);
     setOtherAssistantBackdrop(OTHER_ASSISTANT_DEFAULT_BACKDROP);
 
@@ -264,6 +271,17 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     expect(carved.primary).not.toBe(indigo.primary);
   });
 
+  it("offers the matching assistant's sample prompts under the composer", () => {
+    const html = renderToStaticMarkup(createElement(ChatHomeStage, {
+      bot: sampleBot({ name: zh["assistantMarket.items.docReader.name"] }),
+      composer: createElement("textarea"),
+      onOpenProfile: () => {},
+    }));
+    expect(html.match(/data-sample-prompt=/g)).toHaveLength(2);
+    expect(html.indexOf(zh["assistantMarket.items.docReader.sample1"])).toBeGreaterThan(html.indexOf("<textarea"));
+    expect(html).not.toContain(zh["assistantMarket.items.movieFinder.sample1"]);
+  });
+
   it("renders dedicated GroupEmptyStage showing group chat member count and each bot's role", () => {
     const members: Bot[] = [
       sampleBot({ id: "maus", name: "MausBot", title: "总控管家", description: "统筹安排与任务拆解", chiefOfStaff: true }),
@@ -283,12 +301,29 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     );
     expect(html).toContain("data-group-empty-stage");
     expect(html).toContain("data-group-empty-wallpaper");
+    expect(html).toContain('data-plush="group"');
+    expect(html.match(/plush-friend guest-/g)).toHaveLength(3);
     expect(html).toContain('data-group-member-count="3"');
     expect(html).toContain("产品发布群聊");
     expect(html).toContain("统筹安排与任务拆解");
     expect(html).toContain("负责增长方案与竞品分析");
     expect(html).toContain("资料检索与趋势研判");
     expect(html).toContain("data-test-group-composer");
+  });
+
+  it("keeps large rosters compact and offers membership management only for editable groups", () => {
+    const group = sampleGroup();
+    const members = Array.from({ length: 8 }, (_, i) => sampleBot({ id: String(i), name: `Bot-${i}` }));
+    const render = (remoteClient: boolean) => renderToStaticMarkup(createElement(GroupEmptyStage, {
+      group: { ...group, memberIds: members.map((member) => member.id) },
+      members, remoteClient, composer: createElement("textarea"),
+      onOpenMembers: vi.fn(), onOpenSettings: vi.fn(), onMentionBot: vi.fn(),
+    }));
+    const html = render(false);
+    expect(html.match(/data-group-member-card=/g)).toHaveLength(4);
+    expect(html).toContain(">+4<");
+    expect(html).toContain("data-group-manage-members");
+    expect(render(true)).not.toContain("data-group-manage-members");
   });
 
   it("centers the underlined Domi wordmark between the actions and in the rail", async () => {

@@ -94,29 +94,29 @@ describe("parseOpenCodeLogLine", () => {
 describe("describeQuiet", () => {
   it("says it in plain words", () => {
     expect(describeQuiet("Qwen", { kind: "retrying", status: 429, delayMs: 20_000, attempt: 1 }, 90_000, 900_000))
-      .toBe("Qwen hit a rate limit (HTTP 429) and is retrying (attempt 2). Next try in 20 s. It is still working.");
-    expect(describeQuiet("Qwen", { kind: "waiting-model", nearFullContext: false }, 125_000, 900_000)).toContain("no reply for 2 min");
-    expect(describeQuiet("Qwen", { kind: "no-signs" }, 180_000, 900_000)).toContain("stopped after 15 min");
+      .toBe("Qwen 触发频率限制（HTTP 429），正在重试（第 2 次尝试）。20 秒后重试。任务仍在进行。");
+    expect(describeQuiet("Qwen", { kind: "waiting-model", nearFullContext: false }, 125_000, 900_000)).toContain("已有 2 分钟 没收到模型回复");
+    expect(describeQuiet("Qwen", { kind: "no-signs" }, 180_000, 900_000)).toContain("连续 15 分钟 无响应后会自动停止");
     expect(describeQuiet("Qwen", { kind: "between-requests" }, 25_000, 900_000))
-      .toBe("Qwen has sent nothing for 25 s and has no request open to its model right now. It may be waiting before a retry. Still waiting; press Stop to end the turn.");
+      .toBe("Qwen 已有 25 秒 没有回复，当前没有进行中的模型请求，可能在等待重试。点击「停止」可结束本轮。");
     expect(describeQuiet("OpenCode", { kind: "provider-error", message: "Rate limit exceeded. Please try again later." }, 75_000, 900_000))
-      .toBe('OpenCode\'s model request failed: "Rate limit exceeded. Please try again later." OpenCode may retry or stop; no reply for 75 s so far.');
+      .toBe('OpenCode的模型请求失败：“Rate limit exceeded. Please try again later.”OpenCode可能会重试或停止；到目前为止已 75 秒 没有回复。');
   });
 
   it("does not blame a rate limit while the request is still open", () => {
     const text = describeQuiet("OpenCode", { kind: "waiting-model", nearFullContext: false }, 60_000, 900_000);
-    expect(text).toBe("OpenCode is waiting on its model: no reply for 60 s, but its request is still open. Its model provider may be slow or busy; with no tool or question active, the turn may stop after 15 min of silence.");
-    expect(text).not.toContain("rate limit");
+    expect(text).toBe("OpenCode 已有 60 秒 没收到模型回复，请求仍在进行。模型服务可能较慢或繁忙。如果没有工具在运行，也没有待回答的问题，连续 15 分钟 无响应后可能停止本轮。");
+    expect(text).not.toContain("频率限制");
   });
 
   it("states the silence guard without rounding it up", () => {
     expect(describeQuiet("OpenCode", { kind: "waiting-model", nearFullContext: false }, 60_000, 90_000))
-      .toContain("the turn may stop after 90 s of silence");
+      .toContain("连续 90 秒 无响应后可能停止本轮");
   });
 
   it("leaves out the stop time when the prompt silence guard is off", () => {
     expect(describeQuiet("OpenCode", { kind: "waiting-model", nearFullContext: false }, 60_000, 0))
-      .toBe("OpenCode is waiting on its model: no reply for 60 s, but its request is still open. Its model provider may be slow or busy.");
+      .toBe("OpenCode 已有 60 秒 没收到模型回复，请求仍在进行。模型服务可能较慢或繁忙。");
   });
 
   it("a new retry attempt is news; the same state is not", () => {
@@ -298,7 +298,7 @@ describe("ending a quiet turn early", () => {
     expect(quietVerdict({ ...base, next: { kind: "no-signs" } })).toEqual({ next: { kind: "between-requests" }, noSignsSince: 1_000_000, stop: null });
     expect(quietVerdict({ ...base, next: { kind: "no-signs" }, noSignsSince: 1_000_000 - 200_000 })).toMatchObject({ next: { kind: "no-signs" }, stop: null });
     const stuck = quietVerdict({ ...base, next: { kind: "no-signs" }, noSignsSince: 1_000_000 - 300_000 }).stop;
-    expect(stuck?.message).toBe("OpenCode Go sent nothing for 7 min with no tool running, no open request to its model and no CPU use, so the turn was stopped as stuck. Send the message again to retry.");
+    expect(stuck?.message).toBe("OpenCode Go在 7 分钟 内什么都没发送，也没有工具在运行、没有向模型发起的未完成请求、没有 CPU 占用，所以这个轮次被当作卡住而停止。请重新发送消息以重试。");
     expect(stuck).toMatchObject({ acpPromptStall: true });
     expect(quietVerdict({ ...base, next: { kind: "waiting-model", nearFullContext: false }, noSignsSince: 1 }), "a sign of life starts it over").toEqual({ next: { kind: "waiting-model", nearFullContext: false }, noSignsSince: null, stop: null });
   });
@@ -307,7 +307,7 @@ describe("ending a quiet turn early", () => {
     const limit = { kind: "provider-error" as const, message: "Usage limit reached" };
     expect(quietVerdict({ ...base, next: { kind: "provider-error", message: limit.message }, logged: { signal: limit, at: 1_000_000 - 60_000 } }).stop).toBeNull();
     const ended = quietVerdict({ ...base, next: { kind: "provider-error", message: limit.message }, logged: { signal: limit, at: 1_000_000 - 120_000 } }).stop;
-    expect(ended?.message).toBe("OpenCode Go reached a usage limit (“Usage limit reached”) and is waiting it out without replying, so this turn was stopped.");
+    expect(ended?.message).toBe("OpenCode Go达到了使用上限 (“Usage limit reached”)，正在不作回复地等待它重置，所以这个轮次已停止。");
     expect(ended).toMatchObject({ acpUsageLimit: true });
     const other = { kind: "provider-error" as const, message: "Incorrect API key provided" };
     expect(quietVerdict({ ...base, next: { kind: "provider-error", message: other.message }, logged: { signal: other, at: 0 } }).stop).toBeNull();

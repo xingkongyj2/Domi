@@ -97,7 +97,7 @@ describe("a teammate's NEEDS INPUT question", () => {
     expect(line).toMatchObject({ kind: "text", text: "The footer text still uses the old template." });
     expect(card).toMatchObject({ role: "bot", kind: "options", text: QUESTION,
       card: { subtitle: QUESTION, options: [], requestId: "needs-input-as_1-1", requestType: "question" } });
-    expect(w.rows("inbox").map((row) => row.tool?.name)).toEqual([`Ledger needs your input: ${QUESTION}`]);
+    expect(w.rows("inbox").map((row) => row.tool?.name)).toEqual([`Ledger需要你的输入：${QUESTION}`]);
     expect(w.notified.map((notification) => [notification.kind, notification.threadId])).toEqual([["question", "work"]]);
   });
 
@@ -105,7 +105,7 @@ describe("a teammate's NEEDS INPUT question", () => {
     const w = world();
     w.cards.park(w.node(), "CSV or Excel?\nDefault: CSV");
     expect(w.rows("inbox")[0]?.tool).toMatchObject({
-      name: "Ledger needs your input: CSV or Excel?",
+      name: "Ledger需要你的输入：CSV or Excel?",
       nameCode: "chat.notice.teammateNeedsInput",
       nameParams: { name: "Ledger", question: "CSV or Excel?" },
     });
@@ -174,7 +174,7 @@ describe("a teammate's NEEDS INPUT question", () => {
   it("keeps a parked card's chip, and leaves telling the person to the card itself", () => {
     const card = world({ inboxThread: "inbox" });
     card.cards.park(card.node({ cards: ["m9"] }), "Waiting on the person: connect Gmail");
-    expect(card.rows("inbox").map((row) => row.tool?.name)).toEqual(["Ledger needs your input: Waiting on the person: connect Gmail"]);
+    expect(card.rows("inbox").map((row) => row.tool?.name)).toEqual(["Ledger需要你的输入：Waiting on the person: connect Gmail"]);
     expect(card.notified).toEqual([]);
   });
 });
@@ -231,7 +231,7 @@ describe("nothing stale waits on the person", () => {
     w.cards.park(node, "Waiting on the person: sign in to notion.so");
     w.say("inbox", "Scout: something else");
     w.cards.park(node, "Waiting on the person: sign in to notion.so", true);
-    expect(w.rows("inbox").filter((row) => row.tool?.name.includes("needs your input"))).toHaveLength(1);
+    expect(w.rows("inbox").filter((row) => row.tool?.name.includes("需要你的输入"))).toHaveLength(1);
     expect(w.notified).toEqual([]);
   });
 
@@ -492,7 +492,7 @@ describe("a reminder of work parked on the person", () => {
     w.cards.remind(node, closesAt);
     expect(w.notified).toHaveLength(1);
     expect(w.notified[0]).toMatchObject({ kind: "question", botId: "ledger", threadId: "work", body: expect.stringContaining("Which region?") });
-    expect(w.notified[0]!.body).toContain("2 days");
+    expect(w.notified[0]!.body).toContain("2 天");
     expect(w.notified[0]!.body).not.toContain("eu-west");
     expect(w.rows("work")).toEqual([]);
   });
@@ -501,7 +501,7 @@ describe("a reminder of work parked on the person", () => {
     const w = world();
     w.cards.remind(w.node({ status: "waiting", question: "Waiting on the person: provide API key", cards: ["m1"] }), closesAt);
     expect(w.notified[0]!.body).not.toContain("Waiting on the person");
-    expect(w.notified[0]!.body).toContain("2 days");
+    expect(w.notified[0]!.body).toContain("2 天");
   });
 });
 
@@ -511,7 +511,7 @@ describe("the chip in the conversation that handed the work on", () => {
   it("says the work waits on the person, unless that conversation is the person's inbox, which has the card", () => {
     const desk = world();
     desk.cards.showWaitingOnPersonChip("work", "req-1", asker, "answer");
-    expect(desk.rows("inbox").map((row) => row.tool?.name)).toEqual(["Waiting on your answer in @Ledger"]);
+    expect(desk.rows("inbox").map((row) => row.tool?.name)).toEqual(["正在等你在@Ledger里回答"]);
     const team = world({ inboxThread: "inbox" });
     team.cards.showWaitingOnPersonChip("work", "req-1", asker, "answer");
     expect(team.rows("inbox")).toEqual([]);
@@ -524,15 +524,15 @@ describe("the chip in the conversation that handed the work on", () => {
     desk.cards.showWaitingOnCardChip("work", { kind: "connect", messageId: "c2", label: "Gmail" }, asker);
     expect(desk.rows("inbox")).toMatchObject([
       { kind: "activity", from: { botId: "ledger", name: "Ledger" }, threadRef: { botId: "ledger", threadId: "work", title: "Pricing page: fix" },
-        tool: { name: "Waiting on you to sign in to example.com in @Ledger", nameCode: "chat.notice.waitingSignInElsewhere", nameParams: { name: "Ledger", label: "example.com" } } },
-      { tool: { name: "Waiting on you to connect Gmail in @Ledger", nameCode: "chat.notice.waitingConnectElsewhere" } },
+        tool: { name: "正在等你在@Ledger里登录 example.com", nameCode: "chat.notice.waitingSignInElsewhere", nameParams: { name: "Ledger", label: "example.com" } } },
+      { tool: { name: "正在等你在@Ledger里连接 Gmail", nameCode: "chat.notice.waitingConnectElsewhere" } },
     ]);
     desk.cards.settleWaitingOnCardChip("work", "c1");
     const [settled, open] = desk.rows("inbox");
-    expect(settled?.tool).toMatchObject({ name: "@Ledger no longer waits on you", ok: true });
+    expect(settled?.tool).toMatchObject({ name: "@Ledger不再等你了", ok: true });
     expect(settled?.tool?.nameCode).toBeUndefined();
     expect(settled?.threadRef).toMatchObject({ threadId: "work" });
-    expect(open?.tool?.name).toBe("Waiting on you to connect Gmail in @Ledger");
+    expect(open?.tool?.name).toBe("正在等你在@Ledger里连接 Gmail");
   });
 
   it("says the same line waits again when the card waits again, without a second line", () => {
@@ -544,10 +544,10 @@ describe("the chip in the conversation that handed the work on", () => {
     desk.cards.reopenWaitingOnCardChip("work", "c1");
     const rows = desk.rows("inbox");
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.tool).toMatchObject({ name: "Waiting on you to sign in to example.com in @Ledger", nameCode: "chat.notice.waitingSignInElsewhere" });
+    expect(rows[0]!.tool).toMatchObject({ name: "正在等你在@Ledger里登录 example.com", nameCode: "chat.notice.waitingSignInElsewhere" });
     expect(rows[0]!.tool?.ok).toBeUndefined();
     desk.cards.settleWaitingOnCardChip("work", "c1");
-    expect(desk.rows("inbox")[0]!.tool).toMatchObject({ name: "@Ledger no longer waits on you", ok: true });
+    expect(desk.rows("inbox")[0]!.tool).toMatchObject({ name: "@Ledger不再等你了", ok: true });
   });
 
   it("keeps a private conversation's card, site and title out of a conversation that belongs to someone else", () => {
@@ -563,7 +563,7 @@ describe("the chip in the conversation that handed the work on", () => {
     team.cards.settleWaitingOnCardChip("work", "c1");
     privateThreads.push("work");
     team.cards.reopenWaitingOnCardChip("work", "c1");
-    expect(team.rows("inbox")[0]!.tool).toMatchObject({ name: "@Ledger no longer waits on you", ok: true });
+    expect(team.rows("inbox")[0]!.tool).toMatchObject({ name: "@Ledger不再等你了", ok: true });
   });
 
   it("leaves a card's chip out of the person's inbox, which has the card, and out of work nobody handed on", () => {

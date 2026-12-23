@@ -230,6 +230,7 @@ export function HomeRecentSessions({
       aria-label={t("home.recent.title")}
       className="animate-fade-in mt-4 flex flex-wrap items-center justify-center gap-2 motion-reduce:animate-none"
     >
+      <span aria-hidden="true" className="recent-label text-[12px] text-ink-secondary">{t("home.recent.label")}</span>
       {targets.map((target) => {
         const label = target.kind === "room"
           ? t("home.recent.newGroupThreadAria", { name: target.name })

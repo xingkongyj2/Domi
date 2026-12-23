@@ -4,7 +4,7 @@ import { groupResponseHint } from "@/lib/group-routing";
 import { t } from "@/lib/i18n";
 import type { Bot, Group } from "@/state/store";
 import { BotAvatar } from "./Avatar";
-import { ConversationLandscape } from "./ConversationLandscape";
+import { ConversationScene, GreetingRays } from "./ConversationScene";
 
 const VISIBLE_MEMBERS = 4;
 
@@ -27,7 +27,7 @@ function MemberRoster({ members, onMention }: { members: Bot[]; onMention: (bot:
             aria-label={mention}
             className="group relative flex w-[72px] flex-col items-center gap-1 rounded-xl px-1 py-1.5 hover:bg-ink/[0.06] active:bg-ink/[0.08] focus-visible:outline-2 focus-visible:outline-focus"
           >
-            <BotAvatar bot={member} state="idle" size={48} motion="none" animated={false} />
+            <BotAvatar bot={member} state="idle" size={54} motion="none" animated={false} />
             <span dir="auto" className="max-w-full truncate text-[13px] font-medium leading-[18px] text-ink">
               <span aria-hidden="true" className="hidden group-hover:inline group-focus-visible:inline touch:inline">@</span>{member.name}
             </span>
@@ -61,8 +61,8 @@ export function GroupEmptyStage({
   const canManage = !remoteClient && !group.dm;
   const empty = members.length === 0;
   return (
-    <div data-group-empty-stage="" className="conversation-start">
-      <ConversationLandscape scene="group" />
+    <div data-group-empty-stage="" data-plush="group" className="conversation-start">
+      <ConversationScene key={group.threadId} scene="group" members={members} />
       <div className="conversation-viewport">
         <div className="m-auto flex w-full max-w-[580px] shrink-0 flex-col items-center">
           <div className="flex w-full flex-col items-center px-4 text-center">
@@ -76,7 +76,8 @@ export function GroupEmptyStage({
               className="group relative max-w-full rounded-xl px-7 py-1 hover:bg-ink/[0.06] focus-visible:outline-2 focus-visible:outline-focus"
             >
               <h1 dir="auto" className="truncate text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{group.name}</h1>
-              <Settings2 size={15} aria-hidden="true" className="absolute end-2 top-1/2 -translate-y-1/2 text-ink-secondary opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100" />
+              <GreetingRays />
+              <Settings2 size={15} aria-hidden="true" className="absolute start-2 top-1/2 -translate-y-1/2 text-ink-secondary opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100" />
             </button>
             {group.description?.trim() && <p dir="auto" title={group.description} className="mt-1 line-clamp-2 max-w-[440px] text-[13px] leading-5 text-ink-secondary [overflow-wrap:anywhere]">
               {group.description.trim()}
@@ -86,13 +87,13 @@ export function GroupEmptyStage({
             </p>
           </div>
           <div data-group-empty-composer="" className="relative z-[1] mt-6 w-full">{composer}</div>
-          <div className="flex flex-wrap items-center justify-center gap-2 text-[12px] text-ink-secondary">
-            {!empty && <span data-group-member-count={members.length} className="inline-flex items-center gap-1.5">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-[12px] text-ink-secondary">
+            {!empty && <span data-group-member-count={members.length} className="sr-only">
               <Users size={14} aria-hidden="true" />{t("groupEmpty.memberCount", { count: members.length })}
             </span>}
             {canManage && <button
               type="button" data-group-manage-members="" onClick={onOpenMembers}
-              className="inline-flex min-h-8 items-center gap-1 rounded-full bg-composer px-3 font-medium shadow-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-focus touch:min-h-11"
+              className="inline-flex min-h-8 items-center gap-1 rounded-full bg-composer/60 px-3 font-medium hover:bg-composer hover:text-ink focus-visible:outline-2 focus-visible:outline-focus touch:min-h-11"
             >
               <Plus size={14} aria-hidden="true" />{empty ? t("groupEmpty.addMembers") : t("groupEmpty.manageMembers")}
             </button>}

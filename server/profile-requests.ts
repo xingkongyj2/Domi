@@ -15,14 +15,14 @@ const MAX_REASON = 500;
 const STALE = "This bot's profile changed after this card was prepared. Ask the bot to review it and propose again.";
 const NO_SUCH_BOT = "That bot no longer exists";
 const LABELS: Record<Exclude<(typeof PROFILE_REQUEST_FIELDS)[number], "soul" | "cwd">, string> = {
-  name: "Name",
-  title: "Title",
-  description: "Description",
-  notifications: "Notifications",
+  name: "名称",
+  title: "头衔",
+  description: "描述",
+  notifications: "通知",
 };
-const PRIVATE_WORKSPACE = "its private workspace";
+const PRIVATE_WORKSPACE = "私有工作区";
 const CHOOSE_ONE = "Choose at least one of name, title, description, soul, cwd, notifications";
-const toggleText = (value: boolean | undefined): string => (value ? "on" : "off");
+const toggleText = (value: boolean | undefined): string => (value ? "开启" : "关闭");
 const TEXT_FIELDS = ["name", "title", "description", "soul"] as const;
 
 export interface OptionCardLike {
@@ -174,30 +174,30 @@ export function profileCardCopy(
 ): ProfileCardCopy {
   const isSetup = !fullProfile.title && !fullProfile.description && !fullProfile.soul;
   const title = target.crossBot
-    ? `Update @${target.name}'s profile?`
+    ? `更新 @${target.name} 的资料吗？`
     : isSetup
-      ? `Set up ${target.name}?`
-      : `Update ${target.name}'s profile?`;
+      ? `设置 ${target.name} 的资料吗？`
+      : `更新 ${target.name} 的资料吗？`;
 
-  const lines: string[] = target.crossBot ? [`Whose profile: @${target.name}`, `Why: ${reason}`] : [`Why: ${reason}`];
+  const lines: string[] = target.crossBot ? [`助手：@${target.name}`, `原因：${reason}`] : [`原因：${reason}`];
   for (const field of PROFILE_REQUEST_FIELDS) {
     if (field === "soul" || field === "cwd") continue;
     if (changes[field] === undefined) continue;
     if (field === "notifications") {
-      lines.push(`${LABELS[field]}: ${toggleText(before[field] as boolean | undefined)} → ${toggleText(changes[field] as boolean | undefined)}`);
+      lines.push(`${LABELS[field]}：${toggleText(before[field] as boolean | undefined)} → ${toggleText(changes[field] as boolean | undefined)}`);
       continue;
     }
-    lines.push(`${LABELS[field]}: "${before[field] ?? ""}" → "${changes[field]}"`);
+    lines.push(`${LABELS[field]}："${before[field] ?? ""}" → "${changes[field]}"`);
   }
   if (changes.cwd !== undefined) {
-    lines.push(`Working folder: ${before.cwd || PRIVATE_WORKSPACE} → ${changes.cwd || PRIVATE_WORKSPACE}`);
+    lines.push(`工作文件夹：${before.cwd || PRIVATE_WORKSPACE} → ${changes.cwd || PRIVATE_WORKSPACE}`);
   }
   if (changes.soul !== undefined) {
     lines.push(...soulDiffLines(before.soul ?? "", changes.soul));
   }
   const changesText = TEXT_FIELDS.some((field) => changes[field] !== undefined);
-  if (changes.cwd !== undefined) lines.push(`${target.name}'s tools will read and write files in that folder.`);
-  lines.push(changesText ? `Changes what ${target.name} is told on every turn. Nothing runs.` : "Nothing runs.");
+  if (changes.cwd !== undefined) lines.push(`${target.name} 的工具会在此文件夹中读写文件。`);
+  lines.push(changesText ? `这会更改每轮发送给 ${target.name} 的指令，不会执行任何操作。` : "不会执行任何操作。");
   const detail = lines.join("\n");
 
   const fields = changedFields(changes);
@@ -304,7 +304,7 @@ export class ProfileRequestService {
       card: {
         title: copy.title,
         subtitle: copy.detail,
-        options: automatic ? [] : ["Confirm", "Cancel"],
+        options: automatic ? [] : ["确认", "取消"],
         ...(automatic ? { dismissed: true } : {}),
         requestId,
         tool: "update_profile",

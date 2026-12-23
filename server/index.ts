@@ -1669,7 +1669,7 @@ function healThreadModel(botId: string, threadId: string): void {
   if (!bot || !own || bot.approvalGrant || threadBusy(botId, threadId)) return;
   if (!store.followBotModel(botId, [threadId], () => ({})).length) return;
   store.appendMessage(threadId, { role: "bot", kind: "activity", tool: {
-    name: `notice: This thread's model (${modelName(own)}) isn't available, so it now uses ${bot.name}'s model (${modelName(bot.modelSelection)}).`,
+    name: `notice: 此对话的模型（${modelName(own)}）不可用，已改用 ${bot.name} 的模型（${modelName(bot.modelSelection)}）。`,
     ok: true,
   } });
 }
@@ -3629,7 +3629,7 @@ async function answerRequest(
     if (!persistentQuestion && !existing?.card?.answered) store.appendMessage(threadId, {
       role: "bot",
       kind: "activity",
-      tool: { name: "Couldn't deliver that answer — the request is no longer open, so the action was not run", ok: false },
+      tool: { name: "请求已关闭，无法提交回答，操作未执行。", ok: false },
     });
   }
   return outcome;
@@ -4193,14 +4193,14 @@ function ingestEngineHook(capability: Pick<InternalCapability, "botId" | "thread
   if (name === "PreCompact" || (name === "SessionStart" && payload.source === "compact")) roomSessions.distrust(threadId, capability.botId);
   if (name === "PreCompact") {
     const trigger = payload.trigger === "manual" ? "manual" : "auto";
-    chip(`context compaction started (${trigger})`);
+    chip(`开始压缩上下文（${trigger === "auto" ? "自动" : "手动"}）`);
     return { ok: true };
   }
   if (name === "SessionStart") {
     if (payload.source !== "compact") return { ok: true, ignored: `SessionStart ${String(payload.source ?? "")}` };
     const bot = store.bot(capability.botId);
     const digests = sinceFreshStart(store.activePath(threadId)).filter((m) => m.kind === "digest" && m.digest).slice(-DIGESTS_AFTER_COMPACTION);
-    chip(`context compacted — re-sent the last ${digests.length} digest${digests.length === 1 ? "" : "s"}`);
+    chip(`上下文已压缩，已重新发送最近 ${digests.length} 条摘要`);
     if (!digests.length) return { ok: true };
     const context = digests.map((m) => digestPromptLine(m.digest!, m.from?.name ?? store.bot(m.digest!.botId)?.name ?? bot?.name ?? "the bot")).join("\n");
     return { ok: true, context };
@@ -4537,7 +4537,7 @@ bus.subscribe((event: RuntimeEvent) => {
             role: "bot",
             kind: "activity",
             tool: {
-              name: `generated image could not be attached — ${error instanceof Error ? error.message : "invalid image"}`.slice(0, 160),
+              name: `无法附加生成的图片：${error instanceof Error ? error.message : "图片无效"}`.slice(0, 160),
               ok: false,
             },
           });
@@ -4614,7 +4614,7 @@ bus.subscribe((event: RuntimeEvent) => {
           role: "bot",
           kind: "activity",
           tool: {
-            name: `Approve for me: ${providerLabel(event.provider)}'s automatic reviewer is not available${model ? ` for ${model}` : ""}, so this bot asks before each action. Choose a model it supports, or Full access, to stop the prompts.`,
+            name: `${providerLabel(event.provider)} 的自动审批功能${model ? `对 ${model}` : ""}暂不可用，助手会在每次操作前询问。要停止询问，请选择支持自动审批的模型或完全访问权限。`,
             ok: true,
           },
         });
@@ -4673,10 +4673,10 @@ bus.subscribe((event: RuntimeEvent) => {
         card: {
           title:
             permission && event.approvalScope === "local-computer"
-              ? "Local computer approval"
+              ? "本机操作审批"
               : permission
-                ? "Approval needed"
-                : "Your bot has a question",
+                ? "需要批准"
+                : "助手有问题想问你",
           ...runtimeRequestCardFields(event, {
             permission, guestDriven, allowKey: toolAllowKey ?? undefined,
             held: recordHeldReason(event.threadId, event.requestId, approvalHeldReason(heldContext) ?? (permission && guestDriven && routineRun ? confinedWhy(event.threadId) : undefined)),
@@ -9452,8 +9452,8 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
           (message.card.requestId === requestId || (!message.card.answered && !message.card.dismissed)));
         if (previous) return json(res, 200, { status, waitingForConsent: !previous.card?.answered && !previous.card?.dismissed });
         const install = status === "notInstalled";
-        const question = install ? "是否授权安装 Ego Lite？" : "是否授权完成 Ego Lite 设置？";
-        const subtitle = `${parsed.data.reason}\nEgo Lite 可能访问所选浏览器档案中已登录的网站。`;
+        const question = serverLine(threadLanguage(threadId), install ? "server.ego.install" : "server.ego.setup");
+        const subtitle = serverLine(threadLanguage(threadId), "server.ego.access", { reason: parsed.data.reason });
         const message = store.appendMessage(threadId, {
           role: "bot", kind: "options", text: question,
           ...(store.groupByThread(threadId) ? { from: { botId: internalSender.id, name: internalSender.name, color: internalSender.color } } : {}),

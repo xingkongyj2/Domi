@@ -13,11 +13,13 @@ const friends = {
   square: { src: square, gap: 27, smile: "M-8 27Q0 36 11 25" },
 };
 
-function Friend({ name }: { name: keyof typeof friends }) {
+export type PlushShape = keyof typeof friends;
+
+export function PlushFriend({ name, className }: { name: PlushShape; className?: string }) {
   const { src, gap, smile } = friends[name];
   const glasses = name === "square";
   return (
-    <div className={`first-meet-friend first-meet-${name}`}>
+    <div className={className ?? `first-meet-friend first-meet-${name}`}>
       <img src={src} alt="" draggable={false} />
       <svg viewBox="-132 -132 264 264" fill="currentColor">
         <g className="first-meet-expression">
@@ -50,11 +52,11 @@ export const FirstMeetScene = memo(function FirstMeetScene({ theme }: { theme: F
   return (
     <div aria-hidden="true" data-profile-onboarding-backdrop="" className="first-meet-scene pointer-events-none fixed inset-0 overflow-hidden">
       {theme === "group" && <>
-        <Friend name="bloom" />
-        <Friend name="square" />
+        <PlushFriend name="bloom" />
+        <PlushFriend name="square" />
       </>}
-      <Friend name="mochi" />
-      <Friend name="star" />
+      <PlushFriend name="mochi" />
+      <PlushFriend name="star" />
       <div className="first-meet-fog absolute inset-0" />
     </div>
   );

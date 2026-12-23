@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-const PREFIXES = ["server.", "serverError.", "chat.notice.", "routines.server.", "approval.held.", "helperIntro.followup.", "place."];
+const PREFIXES = ["server.", "serverError.", "chat.notice.", "routines.server.", "approval.held.", "helperIntro.", "place.", "brief.row.", "chat.providerSafety.", "activity.tool.", "activity.app."];
 const PACK = /[\\/]src[\\/]locales[\\/]zh\.json$/;
 
 /** The pack with only the server's own keys. */

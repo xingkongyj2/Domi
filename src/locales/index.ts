@@ -1,5 +1,5 @@
 import { APP_LANGUAGE } from "../../shared/app-language";
-import zh from "./zh.json";
+import zh from "./zh.json" with { type: "json" };
 
 export type LocaleKey = keyof typeof zh;
 export type LocalePack = Partial<Record<LocaleKey, string>>;

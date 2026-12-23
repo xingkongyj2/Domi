@@ -1,4 +1,5 @@
-import { type ServerText } from "../shared/server-text.ts";
+import { chatNotice, type ChatNoticeKey } from "./chat-notices.ts";
+import type { ServerTextParams } from "../shared/server-text.ts";
 // Security invariants: only an "answer" may name an engine (a decline, or typed words matching no option, is "Not now"),
 // so a bot's own shell with decline-only service trust can never switch the engine or resend the person's message.
 // A request the job runtime still holds is never sent again: the runtime reruns its root itself.
@@ -70,7 +71,7 @@ export interface QuotaSwitch {
 
 export type QuotaAnswer = "answered" | "rejected" | "unavailable";
 
-export const NOT_NOW = "Not now";
+export const NOT_NOW = "暂不切换";
 
 const ENDED: ReadonlySet<string> = new Set(["completed", "failed", "cancelled"]);
 
@@ -116,7 +117,9 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
   /** A second press while the engine is read is the same answer, never another. */
   const answering = new Map<string, Promise<QuotaAnswer>>();
 
-  const notice = (threadId: string, text: string, ok: boolean, setup = false, words?: ServerText): Message => {
+  const notice = (threadId: string, line: string | { key: ChatNoticeKey; params: ServerTextParams }, ok: boolean, setup = false): Message => {
+    const words = typeof line === "string" ? undefined : line;
+    const text = typeof line === "string" ? line : chatNotice(line.key, line.params);
     // `notice:` makes it a status row every client shows, never a folded tool step; `setup`: signing in fixes it.
     return store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: `notice: ${text}`, ...(words ? { nameCode: words.key, nameParams: words.params } : {}), ok, ...(setup ? { setup: true } : {}) } });
   };
@@ -191,23 +194,22 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     }
     deps.takeover?.moved(botId, threadId, before.modelSelection, checked.selection, resetsAt, scope);
     const name = engine.instanceId === current.instanceId ? `${nameOf(engine)} ${checked.selection.model}` : nameOf(engine);
-    const why = scope === "signed-out" ? `while ${nameOf(current)} is signed out` : "after hitting the usage limit";
     const held = heldBy(botId, threadId, rootOf(threadId, request)) ?? (build.ran ? "ran" : null);
     const original = held ? undefined : resendable(store, threadId, request.messageId);
-    if (held === "ran") notice(threadId, `switched to ${name}. Part of your request had already run, so it was not sent again. Send what is still to do.`, false, false, { key: "chat.notice.backupAlreadyRan", params: { name } });
-    else if (held === "card") notice(threadId, `switched to ${name}. Your request waits on a card above and continues on ${name} once you act on it.`, true, false, { key: "chat.notice.backupCardWaiting", params: { name } });
-    else if (held === "runtime") notice(threadId, `switched to ${name}. Your request is still under way here and continues on ${name}.`, true, false, { key: "chat.notice.backupRequestUnderWay", params: { name } });
-    else if (held === "busy") notice(threadId, `switched to ${name}. This conversation is working, so your message was not sent again.`, true, false, { key: "chat.notice.backupConversationBusy", params: { name } });
+    if (held === "ran") notice(threadId, { key: "chat.notice.backupAlreadyRan", params: { name } }, false);
+    else if (held === "card") notice(threadId, { key: "chat.notice.backupCardWaiting", params: { name } }, true);
+    else if (held === "runtime") notice(threadId, { key: "chat.notice.backupRequestUnderWay", params: { name } }, true);
+    else if (held === "busy") notice(threadId, { key: "chat.notice.backupConversationBusy", params: { name } }, true);
     else if (held === "question") {
-      notice(threadId, `switched to ${name}. A teammate's question is waiting for your answer in this conversation, so your message was not sent again. Answer it, then send your message again.`, false, false, { key: "chat.notice.backupQuestionWaiting", params: { name } });
+      notice(threadId, { key: "chat.notice.backupQuestionWaiting", params: { name } }, false);
     } else if (!original) {
-      notice(threadId, `switched to ${name}, but your message could not be found to send again. Send it again.`, false, false, { key: "chat.notice.backupMessageMissing", params: { name } });
+      notice(threadId, { key: "chat.notice.backupMessageMissing", params: { name } }, false);
     } else {
-      notice(threadId, `continuing on ${name} ${why}`, true, false, { key: scope === "signed-out" ? "chat.notice.backupContinuingSignedOut" : "chat.notice.backupContinuingLimit", params: { name, engine: nameOf(current) } });
+      notice(threadId, { key: scope === "signed-out" ? "chat.notice.backupContinuingSignedOut" : "chat.notice.backupContinuingLimit", params: { name, engine: nameOf(current) } }, true);
       try {
         await deps.resend(botId, threadId, original, original.replyToId ? store.messagesFor(threadId).find((message) => message.id === original.replyToId) : undefined, {});
       } catch (error) {
-        if (store.taskByThread(botId, threadId)) notice(threadId, `could not continue on ${name}: ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`, false, false, { key: "chat.notice.backupCouldNotContinue", params: { name, error: (error instanceof Error ? error.message : String(error)).slice(0, 200) } });
+        if (store.taskByThread(botId, threadId)) notice(threadId, { key: "chat.notice.backupCouldNotContinue", params: { name, error: (error instanceof Error ? error.message : String(error)).slice(0, 200) } }, false);
       }
     }
     return null;
@@ -315,54 +317,54 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       return false;
     };
     const closed = () => ({ answered: "unavailable", dismissed: true });
-    if (!enabled()) return refuse("continuing with another AI is switched off — nothing switched.", closed);
+    if (!enabled()) return refuse("已关闭使用其他 AI 继续的功能，未切换。", closed);
     const engines = deps.registry.instances();
     const engine = engines.find((candidate) => candidate.instanceId === chosen.instanceId);
     if (!engine) {
       const rest = (offer()?.quotaSwitch!.engines ?? []).filter((other) => other.instanceId !== chosen.instanceId);
-      if (!rest.length) return refuse(`${chosen.name} is no longer configured, and the card offered no other AI — nothing switched.`, closed);
-      return refuse(`${chosen.name} is no longer configured — nothing switched.`,
+      if (!rest.length) return refuse(`${chosen.name} 已移除，卡片中没有其他可用的 AI，未切换。`, closed);
+      return refuse(`${chosen.name} 已移除，未切换。`,
         (card) => ({ options: [...rest.map((other) => other.name), NOT_NOW], quotaSwitch: { ...card.quotaSwitch!, engines: rest } }));
     }
     const before = store.projectBotForTask(botId, threadId);
     if (!before) return false;
     const current = engines.find((candidate) => candidate.instanceId === before.modelSelection.instanceId);
-    if (!current) return refuse("this conversation's own AI is no longer configured here, so no other AI can be checked against it — nothing switched. Choose a model for this conversation instead.", closed);
+    if (!current) return refuse("此对话原来的 AI 已移除，无法检查其他 AI 是否可用。请为此对话重新选择模型。", closed);
     const selection = await takeover(engine, before, current);
     // No await from here to the resend: the gate, the switch and the resend must see one state.
     const card = offer();
     const bot = store.projectBotForTask(botId, threadId);
     if (!card || !bot) return false;
-    if (selection === "probe-timed-out") return refuse(`${chosen.name} did not answer in time — nothing switched. Try again in a moment.`);
-    if (typeof selection === "string") return refuse(`${chosen.name} is no longer available — nothing switched.`);
+    if (selection === "probe-timed-out") return refuse(`${chosen.name} 响应超时，未切换。请稍后重试。`);
+    if (typeof selection === "string") return refuse(`${chosen.name} 已不可用，未切换。`);
     const already = bot.modelSelection.instanceId === selection.instanceId;
     if (!already) {
       const checked = deps.gate(bot, selection);
-      if (!checked.ok) return refuse(`could not switch to ${chosen.name} — ${checked.error}`);
+      if (!checked.ok) return refuse(`无法切换到 ${chosen.name}，${checked.error}`);
       try {
         store.switchTaskModel(botId, threadId, checked.selection, false, false, deps.reset?.(bot.modelSelection, checked.selection));
       } catch {
-        return refuse(`could not switch to ${chosen.name} — the model switch could not be saved.`);
+        return refuse(`无法切换到 ${chosen.name}，未能保存模型设置。`);
       }
     }
     store.patchMessage(threadId, cardId, { card: { ...card, answered: "answer", answeredText: chosen.name } });
-    const now = `${already ? "already on" : "switched to"} ${chosen.name}`;
+    const now = `${already ? "已在使用" : "已切换到"} ${chosen.name}`;
     const held = heldBy(botId, threadId, card.quotaSwitch!.rootId);
     const original = held ? undefined : resendable(store, threadId, card.quotaSwitch!.messageId);
-    if (held === "card") notice(threadId, `${now}. Your request waits on a card above and continues on ${chosen.name} once you act on it.`, true);
-    else if (held === "runtime") notice(threadId, `${now}. Your request is still under way here and continues on ${chosen.name}.`, true);
-    else if (held === "busy") notice(threadId, `${now}. This conversation is working, so your message was not sent again.`, true);
+    if (held === "card") notice(threadId, `${now}。处理上方卡片后，请求会在 ${chosen.name} 上继续。`, true);
+    else if (held === "runtime") notice(threadId, `${now}。当前请求会在 ${chosen.name} 上继续。`, true);
+    else if (held === "busy") notice(threadId, `${now}。当前对话还在进行中，未重复发送消息。`, true);
     else if (held === "question") {
-      notice(threadId, `${now}. A teammate's question is waiting for your answer in this conversation, so your message was not sent again — answer it, then send your message again.`, false);
+      notice(threadId, `${now}。请先回答此对话中队友的问题，然后重新发送消息。`, false);
     } else if (!original) {
-      notice(threadId, `${now}, but the message that hit quota could not be found to resend — send it again.`, false);
+      notice(threadId, `${now}。找不到触发用量上限的消息，请重新发送。`, false);
     } else {
-      notice(threadId, `continuing on ${chosen.name} after hitting quota`, true);
+      notice(threadId, { key: "chat.notice.backupContinuingLimit", params: { name: chosen.name } }, true);
       try {
         await deps.resend(botId, threadId, original, original.replyToId ? store.messagesFor(threadId).find((message) => message.id === original.replyToId) : undefined, {});
       } catch (error) {
         if (store.taskByThread(botId, threadId)) {
-          notice(threadId, `could not continue on ${chosen.name} — ${(error instanceof Error ? error.message : String(error)).slice(0, 200)}`, false);
+          notice(threadId, { key: "chat.notice.backupCouldNotContinue", params: { name: chosen.name, error: (error instanceof Error ? error.message : String(error)).slice(0, 200) } }, false);
         }
       }
     }

@@ -1,6 +1,6 @@
 import { productName } from "@/lib/brand";
 import type { LocaleKey } from "@/locales";
-import zh from "@/locales/zh.json";
+import zh from "@/locales/zh.json" with { type: "json" };
 import { APP_LANGUAGE, APP_LOCALE } from "../../shared/app-language";
 
 export const activeLocale = (): string => APP_LANGUAGE;

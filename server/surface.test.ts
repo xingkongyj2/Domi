@@ -319,7 +319,7 @@ describe("cloudPlaceRefusal", () => {
   it("refuses an engine without computer tools as one state, its fix the same whatever the source", () => {
     const refused = cloudPlaceRefusal(engine({ computerMcp: false }), "works-on", "Scout")!;
     expect(refused).toMatchObject({ name: "PlaceUnavailableError", place: "cloud", row: { state: "cc-cannot", params: { bot: "Scout", model: "Llama" }, source: "works-on" } });
-    expect(refused.message).toBe("Llama can't use a desktop. Choose a model that can, such as Claude or ChatGPT. Choose another model in Scout's settings.");
+    expect(refused.message).toBe("Llama 无法使用桌面。请选择支持的模型，例如 Claude 或 ChatGPT。 在Scout的设置中选择其他模型。");
     for (const source of ["pin", "routine", "room"] as const) {
       expect(cloudPlaceRefusal(engine({}), source, "Scout")?.message).toBe(refused.message);
     }
@@ -330,13 +330,13 @@ describe("computerToolsRefusal", () => {
   it("refuses a Tool selection without the computer with one action: the setting that changes it", () => {
     const refused = computerToolsRefusal({ deny: ["mcp:computer:*"] }, "works-on", "Scout")!;
     expect(refused).toMatchObject({ name: "PlaceUnavailableError", place: "cloud", row: { state: "cc-tools-off", params: { bot: "Scout" }, source: "works-on" } });
-    const line = "What Scout can use doesn't include a desktop. Change what Scout can use in its settings.";
+    const line = "Scout可使用的内容不包括桌面。 在Scout的设置里更改可用的工具。";
     expect(refused.message).toBe(line);
     for (const source of ["pin", "routine", "room"] as const) {
       expect(computerToolsRefusal({ allow: ["native:*"] }, source, "Scout")?.message).toBe(line);
     }
     expect(computerToolsRefusal({ allow: ["native:*"] }, "auto-pin", "Scout")?.message)
-      .toBe("What Scout can use doesn't include a desktop. This conversation is back on Auto. Change what Scout can use in its settings.");
+      .toBe("Scout可使用的内容不包括桌面。 此对话已恢复为「自动」。 在Scout的设置里更改可用的工具。");
   });
 
   it("lets every selection that keeps a computer tool through", () => {
@@ -350,19 +350,19 @@ describe("placeUnavailable", () => {
   it("words a passing cause's way on by where the place came from, and never says Set Works on to Auto", () => {
     const cause = (source: "works-on" | "pin" | "auto-pin" | "routine" | "room") =>
       placeUnavailable("cloud", { state: "cc-no-start", params: { bot: "Scout" }, source }).message;
-    expect(cause("works-on")).toBe("Scout's cloud desktop didn't start. Try again.");
-    expect(cause("pin")).toBe("Scout's cloud desktop didn't start. Clear this conversation's place in the composer to continue.");
-    expect(cause("auto-pin")).toBe("Scout's cloud desktop didn't start. This conversation is back on Auto. Send your message again.");
-    expect(cause("routine")).toBe("Scout's cloud desktop didn't start. Change where this routine runs.");
-    expect(cause("room")).toBe("Scout's cloud desktop didn't start.");
+    expect(cause("works-on")).toBe("Scout的云端桌面未能启动。 请重试。");
+    expect(cause("pin")).toBe("Scout的云端桌面未能启动。 在输入框中清除这个对话指定的位置以继续。");
+    expect(cause("auto-pin")).toBe("Scout的云端桌面未能启动。 此对话已恢复为「自动」。 请重新发送消息。");
+    expect(cause("routine")).toBe("Scout的云端桌面未能启动。 更改这个例行任务的运行位置。");
+    expect(cause("room")).toBe("Scout的云端桌面未能启动。");
     expect(placeUnavailable("cloud", { state: "place-failed", params: { bot: "Scout", cause: "The cloud desktop isn't ready." }, source: "works-on" }))
-      .toMatchObject({ name: "PlaceUnavailableError", place: "cloud", message: "The cloud desktop isn't ready. Check the computer configuration and try again." });
+      .toMatchObject({ name: "PlaceUnavailableError", place: "cloud", message: "The cloud desktop isn't ready. 检查电脑配置后重试。" });
   });
 
   it("keeps the whole cause: no row cuts it", () => {
     const long = `${"x".repeat(400)}.`;
     expect(placeUnavailable("cloud", { state: "place-failed", params: { bot: "Scout", cause: long }, source: "works-on" }).message)
-      .toBe(`${long} Check the computer configuration and try again.`);
+      .toBe(`${long} 检查电脑配置后重试。`);
   });
 });
 
@@ -385,7 +385,7 @@ describe("files on this computer while the bot works elsewhere", () => {
 
   it("tells a bot that can switch to offer it in one line and call select_computer, with the person's own way if that is refused", () => {
     const text = thisComputerSwitch({ place: "cloud", bot: "Ada", canSelect: true });
-    expect(text).toBe("This bot works on its Cloud desktop, not on this computer. To use files from this computer, "
+    expect(text).toBe("This bot works on its Cloud desktop (云端桌面), not on this computer. To use files from this computer, "
       + "say so in one line, call select_computer with surface \"local\", then end your turn; the request continues on this computer by itself, "
       + "and the person allows it with one tap unless they gave you Full access. "
       + "If select_computer refuses, ask the person to attach the files that Ada needs to this conversation.");
@@ -404,7 +404,7 @@ describe("files on this computer while the bot works elsewhere", () => {
 
   it("gives a bot that cannot switch only the person's control, never a tool it lacks", () => {
     const text = thisComputerSwitch({ place: "cloud", bot: "Ada", canSelect: false });
-    expect(text).toContain("This bot works on its Cloud desktop, not on this computer.");
+    expect(text).toContain("This bot works on its Cloud desktop (云端桌面), not on this computer.");
     expect(text).toContain("ask the person to attach the files that Ada needs to this conversation.");
     expect(text).not.toContain("select_computer");
     expect(thisComputerSwitch({ place: null, bot: "Ada", canSelect: false })).toMatch(/^This bot does not work on this computer this turn\./);

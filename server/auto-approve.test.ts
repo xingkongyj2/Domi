@@ -153,7 +153,7 @@ describe("held notes", () => {
     expect(approvalHeldNote({ source: undefined, permission: true })).toBeUndefined();
     expect(approvalHeldNote({ source: "native-approval", permission: false })).toBeUndefined();
     expect(approvalHeldReason({ source: "native-approval", permission: true }))
-      .toBe("The provider requires your approval for this action.");
+      .toBe("提供方要求你批准这个操作。");
   });
 
   // Both ways: the client translates every note by key, and a catalog note the server no longer sends describes behaviour that has gone.

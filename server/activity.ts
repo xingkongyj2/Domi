@@ -1,5 +1,6 @@
 import { join } from "node:path";
 
+import { catalogSection } from "../shared/app-copy.ts";
 import { AGENTS_ACTION_TOOLS, agentsCallMember } from "../shared/agents-tool-names.ts";
 import { bridgedCallName } from "./agents-bridge-names.ts";
 import { readDecisions, type DecisionKind, type DecisionRow } from "./decision-log.ts";
@@ -25,22 +26,24 @@ const TOOLKIT_NAMES: Record<string, string> = {
   ONEDRIVE: "OneDrive",
 };
 
-const BUILTIN_LABELS: Record<string, readonly [key: string, label: string]> = {
-  Bash: ["activity.tool.ranCommand", "Ran a command"],
-  Read: ["activity.tool.readFile", "Read a file"],
-  Edit: ["activity.tool.editedFile", "Edited a file"],
-  MultiEdit: ["activity.tool.editedFiles", "Edited files"],
-  Write: ["activity.tool.wroteFile", "Wrote a file"],
-  Glob: ["activity.tool.searchedFiles", "Searched files"],
-  Grep: ["activity.tool.searchedFiles", "Searched files"],
-  LS: ["activity.tool.listedFolder", "Listed a folder"],
-  WebSearch: ["activity.tool.searchedWeb", "Searched the web"],
-  WebFetch: ["activity.tool.fetchedPage", "Fetched a page"],
-  Skill: ["activity.tool.usedSkill", "Used a skill"],
-  Task: ["activity.tool.ranSubagent", "Ran a subagent"],
-  Agent: ["activity.tool.ranSubagent", "Ran a subagent"],
-  AskUserQuestion: ["activity.tool.askedQuestion", "Asked you a question"],
-  TodoWrite: ["activity.tool.updatedTasks", "Updated its task list"],
+const toolLabels = catalogSection("activity.tool.");
+const appLabels = catalogSection("activity.app.");
+const BUILTIN_LABELS: Record<string, keyof typeof toolLabels> = {
+  Bash: "activity.tool.ranCommand",
+  Read: "activity.tool.readFile",
+  Edit: "activity.tool.editedFile",
+  MultiEdit: "activity.tool.editedFiles",
+  Write: "activity.tool.wroteFile",
+  Glob: "activity.tool.searchedFiles",
+  Grep: "activity.tool.searchedFiles",
+  LS: "activity.tool.listedFolder",
+  WebSearch: "activity.tool.searchedWeb",
+  WebFetch: "activity.tool.fetchedPage",
+  Skill: "activity.tool.usedSkill",
+  Task: "activity.tool.ranSubagent",
+  Agent: "activity.tool.ranSubagent",
+  AskUserQuestion: "activity.tool.askedQuestion",
+  TodoWrite: "activity.tool.updatedTasks",
 };
 
 function humanize(raw: string): string {
@@ -62,9 +65,19 @@ const COMPOSIO_TOOL = /^([A-Z][A-Z0-9]+)_([A-Z0-9_]+)$/;
 
 type Described = { app: string | null; label: string; labelKey?: string; appKey?: string };
 
-const APP_KEYS: Record<string, string> = { Team: "activity.app.team", Computer: "activity.app.computer" };
+const APP_KEYS: Record<string, keyof typeof appLabels> = { Team: "activity.app.team", Computer: "activity.app.computer", Email: "activity.app.email", Research: "activity.app.research" };
 
-const TEAM_ACTION_KEYS: Record<string, string> = {
+const TEAM_ACTION_KEYS: Record<string, keyof typeof toolLabels> = {
+  send_voice_note: "activity.tool.team.sendVoiceNote",
+  publish_app: "activity.tool.team.publishApp",
+  check_app_hosting: "activity.tool.team.checkAppHosting",
+  x_search: "activity.tool.searchedX",
+  x_user_posts: "activity.tool.readXPosts",
+  x_post: "activity.tool.readXPost",
+  x_profile: "activity.tool.lookedUpXProfile",
+  research_search: "activity.tool.searchedResearch",
+  research_endpoint: "activity.tool.readResearchTool",
+  research_call: "activity.tool.ranResearchCall",
   cancel_wait: "activity.tool.team.cancelWait",
   delete_trigger: "activity.tool.team.deleteTrigger",
   list_waits: "activity.tool.team.listWaits",
@@ -141,7 +154,7 @@ const TEAM_ACTION_KEYS: Record<string, string> = {
   vm_exec: "activity.tool.team.vmExec",
 };
 
-const COMPUTER_ACTION_KEYS: Record<string, string> = {
+const COMPUTER_ACTION_KEYS: Record<string, keyof typeof toolLabels> = {
   click: "activity.tool.computer.click",
   computer_exec: "activity.tool.computer.computerExec",
   drag: "activity.tool.computer.drag",
@@ -156,6 +169,17 @@ const COMPUTER_ACTION_KEYS: Record<string, string> = {
   wait_for: "activity.tool.computer.waitFor",
 };
 
+const RESEARCH_KEYS: Record<string, keyof typeof toolLabels> = {
+  people: "activity.tool.lookedUpPeople",
+  companies: "activity.tool.lookedUpCompanies",
+  funding: "activity.tool.lookedUpFunding",
+  news: "activity.tool.readNews",
+  trends: "activity.tool.lookedUpTrends",
+  seo: "activity.tool.lookedUpSeo",
+  images: "activity.tool.generatedMedia",
+  tiktok: "activity.tool.lookedUpSocial",
+  x: "activity.tool.searchedX",
+};
 
 /** A call's own arguments from its recorded input, which may be a JSON preview. */
 function callArguments(input: unknown): unknown {
@@ -167,10 +191,14 @@ function callArguments(input: unknown): unknown {
   return args && typeof args === "object" && "arguments" in args ? (args as { arguments?: unknown }).arguments : args;
 }
 
-const ownApp = (app: string): Pick<Described, "app" | "appKey"> => ({ app, ...(Object.hasOwn(APP_KEYS, app) ? { appKey: APP_KEYS[app] } : {}) });
-
-const ownAction = (app: string, action: string, keys: Record<string, string>): Described =>
-  ({ ...ownApp(app), label: humanize(action), ...(Object.hasOwn(keys, action) ? { labelKey: keys[action] } : {}) });
+function ownAction(app: string, action: string, keys: Record<string, keyof typeof toolLabels>): Described {
+  const appKey = Object.hasOwn(APP_KEYS, app) ? APP_KEYS[app] : undefined;
+  const labelKey = Object.hasOwn(keys, action) ? keys[action] : undefined;
+  return {
+    ...(appKey ? { app: appLabels[appKey], appKey } : { app }),
+    ...(labelKey ? { label: toolLabels[labelKey], labelKey } : { label: humanize(action) }),
+  };
+}
 
 export function describeTool(name: string, input?: unknown): { app: string | null; label: string } {
   const { app, label } = describedTool(name, input);
@@ -178,18 +206,30 @@ export function describeTool(name: string, input?: unknown): { app: string | nul
 }
 
 export function describedTool(name: string, input?: unknown): Described {
-  if (Object.hasOwn(BUILTIN_LABELS, name)) return { app: null, label: BUILTIN_LABELS[name]![1], labelKey: BUILTIN_LABELS[name]![0] };
+  if (Object.hasOwn(BUILTIN_LABELS, name)) {
+    const labelKey = BUILTIN_LABELS[name]!;
+    return { app: null, label: toolLabels[labelKey], labelKey };
+  }
 
   if (name.startsWith("mcp__")) {
     const [, server = "", ...rest] = name.split("__");
     const action = rest.join("__");
     if (server === "composio") return describeTool(action);
+    if (server === "email") return ownAction("Email", action, { EMAIL_SEND_EMAIL: "activity.tool.sendEmail", EMAIL_READ_EMAIL: "activity.tool.readEmail" });
     if (server === "computer") return ownAction("Computer", action, COMPUTER_ACTION_KEYS);
     if (server === "agents") {
       const member = (AGENTS_ACTION_TOOLS[action]?.members.length ?? 0) > 1 ? agentsCallMember(action, callArguments(input)) : action;
-      return ownAction("Team", member, TEAM_ACTION_KEYS);
+      if (member === "research_call") {
+        const args = callArguments(input);
+        if (args && typeof args === "object" && "id" in args && typeof args.id === "string") {
+          const topic = args.id.split(".")[1];
+          if (topic && Object.hasOwn(RESEARCH_KEYS, topic)) return ownAction(topic === "x" ? "X" : "Research", topic, RESEARCH_KEYS);
+        }
+      }
+      const app = member.startsWith("x_") ? "X" : member.startsWith("research_") ? "Research" : "Team";
+      return ownAction(app, member, TEAM_ACTION_KEYS);
     }
-    if (server === "device") return { app: "Phone", label: humanize(action.replace(/^PHONE_/, "")) };
+    if (server === "device") return { app: "手机", label: humanize(action.replace(/^PHONE_/, "")) };
     if (server.startsWith("claude_ai_")) {
       return { app: server.slice("claude_ai_".length).replace(/_/g, " "), label: humanize(action) };
     }

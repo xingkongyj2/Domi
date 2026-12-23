@@ -3,7 +3,7 @@ import { failedTurnTool, type FailedTurnTool } from "../shared/failed-turn.ts";
 import { formatServerText, isReferenceParam, type ServerText, type ServerTextParams } from "../shared/server-text.ts";
 import { redactParams } from "../shared/redact.ts";
 
-const { "chat.notice.signIn": signIn, "chat.notice.signInHint": signInHint, ...notices } = catalogSection("chat.notice.");
+const { "chat.notice.signIn": _signIn, "chat.notice.signInHint": _signInHint, ...notices } = catalogSection("chat.notice.");
 export const CHAT_NOTICE = notices;
 
 export type ChatNoticeKey = keyof typeof CHAT_NOTICE;

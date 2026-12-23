@@ -1,0 +1,176 @@
+.conversation-start {
+  container-type: size;
+  height: 100%;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-app);
+}
+.conversation-viewport {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-block: max(52px, var(--glass-top, 0px)) clamp(44px, 16cqh, 164px);
+  padding-inline: clamp(14px, 3cqw, 24px);
+}
+[data-plush] .conversation-viewport {
+  padding: max(52px, var(--glass-top, 0px)) 5.5% max(64px, 12cqh) 32%;
+}
+[data-plush="group"] .conversation-viewport { padding-inline: 17% }
+.greeting-rays {
+  position: absolute;
+  inset-inline-end: 0;
+  top: -2px;
+  width: 24px;
+  color: var(--scene-pop);
+}
+.greeting-rays:dir(rtl) { scale: -1 1 }
+.plush-scene, .plush-light, .plush-doodles, .plush-curtain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.plush-scene {
+  overflow: hidden;
+  user-select: none;
+  background:
+    radial-gradient(ellipse 60% 72% at 67% 48%, var(--scene-soft), transparent),
+    radial-gradient(ellipse 58% 84% at 12% 85%, var(--plush-base, var(--scene-honey)), transparent 94%),
+    linear-gradient(128deg, var(--plush-base, var(--scene-honey)) -24%, var(--scene-tint) 42%, var(--scene-soft) 130%);
+}
+.plush-scene[data-home-backdrop="contours"] {
+  --plush-base: color-mix(in srgb, var(--assistant-tint, var(--scene-honey)) 32%, var(--scene-honey));
+  --plush-beam: color-mix(in srgb, var(--assistant-glow, var(--scene-glow)) 20%, var(--scene-glow));
+}
+[data-group-empty-wallpaper] {
+  background:
+    radial-gradient(ellipse 45% 76% at 0% 85%, var(--scene-blue), transparent),
+    radial-gradient(ellipse 45% 70% at 95% 0%, var(--scene-pink), transparent),
+    radial-gradient(ellipse 46% 70% at 94% 99%, var(--scene-mint), transparent),
+    var(--scene-soft);
+}
+.plush-light {
+  inset: -20%;
+  --beam: var(--plush-beam, var(--scene-glow));
+  background: linear-gradient(122deg, transparent 3%, var(--scene-light-edge) 19%, transparent 26%,
+    var(--beam) 30%, transparent 30.6% 33%, var(--beam) 33.4% 41%, transparent 41.4% 49%,
+    var(--beam) 53%, transparent 59% 72%, var(--beam) 82%, transparent 84%);
+  filter: blur(13px);
+  opacity: .6;
+}
+.plush-doodles { color: var(--scene-glow) }
+.plush-spark { position: absolute; width: clamp(12px, 2.1cqw, 23px) }
+.plush-spark:nth-child(even) {
+  width: clamp(9px, 1.3cqw, 16px);
+  color: var(--scene-pop);
+  opacity: .72;
+}
+.plush-plane {
+  position: absolute;
+  width: min(23cqw, 190px);
+  left: 5%;
+  top: 16%;
+  color: var(--scene-pop);
+  rotate: -10deg;
+}
+.plush-friend, .plush-duo { position: absolute; translate: -50% -50%; aspect-ratio: 1 }
+.plush-friend { color: var(--scene-face); filter: drop-shadow(0 12px 12px var(--scene-shadow)) }
+.plush-friend :is(img, svg) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  rotate: var(--lean);
+}
+.plush-friend .first-meet-glint { fill: var(--scene-glint) }
+.plush-friend .first-meet-blush { opacity: .67 }
+.plush-duo { width: min(58cqw, 530px); left: 12%; top: 85% }
+.plush-mochi { width: 100%; left: 50%; top: 50%; --lean: -9deg; --face: 21px -14px }
+.plush-starlet {
+  width: 30%;
+  left: 60%;
+  top: 9.7%;
+  --lean: 9deg;
+  --face: 4px 3px;
+  filter: drop-shadow(0 5px 3px var(--scene-contact));
+}
+.plush-solo { width: min(54cqw, 505px); left: 11.5%; top: 78%; --lean: 18deg; --face: 16px -12px }
+.guest-bloom { width: min(31cqw, 302px); left: 94%; top: 10%; --lean: -24deg; --face: -11px 7px }
+.guest-star { width: min(38cqw, 366px); left: 4%; top: 87%; --lean: 17deg; --face: 14px -12px }
+.guest-square { width: min(35cqw, 350px); left: 96%; top: 90%; --lean: -14deg; --face: -14px -12px }
+.guest-mochi { width: min(25cqw, 240px); left: 4%; top: 15%; --lean: 17deg; --face: 13px 7px }
+.plush-curtain {
+  backdrop-filter: blur(7px);
+  background: color-mix(in srgb, var(--scene-soft) 39%, transparent);
+  opacity: 0;
+}
+[data-plush]:has([data-look="composer"] textarea:focus:not(:placeholder-shown)),
+[data-plush]:has([data-writing]):has([data-look="composer"] textarea:focus) {
+  .plush-curtain { opacity: 1 }
+  .composer-shell { outline: 2px solid color-mix(in srgb, var(--scene-pop) 54%, transparent) }
+}
+[data-plush] .tianshu-home-composer textarea { min-height: 74px; font-size: 14px; line-height: 24px }
+.group-home-composer [data-composer-row] { flex-wrap: wrap }
+.group-home-composer .mention-editor { order: -1; flex: 0 0 100% }
+.group-home-composer textarea { min-height: 62px; font-size: 14px }
+.group-home-composer [data-composer-actions] { margin-inline-start: auto }
+[data-plush] [data-home-recent] { gap: 4px; min-height: 40px; margin-top: 14px }
+:root [data-plush] [data-home-recent] .home-recent-pill {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+:root [data-plush] [data-home-recent] .home-recent-pill:hover { background: var(--color-composer) }
+@container (max-width: 615px) {
+  [data-plush] .conversation-viewport { padding: max(96px, 16cqh, var(--glass-top, 0px)) 4% 16px }
+  [data-plush="group"] .conversation-viewport { padding-top: max(62px, 10cqh, var(--glass-top, 0px)) }
+  [data-plush] .conversation-viewport > div { margin-block: 0 auto }
+  [data-plush] [data-home-composer], [data-group-empty-composer] { margin-top: 16px }
+  .plush-duo { width: clamp(228px, 61cqw, 305px); left: 33%; top: 95% }
+  .plush-solo { width: clamp(218px, 58cqw, 280px); left: 78%; top: 94%; --lean: -14deg }
+  .plush-plane { width: 33%; left: 12%; top: 73% }
+  .guest-bloom { left: 83%; top: 94%; width: 43cqw }
+  .guest-star { left: 16%; top: 91%; width: 44cqw }
+  .guest-square { left: 50%; top: 97%; width: 41cqw }
+  .guest-mochi { left: 94%; top: 12%; width: 26cqw }
+  [data-group-member-card] { width: clamp(50px, 15cqw, 64px) }
+  [data-plush] .recent-label { display: none }
+  [data-plush] [data-home-recent] .home-recent-pill { padding-inline: 6px; max-width: 28cqw }
+}
+@container (max-height: 510px) {
+  [data-plush] .conversation-viewport { padding-block: max(42px, var(--glass-top, 0px)) 16px }
+  .plush-scene { opacity: .65 }
+}
+@container (max-width: 615px) and (max-height: 540px) {
+  .plush-duo { width: 42cqh; left: 15%; top: 96% }
+  .plush-solo { width: 40cqh; left: 91%; top: 99% }
+  .plush-plane { width: 23%; left: 1% }
+  .guest-square, .guest-mochi { display: none }
+  .guest-bloom, .guest-star { width: min(36cqw, 38cqh); top: 94% }
+  .guest-star { left: 5% }
+  .guest-bloom { left: 95% }
+}
+@media (pointer: coarse) {
+  [data-plush] :is(.tianshu-home-composer, .group-home-composer) textarea { font-size: 16px }
+  [data-plush] [data-home-recent-target] { min-height: 44px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion="true"]) {
+    .plush-curtain { transition: opacity 280ms ease-out }
+    .plush-light, .plush-doodles { transition: transform 300ms cubic-bezier(.22, 1, .36, 1) }
+    .plush-light { transform: translateX(var(--light, 0px)) }
+    .plush-doodles { transform: translate(var(--dust, 0px), var(--air, 0px)) }
+    .plush-friend .first-meet-expression {
+      transform: translate(var(--gaze-x, 0px), var(--gaze-y, 0px));
+      transition: transform 230ms ease-out;
+    }
+  }
+}

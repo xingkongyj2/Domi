@@ -1,3 +1,4 @@
+import type { GroupGoalRunStatus } from "../shared/group-goal-run.ts";
 import { APP_LANGUAGE } from "../shared/app-language.ts";
 import { zh } from "./server-line-packs.ts";
 
@@ -37,3 +38,15 @@ export const conversationLanguage = (_threadId: string): string => APP_LANGUAGE;
 
 /** The language of a line addressed to a person. */
 export type LineLanguage = (person?: string) => string | undefined;
+
+/** A goal card's text for clients that show no cards, by how the goal stands. */
+export const GOAL_STATE: Record<GroupGoalRunStatus, ServerLineKey> = {
+  working: "server.teammates.goal.working",
+  completed: "server.teammates.goal.completed",
+  "needs-input": "server.teammates.goal.needsInput",
+  blocked: "server.teammates.goal.blocked",
+  "limit-reached": "server.teammates.goal.limitReached",
+  paused: "server.teammates.goal.paused",
+  stopped: "server.teammates.goal.stopped",
+  failed: "server.teammates.goal.failed",
+};

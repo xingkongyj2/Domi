@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { helperFollowupText, FOLLOWUP_COPY } from "../../shared/helper-followup.ts";
 import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
-import { createDefaultBot } from "../default-bot.ts";
+import { createDefaultBot, helperIntroMessage } from "../default-bot.ts";
 import { isContextMessage } from "../delta-context.ts";
 import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -30,7 +30,7 @@ afterEach(async () => {
 
 async function fixture(person?: string, teamAiOwnerName?: () => string) {
   const store = new Store(() => sonnet);
-  const maus = createDefaultBot(store, person ? { person } : {});
+  const maus = createDefaultBot(store, { person, intro: (bot) => helperIntroMessage(bot) });
   const routines = [{ botId: maus.id, enabled: true }, { botId: maus.id, enabled: false }, { botId: "elsewhere", enabled: true }];
   const deps = { store, routines: () => ({ listRoutines: () => routines }), ...(teamAiOwnerName ? { teamAiOwnerName } : {}) } as unknown as BotMessageRouteDeps;
   const routes = [createBotMessageRoutes(deps)];
@@ -91,12 +91,12 @@ describe("MausBot's follow-up", () => {
     const { post } = await fixture("ada@example.com", () => "Olive");
     const written = (await post({ ai: "none" }, session("ada@example.com"))).body.message;
     expect(written?.helperFollowup).toMatchObject({ ai: "none", connects: "Olive" });
-    expect(written?.text).toBe("I looked around. Before I can do real work, I need an AI to think with. Olive connects that for the team, and I'll take it from there.");
+    expect(written?.text).toBe("我看过了。要开始真正工作前，我需要一个 AI 来思考。Olive会为团队连接，之后就交给我。");
     expect(written?.text).not.toMatch(/sign in/i);
     const unknown = await fixture("ada@example.com", () => "");
-    expect((await unknown.post({ ai: "none" }, session("ada@example.com"))).body.message?.text).toContain("The team's owner connects that");
+    expect((await unknown.post({ ai: "none" }, session("ada@example.com"))).body.message?.text).toContain("团队所有者会连接");
     const helped = await fixture("ada@example.com", () => "Olive");
-    expect((await helped.post({ ai: "backup" }, session("ada@example.com"))).body.message?.text).toBe("I looked around. For now I'm thinking with a free backup model. Olive can connect a better one for the team.");
+    expect((await helped.post({ ai: "backup" }, session("ada@example.com"))).body.message?.text).toBe("我看过了。目前我用免费的备用模型思考。Olive可以为团队连接更好的模型。");
   });
 
   it("still asks someone who can connect an AI to sign in: an admin of the team, and everyone off a team", async () => {
@@ -121,7 +121,7 @@ describe("MausBot's follow-up", () => {
 });
 
 describe("its words", () => {
-  it("are the English the app shows, so the model and the person read the same", () => {
+  it("match the Chinese UI, so the model and the person read the same", () => {
     const zh = JSON.parse(readFileSync(new URL("../../src/locales/zh.json", import.meta.url), "utf8")) as Record<string, string>;
     for (const [key, value] of Object.entries(FOLLOWUP_COPY)) expect(zh[key], key).toBe(value);
   });

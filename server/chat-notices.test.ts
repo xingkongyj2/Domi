@@ -15,27 +15,27 @@ describe("chat notices", () => {
     expect(catalog).toEqual(CHAT_NOTICE);
   });
 
-  it("keeps the English name and adds the code beside it", () => {
+  it("keeps the Chinese name and adds the code beside it", () => {
     expect(noticeTool("chat.notice.cutOffByRestart", { name: "Scout" }, { ok: true })).toEqual({
       ok: true,
-      name: "Scout was cut off by a restart; resuming",
+      name: "Scout因重启被打断；正在继续",
       nameCode: "chat.notice.cutOffByRestart",
       nameParams: { name: "Scout" },
     });
     expect(noticeTool("chat.notice.resumingAfterRestart", undefined, { ok: true })).toEqual({
-      ok: true, name: "Resuming after a restart", nameCode: "chat.notice.resumingAfterRestart",
+      ok: true, name: "重启后继续", nameCode: "chat.notice.resumingAfterRestart",
     });
   });
 
   it("codes only the cause of a failed turn, after its marker", () => {
     const tool = failedNoticeTool("chat.notice.stalled", { minutes: 20 });
     expect(tool).toEqual({
-      name: "error: no activity for 20 minutes — the turn was stopped",
+      name: "error: 20 分钟没有活动——该轮次已停止",
       ok: false,
       nameCode: "chat.notice.stalled",
       nameParams: { minutes: 20 },
     });
-    expect(failedTurnCause(tool.name)).toBe("no activity for 20 minutes — the turn was stopped");
+    expect(failedTurnCause(tool.name)).toBe("20 分钟没有活动——该轮次已停止");
   });
 
   it("scrubs a secret from a failed turn's cause and its params", () => {
@@ -47,31 +47,29 @@ describe("chat notices", () => {
   });
 
   it.each([
-    ["server.teammates.resumedQuestion", "Resumed with a question from Scout, reviewing", "Retomou o trabalho com uma pergunta de Scout e está revisando"],
-    ["server.teammates.resumedQuestionRestart", "Resumed with a question from Scout after a restart, reviewing", "Após uma reinicialização, retomou o trabalho com uma pergunta de Scout e está revisando"],
-    ["server.teammates.resumedResults", "Resumed with Scout results, reviewing", "Retomou o trabalho com os resultados de Scout e está revisando"],
-    ["server.teammates.resumedResultsRestart", "Resumed with Scout results after a restart, reviewing", "Após uma reinicialização, retomou o trabalho com os resultados de Scout e está revisando"],
-    ["server.teammates.backWithResults", "Back with the work it handed on, reviewing", "Voltou com o trabalho que repassou e está revisando"],
-    ["server.teammates.backWithResultsRestart", "Back with the work it handed on after a restart, reviewing", "Após uma reinicialização, voltou com o trabalho que repassou e está revisando"],
-  ] as const)("words %s on the server, preserving English and Portuguese", (key, english, portuguese) => {
-    expect(serverLine(undefined, key, { who: "Scout" })).toBe(english);
-    expect(serverLine("pt-br", key, { who: "Scout" })).toBe(portuguese);
+    ["server.teammates.resumedQuestion", "已带着Scout的问题继续，正在查看"],
+    ["server.teammates.resumedQuestionRestart", "重启后已带着Scout的问题继续，正在查看"],
+    ["server.teammates.resumedResults", "已带着Scout的结果继续，正在查看"],
+    ["server.teammates.resumedResultsRestart", "重启后已带着Scout的结果继续，正在查看"],
+    ["server.teammates.backWithResults", "已带着转交出去的工作回来，正在查看"],
+    ["server.teammates.backWithResultsRestart", "重启后已带着转交出去的工作回来，正在查看"],
+  ] as const)("words %s in Chinese regardless of stored language", (key, expected) => {
+    expect(serverLine(undefined, key, { who: "Scout" })).toBe(expected);
+    expect(serverLine("en", key, { who: "Scout" })).toBe(expected);
   });
 
-  it("words the interrupted step in Portuguese without changing its English duration", () => {
-    expect(stoppedLine(45_000)).toBe("Stopped a step that had run for 45 s, to answer you first");
-    expect(stoppedLine(120_000)).toBe("Stopped a step that had run for 2 min, to answer you first");
-    expect(stoppedLine(45_000, "pt-br")).toBe("Interrompi um passo que já durava 45 s para responder a você primeiro");
-    expect(stoppedLine(120_000, "pt-br")).toBe("Interrompi um passo que já durava 2 min para responder a você primeiro");
+  it("words interrupted steps in seconds and minutes", () => {
+    expect(stoppedLine(45_000)).toBe("为优先回答你，停止了已运行 45 秒的步骤");
+    expect(stoppedLine(120_000, "en")).toBe("为优先回答你，停止了已运行 2 分钟的步骤");
   });
 
-  it("words a routine hold in Portuguese on the server", () => {
-    expect(serverLine("pt-br", "server.routines.held.planCancelled"))
-      .toBe("Suas rotinas estão pausadas porque o plano foi cancelado. Para manter uma delas rodando até o fim do plano, ligue-a novamente em “Rotinas”.");
+  it("uses Chinese for routine holds", () => {
+    expect(serverLine("en", "server.routines.held.planCancelled")).toBe(zhCatalog["server.routines.held.planCancelled"]);
   });
 
-  it("words the held line the sentinel still recognises", () => {
-    expect(heldMemberLine("Reviewer")).toBe("Reviewer is held (stopped by you) — @mention it or say resume");
-    expect(isHeldMemberLine(heldMemberLine("Reviewer", "pt-br"))).toBe(true);
+  it("recognises both stored and current room holds", () => {
+    expect(heldMemberLine("Reviewer")).toBe("Reviewer已暂停（由你停止）。用 @ 提及它，或输入「resume」");
+    expect(isHeldMemberLine(heldMemberLine("Reviewer", "en"))).toBe(true);
+    expect(isHeldMemberLine("Reviewer is held (stopped by you) — @mention it or say resume")).toBe(true);
   });
 });

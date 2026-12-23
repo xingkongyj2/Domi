@@ -1,8 +1,10 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 
 import { useAssistantBackdropForBot } from "@/lib/assistant-backdrop";
+import { MARKET_ASSISTANTS, marketAssistantMatches } from "@/lib/assistant-market";
 import { brandStatus, productName } from "@/lib/brand";
 import { DEFAULT_BOT_NAME } from "@/lib/default-bot";
+import { appendComposerDraft } from "@/lib/drafts";
 import { t } from "@/lib/i18n";
 import { firstSentence } from "@/lib/soul";
 import type { Bot } from "@/state/store";
@@ -10,9 +12,8 @@ import { mascotBodyColorSchema } from "../../shared/bot-avatar";
 import { tuanziVariantFromBodyId } from "../../shared/tuanzi-bodies";
 import { AssistantHomeBackdrop } from "./AssistantHomeBackdrop";
 import { BotAvatar } from "./Avatar";
-import { ConversationLandscape } from "./ConversationLandscape";
+import { ConversationScene, GreetingRays, plushForBot } from "./ConversationScene";
 import { HomeRecentSessions } from "./HomeRecentSessions";
-import { DomiMark, DomiWordmark } from "./SidebarSimpleTop";
 import { mascotStyle, tuanziStyleForColor } from "./tuanzi/mascots";
 
 export function isTianshuHomeBot(bot: Pick<Bot, "defaultBot" | "chiefOfStaff" | "name">): boolean {
@@ -149,6 +150,7 @@ export function ChatHomeStage({
   composer: ReactNode;
   onOpenProfile: () => void;
 }) {
+  const composerRef = useRef<HTMLDivElement>(null);
   const tianshu = isTianshuHomeBot(bot);
   const backdropStyle = useAssistantBackdropForBot(tianshu);
 
@@ -159,19 +161,29 @@ export function ChatHomeStage({
     ? `${section} · ${title}`
     : title || section || t("home.assistant.roleFallback");
   const caption = tianshu ? null : botHomeSummary(bot, [role]);
-  const subtitle = tianshu
-    ? [bot.name, bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : title].filter(Boolean).join(" · ")
-    : role;
-  const landscape = tianshu ? "horizon" : "contours";
-  const palette = tianshu ? undefined : mascotHomePalette(bot);
+  const plush = backdropStyle === (tianshu ? "horizon" : "contours");
+  const shape = tianshu ? "mochi" : plushForBot(bot);
+  const palette = plush && !tianshu && bot.mascotBodyColor ? mascotHomePalette(bot) : undefined;
+  const name = customBrand ? productName() : bot.name;
+  const assistant = tianshu ? undefined : MARKET_ASSISTANTS.find((item) =>
+    bot.marketAssistantId ? item.id === bot.marketAssistantId : marketAssistantMatches(bot, item),
+  );
+
+  const insertPrompt = (prompt: string) => {
+    const input = composerRef.current?.querySelector("textarea");
+    if (!input || input.disabled) return;
+    appendComposerDraft(`bot:${bot.id}:${bot.threadId}`, prompt);
+    input.focus();
+  };
   return (
     <div
       data-home-stage={tianshu ? "tianshu" : ""}
       className="conversation-start"
-      style={palette && { "--home-primary": palette.primary, "--home-secondary": palette.secondary } as CSSProperties}
+      data-plush={plush ? shape : undefined}
+      style={palette && { "--assistant-tint": palette.primary, "--assistant-glow": palette.secondary } as CSSProperties}
     >
-      {backdropStyle === landscape
-        ? <ConversationLandscape key={bot.id} scene={landscape} />
+      {plush
+        ? <ConversationScene key={bot.threadId} scene={tianshu ? "horizon" : "contours"} shape={shape} />
         : <AssistantHomeBackdrop style={backdropStyle} />}
       <div className="conversation-viewport">
         <div className="m-auto flex w-full max-w-[580px] shrink-0 flex-col items-center text-center">
@@ -181,28 +193,29 @@ export function ChatHomeStage({
             onClick={onOpenProfile}
             title={t("chat.openProfileAria", { name: bot.name })}
             aria-label={t("chat.openProfileAria", { name: bot.name })}
-            className="flex max-w-full flex-col items-center gap-2 rounded-2xl px-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+            className="relative flex max-w-full items-center gap-2 rounded-xl px-7 py-1 hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
           >
-            {tianshu && !customBrand && !bot.avatarUrl && !bot.mascotBody?.startsWith("tuanzi-") && !bot.mascotBodyColor
-              ? <DomiMark className="conversation-portrait size-20" />
-              : <span className="conversation-portrait flex size-20 items-center justify-center">
-                  <BotAvatar bot={bot} size={80} state="idle" motion="none" />
-                </span>}
-            {tianshu && !customBrand
-              ? <DomiWordmark label={productName()} className="h-6" />
-              : <h1 dir="auto" className="max-w-full truncate text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">
-                  {customBrand ? productName() : bot.name}
-                </h1>}
+            {(!plush || bot.avatarUrl) && <BotAvatar bot={bot} size={36} state="idle" motion="none" />}
+            <h1 dir="auto" className="min-w-0 truncate text-[20px] font-semibold leading-[30px] tracking-[-0.01em] text-ink">
+              {tianshu && plush ? t("home.greeting", { name }) : name}
+            </h1>
+            {plush && <GreetingRays />}
           </button>
-          <div dir="auto" title={subtitle} data-home-subtitle="" className="mt-1.5 max-w-full truncate px-4 text-[13px] leading-5 text-ink-secondary">
-            {subtitle}
-          </div>
-          {caption && <p dir="auto" title={caption} data-home-description="" className="mt-1 line-clamp-2 max-w-[440px] px-4 text-[13px] leading-5 text-ink-secondary [overflow-wrap:anywhere]">
-            {caption}
-          </p>}
-          <div data-home-composer={tianshu ? "tianshu" : ""} className="relative z-[1] mt-6 w-full text-start">
+          {!tianshu && <div dir="auto" title={caption ?? role} data-home-subtitle="" className="mt-1 max-w-full truncate px-4 text-[13px] leading-5 text-ink-secondary">
+            {role}
+          </div>}
+          <div ref={composerRef} data-home-composer={tianshu ? "tianshu" : ""} className="relative z-[1] mt-6 w-full text-start">
             {composer}
           </div>
+          {assistant && <div className="mt-4 flex max-w-full flex-wrap justify-center gap-2">
+            {assistant.samplePromptKeys.map((key) => (
+              <button key={key} type="button" data-sample-prompt="" title={t(key)}
+                className="home-recent-pill h-8 max-w-[240px] truncate rounded-full px-3 text-[13px] text-ink-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-focus touch:h-11"
+                onClick={() => insertPrompt(t(key))}>
+                {t(key)}
+              </button>
+            ))}
+          </div>}
           {tianshu && <HomeRecentSessions excludeBotId={bot.id} />}
         </div>
       </div>

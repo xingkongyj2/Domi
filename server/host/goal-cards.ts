@@ -7,7 +7,7 @@ import { GROUP_GOAL_MAX_TURNS } from "../group-goal-run.ts";
 import { buildNotification, type Notification } from "../notify.ts";
 import type { RoutineManager, RoutineRun } from "../routines.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
-import { conversationLanguage, serverLine, type ServerLineKey } from "../server-lines.ts";
+import { conversationLanguage, serverLine, GOAL_STATE } from "../server-lines.ts";
 
 export interface LiveGoalRun {
   runId: string;
@@ -33,18 +33,6 @@ function detailFields(detail: string, text?: ServerText) {
   const { text: safe, codes } = fittedLine("attention", detail, text);
   return { detail: safe, detailCode: codes.attentionCode, detailParams: codes.attentionParams };
 }
-
-/** A goal card's text for clients that show no cards, by how the goal stands. */
-const GOAL_STATE: Record<GroupGoalRunStatus, ServerLineKey> = {
-  working: "server.teammates.goal.working",
-  completed: "server.teammates.goal.completed",
-  "needs-input": "server.teammates.goal.needsInput",
-  blocked: "server.teammates.goal.blocked",
-  "limit-reached": "server.teammates.goal.limitReached",
-  paused: "server.teammates.goal.paused",
-  stopped: "server.teammates.goal.stopped",
-  failed: "server.teammates.goal.failed",
-};
 
 export function createGoalCards(deps: GoalCardDeps) {
   const { store } = deps;

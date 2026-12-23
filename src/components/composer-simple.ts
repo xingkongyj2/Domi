@@ -53,7 +53,7 @@ export function composerPlaceholder({ simple, home = false, tianshuHome = false,
     if (!busy && goal) return group ? t("composer.placeholder.goal", { name: group.name }) : t("composer.placeholder.goalSolo", { name: botName });
     if (!busy && !group && setupHint) return setupHint;
     if (home && group && !group.dm) return t("composer.placeholder.homeGroup");
-    if (tianshuHome && !busy && !group) return t("composer.placeholder.tianshuHome", { name: botName });
+    if (tianshuHome && !busy && !group) return t("composer.placeholder.tianshuHome");
     if (group && !group.dm && effectiveDefaultResponder(group, members).kind === "mentions") {
       return t("composer.placeholder.group", { name: group.name, hint: t("composer.hint.mentions") });
     }

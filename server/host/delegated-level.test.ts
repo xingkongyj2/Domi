@@ -73,8 +73,8 @@ describe("a Chief's level, every hop down", () => {
       { botId: "bea", threadId: "bea-work", approvalMode: "auto", autoApprove: false, alwaysAllow: [] },
     ]);
     expect(w.lines).toEqual([
-      "Approve for me — handed on by Clive, a Chief of Staff on Approve for me",
-      "Approve for me — handed on by Ada, from Clive, a Chief of Staff on Approve for me",
+      "Clive 转交了主管的「代我审批」权限",
+      "Ada 转交了主管的「代我审批」权限（来自 Clive）",
     ]);
   });
 
@@ -85,7 +85,7 @@ describe("a Chief's level, every hop down", () => {
       w.apply(w.bot("clive"), "clive-chat", "root", w.bot("ada"), "ada-new", true);
       return { patched: w.patched.map((patch) => patch.approvalMode), lines: w.lines };
     };
-    const said = ["Approve for me — handed on by Clive, a Chief of Staff on Approve for me"];
+    const said = ["Clive 转交了主管的「代我审批」权限"];
     expect(opened("auto")).toEqual({ patched: ["auto"], lines: said });
     expect(opened("edits")).toEqual({ patched: ["auto"], lines: said });
     expect(opened("full")).toEqual({ patched: [], lines: [] });

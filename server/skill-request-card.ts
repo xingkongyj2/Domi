@@ -15,14 +15,14 @@ export function skillCardCopy(staged: {
   warnings: string[];
   files?: Array<{ path: string }>;
 }): { title: string; subtitle: string; tool: string } {
-  const warnings = staged.warnings.length ? `\n\nWarnings:\n- ${staged.warnings.join("\n- ")}` : "";
+  const warnings = staged.warnings.length ? `\n\n警告：\n- ${staged.warnings.join("\n- ")}` : "";
   const references = (staged.files ?? []).filter((file) => file.path !== "SKILL.md").length;
-  const referenceNote = references ? ` It keeps ${references} reference file${references === 1 ? "" : "s"} the bot reads when needed.` : "";
+  const referenceNote = references ? `另有 ${references} 个参考文件，助手会按需读取。` : "";
   return {
     title: staged.action === "create"
-      ? `Enable skill "${staged.name}"?`
-      : `Update skill "${staged.name}"?`,
-    subtitle: `${staged.gist || staged.name}\n\nAdds one line to the prompt index; the body is read only when used.${referenceNote}${warnings}`,
+      ? `启用技能「${staged.name}」吗？`
+      : `更新技能「${staged.name}」吗？`,
+    subtitle: `${staged.gist || staged.name}\n\n提示词索引将增加一行，只有使用技能时才会读取正文。${referenceNote}${warnings}`,
     tool: "stage_skill",
   };
 }

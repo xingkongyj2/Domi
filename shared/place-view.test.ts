@@ -48,7 +48,7 @@ describe("U1: one line and at most one action for every state", () => {
         continue;
       }
       expect(user.action, state).toBeNull();
-      expect(user.line, state).toBe(`${admin.line} Ask an Admin to change it.`);
+      expect(user.line, state).toBe(`${admin.line} 请联系管理员更改。`);
     }
   });
 
@@ -79,27 +79,27 @@ describe("U1: one line and at most one action for every state", () => {
   it("uses the plan's state table copy", () => {
     const admin = { role: "admin" as const, server: "my-cloud" as const };
     expect(placeViewOf("cc-no-hours", { hours: 50, month: "November" }, admin)).toMatchObject({
-      short: "No hours left", line: "This month's 50 cloud desktop hours are used up. They come back on 1 November.",
-      action: { id: "see-plan", label: "See your plan" },
+      short: "时长已用完", line: "本月的 50 小时云端桌面时长已用完，将于 November 1 日恢复。",
+      action: { id: "see-plan", label: "查看你的方案" },
     });
     expect(placeViewOf("cc-at-once", { plan: "Personal", max: 1, holders: ["Ada"] }, admin).line)
-      .toBe("Your Personal plan includes 1 cloud desktop, and Ada has it.");
+      .toBe("你的 Personal 方案包含 1 台云端桌面，目前由Ada使用。");
     expect(placeViewOf("cc-at-once", { plan: "Pro", max: 2, holders: ["Ada", "Bo"] }, admin).line)
-      .toBe("Your Pro plan includes 2 cloud desktops, and Ada and Bo have them.");
+      .toBe("你的 Pro 方案包含 2 台云端桌面，目前由Ada和Bo使用。");
     // A refusal known only by its code still reads whole.
-    expect(placeViewOf("cc-at-once", { plan: "Pro", max: 2 }, admin).line).toBe("All the cloud desktops your plan includes are in use.");
-    expect(placeViewOf("cc-no-hours", {}, admin).line).toBe("This month's cloud desktop hours are used up.");
+    expect(placeViewOf("cc-at-once", { plan: "Pro", max: 2 }, admin).line).toBe("你的方案包含的云端桌面都在使用中。");
+    expect(placeViewOf("cc-no-hours", {}, admin).line).toBe("本月的云端桌面时长已用完。");
     expect(placeViewOf("cc-no-hours", { trial: true }, admin)).toMatchObject({
-      line: "The free trial's cloud desktop hours are used up. The full allowance starts with the first payment.", action: { id: "see-plan" },
+      line: "免费试用的云端桌面时长已用完。完整额度从第一次付款开始。", action: { id: "see-plan" },
     });
     expect(placeViewOf("cc-unavailable", {}, admin)).toMatchObject({
-      short: "Not available now", line: "Cloud desktops can't start right now. It isn't anything you did.", action: { id: "try-again" },
+      short: "当前不可用", line: "云端桌面目前无法启动，这不是你的操作导致的。", action: { id: "try-again" },
     });
     expect(placeViewOf("cc-on-my-cloud", {}, { role: "admin", server: "mac" })).toMatchObject({
-      line: "Cloud desktops from your plan work for Cloud bots for now.", action: { id: "open-my-cloud", label: "Open the Cloud" },
+      line: "目前方案包含的云端桌面仅适用于 Cloud 上的机器人。", action: { id: "open-my-cloud", label: "打开 Cloud" },
     });
     expect(placeViewOf("cc-provider", { bot: "Scout", words: "Start the $20/month Boat plan." }, admin))
-      .toMatchObject({ short: "Couldn't start", line: "Your Boat account couldn't start Scout's cloud desktop: Start the $20/month Boat plan." });
+      .toMatchObject({ short: "无法启动", line: "你的云端桌面服务账号无法启动Scout的云端桌面：Start the $20/month Boat plan." });
   });
 });
 
@@ -123,11 +123,11 @@ describe("placeState", () => {
   });
 
   it("words the Auto line for where this server runs", () => {
-    expect(placeView(facts({ place: "auto" })).line).toMatch(/starts its cloud desktop by itself/);
+    expect(placeView(facts({ place: "auto" })).line).toMatch(/使用云端桌面/);
     expect(placeView(facts({ place: "auto", server: "pc" })).line).not.toMatch(/Local VM/);
-    expect(placeView(facts({ place: "auto", server: "linux" })).line).toMatch(/a running private desktop/);
+    expect(placeView(facts({ place: "auto", server: "linux" })).line).toMatch(/正在运行的私有桌面/);
     expect(placeView(facts({ engine: { name: "Claude", computer: true,  signedIn: false } })).line)
-      .toBe("Sign in to Claude in the Cloud first. Scout uses it on its cloud desktop too.");
+      .toBe("请先在 Cloud 上登录 Claude。Scout在它的云端桌面上也会使用它。");
   });
 });
 
@@ -136,12 +136,12 @@ describe("a failed place, by where it came from", () => {
 
   it("has its own way on per source for a passing cause", () => {
     const view = (source: PlaceSource, mode?: "simple" | "advanced") =>
-      placeRowView(row(source), { role: "admin", mode, worksOnLabel: "Auto" });
-    expect(view("works-on").action).toEqual({ id: "try-again", label: "Try again" });
-    expect(view("pin", "advanced").action).toEqual({ id: "clear-pin", label: "Clear this conversation's place" });
-    expect(view("pin", "simple").action).toEqual({ id: "clear-pin", label: "Use Auto" });
-    expect(view("auto-pin")).toMatchObject({ line: "Cloud desktops can't start right now. It isn't anything you did. This conversation is back on Auto.", action: { id: "try-again" } });
-    expect(view("routine").action).toEqual({ id: "change-routine", label: "Change where it runs" });
+      placeRowView(row(source), { role: "admin", mode, worksOnLabel: "自动" });
+    expect(view("works-on").action).toEqual({ id: "try-again", label: "重试" });
+    expect(view("pin", "advanced").action).toEqual({ id: "clear-pin", label: "清除此对话的位置" });
+    expect(view("pin", "simple").action).toEqual({ id: "clear-pin", label: "使用 自动" });
+    expect(view("auto-pin")).toMatchObject({ line: "云端桌面目前无法启动，这不是你的操作导致的。 此对话已恢复为「自动」。", action: { id: "try-again" } });
+    expect(view("routine").action).toEqual({ id: "change-routine", label: "更改运行位置" });
     expect(view("room").action).toBeNull();
   });
 
@@ -153,13 +153,13 @@ describe("a failed place, by where it came from", () => {
 
   it("stores the line and its action as words a phone can read", () => {
     expect(placeRowText({ state: "cc-no-hours", params: { bot: "Scout", hours: 50, month: "November" }, source: "works-on" }))
-      .toBe("This month's 50 cloud desktop hours are used up. They come back on 1 November. See your plan on the Plan page.");
+      .toBe("本月的 50 小时云端桌面时长已用完，将于 November 1 日恢复。 在套餐页面查看你的套餐。");
     expect(placeRowText(row("auto-pin")))
-      .toBe("Cloud desktops can't start right now. It isn't anything you did. This conversation is back on Auto. Send your message again.");
-    expect(placeRowText(row("routine"))).toBe("Cloud desktops can't start right now. It isn't anything you did. Change where this routine runs.");
-    expect(placeRowText(row("room"))).toBe("Cloud desktops can't start right now. It isn't anything you did.");
+      .toBe("云端桌面目前无法启动，这不是你的操作导致的。 此对话已恢复为「自动」。 请重新发送消息。");
+    expect(placeRowText(row("routine"))).toBe("云端桌面目前无法启动，这不是你的操作导致的。 更改这个例行任务的运行位置。");
+    expect(placeRowText(row("room"))).toBe("云端桌面目前无法启动，这不是你的操作导致的。");
     expect(placeRowText({ state: "cc-cannot", params: { bot: "Scout", model: "Llama" }, source: "works-on" }))
-      .toBe("Llama can't use a desktop. Choose a model that can, such as Claude or ChatGPT. Choose another model in Scout's settings.");
+      .toBe("Llama 无法使用桌面。请选择支持的模型，例如 Claude 或 ChatGPT。 在Scout的设置中选择其他模型。");
   });
 });
 

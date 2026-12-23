@@ -236,14 +236,6 @@
 }
 
 [data-skin="sheetmate"] {
-  --landscape-sky: #d9ecfa;
-  --landscape-dawn: #ffe2b4;
-  --landscape-sun: #ffb453;
-  --landscape-water: #92bed0;
-  --landscape-ridge: #577f94;
-  --landscape-glint: #fffef9;
-  --landscape-cloud: #e2ecf6;
-  --landscape-coral: #eb917e;
   --code-color-scheme: light;
   --icon-outline: #000000;
   --icon-interior: #ffffff;
@@ -325,14 +317,6 @@
 
 :where(.media-library-canvas:has(> .media-backdrop > img), [data-home-movie]:has(> .home-movie-art:not([hidden]))),
 [data-skin="midnight"] {
-  --landscape-sky: #172b44;
-  --landscape-dawn: #4c3635;
-  --landscape-sun: #edaa72;
-  --landscape-water: #40638a;
-  --landscape-ridge: #263d58;
-  --landscape-glint: #ffdfae;
-  --landscape-cloud: #1e324b;
-  --landscape-coral: #c77974;
   --code-color-scheme: dark;
   --icon-outline: #ffffff;
   --icon-interior: #000000;
@@ -2547,6 +2531,52 @@ body {
   padding-inline: 0;
   padding-bottom: 0;
 }
+[data-plush] {
+  color-scheme: var(--code-color-scheme);
+  --scene-glow: light-dark(#fffef2, #90774c);
+  --scene-face: #251622;
+  --scene-glint: #fffdf9;
+  --scene-shadow: #50290b16;
+  --scene-contact: #713a082e;
+  --scene-light-edge: #da760015;
+}
+[data-plush="mochi"] {
+  --scene-honey: light-dark(#ffcf48, #60401d);
+  --scene-tint: light-dark(#ffed9f, #332712);
+  --scene-soft: light-dark(#fffae9, #201c19);
+  --scene-pop: light-dark(#e99215, #ffbd50);
+}
+[data-plush="bloom"] {
+  --scene-honey: light-dark(#ffbbbf, #583046);
+  --scene-tint: light-dark(#ffdfdc, #36252a);
+  --scene-soft: light-dark(#fff6ef, #201a20);
+  --scene-pop: light-dark(#db6374, #f799a2);
+  --scene-glow: light-dark(#fffbe8, #8a647b);
+}
+[data-plush="star"] {
+  --scene-honey: light-dark(#99caff, #183362);
+  --scene-tint: light-dark(#d4e8ff, #19263e);
+  --scene-soft: light-dark(#f4fbff, #131a26);
+  --scene-pop: light-dark(#578bd8, #90b9fe);
+  --scene-glow: light-dark(#fff, #6e85bc);
+}
+[data-plush="square"] {
+  --scene-honey: light-dark(#8eddba, #1d463f);
+  --scene-tint: light-dark(#def4d7, #20342c);
+  --scene-soft: light-dark(#fbfcf0, #18211e);
+  --scene-pop: light-dark(#419d7e, #8fd6a7);
+  --scene-glow: light-dark(#fffce3, #6d8e85);
+}
+[data-plush="group"] {
+  --scene-blue: light-dark(#bbdbfe, #16273a);
+  --scene-pink: light-dark(#ffd0e2, #442134);
+  --scene-mint: light-dark(#c4edd4, #23382a);
+  --scene-honey: light-dark(#ffdbb6, #483024);
+  --scene-tint: light-dark(#f8f0e2, #292423);
+  --scene-soft: light-dark(#fffcf5, #191b21);
+  --scene-pop: light-dark(#d49148, #fac787);
+}
+
 .tianshu-home-composer {
   background-color: var(--color-composer);
   box-shadow:
@@ -2559,13 +2589,6 @@ body {
     0 2px 6px rgb(0 0 0 / 0.05),
     0 16px 40px -8px rgb(45 38 30 / 0.115);
 }
-.home-mascot-medallion {
-  background-color: var(--color-composer);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.04),
-    0 8px 24px -6px rgb(45 38 30 / 0.09);
-}
-
 .home-composer-shell {
   background-color: rgb(255 255 255 / 0.94);
   -webkit-backdrop-filter: blur(20px);
@@ -3328,17 +3351,12 @@ button:disabled.bg-danger {
   [data-chathead-tabs] [data-chathead-controls] .size-9 { width: 32px; }
   [data-chathead-tabs] [data-chathead-controls] .min-w-9 { min-width: 32px; }
 }
-:root[data-skin="midnight"] .thread-tab-indicator { background-color: var(--color-raised-hover); }
-.thread-tab-indicator[data-glide] { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1); }
-.thread-tab[data-entering] { animation: thread-tab-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.thread-tab[data-leaving] { animation: thread-tab-out 180ms cubic-bezier(0.22, 1, 0.36, 1) both; pointer-events: none; }
-@keyframes thread-tab-in { from { max-width: 0; padding-inline: 0; opacity: 0; } }
-@keyframes thread-tab-out { to { max-width: 0; padding-inline: 0; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .thread-tab, .thread-tab-indicator { animation: none !important; transition: none !important; }
+:root[data-skin="midnight"] .thread-tab[aria-selected="true"] { background-color: var(--color-raised-hover); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion="true"]) [data-thread-tabs] [role="tablist"] { animation: fade-in 150ms ease-out; }
 }
 :root[data-reduced-motion="true"] .thread-tab,
-:root[data-reduced-motion="true"] .thread-tab-indicator { animation: none !important; transition: none !important; }
+:root[data-reduced-motion="true"] .thread-tab button { transition: none; }
 
 /* Personal IP 小团子 (墨墨家族) animations */
 .tuanzi-blink { transform-box: fill-box; transform-origin: center; animation: tuanzi-blink 4.8s ease-in-out infinite; }

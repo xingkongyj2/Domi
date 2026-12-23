@@ -69,9 +69,9 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
           kind: "options",
           ...(owner?.group ? { from: { botId: currentSender.id, name: currentSender.name, color: currentSender.color } } : {}),
           card: {
-            title: "Send on your behalf?",
+            title: "允许代你发送吗？",
             subtitle: summary,
-            options: ["Allow", "Deny"],
+            options: ["允许", "拒绝"],
             requestId: held.requestId,
             tool: outboundTool,
             held: HELD_NOTE["approval.held.outbound"],

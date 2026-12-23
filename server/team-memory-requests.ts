@@ -52,9 +52,9 @@ export function createTeamMemoryRequests(deps: TeamMemoryRequestDeps) {
         kind: "options",
         ...(inRoom ? { from: { botId: from.id, name: from.name, color: from.color } } : {}),
         card: {
-          title: direct ? "Remembered for the team" : "Remember this for the team?",
+          title: direct ? "已保存到团队记忆" : "将这条内容保存到团队记忆吗？",
           subtitle: summary,
-          options: direct ? [] : ["Remember", "Skip"],
+          options: direct ? [] : ["记住", "跳过"],
           ...(direct ? { answered: "allow", autoApplied: true } : {}),
           requestId: entry.id,
           tool: TOOL,

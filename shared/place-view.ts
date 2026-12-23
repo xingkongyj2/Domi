@@ -340,7 +340,7 @@ export function placeRowText(row: PlaceRow, server?: ServerKind): string {
   const view = placeViewOf(row.state, row.params, { server, role: "admin", source: row.source });
   if (!view.action) return view.line;
   const words = row.source === "auto-pin" && view.action.id === "try-again"
-    ? "Send your message again."
+    ? "请重新发送消息。"
     : fill(PLACE_WORDS[view.action.id], templateParams(row.params, APP_LOCALE));
   return `${view.line} ${words}`;
 }

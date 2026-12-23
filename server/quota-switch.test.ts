@@ -216,7 +216,7 @@ describe("quota switch", () => {
       expect(message).toMatchObject({ id: messageId, text: "how's the weather", dataContext: { cardId: "sales" } });
       expect(replyTo).toMatchObject({ id: quoted });
       expect(spoken).toEqual({});
-      expect(notices()).toContainEqual({ name: "notice: continuing on Codex after hitting the usage limit", nameCode: "chat.notice.backupContinuingLimit", nameParams: { name: "Codex", engine: "Claude" }, ok: true });
+      expect(notices()).toContainEqual({ name: "notice: 达到使用上限后改在 Codex 上继续", nameCode: "chat.notice.backupContinuingLimit", nameParams: { name: "Codex", engine: "Claude" }, ok: true });
       expect(told).toEqual([{ botId: bot.id, from: defaultSelection(), facts: { scope: "engine", backup: CODEX } }]);
       expect(moves, "so it goes back once the limit resets").toEqual([{ threadId: bot.threadId, from: defaultSelection(), to: CODEX }]);
     });
@@ -296,7 +296,7 @@ describe("quota switch", () => {
         expect(await ranOut(turn)).toBeNull();
         expect(thread().modelSelection, ran).toEqual(CODEX);
         expect(resend, ran).not.toHaveBeenCalled();
-        expect(notices().at(-1), ran).toEqual({ name: "notice: switched to Codex. Part of your request had already run, so it was not sent again. Send what is still to do.", nameCode: "chat.notice.backupAlreadyRan", nameParams: { name: "Codex" }, ok: false });
+        expect(notices().at(-1), ran).toEqual({ name: "notice: 已切换至 Codex。你的部分请求此前已经执行过，未重复发送，请继续发送剩余部分。", nameCode: "chat.notice.backupAlreadyRan", nameParams: { name: "Codex" }, ok: false });
         store.switchTaskModel(bot.id, bot.threadId, defaultSelection(), false, false);
       }
     });
@@ -361,7 +361,7 @@ describe("quota switch", () => {
       await limited({ messageId: said("hi") });
       expect(thread().modelSelection).toEqual({ instanceId: "claude", model: "claude-plan" });
       expect(resend).toHaveBeenCalledTimes(1);
-      expect(notices()).toContainEqual({ name: "notice: continuing on Claude claude-plan after hitting the usage limit", nameCode: "chat.notice.backupContinuingLimit", nameParams: { name: "Claude claude-plan", engine: "Claude" }, ok: true });
+      expect(notices()).toContainEqual({ name: "notice: 达到使用上限后改在 Claude claude-plan 上继续", nameCode: "chat.notice.backupContinuingLimit", nameParams: { name: "Claude claude-plan", engine: "Claude" }, ok: true });
       expect(told[0]!.facts).toEqual({ scope: "credits", backup: { instanceId: "claude", model: "claude-plan" } });
     });
 
@@ -476,7 +476,7 @@ describe("quota switch", () => {
       expect(thread().modelSelection).toEqual(CODEX);
       expect(resend).not.toHaveBeenCalled();
       expect(notices().filter((tool) => tool.name.startsWith("notice:")), "what it already ran is the runtime's to resume, not the person's to send again")
-        .toEqual([{ name: "notice: switched to Codex. Your request is still under way here and continues on Codex.", nameCode: "chat.notice.backupRequestUnderWay", nameParams: { name: "Codex" }, ok: true }]);
+        .toEqual([{ name: "notice: 已切换到 Codex。你的请求在这里仍在进行，并会在 Codex 上继续。", nameCode: "chat.notice.backupRequestUnderWay", nameParams: { name: "Codex" }, ok: true }]);
     });
 
     describe("an AI that is signed out", () => {
@@ -506,7 +506,7 @@ describe("quota switch", () => {
         await signedOut({ messageId });
         expect(notices()).toEqual([
           { name: `notice: ${NOTICE}`, ok: true, setup: true },
-          { name: "notice: continuing on Codex while Claude is signed out", nameCode: "chat.notice.backupContinuingSignedOut", nameParams: { name: "Codex", engine: "Claude" }, ok: true },
+          { name: "notice: 在 Claude 退出登录期间改在 Codex 上继续", nameCode: "chat.notice.backupContinuingSignedOut", nameParams: { name: "Codex", engine: "Claude" }, ok: true },
         ]);
         expect(new Set(scopes), "the backups are weighed for a sign-out, at the refusal and again before the move").toEqual(new Set(["signed-out"]));
         expect(thread().modelSelection).toEqual(CODEX);
@@ -563,7 +563,7 @@ describe("quota switch", () => {
       const settled = store.messagesFor(bot.threadId).find((m) => m.id === card.id)!.card!;
       expect(settled).toMatchObject({ answered: "answer", answeredText: "Codex" });
       expect(pending()).toBeUndefined();
-      expect(notices()).toContainEqual({ name: "notice: continuing on Codex after hitting quota", ok: true });
+      expect(notices()).toContainEqual({ name: "notice: 达到使用上限后改在 Codex 上继续", nameCode: "chat.notice.backupContinuingLimit", nameParams: { name: "Codex" }, ok: true });
     });
 
     it("resends a request spoken on a Live call as spoken, on the same call", async () => {
@@ -604,9 +604,9 @@ describe("quota switch", () => {
 
       expect(resend).not.toHaveBeenCalled();
       expect(thread().modelSelection.instanceId).toBe("codex");
-      expect(notices().some((tool) => tool.name.includes("continuing on"))).toBe(false);
+      expect(notices().some((tool) => tool.name.includes("上继续"))).toBe(false);
       expect(notices()).toContainEqual({
-        name: "notice: switched to Codex, but the message that hit quota could not be found to resend — send it again.", ok: false,
+        name: "notice: 已切换到 Codex。找不到触发用量上限的消息，请重新发送。", ok: false,
       });
     });
 
@@ -615,8 +615,8 @@ describe("quota switch", () => {
       await answer(card, "Codex");
       expect(resend).not.toHaveBeenCalled();
       expect(thread().modelSelection).toEqual({ instanceId: "codex", model: "codex-default" });
-      expect(notices().some((tool) => tool.name.includes("continuing on"))).toBe(false);
-      expect(notices().some((tool) => tool.name.includes("send it again"))).toBe(true);
+      expect(notices().some((tool) => tool.name.includes("上继续"))).toBe(false);
+      expect(notices().some((tool) => tool.name.includes("重新发送"))).toBe(true);
     });
 
     it("leaves the offer open when the model-switch gate refuses, says why, and takes the same answer once it passes", async () => {
@@ -630,7 +630,7 @@ describe("quota switch", () => {
       expect(thread().modelSelection).toEqual({ instanceId: "claude", model: "claude-default" });
       expect(resend).not.toHaveBeenCalled();
       expect(notices()).toContainEqual({
-        name: "notice: could not switch to Codex — the bot is working — stop it before changing models", ok: false,
+        name: "notice: 无法切换到 Codex，the bot is working — stop it before changing models", ok: false,
       });
       // Not spent: a transient refusal must not cost the person the offer.
       expect(pending()?.id).toBe(card.id);
@@ -651,7 +651,7 @@ describe("quota switch", () => {
 
       expect(thread().modelSelection.instanceId).toBe("claude");
       expect(resend).not.toHaveBeenCalled();
-      expect(notices()).toContainEqual({ name: "notice: could not switch to Codex — the model switch could not be saved.", ok: false });
+      expect(notices()).toContainEqual({ name: "notice: 无法切换到 Codex，未能保存模型设置。", ok: false });
       expect(pending()?.id).toBe(card.id);
     });
 
@@ -663,7 +663,7 @@ describe("quota switch", () => {
 
       expect(thread().modelSelection).toEqual({ instanceId: "claude", model: "claude-default" });
       expect(resend).not.toHaveBeenCalled();
-      expect(notices()).toContainEqual({ name: "notice: Codex is no longer available — nothing switched.", ok: false });
+      expect(notices()).toContainEqual({ name: "notice: Codex 已不可用，未切换。", ok: false });
       // the other engine on the card can still be chosen
       await answer(card, "Cursor");
       expect(thread().modelSelection.instanceId).toBe("cursor");
@@ -682,7 +682,7 @@ describe("quota switch", () => {
       // It is the conversation's own engine that is gone, not Codex: no backup
       // can be checked against it, now or on the next press.
       expect(notices()).toEqual([{
-        name: "notice: this conversation's own AI is no longer configured here, so no other AI can be checked against it — nothing switched. Choose a model for this conversation instead.",
+        name: "notice: 此对话原来的 AI 已移除，无法检查其他 AI 是否可用。请为此对话重新选择模型。",
         ok: false,
       }]);
       expect(cardNow(card)).toMatchObject({ answered: "unavailable", dismissed: true });
@@ -696,7 +696,7 @@ describe("quota switch", () => {
 
       expect(thread().modelSelection.instanceId).toBe("claude");
       expect(resend).not.toHaveBeenCalled();
-      expect(notices()).toEqual([{ name: "notice: Codex is no longer configured — nothing switched.", ok: false }]);
+      expect(notices()).toEqual([{ name: "notice: Codex 已移除，未切换。", ok: false }]);
       // Gone for good, so it leaves the card; what is left can still be chosen.
       expect(pending()?.id).toBe(card.id);
       expect(cardNow(card)).toMatchObject({ options: ["Cursor", NOT_NOW], quotaSwitch: { engines: [{ instanceId: "cursor", name: "Cursor" }] } });
@@ -713,7 +713,7 @@ describe("quota switch", () => {
 
       expect(await answer(card, "Codex")).toBe("unavailable");
 
-      expect(notices()).toEqual([{ name: "notice: Codex is no longer configured, and the card offered no other AI — nothing switched.", ok: false }]);
+      expect(notices()).toEqual([{ name: "notice: Codex 已移除，卡片中没有其他可用的 AI，未切换。", ok: false }]);
       expect(cardNow(card)).toMatchObject({ answered: "unavailable", dismissed: true });
       expect(pending()).toBeUndefined();
     });
@@ -732,7 +732,7 @@ describe("quota switch", () => {
       expect(thread().modelSelection.instanceId).toBe("claude");
       expect(gate).not.toHaveBeenCalled();
       expect(resend).not.toHaveBeenCalled();
-      expect(notices()).toEqual([{ name: "notice: Codex did not answer in time — nothing switched. Try again in a moment.", ok: false }]);
+      expect(notices()).toEqual([{ name: "notice: Codex 响应超时，未切换。请稍后重试。", ok: false }]);
       // the card is free again: another engine on it can be chosen
       expect(pending()?.id).toBe(card.id);
       expect(await answer(card, "Cursor")).toBe("answered");
@@ -752,7 +752,7 @@ describe("quota switch", () => {
       expect(gate).not.toHaveBeenCalled();
       expect(resend).not.toHaveBeenCalled();
       expect(cardNow(card)).toMatchObject({ answered: "answer", answeredText: "Codex" });
-      expect(notices()).toEqual([{ name: "notice: already on Codex. This conversation is working, so your message was not sent again.", ok: true }]);
+      expect(notices()).toEqual([{ name: "notice: 已在使用 Codex。当前对话还在进行中，未重复发送消息。", ok: true }]);
     });
 
     it("still resends into an idle thread the person had already moved to the chosen engine", async () => {
@@ -763,7 +763,7 @@ describe("quota switch", () => {
 
       expect(gate).not.toHaveBeenCalled();
       expect(resend).toHaveBeenCalledTimes(1);
-      expect(notices()).toEqual([{ name: "notice: continuing on Codex after hitting quota", ok: true }]);
+      expect(notices()).toEqual([{ name: "notice: 达到使用上限后改在 Codex 上继续", nameCode: "chat.notice.backupContinuingLimit", nameParams: { name: "Codex" }, ok: true }]);
     });
 
     it("switches nothing when the chosen engine ran into its own limit while the card was open", async () => {
@@ -776,7 +776,7 @@ describe("quota switch", () => {
 
       expect(thread().modelSelection.instanceId).toBe("claude");
       expect(resend).not.toHaveBeenCalled();
-      expect(notices()).toContainEqual({ name: "notice: Codex is no longer available — nothing switched.", ok: false });
+      expect(notices()).toContainEqual({ name: "notice: Codex 已不可用，未切换。", ok: false });
     });
 
     describe("a request the job runtime still holds", () => {
@@ -799,7 +799,7 @@ describe("quota switch", () => {
         expect(thread().modelSelection.instanceId).toBe("codex");
         expect(resend).not.toHaveBeenCalled();
         expect(cardNow(card)).toMatchObject({ answered: "answer", answeredText: "Codex" });
-        expect(notices()).toEqual([{ name: "notice: switched to Codex. Your request is still under way here and continues on Codex.", ok: true }]);
+        expect(notices()).toEqual([{ name: "notice: 已切换到 Codex。当前请求会在 Codex 上继续。", ok: true }]);
       });
 
       it("switches but resends nothing while the failed turn's request is parked on a card that turn left", async () => {
@@ -813,7 +813,7 @@ describe("quota switch", () => {
         expect(thread().modelSelection.instanceId).toBe("codex");
         expect(resend).not.toHaveBeenCalled();
         expect(notices()).toEqual([{
-          name: "notice: switched to Codex. Your request waits on a card above and continues on Codex once you act on it.", ok: true,
+          name: "notice: 已切换到 Codex。处理上方卡片后，请求会在 Codex 上继续。", ok: true,
         }]);
       });
 
@@ -830,7 +830,7 @@ describe("quota switch", () => {
 
         expect(resend).toHaveBeenCalledTimes(1);
         expect(resend.mock.calls[0]![2].text).toBe("how's the weather");
-        expect(notices()).toEqual([{ name: "notice: continuing on Codex after hitting quota", ok: true }]);
+        expect(notices()).toEqual([{ name: "notice: 达到使用上限后改在 Codex 上继续", nameCode: "chat.notice.backupContinuingLimit", nameParams: { name: "Codex" }, ok: true }]);
       });
 
       it("resends when the failed request's root has since left the runtime", async () => {
@@ -857,7 +857,7 @@ describe("quota switch", () => {
         expect(thread().modelSelection.instanceId).toBe("codex");
         expect(resend).not.toHaveBeenCalled();
         expect(notices()).toEqual([{
-          name: "notice: switched to Codex. A teammate's question is waiting for your answer in this conversation, so your message was not sent again — answer it, then send your message again.",
+          name: "notice: 已切换到 Codex。请先回答此对话中队友的问题，然后重新发送消息。",
           ok: false,
         }]);
       });
@@ -871,7 +871,7 @@ describe("quota switch", () => {
 
       expect(thread().modelSelection.instanceId).toBe("codex");
       expect(notices()).toContainEqual({
-        name: "notice: could not continue on Codex — this bot has reached its limit of 3 parallel threads", ok: false,
+        name: "notice: 无法在 Codex 上继续：this bot has reached its limit of 3 parallel threads", nameCode: "chat.notice.backupCouldNotContinue", nameParams: { name: "Codex", error: "this bot has reached its limit of 3 parallel threads" }, ok: false,
       });
     });
 
@@ -1002,7 +1002,7 @@ describe("quota switch", () => {
       await answer(card, "Codex");
       expect(thread().modelSelection.instanceId).toBe("claude");
       expect(resend).not.toHaveBeenCalled();
-      expect(notices()).toContainEqual({ name: "notice: continuing with another AI is switched off — nothing switched.", ok: false });
+      expect(notices()).toContainEqual({ name: "notice: 已关闭使用其他 AI 继续的功能，未切换。", ok: false });
       expect(cardNow(card)).toMatchObject({ answered: "unavailable", dismissed: true });
     });
   });

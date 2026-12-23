@@ -6,7 +6,7 @@ import { parseWidgetInput, widgetActions } from "../../shared/widget.ts";
 import { WATCH_FAILURE } from "./brief.ts";
 import { briefCard, DISMISS_ACTION, DRAFT_ACTION, prepCard, reminderCard, type BriefFacts } from "./brief-cards.ts";
 
-const english = zhCatalog as Record<string, string>;
+const catalog = zhCatalog as Record<string, string>;
 const NOW = Date.UTC(2026, 9, 22, 13, 0);
 const event = {
   id: "e1", title: "Standup", start: NOW + 30 * 60_000, end: NOW + 60 * 60_000, attendees: [{ email: "me@x.test", self: true }, { email: "ada@x.test", name: "Ada" }, { email: "ben@x.test" }],
@@ -48,8 +48,8 @@ describe("the brief's cards", () => {
     const all = cards.flatMap((card) => texts(card.card)).flatMap(nested);
     expect(all.length).toBeGreaterThan(10);
     for (const text of all) {
-      expect(english[text.key], text.key).toBeTypeOf("string");
-      const wanted = [...english[text.key]!.matchAll(/\{(\w+)\}/g)].map(([, name]) => name).sort();
+      expect(catalog[text.key], text.key).toBeTypeOf("string");
+      const wanted = [...catalog[text.key]!.matchAll(/\{(\w+)\}/g)].map(([, name]) => name).sort();
       expect([...new Set(wanted)], text.key).toEqual(Object.keys(text.params ?? {}).sort());
     }
     expect(cards[0]!.card.title).toBe("你的简报");
@@ -96,7 +96,7 @@ describe("the brief's cards", () => {
         { key: "brief.card.numberedEmailAction", params: { number: 2, action: { key: "brief.card.dismissEmail", params: { who: "Ada" } } } },
       ]);
     }
-    expect(english["brief.card.numberedEmailAction"]).toBe("{number}. {action}");
+    expect(catalog["brief.card.numberedEmailAction"]).toBe("{number}. {action}");
   });
 
   it("leaves the buttons unnumbered when every email has its own sender", () => {
@@ -116,10 +116,10 @@ describe("the brief's cards", () => {
     const json = JSON.stringify(card);
     expect(json).toContain('"label":"打开页面"');
     expect(texts(card)).toContainEqual({ key: "brief.card.openPage" });
-    expect(english["brief.card.openPage"]).toBe("Open page");
+    expect(catalog["brief.card.openPage"]).toBe("打开页面");
   });
 
   it("word a watch's failure as the catalog does", () => {
-    for (const [key, words] of Object.entries(WATCH_FAILURE)) expect(english[key]).toBe(words);
+    for (const [key, words] of Object.entries(WATCH_FAILURE)) expect(catalog[key]).toBe(words);
   });
 });

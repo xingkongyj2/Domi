@@ -200,9 +200,9 @@ describe("reviewed Chief team setup", () => {
       { action: "update", botId: h.peer.id, fields: { soul: "Verify sources.", modelSelection: { instanceId: "codex", model: "gpt-fixture" } } },
     ]);
     expect(h.messages).toHaveLength(1);
-    expect(request.title).toBe("Apply setup for 1 bot?");
+    expect(request.title).toBe("将设置应用到 1 个助手吗？");
     expect(h.messages[0].card?.teamSetupRequest?.operations).toHaveLength(1);
-    expect(request.detail).toContain("Every existing thread keeps its current model and permissions");
+    expect(request.detail).toContain("现有对话保留原来的模型和权限");
     expect(h.peer.title).toBe("");
     expect((await h.resolve(request.requestId))?.result.state).toBe("applied");
     expect(h.peer).toMatchObject({ title: "Research lead", soul: "Verify sources.", modelSelection: { instanceId: "codex", model: "gpt-fixture" } });
@@ -373,7 +373,7 @@ describe("reviewed Chief team setup", () => {
     const team = Array.from({ length: 39 }, (_, index) => h.bot(`Worker${index}`));
     const switchModel = (bot: BotRecord) => ({ action: "update", botId: bot.id, fields: { modelSelection: { instanceId: "claude", model: "opus" } } });
     const card = h.propose([h.peer, ...team].map(switchModel));
-    expect(card.title).toBe("Apply setup for 40 bots?");
+    expect(card.title).toBe("将设置应用到 40 个助手吗？");
     expect((await h.resolve(card.requestId))?.result.state).toBe("applied");
     expect([h.peer, ...team].every((bot) => bot.modelSelection.model === "opus")).toBe(true);
     expect(() => h.propose([h.peer, ...team, h.bot("Extra")].map(switchModel))).toThrow(/at most 40 bots/);
@@ -446,7 +446,7 @@ describe("team setup that applies on its own", () => {
     expect(response).toMatchObject({ applied: false, state: "pending" });
     expect(h.apply).not.toHaveBeenCalled();
     expect(h.messages[0].card?.answered).toBeUndefined();
-    expect(h.messages[0].card?.options).toEqual(["Apply setup", "Cancel"]);
+    expect(h.messages[0].card?.options).toEqual(["应用设置", "取消"]);
     expect(await h.resolve(response.requestId)).toMatchObject({ duplicate: false, result: { state: "applied" } });
     expect(await h.resolve(response.requestId)).toMatchObject({ duplicate: true, result: { state: "applied" } });
     expect(h.apply).toHaveBeenCalledTimes(1);
@@ -633,7 +633,7 @@ describe("a bot's MCP servers in team setup", () => {
     const response = await h.submit([{ action: "update", botId: h.peer.id, fields: { mcpServers: ["hindsight"] } }]);
     expect(response).toMatchObject({ applied: false, state: "pending" });
     expect(h.apply).not.toHaveBeenCalled();
-    expect(h.messages[0].card?.options).toEqual(["Apply setup", "Cancel"]);
+    expect(h.messages[0].card?.options).toEqual(["应用设置", "取消"]);
     expect(await h.resolve(response.requestId)).toMatchObject({ result: { state: "applied" } });
     expect(h.peer.mcpServers).toEqual(["hindsight"]);
   });
