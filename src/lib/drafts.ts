@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type SetStateAction } from "react";
 import type { FollowUp } from "../../shared/follow-up.js";
+import { mentionPicksFor } from "./mention-picks.js";
 import { isAttachment, type Attachment } from "./composer-attachments.js";
 
 const KEY = "omb-drafts";
@@ -312,6 +313,11 @@ export function appendComposerDraft(id: string, text: string): void {
     attachments: getDraftAttachments(store, id),
     channelMode: getDraftChannelMode(store, id),
   });
+}
+
+export function appendComposerMention(id: string, bot: { id: string; name: string }): void {
+  mentionPicksFor(id).pick({ id: bot.id, name: bot.name, bot });
+  appendComposerDraft(id, `@${bot.name} `);
 }
 
 export function prependComposerDraft(id: string, text: string): void {

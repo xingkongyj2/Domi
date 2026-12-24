@@ -29,28 +29,38 @@ function blur(source, n, rad) {
   }
   return tmp;
 }
-function flock(ctx, pixels, mask, normal, n, random) {
+const avatarSize = 360;
+const sceneSize = 832;
+const furValues = ["efefef", "bdbdbd", "808080", "414141", "080808", "999999"];
+
+function longFur(ctx, pixels, mask, normal, n, random) {
+  const compact = n === avatarSize;
+  const d = n / 256;
+  const step = round(4 * d);
+  const reach = compact ? 1.17 : 1;
   ctx.resetTransform();
   ctx.lineCap = "round";
-  const step = round(n / 64);
-  for (let i = 0; i < n * n * 0.74; i++) {
-    const x = floor(random() * n);
-    const y = floor(random() * n);
+  for (let strand = 0; strand < n * n * .68; strand++) {
+    const x = floor(random() * n), y = floor(random() * n);
     const k = x + y * n;
-    if (mask[k] < 0.75) continue;
+    if (mask[k] < .8) continue;
     const nx = normal[k - step] - normal[k + step];
     const ny = normal[k - step * n] - normal[k + step * n];
-    const curl = Math.sin(y * 0.18 + Math.cos(x * 0.37)) + 0.6 * Math.cos(x * 0.23 + y * 0.11);
-    const angle = Math.atan2(ny + 0.2, nx + 0.19 * curl) + (random() - 0.5) * 2.1;
-    const length = (0.7 + 3.1 * random() ** 2) * n / 256;
+    const edge = clamp(Math.hypot(nx, ny) * 2.8);
+    const wave = Math.sin(y * .07 + Math.cos(x * .12)) + Math.cos(x * .06 - y * .05);
+    const flow = Math.atan2(ny + .13, nx + .12 * wave + (x / n - .5) * .25);
+    const angle = flow + (random() - .5) * (2.6 - edge);
+    const length = d * (1.1 + 1.3 * edge + (4.4 + 4.3 * edge) * random() ** 2) * reach;
     const dx = length * Math.cos(angle), dy = length * Math.sin(angle);
-    const light = (random() + random() - 0.92) * 102 + (dy < 0 ? 10 : 0);
-    const channel = (i) => round(clamp(pixels[4 * k + i] + light, 0, 255));
-    ctx.strokeStyle = `rgba(${channel(0)},${channel(1)},${channel(2)},${0.24 + random() * 0.42})`;
-    ctx.lineWidth = 0.41 + random() * 0.63;
+    const curl = (random() - .5) * .68;
+    const light = (random() + random() - .99) * 118;
+    const rim = compact ? 44 * clamp(1.15 - (x + y) / n * 1.22) : 0;
+    const value = round(clamp(pixels[k * 4] + light + rim + 8 * edge, 0, 255));
+    ctx.strokeStyle = `rgba(${value},${value},${value},${.34 + random() * .53})`;
+    ctx.lineWidth = .52 + random() * .98;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + dx * 0.5 + 0.53, y + dy * 0.5 - 0.56, x + dx, y + dy);
+    ctx.quadraticCurveTo(x + dx * .56 - dy * curl, y + dy * .56 + dx * curl, x + dx, y + dy);
     ctx.stroke();
   }
 }
@@ -116,25 +126,28 @@ function skin(ch, n, fur) {
       }
     }
   g.putImageData(data, 0, 0);
-  if (fur) flock(g, buf, mask, fine, n, noise);
+  if (fur) longFur(g, buf, mask, fine, n, noise);
   return cv;
 }
 
-function atlasFor(shape, form, fur) {
-  const size = fur ? 304 : 240;
+function smoothAtlas(shape, form) {
+  const size = 240;
   const atlas = surface(size * 5, size * 2);
   const ctx = atlas.getContext("2d");
   TUANZI_COLORS.forEach((key, i) => {
-    const tile = skin({ form, colors: pigments[key], polished: shape === "spark" || shape === "mochi" }, size, fur);
+    const tile = skin({ form, colors: pigments[key], polished: shape === "spark" || shape === "mochi" }, size, false);
     ctx.drawImage(tile, (i % 5) * size, Math.floor(i / 5) * size);
   });
   writeFileSync(
-    new URL("../src/components/tuanzi/skins/" + shape + (fur ? "-fur.webp" : ".webp"), import.meta.url),
-    atlas.toBuffer("image/webp", fur ? 89 : 92),
+    new URL("../src/components/tuanzi/skins/" + shape + ".webp", import.meta.url),
+    atlas.toBuffer("image/webp", 92),
   );
 }
 
 for (const [shape, form] of Object.entries(silhouettes)) {
-  if (!process.argv.includes("--fur-only")) atlasFor(shape, form, false);
-  atlasFor(shape, form, true);
+  if (!process.argv.includes("--fur-only")) smoothAtlas(shape, form);
+  for (const [suffix, size] of [["fur", avatarSize], ["scene", sceneSize]]) {
+    const tile = skin({ form, colors: furValues }, size, true);
+    writeFileSync(new URL(`../src/components/tuanzi/skins/${shape}-${suffix}.webp`, import.meta.url), tile.toBuffer("image/webp", 91));
+  }
 }

@@ -1,3 +1,4 @@
+import { tuanziBodyId } from "../../../../shared/tuanzi-bodies";
 import { closeInbox } from "@/state/inbox";
 import { marketWorkspaceAssistantId, workspaceAssistantFor } from "../../../../shared/assistant-workspaces";
 import { useMemo, useRef, useState } from "react";
@@ -16,7 +17,12 @@ import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { Layer } from "../../Layer";
 import { SIMPLE_CARD } from "../../SettingsPrimitives";
-import { TuanziMascot } from "../../tuanzi";
+import { BotAvatar } from "../../Avatar";
+
+function MarketAvatar({ item, installedBot, size }: { item: MarketAssistant; installedBot?: Bot; size: number }) {
+  const bot = installedBot ?? { name: t(item.nameKey), color: item.botColor, mascotBody: tuanziBodyId(item.tuanziVariant) };
+  return <BotAvatar bot={bot} size={size} trackPointer={false} animated={false} />;
+}
 
 function AssistantDetailModal({
   item,
@@ -53,7 +59,7 @@ function AssistantDetailModal({
         >
           <div className="flex items-start gap-3.5 px-5 pb-4 pt-5">
             <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-inset">
-              <TuanziMascot variant={item.tuanziVariant} size={48} trackPointer={false} animated={false} />
+              <MarketAvatar item={item} installedBot={installedBot} size={48} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -217,7 +223,7 @@ export function AssistantMarketPage() {
           useDefaults: false,
           initialGreeting: "defer",
           marketAssistantId: marketWorkspaceAssistantId(item.id),
-          settings: { soul: item.soul, mascotBody: `tuanzi-${item.tuanziVariant}`, color: item.botColor },
+          settings: { soul: item.soul, mascotBody: tuanziBodyId(item.tuanziVariant), color: item.botColor },
         }),
       });
       dispatch({ type: "botAdded", bot: created.bot, preserveSelection: true });
@@ -332,7 +338,7 @@ export function AssistantMarketPage() {
                 >
                   <div className="flex items-start gap-3">
                     <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-inset">
-                      <TuanziMascot variant={item.tuanziVariant} size={38} trackPointer={false} animated={false} />
+                      <MarketAvatar item={item} installedBot={installedBot} size={38} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">

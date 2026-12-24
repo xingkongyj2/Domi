@@ -1,7 +1,8 @@
 import { ComposerForkError, useComposerFork } from "./ComposerFork";
 import { isNewChatThread, newChatSurface } from "@/state/new-chat";
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
-import { Square } from "lucide-react";
+import { AtSign, Square } from "lucide-react";
+import { DefaultResponderSelect } from "./RoomHeader";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select"; import { useStoreRef } from "@/state/store-ref"; import { sameDrawnBots } from "@/lib/drawn-bots";
 import { visibleMessages, currentTaskBot, type Action, type Bot, type Group, type InstanceInfo, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
@@ -686,6 +687,19 @@ export function Composer({
     editAttachments((prev) => [...prev, pasteAttachment(pasted)]);
   };
 
+  const startMention = () => {
+    const input = inputRef.current;
+    if (!input) return;
+    const before = text.slice(0, input.selectionStart);
+    const prefix = before && !/\s$/.test(before) ? " @" : "@";
+    const next = before.length + prefix.length;
+    editText(before + prefix + text.slice(input.selectionEnd));
+    setDismissedAt(null);
+    setCaret(next);
+    input.focus();
+    requestAnimationFrame(() => input.setSelectionRange(next, next));
+  };
+
   const toggleGoal = () => {
     markDraftEdited(draftId);
     if (typedGoalText !== null) {
@@ -777,6 +791,12 @@ export function Composer({
           {!locked && simpleDock && (
             <div className="flex items-center gap-1 shrink-0">
               <ComposerPlusMenu card={Boolean(homeHero && group)} large={homeHero && !group} onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined} />
+              {homeHero && group && members?.length && !group.dm ? (
+                <button type="button" aria-label={t("composer.mention.aria")} title={t("composer.mention.aria")}
+                  onClick={startMention} className="flex size-8 items-center justify-center rounded-lg hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-focus touch:size-11">
+                  <AtSign size={16} aria-hidden="true" />
+                </button>
+              ) : null}
               {/* Simple mode shows a mode's chip only while it is on, so a choice made in the + menu or the bot panel stays in view. */}
               {goal?.on && <GoalToggle {...goal} />}
               {approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}
@@ -911,6 +931,8 @@ export function Composer({
           ) : (
             <>
               <div data-composer-actions className={cn("flex items-center", simpleDock ? "gap-2" : "gap-1")}>
+              {homeHero && group && !group.dm && !onSendGroup && members?.length
+                ? <DefaultResponderSelect compact group={group} members={members} /> : null}
               {!locked && (!isBlankThread || Boolean(bot)) && (
                 <ComposerContextMenu
                   bot={bot}

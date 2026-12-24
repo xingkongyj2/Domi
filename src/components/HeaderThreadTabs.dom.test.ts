@@ -32,18 +32,47 @@ const tab = (title: string) => tabs().find((element) => element.textContent?.inc
 const closeOf = (title: string) => tab(title).querySelector<HTMLButtonElement>("button")!;
 const sent = () => dispatch.mock.calls.map(([action]) => action as Action);
 
-beforeEach(() => { dispatch.mockClear(); clearClosedThreadTabs(); });
+beforeEach(() => { dispatch.mockClear(); store.state.bots = []; clearClosedThreadTabs(); });
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; clearClosedThreadTabs(); });
 
 describe("thread tab strip", () => {
-  it("shows a single non-closable tab and the new thread button by default", () => {
+  it("shows a closable main tab alongside the new thread button", () => {
     render(kiwi([task("main", "Only", 1)], "main"));
     expect(document.querySelector("[data-thread-tabs]")).not.toBeNull();
     expect(tabs().map((element) => element.getAttribute("data-tab-id"))).toEqual(["main"]);
     expect(tab("Only").getAttribute("aria-selected")).toBe("true");
-    expect(closeOf("Only")).toBeNull();
+    expect(closeOf("Only")).not.toBeNull();
     act(() => document.querySelector<HTMLButtonElement>("[data-thread-tabs-new]")!.click());
     expect(sent()).toEqual([{ type: "newTask", botId: "kiwi" }]);
+  });
+
+  it("opens a blank chat after hiding the last tab and lets Undo restore the hidden tab", () => {
+    const tasks = [task("main", "Only", 1)];
+    render(kiwi(tasks, "main"));
+    act(() => closeOf("Only").click());
+    expect(sent()).toEqual([{ type: "newTask", botId: "kiwi" }]);
+    render(kiwi(tasks, newChatThreadId("kiwi")));
+    expect(tabs().map(element => element.title)).toEqual([t("task.newShort")]);
+    expect(closeOf(t("task.newShort"))).toBeNull();
+    const undo = [...document.querySelectorAll("button")].find(button => button.textContent === t("common.undo"))!;
+    act(() => undo.click());
+    expect(tabs().map(element => element.title)).toEqual(["Only", t("task.newShort")]);
+    expect(closedThreadTabsFor("kiwi").size).toBe(0);
+  });
+
+  it("switches to the next saved tab when closing the main one by keyboard", () => {
+    render(kiwi([task("main", "First", 1), task("other", "Second", 2)], "main"));
+    act(() => { tab("First").dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); });
+    expect(sent()).toEqual([{ type: "switchTask", botId: "kiwi", threadId: "other" }]);
+    expect(closedThreadTabsFor("kiwi").has("main")).toBe(true);
+  });
+
+  it("does not bring back a hidden main tab when closing the blank tab", () => {
+    store.state.bots = [{ id: "kiwi", threadId: "main" }];
+    render(kiwi([task("main", "First", 1), task("other", "Second", 2)], newChatThreadId("kiwi")));
+    act(() => closeOf("First").click());
+    act(() => closeOf(t("task.newShort")).click());
+    expect(sent()).toEqual([{ type: "switchTask", botId: "kiwi", threadId: "other" }]);
   });
 
   it("shows a brand-new bot's open thread as a tab before it has a thread row", () => {
@@ -59,7 +88,7 @@ describe("thread tab strip", () => {
     expect(tab("Launch plan").getAttribute("aria-selected")).toBe("true");
     expect(tab("Weekly sales").querySelector(`[aria-label="${t("chat.activity.working")}"]`)).not.toBeNull();
     expect(tab("Launch plan").querySelector(`[aria-label="${t("task.pinned")}"]`)).not.toBeNull();
-    expect(closeOf("Weekly sales"), "no close on the main or a running thread").toBeNull();
+    expect(closeOf("Weekly sales"), "no close on a running thread").toBeNull();
   });
 
   it("keeps the same titles in place during a switch and replaces the whole row when changing assistants", () => {

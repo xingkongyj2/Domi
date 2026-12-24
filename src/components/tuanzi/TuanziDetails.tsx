@@ -241,7 +241,7 @@ export function Expression({ shape, charm, ink, mood, state, blinking, animated,
         </g>
       ) : (
         <g
-          className={animated && !sleeping && !blinking ? "tuanzi-blink" : undefined}
+          className={animated && !sleeping && !blinking ? "tuanzi-eyes tuanzi-blink" : "tuanzi-eyes"}
           style={{ animationDelay: delay }}
         >
           {[-1, 1].map((sign) => (

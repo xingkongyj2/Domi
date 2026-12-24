@@ -43,10 +43,10 @@ describe("thread tabs", () => {
     expect(showsTabs(threadTabs({ ...one, threadId: newChatThreadId(one.id) }))).toBe(true);
   });
 
-  it("gives the strip a tab for a bot's one thread, with no close", () => {
+  it("allows the only saved conversation to close", () => {
     const one = bot([task("only", 1)], { mainThreadId: "elsewhere" });
     expect(stripTabs(one)).toEqual(threadTabs(one));
-    expect(stripTabs(one)).toEqual([expect.objectContaining({ threadId: "only", closable: false, draft: false })]);
+    expect(stripTabs(one)).toEqual([expect.objectContaining({ threadId: "only", closable: true, draft: false })]);
   });
 
   it("appends the open thread before its row arrives", () => {
@@ -68,12 +68,12 @@ describe("thread tabs", () => {
     expect(saved.map((tab) => tab.threadId)).toEqual(["pin", "b", "a", "saved"]);
   });
 
-  it("has no close on the main thread, a running one, a shared chat or the last one left", () => {
+  it("allows closing the main thread but keeps running and shared threads open", () => {
     const tabs = threadTabs(bot([
       task("main", 5), task("busy", 4, { busy: true }), task("shared", 3, { sharedChat: true }), task("plain", 2),
     ], { mainThreadId: "main", threadId: "plain" }));
-    expect(Object.fromEntries(tabs.map((tab) => [tab.threadId, tab.closable]))).toEqual({ main: false, busy: false, shared: false, plain: true });
-    expect(threadTabs(bot([task("only", 1)], { mainThreadId: "elsewhere" }))[0].closable).toBe(false);
+    expect(Object.fromEntries(tabs.map((tab) => [tab.threadId, tab.closable]))).toEqual({ main: true, busy: false, shared: false, plain: true });
+    expect(threadTabs(bot([task("only", 1)], { mainThreadId: "only" }))[0].closable).toBe(true);
   });
 
   it("marks the open thread running while its bot is busy", () => {

@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import star from "./art/star.webp";
 import mochi from "./art/mochi.webp";
 import square from "./art/square.webp";
@@ -13,13 +13,12 @@ const friends = {
   square: { src: square, gap: 27, smile: "M-8 27Q0 36 11 25" },
 };
 
-export type PlushShape = keyof typeof friends;
-
-export function PlushFriend({ name, className }: { name: PlushShape; className?: string }) {
+export function PlushFriend({ name, avatar }: { name: keyof typeof friends; avatar?: ReactNode }) {
   const { src, gap, smile } = friends[name];
+  if (avatar) return <div className={`first-meet-friend first-meet-${name}`}>{avatar}</div>;
   const glasses = name === "square";
   return (
-    <div className={className ?? `first-meet-friend first-meet-${name}`}>
+    <div className={`first-meet-friend first-meet-${name}`}>
       <img src={src} alt="" draggable={false} />
       <svg viewBox="-132 -132 264 264" fill="currentColor">
         <g className="first-meet-expression">
@@ -48,15 +47,24 @@ export function PlushFriend({ name, className }: { name: PlushShape; className?:
   );
 }
 
-export const FirstMeetScene = memo(function FirstMeetScene({ theme }: { theme: FirstMeetTheme }) {
+export const FirstMeetScene = memo(function FirstMeetScene({ theme, embedded = false, avatars }: {
+  theme: FirstMeetTheme;
+  embedded?: boolean;
+  avatars?: Partial<Record<keyof typeof friends, ReactNode>>;
+}) {
   return (
-    <div aria-hidden="true" data-profile-onboarding-backdrop="" className="first-meet-scene pointer-events-none fixed inset-0 overflow-hidden">
+    <div
+      aria-hidden="true"
+      data-first-meet={theme}
+      data-profile-onboarding-backdrop={embedded ? undefined : ""}
+      className={`first-meet-scene pointer-events-none inset-0 overflow-hidden ${embedded ? "absolute" : "fixed"}`}
+    >
       {theme === "group" && <>
-        <PlushFriend name="bloom" />
-        <PlushFriend name="square" />
+        <PlushFriend name="bloom" avatar={avatars?.bloom} />
+        <PlushFriend name="square" avatar={avatars?.square} />
       </>}
-      <PlushFriend name="mochi" />
-      <PlushFriend name="star" />
+      <PlushFriend name="mochi" avatar={avatars?.mochi} />
+      <PlushFriend name="star" avatar={avatars?.star} />
       <div className="first-meet-fog absolute inset-0" />
     </div>
   );

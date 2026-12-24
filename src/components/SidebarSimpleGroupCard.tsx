@@ -5,7 +5,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { nextRename } from "@/lib/rename";
-import { roomThreadAttention, roomThreadWorking } from "@/lib/room-threads";
+import { emptyRoomThread, roomThreadAttention, roomThreadWorking } from "@/lib/room-threads";
 import { localizedTaskTitle } from "@/lib/task-title";
 import { useInboxPanel } from "@/state/inbox";
 import { type Bot, type Group, type GroupTask } from "@/state/store";
@@ -108,14 +108,14 @@ export const SidebarSimpleGroupCard = memo(function SidebarSimpleGroupCard({
   const selected = useStoreSelector((s) => s.activeView === "chat" && s.selectedId === group.id) && !inboxOpen;
   const bots = useStoreSelector((s) => s.bots);
   const now = useRelativeNow();
-  const [collapsedManually, setCollapsedManually] = useState(false);
+  const [showThreads, setShowThreads] = useState<boolean>();
   const [renamingThreadId, setRenamingThreadId] = useState<string | null>(null);
   const [threadDraft, setThreadDraft] = useState("");
   const finishingRename = useRef(false);
 
   useEffect(() => {
     if (!selected) {
-      setCollapsedManually(false);
+      setShowThreads(undefined);
       setRenamingThreadId(null);
     }
   }, [selected]);
@@ -127,7 +127,7 @@ export const SidebarSimpleGroupCard = memo(function SidebarSimpleGroupCard({
 
   const sortedTasks = useMemo(() => groupChatGroups(group, bots), [group, bots]);
   const hasSubRows = sortedTasks.open.length > 0;
-  const expanded = selected && !collapsedManually;
+  const expanded = showThreads ?? !emptyRoomThread(group);
   const openCount = sortedTasks.open.length;
   const workingAny = Boolean(
     group.busyBotId || group.working || (group.tasks ?? []).some((task) => roomThreadWorking(group, task.threadId)),
@@ -135,7 +135,7 @@ export const SidebarSimpleGroupCard = memo(function SidebarSimpleGroupCard({
 
   const selectGroup = () => {
     if (selected) {
-      if (hasSubRows) setCollapsedManually((prev) => !prev);
+      if (hasSubRows) setShowThreads(!expanded);
       return;
     }
     selectGroupDefaultChat(dispatch, group, bots);
@@ -252,9 +252,9 @@ export const SidebarSimpleGroupCard = memo(function SidebarSimpleGroupCard({
     );
   };
 
-  if (expanded) {
+  if (selected) {
     const isAnyListedCurrent = sortedTasks.open.some((task) => task.threadId === group.threadId);
-    const headerSelfActive = hasSubRows && !isAnyListedCurrent;
+    const headerSelfActive = expanded && hasSubRows && !isAnyListedCurrent;
 
     return (
       <div
@@ -276,7 +276,7 @@ export const SidebarSimpleGroupCard = memo(function SidebarSimpleGroupCard({
         >
           <button
             type="button"
-            aria-expanded={hasSubRows ? "true" : undefined}
+            aria-expanded={hasSubRows ? expanded : undefined}
             title={group.name}
             onClick={selectGroup}
             className={cn("flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-left", SIMPLE_ROW_FOCUS)}
@@ -320,7 +320,7 @@ export const SidebarSimpleGroupCard = memo(function SidebarSimpleGroupCard({
           </div>
         </div>
 
-        {hasSubRows && (
+        {expanded && hasSubRows && (
           <div
             role="list"
             aria-label={t("task.namedList", { name: group.name })}

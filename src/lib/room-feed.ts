@@ -14,7 +14,7 @@ export function roomFeedShows(
   config: AppState["config"] | undefined,
   group: FeedRoom | undefined,
   wide = wideWindow(),
-  advanced = readAdvancedMode(),
+  advanced = readAdvancedMode("group"),
 ): boolean {
   return Boolean(group) && advanced && roomFeedEnabled(config) && !group!.dm && wide;
 }

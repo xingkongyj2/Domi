@@ -110,7 +110,7 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
     expect(inboxHtml).toContain("data-top-bar-title=");
     expect(inboxHtml).toContain("workspace-tab-highlight");
     expect(inboxHtml).toContain('data-tuanzi-variant="mix-yellow-mochi-plain"');
-    expect(inboxHtml).toContain('data-tuanzi-variant="mix-purple-bell-plain"');
+    expect(inboxHtml).toContain('data-tuanzi-variant="mix-purple-bell-plain-fur"');
   });
 
   it("renders multi-tab HeaderThreadTabs in AppTopBar without duplicating tabs or bot pill in ChatView by default", () => {

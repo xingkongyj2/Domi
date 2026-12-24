@@ -92,8 +92,8 @@ it("keeps both module mascots in place and shows which view is active", async ()
   await open();
   const list = button(t("todos.list"));
   const habits = button(t("todos.habits"));
-  expect(list.querySelector("[data-tuanzi-variant]")?.getAttribute("data-tuanzi-variant")).toBe(TUANZI_PRESETS.travel);
-  expect(habits.querySelector("[data-tuanzi-variant]")?.getAttribute("data-tuanzi-variant")).toBe(TUANZI_PRESETS.habits);
+  expect(list.querySelector('[data-tuanzi-variant="mix-blue-spark-plain-fur"]')).not.toBeNull();
+  expect(habits.querySelector('[data-tuanzi-variant="mix-green-clover-plain-fur"]')).not.toBeNull();
   expect(container.querySelector(".todo-section")).toBeNull();
   expect(button(t("todos.inbox")).querySelector('svg.lucide-inbox[aria-hidden="true"]')).not.toBeNull();
   expect(button(t("todos.today")).querySelector('svg.lucide-sun[aria-hidden="true"]')).not.toBeNull();

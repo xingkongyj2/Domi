@@ -132,18 +132,16 @@ export function threadTabs(bot: TabsBot, closedThreadIds?: ReadonlySet<string>):
   const tasks = (bot.tasks ?? [])
     .filter((task) => tabbed(task, open, bot.mainThreadId) && (task.threadId === open || !closedThreadIds?.has(task.threadId)))
     .sort(tabOrder);
-  const main = bot.mainThreadId;
-  const real = tasks.length;
   const tabs: ThreadTab[] = tasks.map((task) => {
     const working = isWorking(task) || (task.threadId === bot.threadId && Boolean(bot.busy));
     return {
       threadId: task.threadId, title: task.title, pinned: task.pinned === true, working, draft: false,
-      closable: real > 1 && task.threadId !== main && !task.sharedChat && !working,
+      closable: !task.sharedChat && !working,
       renamable: !task.sharedChat,
     };
   });
   if (isNewChatThread(open)) {
-    tabs.push({ threadId: open, title: "", pinned: false, working: false, draft: true, closable: true, renamable: false });
+    tabs.push({ threadId: open, title: "", pinned: false, working: false, draft: true, closable: tabs.length > 0, renamable: false });
   }
   return tabs;
 }

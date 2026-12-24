@@ -27,6 +27,7 @@ import { botTextShowsSpeaker, laterTextOwns, runShowsSpeaker } from "@/lib/room-
 import { defaultResponderName, groupResponseHint, jevRoomRoutingOn } from "@/lib/group-routing";
 import { FailedTurnRow, MessageBoundary } from "./ChatView";
 import { useAdvancedMode } from "@/lib/interface-mode";
+import { InterfaceScopeContext } from "@/lib/interface-scope";
 import { useCanReact } from "./Reactions";
 import { ClusterLabel } from "./RoomClusterLabel";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
@@ -63,7 +64,7 @@ import { useTranscriptViewport } from "@/hooks/use-transcript-viewport"; import 
 import { useUnreadDivider } from "@/hooks/use-unread-divider";
 import { unreadMessageIds } from "@/lib/unread-divider";
 import { NewMessagesDivider } from "./NewMessagesDivider";
-import { appendComposerDraft, appendDraftAttachments, useReplyDraft } from "@/lib/drafts";
+import { appendComposerMention, appendDraftAttachments, useReplyDraft } from "@/lib/drafts";
 import { openRoomPanel, simpleRoomHeader } from "@/lib/room-panel";
 import { GroupEmptyStage } from "./GroupEmptyStage";
 import { latestFailure, latestReply, type TranscriptSnapshot } from "@/lib/transcript-announcer";
@@ -71,7 +72,7 @@ import { pendingApprovals } from "./PendingApproval";
 import { DataResultChip } from "./DataResultChip"; import { TemplateChatCard } from "./TemplateCard"; import { RoomRichRow } from "./RichMessageRow";
 import { TranscriptAnnouncer } from "./TranscriptAnnouncer";
 import { dayLabel, localDay } from "@/lib/transcript-derivations";
-import { roomThreadSpeakerId, roomThreadWorking } from "@/lib/room-threads";
+import { emptyRoomThread, roomThreadSpeakerId, roomThreadWorking } from "@/lib/room-threads";
 import { RoomQueueList } from "./RoomQueueList";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 import { HandoffChip } from "./HandoffReply";
@@ -319,7 +320,22 @@ export const Transcript = memo(function Transcript({
   );
 });
 
-export function GroupView({ group, inForkPanel = false, bare = false, topBar = false }: { group: Group; inForkPanel?: boolean; /** Beside the room's feed: no header or bulletin of its own. */ bare?: boolean; topBar?: boolean }) {
+type GroupViewProps = {
+  group: Group;
+  inForkPanel?: boolean;
+  bare?: boolean;
+  topBar?: boolean;
+};
+
+export function GroupView(props: GroupViewProps) {
+  return (
+    <InterfaceScopeContext.Provider value={props.group.dm ? "app" : "group"}>
+      <GroupConversation {...props} />
+    </InterfaceScopeContext.Provider>
+  );
+}
+
+function GroupConversation({ group, inForkPanel = false, bare = false, topBar = false }: GroupViewProps) {
   const { state, dispatch } = useStore();
   const remoteClient = false;
   const composerDockRef = useRef<HTMLDivElement>(null);
@@ -433,9 +449,9 @@ export function GroupView({ group, inForkPanel = false, bare = false, topBar = f
   useEffect(() => setFolderOpen(false), [group.id]);
   useEffect(() => setMembersOpen(false), [group.id]);
 
-  const isEmptyStage = !remoteClient && !bare && !inForkPanel && group.messages.length === 0 && !threadWorking;
+  const isEmptyStage = !remoteClient && !bare && !inForkPanel && emptyRoomThread(group);
   const mentionBot = useCallback((member: Bot) => {
-    appendComposerDraft(`group:${group.id}:${group.threadId}`, `@${member.name} `);
+    appendComposerMention(`group:${group.id}:${group.threadId}`, member);
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('main[data-look="chat"] textarea')?.focus());
   }, [group.id, group.threadId]);
   const composerElement = (
@@ -511,6 +527,7 @@ export function GroupView({ group, inForkPanel = false, bare = false, topBar = f
 
       {isEmptyStage ? (
         <GroupEmptyStage
+          floatingControls={topBar && simpleHeader}
           jevOn={jevRoomRoutingOn(state.config)}
           group={group}
           members={members}

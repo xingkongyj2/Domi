@@ -1,5 +1,7 @@
-import { useContext, useMemo, useRef, useSyncExternalStore } from "react";
+import { MessageCircle } from "lucide-react";
+import { useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 
+import { localizedTaskTitle } from "@/lib/task-title";
 import { t } from "@/lib/i18n";
 import { roomThreadAttention, roomThreadWorking } from "@/lib/room-threads";
 import { closeInbox } from "@/state/inbox";
@@ -14,9 +16,9 @@ import {
 } from "@/state/store";
 import { StoreContext, StoreSourceContext, type StoreActions } from "@/state/store-context";
 import { BotAvatar } from "./Avatar";
-import { isArchived } from "./SidebarThreadRow";
+import { isArchived, useRelativeNow } from "./SidebarThreadRow";
 import { GroupChatAvatar } from "./GroupChatAvatar";
-import { hasConversationContent, realChatMessageCount } from "./sidebar-bot-chats";
+import { hasConversationContent, realChatMessageCount, shortChatTime } from "./sidebar-bot-chats";
 
 export const MAX_HOME_RECENT_TARGETS = 3;
 
@@ -224,54 +226,52 @@ export function HomeRecentSessions({
   };
 
   return (
-    <div
-      data-home-recent=""
-      role="list"
-      aria-label={t("home.recent.title")}
-      className="animate-fade-in mt-4 flex flex-wrap items-center justify-center gap-2 motion-reduce:animate-none"
-    >
-      <span aria-hidden="true" className="recent-label text-[12px] text-ink-secondary">{t("home.recent.label")}</span>
+    <section data-home-recent="" className="conversation-list" aria-label={t("home.recent.title")}>
+      <h2>{t("home.recent.label")}</h2>
       {targets.map((target) => {
         const label = target.kind === "room"
           ? t("home.recent.newGroupThreadAria", { name: target.name })
           : t("home.recent.newBotChatAria", { name: target.name });
 
         return (
-          <div key={`${target.kind}:${target.id}`} role="listitem">
-            <button
-              type="button"
-              data-home-recent-target={target.id}
-              data-home-recent-kind={target.kind}
-              onClick={() => startNewChat(target)}
-              title={label}
-              aria-label={label}
-              className="home-recent-pill group inline-flex h-8 max-w-[180px] cursor-pointer items-center gap-1.5 rounded-full ps-1.5 pe-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-            >
-              <span className="relative flex size-5 shrink-0 items-center justify-center">
-                {target.kind === "bot" && target.bot ? (
-                  <BotAvatar
-                    bot={target.bot}
-                    state="idle"
-                    size={20}
-                    motion="none"
-                    motionKey={0}
-                    animated={false}
-                  />
-                ) : (
-                  <GroupChatAvatar members={target.members ?? []} size="xs" />
-                )}
-              </span>
-
-              <span
-                dir="auto"
-                className="min-w-0 truncate text-[12.5px] font-medium leading-4 text-ink-secondary transition-colors duration-[120ms] group-hover:text-ink motion-reduce:transition-none"
-              >
-                {target.name}
-              </span>
-            </button>
-          </div>
+          <button key={`${target.kind}:${target.id}`} type="button"
+            data-home-recent-target={target.id} data-home-recent-kind={target.kind}
+            onClick={() => startNewChat(target)} title={label} aria-label={label}>
+            <span className="flex size-6 shrink-0 items-center justify-center">
+              {target.kind === "bot" && target.bot
+                ? <BotAvatar bot={target.bot} size={24} animated={false} />
+                : <GroupChatAvatar members={target.members ?? []} size="compact" />}
+            </span>
+            <span dir="auto" className="truncate">{target.name}</span>
+          </button>
         );
       })}
-    </div>
+    </section>
+  );
+}
+
+export function RecentGroupConversations({ group, children }: { group: Group; children?: ReactNode }) {
+  const source = useContext(StoreSourceContext);
+  const scoped = useContext(StoreContext);
+  const dispatch = source?.dispatch ?? scoped?.dispatch;
+  const now = useRelativeNow();
+  const recent = (group.tasks ?? [])
+    .filter(task => task.threadId !== group.threadId && !isArchived(task) && hasConversationContent(task))
+    .sort((a, b) => recencyOf(b) - recencyOf(a)).slice(0, 2);
+  if (!dispatch || !recent.length) return children;
+  return (
+    <section data-recent-conversations="" className="conversation-list">
+      <h2>{t("home.recent.conversations")}</h2>
+      {recent.map(task => (
+        <button type="button" key={task.threadId} title={task.title}
+          onClick={() => dispatch({ type: "switchGroupTask", groupId: group.id, threadId: task.threadId })}>
+          <MessageCircle aria-hidden="true" size={15} className="shrink-0 text-ink-secondary" />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span dir="auto" className="truncate">{localizedTaskTitle(task.title.trim() || t("task.newShort"))}</span>
+            <span className="text-[12px] text-ink-secondary">{shortChatTime(recencyOf(task), now)}</span>
+          </span>
+        </button>
+      ))}
+    </section>
   );
 }

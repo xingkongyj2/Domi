@@ -1,14 +1,20 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { Action, Bot, Group } from "@/state/store";
-import { StoreProvider } from "@/state/store";
+import type { Action, AppState, Bot, Group } from "@/state/store";
+import { initialState, StoreContext, StoreProvider } from "@/state/store";
 import zh from "@/locales/zh.json";
 import { loadLocale, setLocale } from "@/lib/i18n";
 import { DEFAULT_BOT_NAME } from "../../shared/default-bot";
 import { pickBotName } from "../../server/names";
-import { ChatHomeStage, botHomeSummary, mascotHomePalette } from "./ChatHomeStage";
+import { ChatHomeStage, botHomeSummary } from "./ChatHomeStage";
 import { GroupEmptyStage } from "./GroupEmptyStage";
+import { GroupView } from "./GroupView";
+import { AppTopBar } from "./AppTopBar";
+import { emptyRoomThread } from "@/lib/room-threads";
+import { feedThreadAction, roomFeedShows } from "@/lib/room-feed";
+import { RoomFeedView } from "./room-feed/RoomFeedView";
+import * as roomThreads from "./room-feed/use-room-threads";
 import { SidebarModeIcon } from "./SidePanelIcon";
 import { SidebarStudioRail } from "./SidebarSimpleRail";
 import { DomiMark, SidebarBrandHeader, SidebarSimpleNavTop } from "./SidebarSimpleTop";
@@ -155,7 +161,7 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     setTianshuBackdrop(TIANSHU_DEFAULT_BACKDROP);
     setOtherAssistantBackdrop(OTHER_ASSISTANT_DEFAULT_BACKDROP);
 
-    const manager = sampleBot({ id: "maus", name: DEFAULT_BOT_NAME, chiefOfStaff: true });
+    const manager = sampleBot({ id: "maus", name: DEFAULT_BOT_NAME, color: "chrome", chiefOfStaff: true });
     const tianshuHtml = renderToStaticMarkup(
       createElement(ChatHomeStage, {
         bot: manager,
@@ -170,9 +176,11 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     expect(tianshuHtml).toContain("max-w-[580px]");
     expect(tianshuHtml).not.toContain('data-tianshu-orbit="outer"');
     expect(tianshuHtml).toContain("data-home-avatar");
-    expect(tianshuHtml).toContain("plush-mochi");
-    expect(tianshuHtml).toContain("plush-starlet");
-    expect(tianshuHtml).toContain("plush-curtain");
+    expect(tianshuHtml).toContain("conversation-heading");
+    expect(tianshuHtml).toContain('data-scene-bot="maus"');
+    expect(tianshuHtml).toContain("first-meet-star");
+    expect(tianshuHtml).not.toContain("first-meet-fog");
+    expect(tianshuHtml).not.toContain("data-profile-onboarding-backdrop");
     expect(tianshuHtml).toContain("你好，我是多米");
     expect(tianshuHtml).toContain('data-home-composer="tianshu"');
     expect(tianshuHtml).not.toContain("data-home-hints");
@@ -204,14 +212,15 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     expect(otherHtml).toContain("max-w-[580px]");
     expect(otherHtml).not.toContain("home-caustics-backdrop");
     expect(otherHtml).not.toContain("tianshu-ring-backdrop");
-    expect(otherHtml).toContain("plush-solo");
-    expect(otherHtml).toContain('data-plush="bloom"');
-    expect(otherHtml).not.toContain("plush-starlet");
+    expect(otherHtml).toContain("conversation-cast");
+    expect(otherHtml).toContain('data-plush="assistant"');
+    expect(otherHtml).toContain('data-tuanzi-variant="mix-pink-bloom-plain"');
+    expect(otherHtml).not.toContain("first-meet-star");
     expect(otherHtml).toContain("data-home-avatar");
     expect(otherHtml).toContain("云旗");
-    expect(otherHtml).toContain("data-home-subtitle");
+    expect(otherHtml).not.toContain("data-home-subtitle");
     expect(otherHtml).toContain("增长团队 · 产品策略");
-    expect(otherHtml).toContain("plush-plane");
+    expect(otherHtml).not.toContain("scene-reflection");
     expect(otherHtml).toContain("负责增长方案与竞品分析");
     expect(otherHtml).toContain("data-home-composer");
     expect(otherHtml).not.toContain("data-home-hints");
@@ -255,31 +264,133 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
       }),
     ).toBe("负责梳理文档、追踪信息流与日常协作。");
     expect(botHomeSummary({ name: "云深", title: "研究助手", description: "研究助手", soul: "" })).toBeNull();
-    const indigo = mascotHomePalette({ color: "purple", mascotBody: "tuanzi-indigo-chill", mascotBodyColor: null });
-    const peach = mascotHomePalette({ color: "orange", mascotBody: "tuanzi-peach-spook", mascotBodyColor: null });
-    const oat = mascotHomePalette({ color: "chrome", mascotBody: "tuanzi-oat-grumpy", mascotBodyColor: null });
-    const partyInk = mascotHomePalette({ color: "chrome", mascotBody: "tuanzi-party-whistle", mascotBodyColor: null });
-    const sproutInk = mascotHomePalette({ color: "chrome", mascotBody: "tuanzi-blob", mascotBodyColor: null });
-    const cream = mascotHomePalette({ color: "silver", mascotBody: "tuanzi-cream-shy", mascotBodyColor: null });
-    const customHex = mascotHomePalette({ color: "chrome", mascotBody: null, mascotBodyColor: "#12ab9f" });
-    const carved = mascotHomePalette({ color: "pink", mascotBody: "star", mascotBodyColor: null });
-    expect(indigo.primary).not.toBe(peach.primary);
-    expect(peach.primary).not.toBe(oat.primary);
-    expect(partyInk.secondary).not.toBe(sproutInk.secondary);
-    expect(cream.primary).not.toBe(cream.secondary);
-    expect(customHex.primary).not.toBe(sproutInk.primary);
-    expect(carved.primary).not.toBe(indigo.primary);
   });
 
-  it("offers the matching assistant's sample prompts under the composer", () => {
+  it.each(["purple-peak-shades", "purple-pebble-specs", "pink-cat-plain", "cyan-drop-buds-fur"] as const)(
+    "uses the selected assistant's full %s appearance in the scene",
+    (variant) => {
+      const bot = sampleBot({ mascotBody: `tuanzi-mix-${variant}` });
+      const html = renderToStaticMarkup(createElement(ChatHomeStage, {
+        bot, composer: createElement("textarea"), onOpenProfile: () => {},
+      }));
+      expect(html).toContain(`data-scene-bot="${bot.id}"`);
+      expect(html).toContain(`data-tuanzi-variant="mix-${variant}"`);
+      expect(html).toContain('data-tuanzi-material="fur"');
+      expect(html).toContain(`${variant.split("-")[1]}-fur.webp`);
+    },
+  );
+
+  it("changes the bouncing star's companion when Domi gets a new icon", () => {
+    const bot = sampleBot({ chiefOfStaff: true, mascotBody: "tuanzi-mix-cyan-drop-buds-fur" });
     const html = renderToStaticMarkup(createElement(ChatHomeStage, {
-      bot: sampleBot({ name: zh["assistantMarket.items.docReader.name"] }),
-      composer: createElement("textarea"),
-      onOpenProfile: () => {},
+      bot, composer: createElement("textarea"), onOpenProfile: () => {},
     }));
-    expect(html.match(/data-sample-prompt=/g)).toHaveLength(2);
-    expect(html.indexOf(zh["assistantMarket.items.docReader.sample1"])).toBeGreaterThan(html.indexOf("<textarea"));
-    expect(html).not.toContain(zh["assistantMarket.items.movieFinder.sample1"]);
+    expect(html).toContain("first-meet-star");
+    expect(html).toContain(`data-scene-bot="${bot.id}"`);
+    expect(html).toContain('data-tuanzi-variant="mix-cyan-drop-buds-fur"');
+    expect(html).not.toContain("mochi.webp");
+  });
+
+  it("keeps a custom profile photo and crop in the conversation background", () => {
+    const bot = sampleBot({ avatarUrl: "/api/attachments/photo.png", avatarCrop: "circle" });
+    const html = renderToStaticMarkup(createElement(ChatHomeStage, {
+      bot, composer: createElement("textarea"), onOpenProfile: () => {},
+    }));
+    expect(html).toContain('data-avatar="picture"');
+    expect(html).toContain('src="/api/attachments/photo.png"');
+    expect(html).toContain("border-radius:50%");
+    expect(html).not.toContain("data-tuanzi-variant");
+  });
+
+  it("keeps recent conversation cards exclusive to groups", () => {
+    for (const chiefOfStaff of [false, true]) {
+      const html = renderToStaticMarkup(createElement(StoreProvider, null, createElement(ChatHomeStage, {
+        bot: sampleBot({ chiefOfStaff }), composer: createElement("textarea"), onOpenProfile: vi.fn(),
+      })));
+      expect(html).not.toContain("data-recent-conversations");
+      expect(html).not.toContain("竞品矩阵");
+    }
+    const group = sampleGroup();
+    group.tasks!.push(
+      { threadId: "older", title: "早期项目", createdAt: 100 },
+      { threadId: "second", title: "竞品矩阵", createdAt: 200 },
+      { threadId: "recent", title: "最近项目", createdAt: 250, updatedAt: 310 },
+      { threadId: "archived", title: "已归档旧稿", createdAt: 350, archivedAt: 360 },
+    );
+    const html = renderToStaticMarkup(createElement(StoreProvider, null, createElement(GroupEmptyStage, {
+      group, members: [sampleBot()], remoteClient: false, composer: createElement("textarea"),
+      onOpenMembers: vi.fn(), onOpenSettings: vi.fn(), onMentionBot: vi.fn(),
+    })));
+    expect(html).toContain("data-recent-conversations");
+    expect(html).toContain("最近项目");
+    expect(html.indexOf("竞品矩阵")).toBeGreaterThan(html.indexOf("最近项目"));
+    for (const title of ["早期项目", "已归档旧稿", "上线节奏对齐"]) expect(html).not.toContain(title);
+  });
+
+  it("keeps the price comparison assistant’s new chat free of sample prompts", () => {
+    const html = renderToStaticMarkup(createElement(ChatHomeStage, {
+      bot: sampleBot({ name: zh["assistantMarket.items.priceCompare.name"] }),
+      composer: createElement("textarea"),
+      onOpenProfile: vi.fn(),
+    }));
+    expect(html).toContain(zh["assistantMarket.items.priceCompare.name"]);
+    expect(html).toContain("<textarea");
+    expect(html).not.toContain(zh["assistantMarket.detail.tryAsking"]);
+    expect(html).not.toContain(zh["assistantMarket.items.priceCompare.sample1"]);
+    expect(html).not.toContain(zh["assistantMarket.items.priceCompare.sample2"]);
+    expect(html).not.toContain("conversation-list");
+  });
+
+  it("keeps group chats in a single conversation even on wide screens with the feed available", () => {
+    const group = sampleGroup();
+    const state = {
+      ...initialState,
+      config: { features: { roomFeed: true } } as AppState["config"],
+      groups: [group],
+      bots: group.memberIds.map(id => sampleBot({ id })),
+    };
+    expect(roomFeedShows(state.config, group, true)).toBe(false);
+    const fresh = { type: "newGroupTask", groupId: group.id } as const;
+    expect(feedThreadAction(fresh, state)).toBe(fresh);
+    const change = { type: "switchGroupTask", groupId: group.id, threadId: "another" } as const;
+    expect(feedThreadAction(change, state)).toBe(change);
+
+    vi.stubGlobal("window", { location: { protocol: "http:", search: "" } });
+    try {
+      const value = { state, dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn() };
+      const html = renderToStaticMarkup(createElement(StoreContext.Provider, { value },
+        createElement(AppTopBar, { group, activeView: "chat", roomPanelOpen: false, sidebarOnly: emptyRoomThread(group) }),
+        createElement(GroupView, { group, topBar: true }),
+      ));
+      expect(html).not.toContain("data-top-bar-title");
+      expect(html.match(/data-top-bar-panel=/g)).toHaveLength(1);
+      expect(html).toContain("data-group-empty-title");
+      expect(html).toContain("conversation-heading");
+      expect(html).toContain("data-group-member-roster");
+      expect(html).not.toContain("data-roomhead-row");
+      expect(html).not.toContain("data-room-feed-composer");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shows the compact group heading only after the room feed loads empty", () => {
+    const group = sampleGroup();
+    const render = () => renderToStaticMarkup(createElement(StoreProvider, null, createElement(RoomFeedView, { group })));
+    vi.stubGlobal("window", { location: { protocol: "http:", search: "" } });
+    const threads = vi.spyOn(roomThreads, "useRoomThreads");
+    try {
+      threads.mockReturnValue({ threads: null, failed: false, retry: vi.fn() });
+      expect(render()).not.toContain("conversation-heading");
+      threads.mockReturnValue({ threads: [], failed: false, retry: vi.fn() });
+      const html = render();
+      expect(html).toContain("conversation-heading");
+      expect(html).toContain("data-group-empty-composer");
+      expect(html.match(/data-room-feed-composer/g)).toHaveLength(1);
+    } finally {
+      threads.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("renders dedicated GroupEmptyStage showing group chat member count and each bot's role", () => {
@@ -300,9 +411,13 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
       }),
     );
     expect(html).toContain("data-group-empty-stage");
-    expect(html).toContain("data-group-empty-wallpaper");
+    expect(html).not.toContain("data-group-empty-wallpaper");
     expect(html).toContain('data-plush="group"');
-    expect(html.match(/plush-friend guest-/g)).toHaveLength(3);
+    expect(html).toContain("conversation-heading");
+    expect(html.match(/data-scene-bot=/g)).toHaveLength(members.length);
+    expect(html).not.toContain("data-profile-onboarding-backdrop");
+    expect(html).toContain('data-scene-bot="yunqi"');
+    expect(html).toContain('data-scene-bot="nanshan"');
     expect(html).toContain('data-group-member-count="3"');
     expect(html).toContain("产品发布群聊");
     expect(html).toContain("统筹安排与任务拆解");

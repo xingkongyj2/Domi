@@ -1,4 +1,4 @@
-import { MENTION_PICKS_MAX, resolveMentions } from "../../shared/room-mentions";
+import { MENTION_PICKS_MAX, resolveMentions } from "../../shared/room-mentions.js";
 
 type Picked = { id: string; name: string };
 

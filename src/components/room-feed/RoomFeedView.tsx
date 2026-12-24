@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { t } from "@/lib/i18n";
-import { catchUpOldMarks, openFeedThread } from "@/lib/room-feed";
+import { appendComposerMention } from "@/lib/drafts";
+import { feedDraftThread } from "./start-thread";
+import { catchUpOldMarks, openFeedThread, focusFeedComposer } from "@/lib/room-feed";
 import { simpleRoomHeader } from "@/lib/room-panel";
 import { roomThreadAttention, roomThreadSpeakerId, roomThreadWorking } from "@/lib/room-threads";
 import { foldClosedRuns, threadRowCloser, unfoldStep } from "@/lib/room-thread-close";
@@ -11,6 +13,7 @@ import type { Bot, Group } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { ChatErrorBanner, ChatNotice } from "../ChatErrorBanner";
+import { ConversationScene } from "../ConversationScene";
 import { ChatBackdrop, GlassBar, GlassScrollFrame } from "../GlassScrollFrame";
 import { ManageMembersPanel } from "../ManageMembersPanel";
 import { RoomBulletin } from "../RoomBulletin";
@@ -87,7 +90,6 @@ export function RoomFeedView({ group, topBar = false }: { group: Group; topBar?:
   const [showArchived, setShowArchived] = useState(false);
   const { threads, failed, retry } = useRoomThreads(group, showArchived && hasArchived);
   const work = useRoomWorkStatuses(group.id, bots);
-  const team = false;
   const actions = useMemo<FeedRowActions>(() => {
     const room = roomThreadRowActions(group.id, dispatch);
     const leave = (threadId: string) => { if (store.state().forkPanel?.threadId === threadId) dispatch({ type: "closeForkPanel" }); };
@@ -116,6 +118,7 @@ export function RoomFeedView({ group, topBar = false }: { group: Group; topBar?:
     return [...listed, { threadId: pending.threadId ?? "", speaker: { person: {} }, text: pending.text, at: pending.at, replies: 0, lastReplyAt: null,
       repliers: [], mark: null, working: false, workingBotId: null } satisfies FeedRowData];
   }, [threads, pending, group, bots, work]);
+  const empty = rows?.length === 0;
   const items = useMemo(() => rows && foldClosedRuns(rows, (row) => folds(row, openThread), unfolded), [rows, openThread, unfolded]);
   const unfold = useCallback((threadIds: readonly string[]) => {
     // The fold stays where the person pressed it, and what it shows opens under it.
@@ -149,9 +152,10 @@ export function RoomFeedView({ group, topBar = false }: { group: Group; topBar?:
 
   return (
     <main data-look="chat" data-room-feed={group.id} data-feed-area="" className="relative flex h-full min-w-0 flex-1 flex-col bg-app">
-      <ChatBackdrop />
+      {!empty && <ChatBackdrop />}
       {membersOpen && !remoteClient && <ManageMembersPanel group={group} onClose={closeMembers} triggerRef={membersTriggerRef} />}
-      <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
+      <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]"
+        data-plush={empty ? "group" : undefined} data-group-empty-stage={empty ? "feed" : undefined}>
         <GlassBar edge="top" fade={!advanced && !remoteClient} className="z-[25]">
           <RoomHeader group={group} members={members} simple={simpleHeader} remoteClient={remoteClient} feed topBar={topBar}
             findOpen={false} onToggleFind={() => {}} onToggleFolder={() => setFolderOpen((shown) => !shown)} onOpenMembers={() => setMembersOpen(true)}
@@ -182,12 +186,7 @@ export function RoomFeedView({ group, topBar = false }: { group: Group; topBar?:
                   <button type="button" className="ui-button ui-button-sm" onClick={retry}>{t("chat.retry")}</button>
                 </p>
               )
-            ) : rows.length === 0 ? (
-              <div className="py-6 text-center text-[13px] leading-[18px]">
-                <p className="text-ink-secondary">{t("room.feed.empty")}</p>
-                {team && <p data-feed-split-hint="" className="mt-1 text-ink-tertiary">{t("room.feed.splitHint")}</p>}
-              </div>
-            ) : (
+            ) : empty ? null : (
               <ol aria-label={t("room.feed.aria", { name: group.name })} className="flex flex-col gap-0.5 py-2">
                 {items.map((item) => item.kind === "fold" ? (
                   <li key={`fold:${item.key}`} className="flex">
@@ -207,7 +206,14 @@ export function RoomFeedView({ group, topBar = false }: { group: Group; topBar?:
         {hidden.dir && <JumpToLatestButton up={hidden.dir === "above"} label={t(hidden.dir === "above" ? "room.feed.unreadAbove" : "room.feed.unreadBelow")}
           onClick={hidden.jump} style={{ bottom: composerDock.height }} />}
         <div ref={composerDockRef} className="absolute inset-x-0 bottom-0 z-[2] chat-column-dock">
-          <FeedComposer group={group} members={members} onPending={waiting} onStarted={started} />
+          {empty && <div className="conversation-heading">
+            <h1 dir="auto" className="conversation-title">{group.name}</h1>
+            <ConversationScene key={group.id} scene="group" members={members} onMention={bot => {
+              appendComposerMention(`group:${group.id}:${feedDraftThread(group.id)}`, bot);
+              focusFeedComposer(group.id);
+            }} />
+          </div>}
+          <FeedComposer group={group} members={members} home={empty} onPending={waiting} onStarted={started} />
         </div>
       </GlassScrollFrame>
     </main>

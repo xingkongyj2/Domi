@@ -14,6 +14,7 @@ import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { Sidebar, type SidebarNavigationSlot } from "@/components/Sidebar";
 import { ChatView } from "@/components/ChatView";
 import { HandoffExchangeHost } from "@/components/HandoffExchange";
+import { emptyRoomThread } from "@/lib/room-threads";
 import { useRoomFeed } from "@/components/room-feed/use-room-feed";
 import { useFeedThreadFull } from "@/components/room-feed/feed-fit";
 import { PHONE_LAYOUT, SIDEBAR_AND_BOT_PANEL_FIT, SIDEBAR_AND_PANEL_FIT, SIDEBAR_INLINE, TWO_SIDE_PANELS_FIT, useMediaQuery } from "@/lib/use-media-query";
@@ -25,6 +26,7 @@ import {
   RoomPanel, SettingsModal, SkillBurgersPage, TriggersPage, WebPanelPage, WelcomeGate,
 } from "@/components/lazy-screens";
 import { useAdvancedMode } from "@/lib/interface-mode";
+import { InterfaceScopeContext } from "@/lib/interface-scope";
 import { closeRoomPanel, useRoomPanelShown } from "@/lib/room-panel";
 import { closeAppPreview, useAppPreview } from "@/lib/app-preview";
 import { closeFilePreview, useFilePreview } from "@/lib/file-preview";
@@ -228,7 +230,11 @@ const SelectedComputerView = memo(function SelectedComputerView({ botId }: { bot
 const SelectedRoomPanel = memo(function SelectedRoomPanel({ groupId, overlay }: { groupId: string; overlay: boolean }) {
   const group = useStoreSelector((s) => s.groups.find((g) => g.id === groupId));
   if (!group) return null;
-  return <RoomPanel key={`room:${group.id}`} group={group} overlay={overlay} />;
+  return (
+    <InterfaceScopeContext.Provider value="group">
+      <RoomPanel key={`room:${group.id}`} group={group} overlay={overlay} />
+    </InterfaceScopeContext.Provider>
+  );
 });
 
 const SelectedActivityView = memo(function SelectedActivityView({ botId }: { botId: string }) {
@@ -286,6 +292,7 @@ function Shell() {
       noEngines: noEnginesDue(s),
       groupId: group?.id,
       groupDm: group?.dm,
+      emptyGroup: Boolean(group && !group.dm && emptyRoomThread(group)),
       groupThreadId: group?.threadId,
       botId: bot?.id,
       assistantWorkspace: bot?.id === s.selectedId && bot ? workspaceAssistantFor(bot) : undefined,
@@ -356,7 +363,8 @@ function Shell() {
   const todosPageOpen = shell.activeView === "todos";
   const assistantWorkspace = shell.activeView === "assistant-workspace" ? marketWorkspaceAssistantId(shell.assistantWorkspace) : undefined;
   const assistantWorkspaceOpen = Boolean(assistantWorkspace);
-  const toolWorkspace = unifiedTopBar && !settingsOpen && (inboxFullPage || notesPageOpen || todosPageOpen || assistantWorkspaceOpen || shell.activeView === "routines");
+  const groupHome = shell.activeView === "chat" && shell.emptyGroup && !roomFeed;
+  const toolWorkspace = unifiedTopBar && !settingsOpen && (groupHome || inboxFullPage || notesPageOpen || todosPageOpen || assistantWorkspaceOpen || shell.activeView === "routines");
   const toolCaption = toolWorkspace && capabilities.windowChrome === "win-caption";
   const notesVisible = notesPageOpen && !inboxFullPage && !settingsOpen;
   const [notesOpened, setNotesOpened] = useState(false);

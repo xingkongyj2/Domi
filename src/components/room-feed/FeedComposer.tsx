@@ -5,9 +5,10 @@ import { useStoreDispatch } from "@/state/store-select";
 import { Composer } from "../Composer";
 import { feedDraftThread, startFeedThread } from "./start-thread";
 
-export function FeedComposer({ group, members, onPending, onStarted }: {
+export function FeedComposer({ group, members, home, onPending, onStarted }: {
   group: Group;
   members: Bot[];
+  home: boolean;
   onPending: (text: string | null) => void;
   onStarted: (threadId: string) => void;
 }) {
@@ -23,8 +24,8 @@ export function FeedComposer({ group, members, onPending, onStarted }: {
     if (takeFeedComposerWanted(group.id)) requestAnimationFrame(() => focusFeedComposer(group.id));
   }, [group.id]);
   return (
-    <div data-room-feed-composer="">
-      <Composer group={draft} members={members} onSendGroup={send} />
+    <div data-room-feed-composer="" data-group-empty-composer={home ? "" : undefined}>
+      <Composer home={home} group={draft} members={members} onSendGroup={send} />
     </div>
   );
 }

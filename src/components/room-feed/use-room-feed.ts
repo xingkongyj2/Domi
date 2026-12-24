@@ -1,6 +1,6 @@
 import { roomFeedEnabled } from "@/lib/feature-flags";
 import { useAdvancedMode } from "@/lib/interface-mode";
-import type { FeedRoom } from "@/lib/room-feed";
+import { roomFeedShows, type FeedRoom } from "@/lib/room-feed";
 import { SIDEBAR_INLINE, useMediaQuery } from "@/lib/use-media-query";
 import { useStoreSelector } from "@/state/store-select";
 
@@ -11,8 +11,7 @@ export function useRoomFeedHere(): boolean {
 
 /** Whether this room shows as its feed of threads (roomFeedShows), following the window and mode as they change. */
 export function useRoomFeed(group: FeedRoom | undefined): boolean {
-  const on = useRoomFeedHere();
-  const advanced = useAdvancedMode();
+  const advanced = useAdvancedMode("group");
   const wide = useMediaQuery(SIDEBAR_INLINE, true);
-  return Boolean(group) && advanced && on && !group!.dm && wide;
+  return useStoreSelector((state) => roomFeedShows(state.config, group, wide, advanced));
 }

@@ -6,7 +6,8 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot, Group } from "@/state/store";
-import { restoreComposerDraft } from "@/lib/drafts";
+import { t } from "@/lib/i18n";
+import { appendComposerMention, restoreComposerDraft } from "@/lib/drafts";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }));
 const ENGINE = "claude-3f0c2b1e-9d1a-4c55-8a51-0a3a6f1e2b7c";
@@ -82,10 +83,27 @@ const sent = () => fixture.dispatch.mock.calls.map(([action]) => action).filter(
 describe("a room's @ list", () => {
   beforeEach(() => flushSync(() => root.render(createElement(Composer, { group: room, members: [scout, analyst, chief] }))));
 
+  it("mentions the chosen mascot even when two members have the same name", () => {
+    flushSync(() => appendComposerMention(drafts[0]!, chief));
+    expect(input().value).toBe("@Quill ");
+    send();
+    expect(sent()[0].mentions).toEqual([chief.id]);
+  });
+
+  it("opens the mention menu from the empty group composer", () => {
+    flushSync(() => root.render(createElement(Composer, { home: true, group: room, members: [scout, analyst, chief] })));
+    flushSync(() => container.querySelector<HTMLButtonElement>(`button[aria-label="${t("composer.mention.aria")}"]`)!.click());
+    expect(input().value).toBe("@");
+    expect(options().length).toBeGreaterThan(0);
+    pick("Quill", "Analyst");
+    send();
+    expect(sent()[0].mentions).toEqual([analyst.id]);
+  });
+
   it("shows each Quill by its role, and sends the picked one's id", () => {
     type(drafts[0]!, "@Qu");
-    expect(options().map((one) => one.textContent)).toEqual([expect.stringContaining("Analyst"), expect.stringContaining("Chief of Staff")]);
-    pick("Quill", "Chief of Staff");
+    expect(options().map((one) => one.textContent)).toEqual([expect.stringContaining("Analyst"), expect.stringContaining(t("chat.chiefOfStaff"))]);
+    pick("Quill", t("chat.chiefOfStaff"));
     expect(input().value).toBe("@Quill ");
     send();
     expect(sent()).toEqual([expect.objectContaining({ type: "sendGroup", groupId: room.id, text: "@Quill", mentions: [chief.id] })]);
@@ -102,7 +120,7 @@ describe("a room's @ list", () => {
 
   it("keeps the pick with words a failed send hands back", () => {
     type(drafts[0]!, "@Qu");
-    pick("Quill", "Chief of Staff");
+    pick("Quill", t("chat.chiefOfStaff"));
     send();
     flushSync(() => sent()[0]!.onError());
     expect(input().value).toBe("@Quill ");

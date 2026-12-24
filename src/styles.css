@@ -2037,46 +2037,6 @@ body {
     --tile: color-mix(in srgb, var(--color-ink) 4.5%, transparent);
   }
 
-  /* Home & Workspace empty composer: crisp porcelain writing surface */
-  :is([data-home-stage], [data-group-empty-stage]) .composer-shell {
-    background-color: #ffffff;
-    box-shadow:
-      0 1px 2px rgb(28 24 20 / 0.035),
-      0 12px 32px -10px rgb(28 24 20 / 0.09),
-      inset 0 0 0 0.5px rgb(20 20 22 / 0.08);
-  }
-  :is([data-home-stage], [data-group-empty-stage]) .composer-shell:hover,
-  :is([data-home-stage], [data-group-empty-stage]) .composer-shell:focus-within {
-    background-color: #ffffff;
-    box-shadow:
-      0 2px 6px rgb(28 24 20 / 0.05),
-      0 18px 40px -12px rgb(28 24 20 / 0.13),
-      inset 0 0 0 1px rgb(20 20 22 / 0.18);
-  }
-
-  :is([data-home-stage], [data-group-empty-stage]) :is(.tianshu-home-composer, .group-home-composer) {
-    background-color: #ffffff;
-    border: 0;
-    --tw-ring-color: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow:
-      0 1px 2px rgb(0 0 0 / 0.035),
-      0 8px 28px -4px rgb(45 38 30 / 0.075);
-    transition: box-shadow 200ms ease, background-color 200ms ease;
-  }
-  :is([data-home-stage], [data-group-empty-stage]) :is(.tianshu-home-composer, .group-home-composer):hover {
-    background-color: #ffffff;
-    box-shadow:
-      0 2px 5px rgb(0 0 0 / 0.045),
-      0 12px 34px -6px rgb(45 38 30 / 0.095);
-  }
-  :is([data-home-stage], [data-group-empty-stage]) :is(.tianshu-home-composer, .group-home-composer):focus-within {
-    background-color: #ffffff;
-    box-shadow:
-      0 2px 6px rgb(0 0 0 / 0.05),
-      0 16px 40px -8px rgb(45 38 30 / 0.115);
-  }
   /* Composer card: pure white surface lifted purely by soft ambient shadow */
   .composer-shell {
     background-color: #ffffff;
@@ -2523,7 +2483,6 @@ body {
     transform: scale(0.985);
   }
 }
-/* Living kinetic wallpapers for solo Bot empty chats and Workspace empty chats. */
 :is([data-home-stage], [data-group-empty-stage]) [data-composer-backdrop] {
   display: none;
 }
@@ -2531,63 +2490,20 @@ body {
   padding-inline: 0;
   padding-bottom: 0;
 }
-[data-plush] {
-  color-scheme: var(--code-color-scheme);
-  --scene-glow: light-dark(#fffef2, #90774c);
-  --scene-face: #251622;
-  --scene-glint: #fffdf9;
-  --scene-shadow: #50290b16;
-  --scene-contact: #713a082e;
-  --scene-light-edge: #da760015;
+:is([data-home-stage], [data-group-empty-stage]) :is(.tianshu-home-composer, .group-home-composer) {
+  background: var(--color-composer);
+  box-shadow: var(--shadow-float), 0 10px 34px -8px rgb(46 36 20 / 0.09);
+  transition: box-shadow 200ms ease;
 }
-[data-plush="mochi"] {
-  --scene-honey: light-dark(#ffcf48, #60401d);
-  --scene-tint: light-dark(#ffed9f, #332712);
-  --scene-soft: light-dark(#fffae9, #201c19);
-  --scene-pop: light-dark(#e99215, #ffbd50);
+:is([data-home-stage], [data-group-empty-stage]) :is(.tianshu-home-composer, .group-home-composer):is(:hover, :focus-within) {
+  box-shadow: var(--shadow-float), 0 14px 42px -8px rgb(46 36 20 / 0.13);
 }
-[data-plush="bloom"] {
-  --scene-honey: light-dark(#ffbbbf, #583046);
-  --scene-tint: light-dark(#ffdfdc, #36252a);
-  --scene-soft: light-dark(#fff6ef, #201a20);
-  --scene-pop: light-dark(#db6374, #f799a2);
-  --scene-glow: light-dark(#fffbe8, #8a647b);
+:root[data-skin="midnight"] [data-plush] .composer-shell {
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.3);
 }
-[data-plush="star"] {
-  --scene-honey: light-dark(#99caff, #183362);
-  --scene-tint: light-dark(#d4e8ff, #19263e);
-  --scene-soft: light-dark(#f4fbff, #131a26);
-  --scene-pop: light-dark(#578bd8, #90b9fe);
-  --scene-glow: light-dark(#fff, #6e85bc);
-}
-[data-plush="square"] {
-  --scene-honey: light-dark(#8eddba, #1d463f);
-  --scene-tint: light-dark(#def4d7, #20342c);
-  --scene-soft: light-dark(#fbfcf0, #18211e);
-  --scene-pop: light-dark(#419d7e, #8fd6a7);
-  --scene-glow: light-dark(#fffce3, #6d8e85);
-}
-[data-plush="group"] {
-  --scene-blue: light-dark(#bbdbfe, #16273a);
-  --scene-pink: light-dark(#ffd0e2, #442134);
-  --scene-mint: light-dark(#c4edd4, #23382a);
-  --scene-honey: light-dark(#ffdbb6, #483024);
-  --scene-tint: light-dark(#f8f0e2, #292423);
-  --scene-soft: light-dark(#fffcf5, #191b21);
-  --scene-pop: light-dark(#d49148, #fac787);
-}
-
-.tianshu-home-composer {
-  background-color: var(--color-composer);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.035),
-    0 8px 28px -4px rgb(45 38 30 / 0.075);
-  transition: box-shadow 200ms ease, background-color 200ms ease;
-}
-.tianshu-home-composer:focus-within {
-  box-shadow:
-    0 2px 6px rgb(0 0 0 / 0.05),
-    0 16px 40px -8px rgb(45 38 30 / 0.115);
+:root[data-skin="midnight"] [data-plush] .composer-shell:focus-within {
+  background: var(--color-raised-hover);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.42);
 }
 .home-composer-shell {
   background-color: rgb(255 255 255 / 0.94);
@@ -2606,55 +2522,6 @@ body {
     inset 0 0 0 1px rgb(20 20 22 / 0.18);
 }
 
-.home-recent-pill {
-  background-color: rgb(255 255 255 / 0.78);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  box-shadow:
-    0 1px 2px rgb(28 24 20 / 0.03),
-    0 3px 10px -3px rgb(45 38 30 / 0.055),
-    inset 0 0 0 0.5px rgb(28 24 20 / 0.065);
-  transition:
-    background-color 140ms ease,
-    box-shadow 180ms ease,
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.home-recent-pill:hover {
-  background-color: #ffffff;
-  transform: translateY(-1px);
-  box-shadow:
-    0 2px 5px rgb(28 24 20 / 0.045),
-    0 8px 18px -6px rgb(45 38 30 / 0.1),
-    inset 0 0 0 0.5px rgb(28 24 20 / 0.1);
-}
-.home-recent-pill:active {
-  transform: translateY(0);
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-recent-pill,
-  .home-recent-pill:hover {
-    transform: none;
-    transition: none;
-  }
-}
-:root[data-reduced-motion="true"] .home-recent-pill,
-:root[data-reduced-motion="true"] .home-recent-pill:hover {
-  transform: none;
-  transition: none;
-}
-
-:root[data-skin="midnight"] .home-recent-pill {
-  background-color: rgb(28 29 33 / 0.68);
-  box-shadow:
-    0 2px 8px rgb(0 0 0 / 0.24),
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.08);
-}
-:root[data-skin="midnight"] .home-recent-pill:hover {
-  background-color: rgb(36 37 43 / 0.92);
-  box-shadow:
-    0 4px 12px rgb(0 0 0 / 0.36),
-    inset 0 0 0 0.5px rgb(255 255 255 / 0.15);
-}
 .chat-find-pill {
   box-shadow:
     0 1px 2px rgb(0 0 0 / 0.04),
@@ -2772,7 +2639,6 @@ body {
   left: 16px;
   background-color: var(--color-app);
 }
-:root[data-skin="midnight"] :is([data-home-stage], [data-group-empty-stage]) .composer-shell,
 :root[data-skin="midnight"] .home-composer-shell {
   background-color: rgb(30 31 35 / 0.86);
   -webkit-backdrop-filter: blur(20px);
@@ -2787,22 +2653,6 @@ body {
   box-shadow:
     0 4px 12px rgb(0 0 0 / 0.36),
     0 18px 42px -12px rgb(0 0 0 / 0.56),
-    inset 0 0 0 1px rgb(255 255 255 / 0.16);
-}
-:root[data-skin="midnight"] :is([data-home-stage], [data-group-empty-stage]) :is(.tianshu-home-composer, .group-home-composer) {
-  background-color: #1c1d20;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow:
-    0 2px 10px rgb(0 0 0 / 0.36),
-    0 14px 36px rgb(0 0 0 / 0.45),
-    inset 0 0 0 1px rgb(255 255 255 / 0.075);
-}
-:root[data-skin="midnight"] :is([data-home-stage], [data-group-empty-stage]) :is(.tianshu-home-composer, .group-home-composer):focus-within {
-  background-color: #202126;
-  box-shadow:
-    0 4px 14px rgb(0 0 0 / 0.44),
-    0 18px 44px rgb(0 0 0 / 0.56),
     inset 0 0 0 1px rgb(255 255 255 / 0.16);
 }
 .onboarding-stage {
@@ -2953,34 +2803,34 @@ body {
   top: calc(100% - 12.5 * var(--meet-unit));
   left: max(93vw, 50vw + 165px + 15 * var(--meet-unit));
 }
-[data-profile-onboarding="sunlight"] .first-meet-scene {
+[data-first-meet="sunlight"] {
   background:
     radial-gradient(ellipse 56% 64% at 72% 42%, #fffcecaa, transparent),
     radial-gradient(ellipse 60% 67% at 22% 82%, #ffb705, #ffcf31a1 47%, transparent 89%),
     linear-gradient(121deg, #ffca33, #ffe988 36%, #ffed9d 57%, #fff1b3);
 }
-[data-profile-onboarding="sunlight"] .first-meet-scene::before {
+[data-first-meet="sunlight"]::before {
   content: "";
   position: absolute;
   inset: -18%;
   background: linear-gradient(122deg, transparent 3%, #d46c002b 12%, #c671011e 27%, #ffe99815 28%, #fffbd88a 34%, #cd730018 34.45%, #d872011f 35.6%, #fffbd497 36%, #ffffe443 44%, #ce811318 44.3%, #db7d1004 56%, #fff9d414 64%, #fff4b11c 87%, #f5a32234 92%);
   filter: blur(21px);
 }
-[data-profile-onboarding="sunlight"] .first-meet-mochi {
+[data-first-meet="sunlight"] .first-meet-mochi {
   --size: 85.42; --angle: -10deg; --face: 14px -13px;
   top: calc(100% - 10 * var(--meet-unit));
-  left: 17.5%;
+  left: var(--meet-left, 17.5%);
 }
-[data-profile-onboarding="sunlight"] .first-meet-mochi::after {
+[data-first-meet="sunlight"] .first-meet-mochi::after {
   content: "";
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse 9% 2.4% at 65.5% 21.2%, #c65c0088, transparent);
 }
-[data-profile-onboarding="sunlight"] .first-meet-star {
+[data-first-meet="sunlight"] .first-meet-star {
   --size: 23.75; --angle: 0deg; --face: 4px 3px; --shadow: #d27b0840;
   top: calc(100% - 44 * var(--meet-unit));
-  left: calc(17.5% + 8.75 * var(--meet-unit));
+  left: calc(var(--meet-left, 17.5%) + 8.75 * var(--meet-unit));
 }
 .first-meet-fog {
   opacity: 0;
@@ -3020,7 +2870,7 @@ body {
   .first-meet-brand { top: 40px }
 }
 @media (max-height: 620px) and (max-width: 619px) {
-  .first-meet-friend { opacity: .23; filter: blur(5px) }
+  .onboarding-stage .first-meet-friend { opacity: .23; filter: blur(5px) }
 }
 @keyframes first-meet-drift {
   0%, 100% { transform: translate(-1%, -2%) rotate(-3deg) }
@@ -3045,11 +2895,11 @@ body {
   40%, 60% { opacity: .12 }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-reduced-motion="true"]) .onboarding-stage {
+  :root:not([data-reduced-motion="true"]) .first-meet-scene {
     .first-meet-fog { transition: opacity .6s cubic-bezier(.22, 1, .36, 1) }
     .first-meet-friend { animation: first-meet-drift 9s ease-in-out var(--delay) infinite }
     .first-meet-eyes { animation: first-meet-blink 4s ease-in-out var(--delay) infinite }
-    &[data-profile-onboarding="sunlight"] {
+    &[data-first-meet="sunlight"] {
       .first-meet-star { animation: first-meet-bounce 3s linear -.75s infinite }
       .first-meet-mochi { animation: first-meet-cushion 3s ease-in-out -.75s infinite }
       .first-meet-mochi::after { animation: first-meet-contact 3s ease-in-out -.75s infinite }

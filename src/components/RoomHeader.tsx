@@ -26,7 +26,7 @@ import { RoomWorkingFolderChip } from "./RoomWorkingFolder";
 import { Select } from "./Select";
 import { GroupTaskPicker } from "./TaskPicker";
 
-export function DefaultResponderSelect({ group, members }: { group: Group; members: Bot[] }) {
+export function DefaultResponderSelect({ group, members, compact = false }: { group: Group; members: Bot[]; compact?: boolean }) {
   const { state, dispatch } = useStore();
   const jevOn = jevRoomRoutingOn(state.config);
   const responder = effectiveDefaultResponder(group, members);
@@ -37,9 +37,9 @@ export function DefaultResponderSelect({ group, members }: { group: Group; membe
 
   return (
     <Select
-      variant="pill"
+      variant={compact ? "ghost" : "pill"}
       size="sm"
-      className="shrink-0 max-w-[190px]"
+      className={compact ? "max-w-[min(44cqw,180px)]" : "shrink-0 max-w-[190px]"}
       title={responderTitle(group, members, jevOn)}
       aria-label={t("room.responder.aria")}
       value={responderChoice(responder)}
@@ -48,7 +48,7 @@ export function DefaultResponderSelect({ group, members }: { group: Group; membe
       <optgroup label={t("room.responder.groupLead")}>
         {members.map((member) => (
           <option key={member.id} value={`member:${member.id}`}>
-            {t("room.responder.leadOption", { name: member.name })}
+            {t(compact ? "room.responder.priority" : "room.responder.leadOption", { name: member.name })}
           </option>
         ))}
       </optgroup>

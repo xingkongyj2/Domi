@@ -31,6 +31,18 @@ describe("MausAvatar body", () => {
     expect(render({ bodyId: "tuanzi-party-cool" })).toContain('data-tuanzi-variant="party-cool"');
   });
 
+  it("uses a tinted fur texture for a saved plush avatar and the original atlas for smooth", () => {
+    const fur = renderBot({ mascotBody: "tuanzi-mix-pink-cat-plain-fur" });
+    expect(fur).toContain('data-tuanzi-color="pink"');
+    expect(fur).toContain('data-tuanzi-material="fur"');
+    expect(fur).toContain("cat-fur.webp");
+    expect(fur).toContain("<feComponentTransfer");
+    const smooth = renderBot({ mascotBody: "tuanzi-mix-pink-cat-plain" });
+    expect(smooth).toContain('data-tuanzi-material="smooth"');
+    expect(smooth).toContain("cat.webp");
+    expect(smooth).not.toContain("<feComponentTransfer");
+  });
+
   it("keeps legacy shape IDs and uses matching Domi silhouettes", () => {
     expect(render({ bodyId: "star" })).toContain('data-object-body="star"');
     expect(render({ bodyId: "circle" })).toContain('data-object-body="circle"');

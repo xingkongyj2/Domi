@@ -2,8 +2,8 @@ import React, { forwardRef, useImperativeHandle, useMemo, useRef, useState } fro
 import type { CursorAvatarHandle, CursorState } from "@/lib/mascot";
 import { usePrefersReducedMotion } from "../mascot-clock";
 import { mascotStyle, tuanziStyleForColor } from "./mascots";
-import { TUANZI_COLORS } from "../../../shared/tuanzi-bodies";
-import { silhouettes } from "./artwork";
+import { TUANZI_COLORS, type TuanziColor, type TuanziShape } from "../../../shared/tuanzi-bodies";
+import { pigments, silhouettes } from "./artwork";
 import { Expression, Ornament, placement } from "./TuanziDetails";
 import { useGlobalPointer } from "./useGlobalPointer";
 import type { MausColor } from "../../../shared/wire";
@@ -26,6 +26,7 @@ export interface TuanziMascotProps {
   mood?: TuanziMood;
   size?: number;
   trackPointer?: boolean;
+  sceneFur?: boolean;
   animated?: boolean;
   shadow?: boolean;
   label?: string | null;
@@ -75,6 +76,37 @@ function darkFill(hex: string) {
 
 const skins = import.meta.glob<string>("./skins/*.webp", { eager: true, import: "default" });
 
+function PlushBody({ id, color, shape, fill, size }: {
+  id: string;
+  color: TuanziColor;
+  shape: TuanziShape;
+  size: number;
+  fill?: string;
+}) {
+  const palette = pigments[color];
+  const texture = size > 112 ? "scene" : "fur";
+  function channel(offset: number) {
+    const read = (hex: string) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    if (fill) {
+      const value = read(fill.slice(1));
+      return [value * .35, value * .72, value, value + (1 - value) * .5, 1].join(" ");
+    }
+    return [4, 3, 2, 1, 0].map(index => read(palette[index])).join(" ");
+  }
+  return (
+    <>
+      <filter id={id} colorInterpolationFilters="sRGB">
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues={channel(0)} />
+          <feFuncG type="table" tableValues={channel(2)} />
+          <feFuncB type="table" tableValues={channel(4)} />
+        </feComponentTransfer>
+      </filter>
+      <image href={skins[`./skins/${shape}-${texture}.webp`]} x="-128" y="-128" width="256" height="256" filter={`url(#${id})`} />
+    </>
+  );
+}
+
 export const TuanziMascot = forwardRef<CursorAvatarHandle, TuanziMascotProps>(function TuanziMascot(
   {
     variant,
@@ -86,6 +118,7 @@ export const TuanziMascot = forwardRef<CursorAvatarHandle, TuanziMascotProps>(fu
     mood: explicitMood,
     size = 44,
     trackPointer = true,
+    sceneFur = false,
     animated = true,
     shadow = false,
     label,
@@ -117,8 +150,8 @@ export const TuanziMascot = forwardRef<CursorAvatarHandle, TuanziMascotProps>(fu
   const style = variant ? mascotStyle(variant) : tuanziStyleForColor(color, bodyColor, legacyBody);
   const { shape, charm } = style;
   const tile = TUANZI_COLORS.indexOf(style.color);
-  const plush = style.material === "fur";
-  const skin = skins[`./skins/${shape}${plush ? "-fur" : ""}.webp`];
+  const plush = sceneFur || style.material === "fur";
+  const skin = skins[`./skins/${shape}.webp`];
   const { transform, head, x, y } = placement(shape, charm);
   const custom = !variant && Boolean(bodyColor);
   const ink =
@@ -164,7 +197,7 @@ export const TuanziMascot = forwardRef<CursorAvatarHandle, TuanziMascotProps>(fu
       data-tuanzi-shape={shape}
       data-tuanzi-color={style.color}
       data-tuanzi-charm={charm}
-      data-tuanzi-material={style.material}
+      data-tuanzi-material={plush ? "fur" : style.material}
       className={[
         "shrink-0 overflow-visible select-none",
         canAnimate && effectiveMood === "working" && "tuanzi-bob",
@@ -181,8 +214,10 @@ export const TuanziMascot = forwardRef<CursorAvatarHandle, TuanziMascotProps>(fu
       {shadow && <ellipse cy="99" rx="62" ry="8" fill="currentColor" opacity=".1" />}
       <g transform={transform}>
         {behind && <Ornament {...{ charm, head, uid, shape }} />}
-        <path d={silhouettes[shape]} fill={style.body} />
-        {custom ? (
+        {!plush && <path d={silhouettes[shape]} fill={style.body} />}
+        {plush ? (
+          <PlushBody id={uid + "fur"} color={style.color} shape={shape} size={size} fill={custom ? style.body : undefined} />
+        ) : custom ? (
           <>
             <radialGradient id={uid + "gloss"} cx=".29" cy=".15" r=".92">
               <stop stopColor="white" stopOpacity=".5" />
@@ -216,6 +251,7 @@ export const TuanziMascot = forwardRef<CursorAvatarHandle, TuanziMascotProps>(fu
           </g>
         )}
         <g
+          className="tuanzi-expression"
           transform={`translate(${(glasses ? x * 0.65 : x) + look.x * 1.6} ${y + look.y * 1.35}) scale(${faceScale})`}
         >
           <Expression

@@ -83,18 +83,21 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
   const open = (tab: ThreadTab) => {
     if (tab.threadId !== active) dispatch({ type: "switchTask", botId: bot.id, threadId: tab.threadId });
   };
-  const close = (tab: ThreadTab) => {
+  const close = (tab: ThreadTab): string | undefined => {
     if (!tab.closable) return;
+    const next = neighbourOf(tabs, tab.threadId);
     if (tab.draft) {
-      if (behindDraft) dispatch({ type: "switchTask", botId: bot.id, threadId: behindDraft });
-      return;
+      const target = tabs.find(other => other.threadId === behindDraft)?.threadId ?? next;
+      if (target) dispatch({ type: "switchTask", botId: bot.id, threadId: target });
+      return target;
     }
     if (tab.threadId === active) {
-      const next = neighbourOf(tabs, tab.threadId);
       if (next) dispatch({ type: "switchTask", botId: bot.id, threadId: next });
+      else dispatch({ type: "newTask", botId: bot.id });
     }
     closeThreadTab(bot.id, tab.threadId);
     setToast({ text: t("sidebar.threads.hidden"), undo: () => reopenThreadTab(bot.id, tab.threadId) });
+    return next;
   };
   const focusTab = (threadId: string) =>
     requestAnimationFrame(() => scroller.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(threadId)}"]`)?.focus());
@@ -124,8 +127,7 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
     if (event.key === "F2") { event.preventDefault(); startRename(tabs[at]); return; }
     if (event.key === "Delete" && canWrite) {
       event.preventDefault();
-      const next = neighbourOf(tabs, tabs[at].threadId);
-      close(tabs[at]);
+      const next = close(tabs[at]);
       if (next) focusTab(next);
     }
   };

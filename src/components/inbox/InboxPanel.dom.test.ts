@@ -548,6 +548,7 @@ describe("the inbox's bot and status filters", () => {
     const activity = document.querySelector<HTMLButtonElement>('[data-home-tab="activity"]')!;
     expect([workspace, activity].map(tab => tab.querySelector("[data-home-tab-label]")?.textContent)).toEqual(["工作台", "动态"]);
     expect([workspace, activity].map(tab => tab.querySelector("[data-tuanzi-shape]")?.getAttribute("data-tuanzi-shape"))).toEqual(["mochi", "bell"]);
+    for (const tab of [workspace, activity]) expect(tab.querySelector('[data-tuanzi-material="fur"][data-tuanzi-charm="plain"]')).not.toBeNull();
     const selectedLabel = () => document.querySelector('[data-home-tab][aria-selected="true"] [data-home-tab-label]')?.textContent;
     expect(selectedLabel()).toBe("工作台");
     expect(activity.getAttribute("aria-label")).toBe("动态 (1)");

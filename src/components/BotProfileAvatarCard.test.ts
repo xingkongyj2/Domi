@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { t } from "@/lib/i18n";
 import { StoreProvider, type Bot } from "@/state/store";
 import { BotProfileAvatarCard } from "./BotProfileAvatarCard";
 
@@ -43,15 +44,15 @@ describe("BotProfileAvatarCard framing", () => {
       avatarCrop: "circle",
       avatarZoom: 1.5,
     }));
-    expect(markup).toContain('aria-label="Zoom avatar"');
-    expect(markup).toContain("Drag the picture to reposition it");
+    expect(markup).toContain(`aria-label="${t("botIdentity.framing.zoom")}"`);
+    expect(markup).toContain(t("botIdentity.framing.hint"));
     expect(markup).toContain("150%");
-    expect(markup).toContain("Reset framing");
+    expect(markup).toContain(t("botIdentity.framing.reset"));
   });
 
   it("hides zoom controls for the mascot", () => {
     const markup = renderCard(makeBot());
-    expect(markup).not.toContain('aria-label="Zoom avatar"');
+    expect(markup).not.toContain(`aria-label="${t("botIdentity.framing.zoom")}"`);
   });
 
   it("hides the body picker for flat crops that have no mascot to wear one", () => {
@@ -91,6 +92,7 @@ describe("BotProfileAvatarCard mascot editor", () => {
   it("shows a saved plush look and keeps the preset selected", () => {
     const markup = renderCard(makeBot({ mascotBody: "tuanzi-mix-green-square-specs-fur" }));
     expect(markup).toContain('data-tuanzi-material="fur"');
+    expect(markup).toContain("square-fur.webp");
     expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-tuanzi-option="mix-green-square-specs-fur"/);
   });
 });

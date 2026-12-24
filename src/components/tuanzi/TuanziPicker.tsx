@@ -188,7 +188,7 @@ export function TuanziPicker({
             >
               <TuanziMascot
                 variant={option}
-                size={mode === "material" ? (compact ? 56 : 76) : compact ? 32 : 38}
+                size={mode === "material" ? (compact ? 66 : 90) : compact ? 32 : 38}
                 animated={false}
                 trackPointer={false}
               />

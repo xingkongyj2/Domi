@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { browserConversationActive, busyPlaceOf, roomQueueLabel, roomSpeakerIds, roomThreadAttention, roomThreadOfSpeaker, roomThreadQueue, roomThreadSpeakerId, roomThreadWorking, roomThreadsWorkingElsewhere } from "./room-threads";
+import { browserConversationActive, busyPlaceOf, emptyRoomThread, roomQueueLabel, roomSpeakerIds, roomThreadAttention, roomThreadOfSpeaker, roomThreadQueue, roomThreadSpeakerId, roomThreadWorking, roomThreadsWorkingElsewhere } from "./room-threads";
 import type { Group } from "@/state/store";
 
 type Room = Pick<Group, "threadId" | "working" | "busyBotId" | "tasks">;
@@ -16,6 +16,12 @@ describe("room thread state", () => {
       { threadId: "draft", title: "Draft", createdAt: 3, working: true, busyBotId: "pixel" },
     ],
   };
+
+  it("identifies the empty group page by the selected thread's work and messages", () => {
+    expect(emptyRoomThread({ ...room, messages: [] })).toBe(true);
+    expect(emptyRoomThread({ ...room, threadId: "goal", messages: [] })).toBe(false);
+    expect(emptyRoomThread({ ...room, messages: [{ id: "m1", role: "user", kind: "text", text: "Hello", at: 1 }] })).toBe(false);
+  });
 
   it("reads each thread's own work and speaker, not the room's", () => {
     expect(roomThreadWorking(room, "open")).toBe(false);
@@ -82,30 +88,30 @@ describe("room queue labels", () => {
   it("lists only the open thread's waiting members and says on whom they wait", () => {
     const waiting = roomThreadQueue({ queue }, "open");
     expect(waiting.map((entry) => entry.botId)).toEqual(["pixel"]);
-    expect(roomQueueLabel(waiting[0]!, (id) => (id === "scout" ? "Scout" : undefined))).toBe("Queued · waiting for Scout (2 of 3)");
-    expect(roomQueueLabel(roomThreadQueue({ queue }, "other")[0]!, () => undefined)).toBe("Queued (2 of 2)");
+    expect(roomQueueLabel(waiting[0]!, (id) => (id === "scout" ? "Scout" : undefined))).toBe("排队中 · 等待Scout（第 2/3 个）");
+    expect(roomQueueLabel(roomThreadQueue({ queue }, "other")[0]!, () => undefined)).toBe("排队中（第 2/2 个）");
     expect(roomThreadQueue({}, "open")).toEqual([]);
   });
 
   it("says where a waiting member is busy, by a name this viewer can see, and that it starts when that finishes", () => {
     const placeOf = busyPlaceOf([{ id: "room-1", name: "Group 1" }], [{ id: "coder", tasks: [{ threadId: "own", title: "Fix login", createdAt: 1 }] }]);
     const inRoom = { botId: "coder", threadId: "open", state: "queued" as const, position: 1, of: 2, busyIn: { groupId: "room-1", threadId: "g1" } };
-    expect(roomQueueLabel(inRoom, () => "Scout", placeOf)).toBe("Busy in Group 1 · queued (1 of 2), starts when it finishes");
-    expect(roomQueueLabel({ ...inRoom, busyIn: { threadId: "own" } }, () => "Scout", placeOf)).toBe("Busy in Fix login · queued (1 of 2), starts when it finishes");
+    expect(roomQueueLabel(inRoom, () => "Scout", placeOf)).toBe("正在 Group 1 中忙碌 · 已排队（第 1/2 位），完成后开始");
+    expect(roomQueueLabel({ ...inRoom, busyIn: { threadId: "own" } }, () => "Scout", placeOf)).toBe("正在 Fix login 中忙碌 · 已排队（第 1/2 位），完成后开始");
     // A room or thread this viewer can't see is not named.
     expect(roomQueueLabel({ ...inRoom, busyIn: { groupId: "private-room", threadId: "p" } }, () => "Scout", placeOf))
-      .toBe("Busy in another conversation · queued (1 of 2), starts when it finishes");
-    expect(roomQueueLabel(inRoom, () => "Scout")).toBe("Busy in another conversation · queued (1 of 2), starts when it finishes");
+      .toBe("正在另一对话中忙碌 · 已排队（第 1/2 位），完成后开始");
+    expect(roomQueueLabel(inRoom, () => "Scout")).toBe("正在另一对话中忙碌 · 已排队（第 1/2 位），完成后开始");
   });
 
   it("keeps who a busy-elsewhere member also waits for in this room", () => {
     const placeOf = busyPlaceOf([{ id: "room-1", name: "Group 1" }], []);
     const entry = { botId: "coder", threadId: "open", state: "queued" as const, position: 2, of: 2, waitingForBotId: "scout", busyIn: { groupId: "room-1", threadId: "g1" } };
-    expect(roomQueueLabel(entry, () => "Scout", placeOf)).toBe("Busy in Group 1 · queued after Scout (2 of 2), starts when both finish");
-    expect(roomQueueLabel(entry, () => "Scout")).toBe("Busy in another conversation · queued after Scout (2 of 2), starts when both finish");
+    expect(roomQueueLabel(entry, () => "Scout", placeOf)).toBe("正在 Group 1 中忙碌 · 排在 Scout 之后（第 2/2 位），两者完成后开始");
+    expect(roomQueueLabel(entry, () => "Scout")).toBe("正在另一对话中忙碌 · 排在 Scout 之后（第 2/2 位），两者完成后开始");
     // A waited-for member this viewer can't name still keeps the wait in this room.
-    expect(roomQueueLabel(entry, () => undefined, placeOf)).toBe("Busy in Group 1 · queued after a teammate (2 of 2), starts when both finish");
-    expect(roomQueueLabel(entry, () => undefined)).toBe("Busy in another conversation · queued after a teammate (2 of 2), starts when both finish");
+    expect(roomQueueLabel(entry, () => undefined, placeOf)).toBe("正在 Group 1 中忙碌 · 排在 一位队友 之后（第 2/2 位），两者完成后开始");
+    expect(roomQueueLabel(entry, () => undefined)).toBe("正在另一对话中忙碌 · 排在 一位队友 之后（第 2/2 位），两者完成后开始");
   });
 });
 

@@ -1,176 +1,210 @@
 .conversation-start {
   container-type: size;
-  height: 100%;
   position: relative;
   isolation: isolate;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  height: 100%;
   overflow: hidden;
   background: var(--color-app);
 }
+:root[data-skin="sheetmate"] [data-plush] { background: var(--color-composer) }
 .conversation-viewport {
   position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-block: max(52px, var(--glass-top, 0px)) clamp(44px, 16cqh, 164px);
-  padding-inline: clamp(14px, 3cqw, 24px);
+  padding-block: max(44px, var(--glass-top, 0px)) 44px;
+  padding-inline: clamp(14px, 5cqw, 52px);
 }
-[data-plush] .conversation-viewport {
-  padding: max(52px, var(--glass-top, 0px)) 5.5% max(64px, 12cqh) 32%;
+.conversation-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+  align-items: start;
 }
-[data-plush="group"] .conversation-viewport { padding-inline: 17% }
-.greeting-rays {
-  position: absolute;
-  inset-inline-end: 0;
-  top: -2px;
-  width: 24px;
-  color: var(--scene-pop);
+.conversation-heading {
+  align-self: end;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 2px 14px;
+  min-width: 0;
 }
-.greeting-rays:dir(rtl) { scale: -1 1 }
-.plush-scene, .plush-light, .plush-doodles, .plush-curtain {
+.conversation-title {
+  min-width: 0;
+  margin-bottom: 18px;
+  font-size: clamp(18px, 3.4cqw, 24px);
+  line-height: 1.35;
+  letter-spacing: -.02em;
+  font-weight: 600;
+  color: var(--color-ink);
+  text-align: start;
+  border-radius: 6px;
+}
+.conversation-title h1, h1.conversation-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+button.conversation-title:hover { color: var(--color-ink-secondary) }
+.conversation-title:focus-visible, .conversation-list button:focus-visible, .conversation-manage:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.conversation-cast {
+  --pal: clamp(49px, 9cqw, 72px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  flex: none;
+  max-width: 62%;
+}
+.conversation-cast:has(:nth-child(4)) { --pal: clamp(44px, 7.4cqw, 60px) }
+.conversation-cast[data-expanded] { max-width: 55% }
+.conversation-pal {
+  width: var(--pal);
+  height: calc(var(--pal) * .81);
+  padding: 0;
+  overflow: hidden;
+}
+.conversation-pal + .conversation-pal { margin-inline-start: calc(var(--pal) * -.065) }
+.conversation-pal > [data-avatar] {
   position: absolute;
   inset: 0;
+  width: var(--pal);
+  height: var(--pal);
+  transform-origin: 50% 80%;
+}
+.conversation-pal [data-tuanzi-variant] { width: 100%; height: 100% }
+.conversation-pal > [data-avatar="picture"] { max-width: var(--pal); max-height: var(--pal); scale: .8 }
+.conversation-pal:has(.conversation-star) { width: calc(1.46 * var(--pal)) }
+.conversation-pal .first-meet-star {
+  width: 46%;
+  left: auto;
+  inset-inline-end: 0;
+  top: 0;
+  translate: 0 0;
+  rotate: 16deg;
   pointer-events: none;
 }
-.plush-scene {
-  overflow: hidden;
-  user-select: none;
-  background:
-    radial-gradient(ellipse 60% 72% at 67% 48%, var(--scene-soft), transparent),
-    radial-gradient(ellipse 58% 84% at 12% 85%, var(--plush-base, var(--scene-honey)), transparent 94%),
-    linear-gradient(128deg, var(--plush-base, var(--scene-honey)) -24%, var(--scene-tint) 42%, var(--scene-soft) 130%);
+.conversation-star .first-meet-friend::before { content: none }
+.conversation-star .first-meet-glint { fill: var(--color-raised) }
+[data-plush]:has(textarea:focus:not(:placeholder-shown)) .conversation-pal > :is([data-avatar], .conversation-star) {
+  transform: translateY(23%);
+  filter: saturate(.78) blur(.55px);
 }
-.plush-scene[data-home-backdrop="contours"] {
-  --plush-base: color-mix(in srgb, var(--assistant-tint, var(--scene-honey)) 32%, var(--scene-honey));
-  --plush-beam: color-mix(in srgb, var(--assistant-glow, var(--scene-glow)) 20%, var(--scene-glow));
+.conversation-pal:is(:hover,:focus-visible) > [data-avatar] {
+  transform: translateY(-5%) rotate(-4deg);
 }
-[data-group-empty-wallpaper] {
-  background:
-    radial-gradient(ellipse 45% 76% at 0% 85%, var(--scene-blue), transparent),
-    radial-gradient(ellipse 45% 70% at 95% 0%, var(--scene-pink), transparent),
-    radial-gradient(ellipse 46% 70% at 94% 99%, var(--scene-mint), transparent),
-    var(--scene-soft);
-}
-.plush-light {
-  inset: -20%;
-  --beam: var(--plush-beam, var(--scene-glow));
-  background: linear-gradient(122deg, transparent 3%, var(--scene-light-edge) 19%, transparent 26%,
-    var(--beam) 30%, transparent 30.6% 33%, var(--beam) 33.4% 41%, transparent 41.4% 49%,
-    var(--beam) 53%, transparent 59% 72%, var(--beam) 82%, transparent 84%);
-  filter: blur(13px);
-  opacity: .6;
-}
-.plush-doodles { color: var(--scene-glow) }
-.plush-spark { position: absolute; width: clamp(12px, 2.1cqw, 23px) }
-.plush-spark:nth-child(even) {
-  width: clamp(9px, 1.3cqw, 16px);
-  color: var(--scene-pop);
-  opacity: .72;
-}
-.plush-plane {
-  position: absolute;
-  width: min(23cqw, 190px);
-  left: 5%;
-  top: 16%;
-  color: var(--scene-pop);
-  rotate: -10deg;
-}
-.plush-friend, .plush-duo { position: absolute; translate: -50% -50%; aspect-ratio: 1 }
-.plush-friend { color: var(--scene-face); filter: drop-shadow(0 12px 12px var(--scene-shadow)) }
-.plush-friend :is(img, svg) {
-  position: absolute;
-  inset: 0;
+.conversation-list {
+  display: flex;
+  flex-wrap: wrap;
   width: 100%;
-  height: 100%;
-  overflow: visible;
-  rotate: var(--lean);
+  gap: 12px;
+  margin-top: 32px;
 }
-.plush-friend .first-meet-glint { fill: var(--scene-glint) }
-.plush-friend .first-meet-blush { opacity: .67 }
-.plush-duo { width: min(58cqw, 530px); left: 12%; top: 85% }
-.plush-mochi { width: 100%; left: 50%; top: 50%; --lean: -9deg; --face: 21px -14px }
-.plush-starlet {
-  width: 30%;
-  left: 60%;
-  top: 9.7%;
-  --lean: 9deg;
-  --face: 4px 3px;
-  filter: drop-shadow(0 5px 3px var(--scene-contact));
+.conversation-list h2 {
+  flex-basis: 100%;
+  padding-inline: 3px;
+  color: var(--color-ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
 }
-.plush-solo { width: min(54cqw, 505px); left: 11.5%; top: 78%; --lean: 18deg; --face: 16px -12px }
-.guest-bloom { width: min(31cqw, 302px); left: 94%; top: 10%; --lean: -24deg; --face: -11px 7px }
-.guest-star { width: min(38cqw, 366px); left: 4%; top: 87%; --lean: 17deg; --face: 14px -12px }
-.guest-square { width: min(35cqw, 350px); left: 96%; top: 90%; --lean: -14deg; --face: -14px -12px }
-.guest-mochi { width: min(25cqw, 240px); left: 4%; top: 15%; --lean: 17deg; --face: 13px 7px }
-.plush-curtain {
-  backdrop-filter: blur(7px);
-  background: color-mix(in srgb, var(--scene-soft) 39%, transparent);
-  opacity: 0;
+.conversation-list button, .conversation-manage {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 13px 16px;
+  border-radius: 15px;
+  background: var(--color-composer);
+  box-shadow: var(--shadow-float);
+  color: var(--color-ink);
+  text-align: start;
+  font-size: 13px;
+  line-height: 19px;
 }
-[data-plush]:has([data-look="composer"] textarea:focus:not(:placeholder-shown)),
-[data-plush]:has([data-writing]):has([data-look="composer"] textarea:focus) {
-  .plush-curtain { opacity: 1 }
-  .composer-shell { outline: 2px solid color-mix(in srgb, var(--scene-pop) 54%, transparent) }
+.conversation-list button { flex: 1 1 0 }
+.conversation-manage {
+  margin: 24px auto 0;
+  font-size: 12px;
+  color: var(--color-ink-secondary);
+  padding: 9px 15px;
 }
+.conversation-list button:hover, .conversation-manage:hover {
+  box-shadow: var(--shadow-composer);
+  color: var(--color-ink);
+}
+.conversation-star { position: absolute; inset: 0; pointer-events: none }
+[data-group-empty-stage="feed"] {
+  container-type: size;
+  .chat-column-dock {
+    max-width: min(90%, 580px);
+    bottom: 50%;
+    translate: 0 50%;
+  }
+  .conversation-heading { position: absolute; bottom: 100%; width: 100% }
+  .glass-scroller-content { justify-content: flex-start }
+}
+[data-plush] .composer-shell { border-radius: 21px }
 [data-plush] .tianshu-home-composer textarea { min-height: 74px; font-size: 14px; line-height: 24px }
 .group-home-composer [data-composer-row] { flex-wrap: wrap }
 .group-home-composer .mention-editor { order: -1; flex: 0 0 100% }
 .group-home-composer textarea { min-height: 62px; font-size: 14px }
 .group-home-composer [data-composer-actions] { margin-inline-start: auto }
-[data-plush] [data-home-recent] { gap: 4px; min-height: 40px; margin-top: 14px }
-:root [data-plush] [data-home-recent] .home-recent-pill {
-  background: transparent;
+.group-home-composer [data-composer-actions] select {
   border: none;
-  box-shadow: none;
-  backdrop-filter: none;
+  font-size: 12px;
+  color: var(--color-ink-secondary);
+  text-overflow: ellipsis;
 }
-:root [data-plush] [data-home-recent] .home-recent-pill:hover { background: var(--color-composer) }
-@container (max-width: 615px) {
-  [data-plush] .conversation-viewport { padding: max(96px, 16cqh, var(--glass-top, 0px)) 4% 16px }
-  [data-plush="group"] .conversation-viewport { padding-top: max(62px, 10cqh, var(--glass-top, 0px)) }
-  [data-plush] .conversation-viewport > div { margin-block: 0 auto }
-  [data-plush] [data-home-composer], [data-group-empty-composer] { margin-top: 16px }
-  .plush-duo { width: clamp(228px, 61cqw, 305px); left: 33%; top: 95% }
-  .plush-solo { width: clamp(218px, 58cqw, 280px); left: 78%; top: 94%; --lean: -14deg }
-  .plush-plane { width: 33%; left: 12%; top: 73% }
-  .guest-bloom { left: 83%; top: 94%; width: 43cqw }
-  .guest-star { left: 16%; top: 91%; width: 44cqw }
-  .guest-square { left: 50%; top: 97%; width: 41cqw }
-  .guest-mochi { left: 94%; top: 12%; width: 26cqw }
-  [data-group-member-card] { width: clamp(50px, 15cqw, 64px) }
-  [data-plush] .recent-label { display: none }
-  [data-plush] [data-home-recent] .home-recent-pill { padding-inline: 6px; max-width: 28cqw }
+@container (max-width: 530px) {
+  .conversation-heading { padding-inline-end: 5px }
+  .conversation-title { margin-bottom: 12px }
+  .conversation-list { margin-top: 23px; gap: 10px }
+  .conversation-list button { flex-basis: 100%; padding: 10px 14px }
+  .conversation-list [data-home-recent-target] { flex-basis: 26%; padding: 10px 5px; flex-direction: column; gap: 4px }
+  [data-home-recent-target] .truncate { max-width: 100% }
+  .conversation-heading:has([data-group-member-card]) { flex-wrap: wrap; row-gap: 0 }
+  [data-group-empty-title] { flex-shrink: 0; max-width: 100%; margin-bottom: 8px }
+  [data-group-member-roster] { margin-inline-start: auto; max-width: 100% }
+  .conversation-cast[data-expanded] { max-width: 100% }
 }
 @container (max-height: 510px) {
-  [data-plush] .conversation-viewport { padding-block: max(42px, var(--glass-top, 0px)) 16px }
-  .plush-scene { opacity: .65 }
+  .conversation-viewport { padding-block-end: 14px }
+  .conversation-list { margin-top: 16px }
+  .group-home-composer textarea { min-height: 44px }
+  .conversation-cast { --pal: 49px }
 }
-@container (max-width: 615px) and (max-height: 540px) {
-  .plush-duo { width: 42cqh; left: 15%; top: 96% }
-  .plush-solo { width: 40cqh; left: 91%; top: 99% }
-  .plush-plane { width: 23%; left: 1% }
-  .guest-square, .guest-mochi { display: none }
-  .guest-bloom, .guest-star { width: min(36cqw, 38cqh); top: 94% }
-  .guest-star { left: 5% }
-  .guest-bloom { left: 95% }
+@container (max-height: 390px) {
+  [data-group-empty-stage="feed"] .conversation-heading { display: none }
 }
 @media (pointer: coarse) {
   [data-plush] :is(.tianshu-home-composer, .group-home-composer) textarea { font-size: 16px }
-  [data-plush] [data-home-recent-target] { min-height: 44px }
+  .conversation-list button, .conversation-manage { min-height: 44px }
+  .conversation-pal { min-height: 44px }
+  .conversation-pal + .conversation-pal { margin-inline-start: 0 }
+  .group-home-composer [data-composer-actions] select { min-height: 44px }
+}
+@keyframes desk-star-hop {
+  0%, 68%, 100% { transform: translateY(15%) rotate(0) }
+  83% { transform: translateY(-2%) rotate(-14deg) }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-reduced-motion="true"]) {
-    .plush-curtain { transition: opacity 280ms ease-out }
-    .plush-light, .plush-doodles { transition: transform 300ms cubic-bezier(.22, 1, .36, 1) }
-    .plush-light { transform: translateX(var(--light, 0px)) }
-    .plush-doodles { transform: translate(var(--dust, 0px), var(--air, 0px)) }
-    .plush-friend .first-meet-expression {
-      transform: translate(var(--gaze-x, 0px), var(--gaze-y, 0px));
-      transition: transform 230ms ease-out;
-    }
+    .conversation-pal > [data-avatar], .conversation-star { transition: transform 230ms ease-out, filter 230ms ease-out }
+    .conversation-list button, .conversation-manage { transition: box-shadow 180ms ease-out, transform 180ms ease-out }
+    .conversation-list button:hover, .conversation-manage:hover { transform: translateY(-2px) }
+    .conversation-list button:active, .conversation-manage:active { transform: none }
+    .conversation-star .first-meet-star { animation: desk-star-hop 4.6s ease-in-out infinite }
+    [data-plush]:has(textarea:focus) .first-meet-star { animation-play-state: paused }
   }
 }

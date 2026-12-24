@@ -52,6 +52,7 @@ export function AppTopBar({
 }) {
   const dispatch = useStoreDispatch();
   const advanced = useAdvancedMode();
+  const advancedGroup = useAdvancedMode(group?.dm ? "app" : "group");
   const webPanels = useWebPanels();
   const webPanelId = useStoreSelector((s) => s.webPanelId);
   const computerOpen = useStoreSelector((s) => s.computerOpen);
@@ -185,7 +186,7 @@ export function AppTopBar({
           {page ? (
             <span data-top-bar-title="" className="truncate px-2 text-[13.5px] font-medium leading-5 text-ink">{page.title}</span>
           ) : activeView === "chat" && group ? (
-            advanced ? (
+            advancedGroup ? (
               <span data-top-bar-title="" className="flex min-w-0 max-w-full items-center gap-1.5 px-2.5 py-0.5 text-ink">
                 <Users size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
                 <span dir="auto" className="shrink-0 truncate text-[13px] font-medium leading-5 text-ink">
@@ -278,7 +279,7 @@ export function AppTopBar({
               )}
             </button>
           )}
-          {!page && !advanced && !inboxOpen && activeView === "chat" && group && !group.dm && (
+          {!page && !advancedGroup && !inboxOpen && activeView === "chat" && group && !group.dm && (
             <button
               type="button"
               data-top-bar-panel=""

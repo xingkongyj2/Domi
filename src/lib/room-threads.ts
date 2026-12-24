@@ -19,6 +19,10 @@ export function roomThreadWorking(group: RoomThreads, threadId: string): boolean
   return threadId === group.threadId && Boolean(group.working || group.busyBotId);
 }
 
+export function emptyRoomThread(group: RoomThreads & Pick<Group, "messages">): boolean {
+  return group.messages.length === 0 && !roomThreadWorking(group, group.threadId);
+}
+
 export function roomThreadSpeakerId(group: RoomThreads, threadId: string): string | null {
   const task = taskOf(group, threadId);
   if (reportsPerThread(task)) return task.busyBotId ?? null;

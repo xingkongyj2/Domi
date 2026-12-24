@@ -54,6 +54,7 @@ export type MausAvatarProps = {
   forward?: boolean;
   lookAround?: number;
   trackPointer?: boolean;
+  sceneFur?: boolean;
   /** Left out, the mascot moves only while its state is an activity or a beat plays; at rest it holds still until the pointer comes near. */
   animated?: boolean;
   bodyId?: BotBodyId;
@@ -80,6 +81,7 @@ function TuanziAvatarComponent(
     motion = "none",
     motionKey = 0,
     trackPointer = true,
+    sceneFur,
     animated,
     bodyId,
     faceColor,
@@ -123,6 +125,7 @@ function TuanziAvatarComponent(
         state={motionState ?? state}
         size={size}
         trackPointer={trackPointer}
+        sceneFur={sceneFur}
         animated={live}
         label={label ?? null}
       />
@@ -215,8 +218,6 @@ export function BotAvatar({ bot, size = 44, label, readable = false, ...mascotPr
         onError={() => setImageFailed(true)}
         className="block size-full max-w-none object-cover"
         style={{
-          width: size,
-          height: size,
           objectPosition: origin,
           transform: zoom === 1 ? undefined : `scale(${zoom})`,
           transformOrigin: origin,
