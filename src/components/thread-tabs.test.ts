@@ -5,7 +5,7 @@ import { neighbourOf, showsTabs, stripTabs, threadTabs, type TabsBot } from "./t
 
 const task = (threadId: string, at: number, extra: Partial<Task> = {}): Task => ({ threadId, title: threadId, createdAt: at, lastThreadOrderAt: at, ...extra });
 
-const bot = (tasks: Task[], extra: Partial<TabsBot> = {}): TabsBot => ({ id: "kiwi", threadId: tasks[0]?.threadId ?? "", tasks, ...extra });
+const bot = (tasks: Task[], extra: Partial<TabsBot> = {}) => ({ messages: [], id: "kiwi", threadId: tasks[0]?.threadId ?? "", tasks, ...extra });
 
 describe("thread tabs", () => {
   it("keeps pinned threads first and appends newer conversations after older ones", () => {
@@ -53,17 +53,16 @@ describe("thread tabs", () => {
     expect(stripTabs(bot([], { threadId: "fresh", busy: true }))).toEqual([
       { threadId: "fresh", title: "New thread", pinned: false, working: true, draft: false, closable: false, renamable: false },
     ]);
-    const tabs = stripTabs(bot([task("pin", 1, { pinned: true }), task("a", 2)], { threadId: "fresh" }));
+    const tabs = stripTabs(bot([task("pin", 1, { pinned: true }), task("a", 2)], { threadId: "fresh", busy: true }));
     expect(tabs.map((tab) => tab.threadId)).toEqual(["pin", "a", "fresh"]);
     expect(stripTabs(bot([], { threadId: "" }))).toEqual([]);
   });
 
-  it("keeps the draft and its saved thread at the end even if the server returns the newest thread first", () => {
+  it("omits the draft and appends its saved thread even if the server returns the newest thread first", () => {
     const tasks = [task("pin", 1, { pinned: true }), task("a", 3), task("b", 2)];
     const draft = newChatThreadId("kiwi");
     const tabs = stripTabs(bot(tasks, { threadId: draft }));
-    expect(tabs.map((tab) => tab.threadId)).toEqual(["pin", "b", "a", draft]);
-    expect(tabs.at(-1)).toMatchObject({ draft: true, closable: true, renamable: false });
+    expect(tabs.map((tab) => tab.threadId)).toEqual(["pin", "b", "a"]);
     const saved = stripTabs(bot([task("saved", 4), ...tasks], { threadId: "saved" }));
     expect(saved.map((tab) => tab.threadId)).toEqual(["pin", "b", "a", "saved"]);
   });

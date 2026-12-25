@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Bot, Task } from "@/state/store";
 import { isNewChatThread } from "@/state/new-chat";
+import { hasConversationContent, realChatMessageCount } from "./sidebar-bot-chats";
 import { isArchived, isSnoozed, isWorking } from "./SidebarThreadRow";
 
 const CLOSED_TABS_KEY = "domi:closed-thread-tabs";
@@ -127,12 +128,11 @@ function tabOrder(a: Task, b: Task): number {
   return a.pinned ? b.createdAt - a.createdAt : a.createdAt - b.createdAt;
 }
 
-export function threadTabs(bot: TabsBot, closedThreadIds?: ReadonlySet<string>): ThreadTab[] {
-  const open = openTabId({ threadId: bot.threadId, switchingTo: bot.switchingTo });
-  const tasks = (bot.tasks ?? [])
+function savedTabs(bot: TabsBot, open: string, tasks: Task[], closedThreadIds?: ReadonlySet<string>): ThreadTab[] {
+  const ordered = tasks
     .filter((task) => tabbed(task, open, bot.mainThreadId) && (task.threadId === open || !closedThreadIds?.has(task.threadId)))
     .sort(tabOrder);
-  const tabs: ThreadTab[] = tasks.map((task) => {
+  return ordered.map((task) => {
     const working = isWorking(task) || (task.threadId === bot.threadId && Boolean(bot.busy));
     return {
       threadId: task.threadId, title: task.title, pinned: task.pinned === true, working, draft: false,
@@ -140,6 +140,11 @@ export function threadTabs(bot: TabsBot, closedThreadIds?: ReadonlySet<string>):
       renamable: !task.sharedChat,
     };
   });
+}
+
+export function threadTabs(bot: TabsBot, closedThreadIds?: ReadonlySet<string>): ThreadTab[] {
+  const open = openTabId(bot);
+  const tabs = savedTabs(bot, open, bot.tasks ?? [], closedThreadIds);
   if (isNewChatThread(open)) {
     tabs.push({ threadId: open, title: "", pinned: false, working: false, draft: true, closable: tabs.length > 0, renamable: false });
   }
@@ -156,12 +161,13 @@ export function sameTabs(a: readonly ThreadTab[], b: readonly ThreadTab[]): bool
 
 export const showsTabs = (tabs: readonly ThreadTab[]): boolean => tabs.length > 1;
 
-/** The thread tab strip's tabs: the bot's threads, and the open one before it has a thread row of its own, so a bot
- * with one thread, or none yet, still gets a tab to sit on beside the strip's +. */
-export function stripTabs(bot: TabsBot, closedThreadIds?: ReadonlySet<string>): ThreadTab[] {
-  const tabs = threadTabs(bot, closedThreadIds);
-  const open = openTabId({ threadId: bot.threadId, switchingTo: bot.switchingTo });
-  if (!open || tabs.some((tab) => tab.threadId === open)) return tabs;
+export function stripTabs(bot: TabsBot & Pick<Bot, "messages">, closedThreadIds?: ReadonlySet<string>): ThreadTab[] {
+  const open = openTabId(bot);
+  const started = (task?: Task) => bot.busy || realChatMessageCount(bot.messages, task?.createdAt) > 0;
+  const tasks = (bot.tasks ?? []).filter(task => hasConversationContent(task) || (task.threadId === bot.threadId && started(task)));
+  const tabs = savedTabs(bot, open, tasks, closedThreadIds);
+  if (!open || isNewChatThread(open) || bot.tasks?.some(task => task.threadId === open)) return tabs;
+  if (open === bot.threadId && !started()) return tabs;
   tabs.push({
     threadId: open, title: UNTITLED, pinned: false, working: open === bot.threadId && Boolean(bot.busy), draft: false, closable: false, renamable: false,
   });

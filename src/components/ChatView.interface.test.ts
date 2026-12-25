@@ -40,6 +40,7 @@ async function draw() {
   const value = { state, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot }) })));
   await settle();
+  return value.dispatch;
 }
 const head = () => document.querySelector("[data-chathead-controls]")!;
 
@@ -56,6 +57,17 @@ afterAll(() => {
 });
 
 describe("the full chat layout", () => {
+  it("opens the sender's details panel in one click without changing conversations", async () => {
+    const dispatch = await draw();
+    const avatar = document.querySelector<HTMLButtonElement>('[data-sender-avatar="bot"]')!;
+    flushSync(() => avatar.click());
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "toggleSettings", open: true, botId: bot.id, section: "overview", preserveSelection: true,
+    });
+    expect(document.querySelector("[data-sender-details-card]")).toBeNull();
+    expect(document.querySelector("[data-chat-companion]")).toBeNull();
+  });
+
   it("shows the full chat menu with a saved Simple preference", async () => {
     localStorage.setItem("omb-advanced-mode", "0");
     try {
