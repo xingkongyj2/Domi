@@ -182,6 +182,7 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     expect(tianshuHtml).not.toContain("first-meet-fog");
     expect(tianshuHtml).not.toContain("data-profile-onboarding-backdrop");
     expect(tianshuHtml).toContain("你好，我是多米");
+    expect(tianshuHtml).toContain('data-home-subtitle="" dir="auto">首席助手</span>');
     expect(tianshuHtml).toContain('data-home-composer="tianshu"');
     expect(tianshuHtml).not.toContain("data-home-hints");
     expect(tianshuHtml).not.toContain(">/<");
@@ -218,7 +219,7 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
     expect(otherHtml).not.toContain("first-meet-star");
     expect(otherHtml).toContain("data-home-avatar");
     expect(otherHtml).toContain("云旗");
-    expect(otherHtml).not.toContain("data-home-subtitle");
+    expect(otherHtml).toContain('data-home-subtitle="" dir="auto">增长团队</span>');
     expect(otherHtml).toContain("增长团队 · 产品策略");
     expect(otherHtml).not.toContain("scene-reflection");
     expect(otherHtml).toContain("负责增长方案与竞品分析");
@@ -264,6 +265,22 @@ describe("Sidebar A+C merged, animated Bot Home, and group chat empty stage", ()
       }),
     ).toBe("负责梳理文档、追踪信息流与日常协作。");
     expect(botHomeSummary({ name: "云深", title: "研究助手", description: "研究助手", soul: "" })).toBeNull();
+  });
+
+  it.each([
+    [sampleBot({ name: "PPT 演示助手", section: "办公助手" }), "效率文档"],
+    [sampleBot({ name: "影片库", marketAssistantId: "movie-finder" }), "找资源"],
+    [sampleBot({ title: "产品策略" }), "产品策略"],
+    [sampleBot({ title: "" }), "个人助手"],
+  ] as const)("shows the category for $0.name between the name and composer", (bot, category) => {
+    const html = renderToStaticMarkup(createElement(ChatHomeStage, {
+      bot, composer: createElement("textarea"), onOpenProfile: () => {},
+    }));
+    expect(html).toContain(`data-home-subtitle="" dir="auto">${category}</span>`);
+    expect(html.indexOf("data-scene-bot")).toBeLessThan(html.indexOf("<h1"));
+    expect(html.indexOf("</h1>")).toBeLessThan(html.indexOf("data-home-subtitle"));
+    expect(html.indexOf("data-home-subtitle")).toBeLessThan(html.indexOf("data-home-composer"));
+    expect(html).toContain("tuanzi-blink");
   });
 
   it.each(["purple-peak-shades", "purple-pebble-specs", "pink-cat-plain", "cyan-drop-buds-fur"] as const)(

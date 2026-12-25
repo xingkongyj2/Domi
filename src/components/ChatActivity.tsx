@@ -111,8 +111,9 @@ export function ChatActivityControls({ activity, botId, style }: { activity: Cha
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
+        aria-label={t("chat.automation.activity")}
         className="ui-pill shrink-0"
-      ><List size={14} aria-hidden="true" />{t("chat.automation.activity")}</button>
+      ><List size={14} aria-hidden="true" /><span className="max-md:hidden">{t("chat.automation.activity")}</span></button>
       {open && (
         <section className="chat-run-log-actions flex min-w-0 flex-wrap items-center gap-1.5">
           <label className="ui-pill shrink-0">

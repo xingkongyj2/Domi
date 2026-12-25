@@ -26,6 +26,12 @@ describe("lastExchange", () => {
     expect(lastExchange([ask("u", "go"), reply("b", LONG), { id: "w", role: "bot", kind: "widget" }])).toBeNull();
   });
 
+  it("accepts substantive Chinese replies without spaces", () => {
+    const text = "建议把本周的项目进展分成三部分，最后列出下周的计划。";
+    expect(lastExchange([ask("u", "整理周报"), reply("b", text)])?.reply).toBe(text);
+    expect(lastExchange([ask("u", "整理周报"), reply("b", "好。")])).toBeNull();
+  });
+
   it("has nothing after a trivial reply or an automated ask", () => {
     expect(lastExchange([ask("u", "send it"), reply("b", "Done.")])).toBeNull();
     expect(lastExchange([ask("u", "daily brief", { automated: { kind: "routine" } }), reply("b", LONG)])).toBeNull();

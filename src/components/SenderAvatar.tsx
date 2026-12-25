@@ -16,9 +16,11 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { normalizeState } from "@/lib/mascot";
 import { openBot, type Bot } from "@/state/store";
+import { useOptionalStoreRef } from "@/state/store-ref";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { popoverClosesOnKey } from "@/hooks/use-popover-dismiss";
 import { BotAvatar, InitialsAvatar } from "./Avatar";
+import { openBotSettings } from "./bot-panel/panel-link";
 import { botModel } from "./BotModelBadge";
 import { InstanceProviderMark } from "./ProviderIcons";
 import { profileInitials, profileLabel } from "./SidebarProfileMenu";
@@ -542,6 +544,8 @@ export const SenderAvatarButton = memo(function SenderAvatarButton({
   trailing?: ReactNode;
 }) {
   const [localOpen, setLocalOpen] = useState(false);
+  const store = useOptionalStoreRef();
+  const botId = target.kind === "bot" ? target.bot?.id ?? target.botId : undefined;
   const anchorRef = useRef<HTMLButtonElement>(null);
   const cardId = useId();
   const hosted = useSyncExternalStore(subscribeSenderHost, () => senderHostCount > 0, () => false);
@@ -584,11 +588,16 @@ export const SenderAvatarButton = memo(function SenderAvatarButton({
         type="button"
         data-sender-avatar={target.kind}
         aria-haspopup="dialog"
-        aria-expanded={open}
+        aria-expanded={botId && !open ? undefined : open}
         aria-controls={open ? cardId : undefined}
         aria-label={ariaLabel}
         title={name}
         onClick={() => {
+          if (botId && store?.state().bots.some((bot) => bot.id === botId && !bot.hidden)) {
+            close();
+            openBotSettings(store.dispatch, "overview", { botId, anchor: "profile", preserveSelection: true });
+            return;
+          }
           if (hosted && anchorRef.current) toggleHostedSenderCard(cardId, target, anchorRef.current);
           else setLocalOpen((current) => !current);
         }}

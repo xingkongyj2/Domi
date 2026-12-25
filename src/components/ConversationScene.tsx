@@ -31,8 +31,8 @@ export function ConversationScene(props: SceneProps) {
             data-group-member-card={group ? bot.id : undefined}
             onClick={() => group ? props.onMention(bot) : props.onOpen()}
             title={[label, bot.title, bot.description].filter(Boolean).join(" · ")} aria-label={label}
-            className="conversation-pal relative shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-focus">
-            <BotAvatar bot={bot} size={80} sceneFur animated={false} trackPointer={false} />
+            className="conversation-pal relative shrink-0 rounded-xl focus-visible:outline-2 focus-visible:outline-focus">
+            <BotAvatar bot={bot} size={80} animated trackPointer={false} />
             {props.scene === "horizon" && <span className="conversation-star" aria-hidden="true">
               <PlushFriend name="star" />
             </span>}

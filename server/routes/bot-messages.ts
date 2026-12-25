@@ -61,6 +61,7 @@ type CardAnswer = { botId: string; botName?: string; threadId: string; requestId
 type Behavior = "allow" | "deny" | "answer";
 
 export interface BotMessageRouteDeps {
+  companionQuestions?: import("./suggested-reply.ts").CompanionQuestions;
   store: Pick<Store,
     | "activeLeaf" | "activePath" | "appendMessage" | "bot" | "botByThread" | "bots" | "groupByThread" | "messagesFor"
     | "patchMessage" | "patchTask" | "projectBotForTask" | "setActiveLeaf" | "setTaskAskedAt" | "taskByThread" | "tasks">;
@@ -300,7 +301,10 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (appSent && !slot) return json(res, 429, { error: "This app has sent too many messages. Wait a while, or type your message." });
       // A relay is not the person at this screen: it never carries what their apps last showed.
       const appContext = guarded || retried ? null : appContextBlock(store, threadId);
-      const context = `${appContext?.block ?? ""}${openPage ?? ""}${pointed?.block ?? ""}`;
+      const question = !guarded && !retried && !replyTo && !queuedAgain && typeof body.questionId === "string"
+        ? deps.companionQuestions?.context(body.questionId, bot.id, threadId, store.activePath(threadId))
+        : undefined;
+      const context = `${appContext?.block ?? ""}${openPage ?? ""}${pointed?.block ?? ""}${question ?? ""}`;
       const app = context || appSent || pointed
         ? {
             ...(context ? { context } : {}),

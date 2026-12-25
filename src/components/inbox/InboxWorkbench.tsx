@@ -192,7 +192,7 @@ export function InboxWorkbench(props: InboxWorkbenchProps) {
                 </div>
               ) : (
                 <div data-home-activity-empty="" className="workspace-card mx-auto flex min-h-56 w-full max-w-[880px] flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-                  <TuanziMascot variant="mix-purple-bell-plain" size={56} animated={false} trackPointer={false} />
+                  <TuanziMascot variant="mix-purple-bell-plain-fur" size={56} animated={false} trackPointer={false} />
                   <h2 className="text-[17px] font-semibold text-ink">{t("inbox.activity.empty")}</h2>
                   <p className="text-[14px] leading-6 text-ink-secondary">{t("inbox.activity.hint")}</p>
                 </div>

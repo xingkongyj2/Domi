@@ -109,7 +109,7 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
     expect(inboxHtml.match(/data-home-top-tabs=/g)).toHaveLength(1);
     expect(inboxHtml).toContain("data-top-bar-title=");
     expect(inboxHtml).toContain("workspace-tab-highlight");
-    expect(inboxHtml).toContain('data-tuanzi-variant="mix-yellow-mochi-plain"');
+    expect(inboxHtml).toContain('data-tuanzi-variant="mix-yellow-mochi-plain-fur"');
     expect(inboxHtml).toContain('data-tuanzi-variant="mix-purple-bell-plain-fur"');
   });
 
@@ -132,7 +132,8 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       );
       expect(topBarHtml).toContain("data-app-top-bar-tabs=");
       expect(topBarHtml).toContain("data-thread-tabs=");
-      expect(topBarHtml).toContain("data-thread-tabs-bot=");
+      expect(topBarHtml).not.toContain("data-thread-tabs-bot=");
+      expect(topBarHtml).not.toContain("chat-companion-slot");
       expect(topBarHtml).toContain("data-thread-tabs-new=");
       expect(topBarHtml).toContain("日常协调");
       expect(topBarHtml).toContain("方案评审");
@@ -148,6 +149,7 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       expect(chatHtml).not.toContain('data-look="chat-header"');
       expect(chatHtml).not.toContain("data-chathead-pill=");
       expect(chatHtml).not.toContain('data-testid="chat-more"');
+      expect(chatHtml).not.toContain("data-chat-companion=");
       expect(chatHtml).toContain('data-home-stage="tianshu"');
       expect(chatHtml).toContain('data-tianshu-composer=""');
 
@@ -160,6 +162,19 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       expect(regularBotHtml).toContain('data-home-stage=""');
       expect(regularBotHtml).toContain('data-home-avatar=""');
       expect(regularBotHtml).toContain('data-tianshu-composer=""');
+
+      const bot = makeBot({
+        mascotBody: "tuanzi-mix-purple-peak-shades-fur",
+        hasMore: true,
+        messages: [{ id: "m1", role: "user", kind: "text", text: "你好", at: 123 }],
+      });
+      const html = renderToStaticMarkup(createElement(StoreProvider, null, createElement(ChatView, { bot, topBar: true })));
+      const header = html.slice(html.indexOf('data-glass-bar="top"'), html.indexOf("data-chat-transcript"));
+      expect(html).not.toContain("data-chat-companion=");
+      expect(header).not.toContain("data-avatar=");
+      expect(html.indexOf("data-follow-up=")).toBeGreaterThan(html.indexOf("data-chat-transcript="));
+      expect(header).not.toContain("data-chathead-pill");
+      expect(html).not.toContain("data-home-stage=");
 
       const groupEmptyHtml = renderToStaticMarkup(
         createElement(StoreProvider, null, createElement(GroupView, {
@@ -629,8 +644,8 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       const topBarHtml = renderToStaticMarkup(
         createElement(StoreProvider, null, createElement(AppTopBar, { bot: introOnlyBot, activeView: "chat", roomPanelOpen: false })),
       );
-      expect(topBarHtml).toContain('data-tab-id="t-intro"');
-      expect(topBarHtml).toContain("未命名对话");
+      expect(topBarHtml).not.toContain('data-tab-id="t-intro"');
+      expect(topBarHtml).not.toContain("未命名对话");
 
       const realBot = makeBot({
         messages: [{ id: "u-1", role: "user", kind: "text", at: 100, text: "hi" }],

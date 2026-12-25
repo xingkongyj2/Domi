@@ -1,4 +1,4 @@
-// Suggested replies: the one short line a person might send next, offered in an empty composer after a bot's reply.
+// Suggested replies: the one short line a person might send next, offered after a bot's reply.
 
 /** The fields of a transcript row the suggestion reads; the server's stored rows and the client's both fit. */
 export interface SuggestionRow {
@@ -59,7 +59,7 @@ export function lastExchange(rows: readonly SuggestionRow[]): LastExchange | nul
   if (!after.length || after.some((row) => row.role !== "bot" || interactive(row))) return null;
   const reply = after.findLast((row) => row.kind === "text");
   const text = reply?.text?.trim();
-  if (!reply || reply.stoppedBy || !text || text.length < TRIVIAL_CHARS || words(text) < TRIVIAL_WORDS) return null;
+  if (!reply || reply.stoppedBy || !text || text.length < TRIVIAL_CHARS || (words(text) < TRIVIAL_WORDS && !/\p{Script=Han}/u.test(text))) return null;
   return { ask: ask.text.trim().slice(0, ASK_MAX), askId: ask.id, reply: text.length > REPLY_MAX ? `…${text.slice(-REPLY_MAX)}` : text, replyId: reply.id };
 }
 

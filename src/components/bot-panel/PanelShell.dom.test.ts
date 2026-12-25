@@ -399,6 +399,13 @@ describe("one body for every bot", () => {
     await settle();
   };
 
+  it("treats both saved IDs for the same plush character as one body", async () => {
+    const cat: Bot = { ...bot, mascotBody: "tuanzi-mix-pink-cat-plain" };
+    fixture.bots = [cat, { ...cat, id: "ada", mascotBody: "tuanzi-mix-pink-cat-plain-fur" }];
+    await openEditor(cat);
+    expect(everywhere()).toBeNull();
+  });
+
   it("gives this bot's body to every other bot that wears another one", async () => {
     fixture.bots = [roundBot, { ...bot, id: "ada", mascotBody: "cursor" }, { ...bot, id: "bob" }, { ...bot, id: "cara", mascotBody: "circle" }];
     await openEditor(roundBot);

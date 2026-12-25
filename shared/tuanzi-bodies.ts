@@ -179,8 +179,6 @@ export const TUANZI_CHARMS = [
   "stars",
   "beret",
 ] as const;
-export const TUANZI_MATERIALS = ["smooth", "fur"] as const;
-export type TuanziMaterial = (typeof TUANZI_MATERIALS)[number];
 export type TuanziColor = (typeof TUANZI_COLORS)[number];
 export type TuanziShape = (typeof TUANZI_SHAPES)[number];
 export type TuanziCharm = (typeof TUANZI_CHARMS)[number];
@@ -188,7 +186,6 @@ export interface TuanziLook {
   color: TuanziColor;
   shape: TuanziShape;
   charm: TuanziCharm;
-  material: TuanziMaterial;
 }
 
 type MixKey = `mix-${string}`;
@@ -196,52 +193,54 @@ type LegacyKey = (typeof LEGACY_KEYS)[number];
 export type TuanziVariantKey = LegacyKey | MixKey;
 export type TuanziBodyId = `${typeof TUANZI_BODY_PREFIX}${TuanziVariantKey}`;
 
-export function mixTuanzi({ color, shape, charm, material }: TuanziLook): MixKey {
-  return `mix-${color}-${shape}-${charm}${material === "fur" ? "-fur" : ""}`;
+export function mixTuanzi({ color, shape, charm }: TuanziLook): MixKey {
+  return `mix-${color}-${shape}-${charm}-fur`;
 }
 
 export const TUANZI_PRESETS = {
-  sun: "mix-yellow-mochi-plain",
-  travel: "mix-blue-spark-plain",
-  recipes: "mix-red-tomato-sprout",
-  cinema: "mix-purple-peak-shades",
-  sheets: "mix-green-square-specs",
-  writing: "mix-pink-bloom-plain",
-  slides: "mix-red-toast-plain",
-  notes: "mix-blue-book-specs",
-  fares: "mix-green-puff-plain",
-  shopping: "mix-pink-cat-plain",
-  habits: "mix-green-clover-plain",
-  weather: "mix-blue-cloud-plain",
-  apps: "mix-purple-pebble-specs",
-  series: "mix-yellow-tulip-shades",
-  bunny: "mix-coral-bunny-bow",
-  valentine: "mix-pink-heart-flower",
-  rain: "mix-cyan-drop-buds",
-  music: "mix-teal-bell-stars",
-  painter: "mix-orange-mochi-beret",
-  royal: "mix-blue-cat-crown",
-  garden: "mix-teal-cloud-sprout",
-  disco: "mix-coral-spark-shades",
-  scholar: "mix-orange-bunny-specs",
-  violet: "mix-purple-bloom-bow",
-} as const satisfies Record<string, `mix-${TuanziColor}-${TuanziShape}-${TuanziCharm}`>;
+  sun: "mix-yellow-mochi-plain-fur",
+  travel: "mix-blue-spark-plain-fur",
+  recipes: "mix-red-tomato-sprout-fur",
+  cinema: "mix-purple-peak-shades-fur",
+  sheets: "mix-green-square-specs-fur",
+  writing: "mix-pink-bloom-plain-fur",
+  slides: "mix-red-toast-plain-fur",
+  notes: "mix-blue-book-specs-fur",
+  fares: "mix-green-puff-plain-fur",
+  shopping: "mix-pink-cat-plain-fur",
+  habits: "mix-green-clover-plain-fur",
+  weather: "mix-blue-cloud-plain-fur",
+  apps: "mix-purple-pebble-specs-fur",
+  series: "mix-yellow-tulip-shades-fur",
+  bunny: "mix-coral-bunny-bow-fur",
+  valentine: "mix-pink-heart-flower-fur",
+  rain: "mix-cyan-drop-buds-fur",
+  music: "mix-teal-bell-stars-fur",
+  painter: "mix-orange-mochi-beret-fur",
+  royal: "mix-blue-cat-crown-fur",
+  garden: "mix-teal-cloud-sprout-fur",
+  disco: "mix-coral-spark-shades-fur",
+  scholar: "mix-orange-bunny-specs-fur",
+  violet: "mix-purple-bloom-bow-fur",
+} as const satisfies Record<string, `mix-${TuanziColor}-${TuanziShape}-${TuanziCharm}-fur`>;
 
 export function tuanziBodyId(key: TuanziVariantKey): TuanziBodyId {
   return `tuanzi-${key}`;
 }
 
 const looks = new Map<string, TuanziLook>();
-const combinations: Record<TuanziMaterial, MixKey[]> = { smooth: [], fur: [] };
-for (const material of TUANZI_MATERIALS) {
-  for (const color of TUANZI_COLORS) {
-    for (const shape of TUANZI_SHAPES) {
-      for (const charm of TUANZI_CHARMS) {
-        const look = { color, shape, charm, material };
-        const key = mixTuanzi(look);
-        combinations[material].push(key);
-        looks.set(key, look);
-      }
+const combinations: MixKey[] = [];
+const legacyCombinations: MixKey[] = [];
+for (const color of TUANZI_COLORS) {
+  for (const shape of TUANZI_SHAPES) {
+    for (const charm of TUANZI_CHARMS) {
+      const look = { color, shape, charm };
+      const key = mixTuanzi(look);
+      const legacyKey: MixKey = `mix-${color}-${shape}-${charm}`;
+      combinations.push(key);
+      legacyCombinations.push(legacyKey);
+      looks.set(key, look);
+      looks.set(legacyKey, look);
     }
   }
 }
@@ -275,7 +274,6 @@ LEGACY_KEYS.forEach((key, index) => {
     alias
       ? looks.get(alias)!
       : {
-          material: "smooth",
           color: legacyColors[Math.floor(index / 9)],
           shape: TUANZI_SHAPES[(index * 7 + 3) % TUANZI_SHAPES.length],
           charm: key.includes("cool")
@@ -288,7 +286,8 @@ LEGACY_KEYS.forEach((key, index) => {
 });
 
 export const TUANZI_VARIANT_KEYS: readonly TuanziVariantKey[] = [
-  ...TUANZI_MATERIALS.flatMap((material) => combinations[material]),
+  ...combinations,
+  ...legacyCombinations,
   ...LEGACY_KEYS,
 ];
 export const TUANZI_BODY_IDS = TUANZI_VARIANT_KEYS.map(tuanziBodyId);
@@ -368,10 +367,8 @@ export function freshTuanzi(
     const key = tuanziVariantFromBodyId(body);
     if (key) worn.add(mixTuanzi(tuanziLook(key)));
   }
-  const look = tuanziLook(avoid);
-  const current = avoid ? mixTuanzi(look) : undefined;
-  const choices = combinations[look.material];
-  const free = choices.filter((key) => key !== current && !worn.has(key));
-  const pool = free.length ? free : choices.filter((key) => key !== current);
+  const current = avoid ? mixTuanzi(tuanziLook(avoid)) : undefined;
+  const free = combinations.filter((key) => key !== current && !worn.has(key));
+  const pool = free.length ? free : combinations.filter((key) => key !== current);
   return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]!;
 }

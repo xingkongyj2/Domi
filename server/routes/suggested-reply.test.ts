@@ -7,7 +7,7 @@ import { createJobSlots } from "../job-slots.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createSideJobs, type SideJobBot, type SideJobInstance, type SideJobsDeps } from "../side-jobs.ts";
 import { lightModelFor } from "../suggested-reply/light-model.ts";
-import { createSuggestedReplyRoutes, type SuggestedReplyDeps } from "./suggested-reply.ts";
+import { CompanionQuestions, createSuggestedReplyRoutes, type SuggestedReplyDeps } from "./suggested-reply.ts";
 import { PASS, type RouteContext } from "./table.ts";
 
 const auth = { kind: "loopback", scopes: ["admin", "client"] } as RequestAuth;
@@ -31,7 +31,7 @@ function request(body: unknown, path = "/api/suggested-reply", method = "POST") 
 
 type Call = { prompt: string; options?: TextGenerationOptions; via: "text" | "background" };
 
-function engine(instanceId: string, driverKind: string, models: ModelCatalog, answer = "Send it to Priya too") {
+function engine(instanceId: string, driverKind: string, models: ModelCatalog, answer = "Would you like a shorter draft?") {
   const calls: Call[] = [];
   const instance: SideJobInstance = {
     instanceId, driverKind, enabled: true, models, adapter: { capabilities: { agentsMcp: true } },
@@ -57,12 +57,31 @@ function deps(jobs: ReturnType<typeof sideJobs>["jobs"], over: Partial<Suggested
 }
 
 describe("POST /api/suggested-reply", () => {
+  it("does not show a user command as a companion question", async () => {
+    const { jobs } = sideJobs([]);
+    const { context, sent } = request({ botId: "claude", threadId: "t", after: "b1" });
+    await createSuggestedReplyRoutes(deps(jobs, {
+      writer: () => ({ generateText: async () => "帮我整理成一页 PPT" }),
+    }))(context);
+    expect(sent.body).toEqual({ text: null });
+  });
+
+  it("only supplies the question for the same assistant, thread and last exchange", () => {
+    const questions = new CompanionQuestions();
+    const { questionId } = questions.offer("bot", "t", "b1", "要不要我帮你改短一点？");
+    expect(questions.context(questionId, "bot", "t", rows)).toContain("要不要我帮你改短一点？");
+    expect(questions.context(questionId, "other", "t", rows)).toBe("");
+    expect(questions.context(questionId, "bot", "other", rows)).toBe("");
+    expect(questions.context("unknown", "bot", "t", rows)).toBe("");
+    expect(questions.context(questionId, "bot", "t", [...rows, { ...rows.at(-1)!, id: "b2" }])).toBe("");
+  });
+
   it("asks the bot's own engine on its smallest model, with only the last exchange", async () => {
     const claude = engine("claude", "claudeAgent", { default: "claude-opus-5-5", options: [{ id: "claude-opus-5-5", label: "Opus" }, { id: "claude-haiku-5-5", label: "Haiku" }] });
     const { jobs } = sideJobs([claude.instance]);
     const { context, sent } = request({ botId: "claude", threadId: "t", after: "b1" });
     await createSuggestedReplyRoutes(deps(jobs))(context);
-    expect(sent).toEqual({ status: 200, body: { text: "Send it to Priya too" } });
+    expect(sent).toEqual({ status: 200, body: { text: "Would you like a shorter draft?", questionId: expect.any(String) } });
     expect(claude.calls).toHaveLength(1);
     const [call] = claude.calls;
     expect(call!.via).toBe("text");
@@ -77,7 +96,7 @@ describe("POST /api/suggested-reply", () => {
     const { jobs } = sideJobs([codex.instance]);
     const { context, sent } = request({ botId: "codex", threadId: "t", after: "b1" });
     await createSuggestedReplyRoutes(deps(jobs))(context);
-    expect(sent.body).toEqual({ text: "Send it to Priya too" });
+    expect(sent.body).toEqual({ text: "Would you like a shorter draft?", questionId: expect.any(String) });
     expect(codex.calls[0]).toMatchObject({ via: "background", options: { model: "gpt-6-luna", fallback: { model: "gpt-6-luna" } } });
   });
 

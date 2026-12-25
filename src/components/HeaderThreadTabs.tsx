@@ -2,12 +2,10 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type K
 import { Pin, Plus, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { sameDrawnBot } from "@/lib/drawn-bots";
 import { nextRename } from "@/lib/rename";
 import { localizedTaskTitle } from "@/lib/task-title";
 import type { Bot } from "@/state/store";
-import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
-import { BotAvatar } from "./Avatar";
+import { useStoreDispatch } from "@/state/store-select";
 import { FLOAT_SURFACE } from "./elevated";
 import { reducedMotion } from "./MenuMotion";
 import { closeThreadTab, neighbourOf, openTabId, reopenThreadTab, sameTabs, stripTabs, useClosedThreadTabs, type ThreadTab } from "./thread-tabs";
@@ -43,11 +41,10 @@ export function edgeFade(element: HTMLElement, fade = FADE): string | undefined 
 type StripProps = { bot: Bot; tabs: ThreadTab[]; active: string };
 
 const sameStrip = (a: StripProps, b: StripProps) => a.active === b.active && sameTabs(a.tabs, b.tabs)
-  && a.bot.id === b.bot.id && sameDrawnBot(a.bot, b.bot);
+  && a.bot.id === b.bot.id && a.bot.name === b.bot.name;
 
 const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
   const dispatch = useStoreDispatch();
-  const panelOpen = useStoreSelector((state) => state.settingsOpen);
   const scroller = useRef<HTMLDivElement>(null);
   const previousScroller = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -56,7 +53,7 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
   const [toast, setToast] = useUndoToast();
   const [fade, setFade] = useState<string | undefined>();
   const canWrite = true;
-  const behindDraft = useStoreSelector((state) => state.bots.find((each) => each.id === bot.id)?.threadId);
+  const focusable = tabs.some(tab => tab.threadId === active) ? active : tabs[0]?.threadId;
 
   const measure = useCallback(() => {
     const element = scroller.current;
@@ -86,11 +83,6 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
   const close = (tab: ThreadTab): string | undefined => {
     if (!tab.closable) return;
     const next = neighbourOf(tabs, tab.threadId);
-    if (tab.draft) {
-      const target = tabs.find(other => other.threadId === behindDraft)?.threadId ?? next;
-      if (target) dispatch({ type: "switchTask", botId: bot.id, threadId: target });
-      return target;
-    }
     if (tab.threadId === active) {
       if (next) dispatch({ type: "switchTask", botId: bot.id, threadId: next });
       else dispatch({ type: "newTask", botId: bot.id });
@@ -143,21 +135,15 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
 
   return (
     <div data-thread-tabs={bot.id} className="flex h-full min-w-0 flex-1 items-center max-md:hidden">
-      <button type="button" data-thread-tabs-bot aria-label={t("chat.openProfileAria", { name: bot.name })} title={t("chat.openBotPanel")} aria-expanded={panelOpen}
-        onClick={() => dispatch({ type: "toggleSettings", open: !panelOpen })}
-        className="flex h-[30px] max-w-40 shrink-0 items-center gap-1.5 rounded-full ps-1.5 pe-2.5 text-[13px] font-medium leading-[18px] text-ink outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06] active:bg-ink/[0.08] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
-        <BotAvatar bot={bot} size={20} />
-        <span dir="auto" className="min-w-0 truncate">{bot.name}</span>
-      </button>
-      <div key={bot.id} ref={scroller} role="tablist" aria-label={t("task.namedList", { name: bot.name })} onKeyDown={onKey} onScroll={measure} onWheel={scrollSideways}
+      <div key={bot.id} ref={scroller} role={tabs.length ? "tablist" : undefined} hidden={!tabs.length} aria-label={t("task.namedList", { name: bot.name })} onKeyDown={onKey} onScroll={measure} onWheel={scrollSideways}
         style={{ maskImage: fade, WebkitMaskImage: fade }}
-        className="relative flex h-full min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden scroll-px-2.5 px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        className="relative -ms-2.5 flex h-full min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden scroll-px-2.5 px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tabs.map((tab) => {
           const selected = tab.threadId === active;
-          const title = tab.draft ? t("task.newShort") : localizedTaskTitle(tab.title);
+          const title = localizedTaskTitle(tab.title);
           const closable = tab.closable && canWrite;
           return (
-            <div key={tab.threadId} role="tab" data-tab-id={tab.threadId} aria-selected={selected} tabIndex={selected ? 0 : -1} title={title}
+            <div key={tab.threadId} role="tab" data-tab-id={tab.threadId} aria-selected={selected} tabIndex={tab.threadId === focusable ? 0 : -1} title={title}
               onClick={() => { if (renaming !== tab.threadId) open(tab); }} onDoubleClick={() => startRename(tab)}
               onMouseDown={(event) => { if (event.button === 1) event.preventDefault(); }} onAuxClick={(event) => onAuxClick(event, tab)}
               className={cn(TAB, selected ? [FLOAT_SURFACE, "text-ink"] : "bg-composer/55 text-ink-secondary shadow-xs hover:bg-composer/85 hover:text-ink")}>
@@ -188,7 +174,7 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
           );
         })}
       </div>
-      {canWrite && (
+      {canWrite && tabs.length > 0 && (
         <button type="button" data-thread-tabs-new aria-label={t("task.newShort")} title={t("task.newShort")} onClick={() => dispatch({ type: "newTask", botId: bot.id })}
           className="flex size-[30px] shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors duration-[120ms] hover:bg-ink/[0.06] hover:text-ink active:bg-ink/[0.08] motion-reduce:transition-none">
           <Plus size={16} aria-hidden="true" />

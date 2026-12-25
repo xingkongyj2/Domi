@@ -7,8 +7,7 @@ import type { Action, Bot, Task } from "@/state/store";
 import { newChatThreadId } from "@/state/new-chat";
 
 const dispatch = vi.hoisted(() => vi.fn());
-const store = vi.hoisted(() => ({ state: { bots: [] as unknown[], newChat: null } }));
-vi.mock("@/state/store-select", () => ({ useStoreDispatch: () => dispatch, useStoreSelector: (select: (state: unknown) => unknown) => select(store.state) }));
+vi.mock("@/state/store-select", () => ({ useStoreDispatch: () => dispatch }));
 
 import { HeaderThreadTabs } from "./HeaderThreadTabs";
 import { clearClosedThreadTabs, closedThreadTabsFor } from "./thread-tabs";
@@ -32,7 +31,7 @@ const tab = (title: string) => tabs().find((element) => element.textContent?.inc
 const closeOf = (title: string) => tab(title).querySelector<HTMLButtonElement>("button")!;
 const sent = () => dispatch.mock.calls.map(([action]) => action as Action);
 
-beforeEach(() => { dispatch.mockClear(); store.state.bots = []; clearClosedThreadTabs(); });
+beforeEach(() => { dispatch.mockClear(); clearClosedThreadTabs(); });
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; clearClosedThreadTabs(); });
 
 describe("thread tab strip", () => {
@@ -52,11 +51,13 @@ describe("thread tab strip", () => {
     act(() => closeOf("Only").click());
     expect(sent()).toEqual([{ type: "newTask", botId: "kiwi" }]);
     render(kiwi(tasks, newChatThreadId("kiwi")));
-    expect(tabs().map(element => element.title)).toEqual([t("task.newShort")]);
-    expect(closeOf(t("task.newShort"))).toBeNull();
+    expect(tabs()).toHaveLength(0);
+    expect(document.querySelector('[role="tablist"]')).toBeNull();
+    expect(document.querySelector("[data-thread-tabs-new]")).toBeNull();
     const undo = [...document.querySelectorAll("button")].find(button => button.textContent === t("common.undo"))!;
     act(() => undo.click());
-    expect(tabs().map(element => element.title)).toEqual(["Only", t("task.newShort")]);
+    expect(tabs().map(element => element.title)).toEqual(["Only"]);
+    expect(document.querySelector("[data-thread-tabs-new]")).not.toBeNull();
     expect(closedThreadTabsFor("kiwi").size).toBe(0);
   });
 
@@ -67,17 +68,20 @@ describe("thread tab strip", () => {
     expect(closedThreadTabsFor("kiwi").has("main")).toBe(true);
   });
 
-  it("does not bring back a hidden main tab when closing the blank tab", () => {
-    store.state.bots = [{ id: "kiwi", threadId: "main" }];
+  it("keeps the blank chat open when closing an older tab", () => {
     render(kiwi([task("main", "First", 1), task("other", "Second", 2)], newChatThreadId("kiwi")));
     act(() => closeOf("First").click());
-    act(() => closeOf(t("task.newShort")).click());
-    expect(sent()).toEqual([{ type: "switchTask", botId: "kiwi", threadId: "other" }]);
+    expect(sent()).toEqual([]);
+    expect(tabs().map(element => element.title)).toEqual(["Second"]);
+    expect(tab("Second").tabIndex).toBe(0);
   });
 
-  it("shows a brand-new bot's open thread as a tab before it has a thread row", () => {
-    render(kiwi([], "main"));
-    expect(tabs().map((element) => element.getAttribute("data-tab-id"))).toEqual(["main"]);
+  it("waits for content before showing a new assistant's first tab, even before the task row arrives", () => {
+    const bot = kiwi([], "main");
+    render(bot);
+    expect(tabs()).toHaveLength(0);
+    expect(document.querySelector("[data-thread-tabs-new]")).toBeNull();
+    render({ ...bot, messages: [{ role: "user", kind: "text", text: "Hi" } as Bot["messages"][number]] });
     expect(tab(t("task.untitledChat")).getAttribute("aria-selected")).toBe("true");
     expect(document.querySelector("[data-thread-tabs-new]")).not.toBeNull();
   });
@@ -129,13 +133,17 @@ describe("thread tab strip", () => {
     expect(closedThreadTabsFor("kiwi").has("invoice")).toBe(true);
   });
 
-  it("closes the blank New thread tab by going back to the thread open before it, archiving nothing", () => {
-    store.state = { bots: [{ id: "kiwi", threadId: "launch" }], newChat: null };
-    render(kiwi(FIVE, newChatThreadId("kiwi")));
-    expect(tabs().at(-1)?.title).toBe(t("task.newShort"));
-    expect(tab(t("task.newShort")).getAttribute("aria-selected")).toBe("true");
-    act(() => closeOf(t("task.newShort")).click());
+  it("keeps saved tabs accessible without a placeholder until the first send", () => {
+    const tasks = [task("main", "New thread", 1), task("launch", "Launch plan", 2)];
+    render(kiwi(tasks, newChatThreadId("kiwi")));
+    expect(tabs().map(element => element.title)).toEqual(["Launch plan"]);
+    expect(tab("Launch plan").getAttribute("aria-selected")).toBe("false");
+    expect(tab("Launch plan").tabIndex).toBe(0);
+    act(() => tab("Launch plan").click());
     expect(sent()).toEqual([{ type: "switchTask", botId: "kiwi", threadId: "launch" }]);
+    render(kiwi([...tasks, task("started", "New thread", 3, { busy: true })], "started"));
+    expect(tabs().map(element => element.dataset.tabId)).toEqual(["launch", "started"]);
+    expect(tabs()[1].getAttribute("aria-selected")).toBe("true");
   });
 
   it("closes a tab locally on a middle click without archiving it", () => {
@@ -145,12 +153,12 @@ describe("thread tab strip", () => {
     expect(closedThreadTabsFor("kiwi").has("notes")).toBe(true);
   });
 
-  it("leads with the bot's avatar and name, which open its panel", () => {
+  it("starts with conversations and keeps the assistant name in the accessible label", () => {
     render(kiwi(FIVE, "launch"));
-    const chip = document.querySelector<HTMLButtonElement>("[data-thread-tabs-bot]")!;
-    expect(chip.querySelector('span[dir="auto"]')?.textContent).toBe("Kiwi");
-    act(() => chip.click());
-    expect(sent()).toEqual([{ type: "toggleSettings", open: true }]);
+    const strip = document.querySelector("[data-thread-tabs]")!;
+    expect(strip.querySelector("[data-thread-tabs-bot]")).toBeNull();
+    expect(strip.firstElementChild?.getAttribute("role")).toBe("tablist");
+    expect(strip.firstElementChild?.getAttribute("aria-label")).toContain("Kiwi");
   });
 
   it("opens a tab on click and makes a new thread with +", () => {

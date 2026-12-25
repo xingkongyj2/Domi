@@ -196,6 +196,8 @@ export function Expression({ shape, charm, ink, mood, state, blinking, animated,
   const distance = specs ? 29 : flower ? 19 : star ? 22 : 24;
   const scale = specs || flower ? 0.84 : star || shape === "mochi" ? 1.09 : 1;
   const surprised = state === "surprised" || state === "alerting" || state === "notifying";
+  const focused = state === "writing" || state === "working";
+  const thinking = state === "thinking";
   const tongue = shape === "tomato" || shape === "cat";
   const mini = shape === "puff";
   const white = ink === "#ffffff";
@@ -251,17 +253,23 @@ export function Expression({ shape, charm, ink, mood, state, blinking, animated,
                   {...outline}
                   d={sleeping ? "M-10 0Q0 9 10 0" : laughing ? "M-7 -9L9 0L-7 9" : "M-9 0Q0 -6 9 0"}
                 />
+              ) : state === "working" ? (
+                <path {...outline} strokeWidth="7" d={sign > 0 ? "M9 -7L-6 1L9 6" : "M-9 -7L6 1L-9 6"} />
               ) : (
-                <>
+                <g transform={thinking ? "translate(5 -5)" : focused ? "translate(0 6) scale(1 .65)" : undefined}>
                   <ellipse rx="9.5" ry="18" fill={ink} />
                   <ellipse cx="-2.3" cy="-8.2" rx="2.8" ry="3.9" fill={white ? "#25202e" : "#ffffff"} opacity=".9" />
-                </>
+                </g>
               )}
             </g>
           ))}
         </g>
       )}
-      {surprised || (mini && !specs && !shades && !laughing) ? (
+      {focused || thinking ? (
+        <g transform={`translate(0 ${specs || shades ? 32 : 22})`}>
+          <path {...outline} strokeWidth="6" d={thinking ? "M-9 0Q-1 -6 9 0" : state === "writing" ? "M-10 0H10" : "M-11 -3Q0 8 11 -3"} />
+        </g>
+      ) : surprised || state === "curious" || (mini && !specs && !shades && !laughing) ? (
         <ellipse cy={specs || shades ? 32 : 18} rx="6" ry="7.4" fill={ink} />
       ) : tongue && !specs && !shades && !sleeping ? (
         <>

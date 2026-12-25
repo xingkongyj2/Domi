@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement, createRef } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SuggestionRow } from "../../shared/suggested-reply";
@@ -7,7 +7,7 @@ import type { SuggestionRow } from "../../shared/suggested-reply";
 const fixture = vi.hoisted(() => ({
   on: true,
   calls: [] as Array<{ body: { botId: string; threadId: string; after: string }; signal?: AbortSignal }>,
-  answer: "Send it to Priya too" as string | null,
+  answer: "Would you like a shorter draft?" as string | null,
   pending: [] as Array<() => void>,
 }));
 vi.mock("@/lib/use-feature", () => ({ useFeature: (name: string) => name === "suggestedReplies" && fixture.on }));
@@ -16,7 +16,7 @@ vi.mock("@/state/store", () => ({
     fixture.calls.push({ body: JSON.parse(init.body), signal: init.signal });
     return new Promise((resolve, reject) => {
       init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
-      fixture.pending.push(() => resolve({ text: fixture.answer }));
+      fixture.pending.push(() => resolve({ text: fixture.answer, questionId: "q1" }));
     });
   },
 }));
@@ -33,12 +33,10 @@ const TURN = [ask("u1"), reply("b1")];
 let root: Root;
 let host: HTMLDivElement;
 let latest: SuggestedReply;
-const filled: string[] = [];
-const inputRef = createRef<HTMLTextAreaElement>();
-let props: Omit<SuggestedReplyInput, "inputRef" | "fill">;
+let props: SuggestedReplyInput;
 
-function Harness(input: Omit<SuggestedReplyInput, "inputRef" | "fill">) {
-  latest = useSuggestedReply({ ...input, inputRef, fill: (text) => filled.push(text) });
+function Harness(input: SuggestedReplyInput) {
+  latest = useSuggestedReply(input);
   return null;
 }
 
@@ -70,8 +68,7 @@ beforeEach(() => {
   fixture.on = true;
   fixture.calls.length = 0;
   fixture.pending.length = 0;
-  fixture.answer = "Send it to Priya too";
-  filled.length = 0;
+  fixture.answer = "Would you like a shorter draft?";
   props = { botId: "bot", threadId: "t1", messages: [], working: false, held: false, draft: "", attached: false };
   host = document.createElement("div");
   root = createRoot(host);
@@ -89,7 +86,7 @@ describe("useSuggestedReply", () => {
     expect(fixture.calls.map((call) => call.body)).toEqual([{ botId: "bot", threadId: "t1", after: "b1" }]);
     expect(latest.text).toBeNull();
     await answer();
-    expect(latest.text).toBe("Send it to Priya too");
+    expect(latest.text).toBe("Would you like a shorter draft?");
     render({});
     await settle();
     expect(fixture.calls).toHaveLength(1);
@@ -119,14 +116,20 @@ describe("useSuggestedReply", () => {
     expect(fixture.calls).toHaveLength(0);
   });
 
-  it("clears at the first keystroke and stays gone after the field is emptied", async () => {
+  it("keeps the question in view while typing a response and leaves Tab alone", async () => {
     render();
     await finishTurn();
     await answer();
-    render({ draft: "S" });
-    expect(latest.text).toBeNull();
+    const tab = key("Tab");
+    expect(latest.onKeyDown(tab)).toBe(false);
+    expect(tab.preventDefault).not.toHaveBeenCalled();
+    render({ draft: "好呀" });
+    expect(latest.text).toBe("Would you like a shorter draft?");
+    expect(latest.questionId).toBe("q1");
     render({ draft: "" });
-    expect(latest.text).toBeNull();
+    expect(latest.text).toBe("Would you like a shorter draft?");
+    act(() => latest.dismiss());
+    expect(latest.questionId).toBeUndefined();
   });
 
   it("cancels the request when the person starts typing", async () => {
@@ -139,27 +142,12 @@ describe("useSuggestedReply", () => {
     expect(latest.text).toBeNull();
   });
 
-  it("fills the field on Tab, and leaves Tab alone when there is nothing to take", async () => {
-    render();
-    expect(latest.onKeyDown(key("Tab"))).toBe(false);
-    await finishTurn();
-    await answer();
-    expect(latest.onKeyDown(key("Tab", { shiftKey: true }))).toBe(false);
-    expect(latest.onKeyDown(key("Tab", { ctrlKey: true }))).toBe(false);
-    const tab = key("Tab");
-    act(() => { expect(latest.onKeyDown(tab)).toBe(true); });
-    expect(tab.preventDefault).toHaveBeenCalled();
-    expect(filled).toEqual(["Send it to Priya too"]);
-    expect(latest.text).toBeNull();
-  });
-
   it("turns the suggestion down on Escape", async () => {
     render();
     await finishTurn();
     await answer();
     act(() => { expect(latest.onKeyDown(key("Escape"))).toBe(true); });
     expect(latest.text).toBeNull();
-    expect(filled).toEqual([]);
     expect(latest.onKeyDown(key("Escape"))).toBe(false);
   });
 
@@ -181,7 +169,7 @@ describe("useSuggestedReply", () => {
     render({ held: false, attached: true });
     expect(latest.text).toBeNull();
     render({ attached: false });
-    expect(latest.text).toBe("Send it to Priya too");
+    expect(latest.text).toBe("Would you like a shorter draft?");
   });
 
   it("asks nothing after a reply that ends in a card or choice, or a trivial one", async () => {
@@ -210,7 +198,7 @@ describe("useSuggestedReply", () => {
     await settle();
     expect(fixture.calls).toHaveLength(1);
     render({ threadId: "t1", messages: TURN });
-    expect(latest.text).toBe("Send it to Priya too");
+    expect(latest.text).toBe("Would you like a shorter draft?");
   });
 
   it("stays quiet when the answer is empty", async () => {

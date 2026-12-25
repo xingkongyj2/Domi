@@ -53,7 +53,31 @@
   overflow-wrap: anywhere;
   overflow: hidden;
 }
+[data-home-stage=""] .conversation-content {
+  grid-template-rows: minmax(min-content, 1.6fr) auto 1fr;
+}
+[data-home-stage] .conversation-heading {
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(6px, 1.4cqh, 12px);
+  padding: 0 0 clamp(18px, 4cqh, 32px);
+}
+button.conversation-title {
+  max-width: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: clamp(22px, 4cqw, 28px);
+}
 button.conversation-title:hover { color: var(--color-ink-secondary) }
+[data-home-subtitle] {
+  display: block;
+  margin-top: 6px;
+  color: var(--color-ink-secondary);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
 .conversation-title:focus-visible, .conversation-list button:focus-visible, .conversation-manage:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
@@ -69,41 +93,36 @@ button.conversation-title:hover { color: var(--color-ink-secondary) }
 }
 .conversation-cast:has(:nth-child(4)) { --pal: clamp(44px, 7.4cqw, 60px) }
 .conversation-cast[data-expanded] { max-width: 55% }
+[data-home-stage] .conversation-cast { --pal: clamp(64px, min(24cqw, 15cqh), 108px) }
+[data-group-member-roster] { padding-bottom: 8px }
 .conversation-pal {
   width: var(--pal);
-  height: calc(var(--pal) * .81);
+  height: var(--pal);
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 .conversation-pal + .conversation-pal { margin-inline-start: calc(var(--pal) * -.065) }
 .conversation-pal > [data-avatar] {
   position: absolute;
   inset: 0;
+  margin: auto;
   width: var(--pal);
   height: var(--pal);
   transform-origin: 50% 80%;
 }
 .conversation-pal [data-tuanzi-variant] { width: 100%; height: 100% }
 .conversation-pal > [data-avatar="picture"] { max-width: var(--pal); max-height: var(--pal); scale: .8 }
-.conversation-pal:has(.conversation-star) { width: calc(1.46 * var(--pal)) }
 .conversation-pal .first-meet-star {
-  width: 46%;
+  width: 40%;
   left: auto;
-  inset-inline-end: 0;
-  top: 0;
+  inset-inline-end: -20%;
+  top: 2%;
   translate: 0 0;
   rotate: 16deg;
   pointer-events: none;
 }
 .conversation-star .first-meet-friend::before { content: none }
 .conversation-star .first-meet-glint { fill: var(--color-raised) }
-[data-plush]:has(textarea:focus:not(:placeholder-shown)) .conversation-pal > :is([data-avatar], .conversation-star) {
-  transform: translateY(23%);
-  filter: saturate(.78) blur(.55px);
-}
-.conversation-pal:is(:hover,:focus-visible) > [data-avatar] {
-  transform: translateY(-5%) rotate(-4deg);
-}
 .conversation-list {
   display: flex;
   flex-wrap: wrap;
@@ -194,17 +213,31 @@ button.conversation-title:hover { color: var(--color-ink-secondary) }
   .conversation-pal + .conversation-pal { margin-inline-start: 0 }
   .group-home-composer [data-composer-actions] select { min-height: 44px }
 }
+@keyframes conversation-float {
+  0%, 100% { translate: 0 0; rotate: 0deg }
+  50% { translate: 0 -5%; rotate: 2deg }
+}
 @keyframes desk-star-hop {
   0%, 68%, 100% { transform: translateY(15%) rotate(0) }
   83% { transform: translateY(-2%) rotate(-14deg) }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-reduced-motion="true"]) {
-    .conversation-pal > [data-avatar], .conversation-star { transition: transform 230ms ease-out, filter 230ms ease-out }
+    .conversation-pal > [data-avatar="mascot"] {
+      animation: conversation-float 4.2s ease-in-out infinite;
+      transition: transform 230ms ease-out;
+    }
+    .conversation-pal:nth-child(even) > [data-avatar] { animation-delay: -1.5s }
+    .conversation-pal:nth-child(3n) > [data-avatar] { animation-delay: -2.8s }
+    .conversation-pal:is(:hover,:focus-visible) > [data-avatar="mascot"] {
+      transform: translateY(-4%) rotate(-5deg);
+    }
     .conversation-list button, .conversation-manage { transition: box-shadow 180ms ease-out, transform 180ms ease-out }
     .conversation-list button:hover, .conversation-manage:hover { transform: translateY(-2px) }
     .conversation-list button:active, .conversation-manage:active { transform: none }
     .conversation-star .first-meet-star { animation: desk-star-hop 4.6s ease-in-out infinite }
-    [data-plush]:has(textarea:focus) .first-meet-star { animation-play-state: paused }
+    [data-plush]:has(textarea:focus:not(:placeholder-shown)) .conversation-pal :is([data-avatar], .first-meet-star) {
+      animation-play-state: paused;
+    }
   }
 }

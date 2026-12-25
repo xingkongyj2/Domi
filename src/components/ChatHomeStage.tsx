@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { useAssistantBackdropForBot } from "@/lib/assistant-backdrop";
+import { ASSISTANT_CATEGORIES, MARKET_ASSISTANTS, marketAssistantMatches } from "@/lib/assistant-market";
 import { brandStatus, productName } from "@/lib/brand";
 import { DEFAULT_BOT_NAME } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
@@ -59,6 +60,10 @@ export function ChatHomeStage({
   const customBrand = tianshu && brandStatus().source === "file";
   const section = bot.section?.trim();
   const title = bot.title?.trim();
+  const assistant = tianshu ? undefined : MARKET_ASSISTANTS.find((item) => marketAssistantMatches(bot, item));
+  const category = ASSISTANT_CATEGORIES.find((item) => item.id === assistant?.category);
+  const subtitle = tianshu ? t("chat.chiefOfStaff")
+    : category ? t(category.labelKey) : section || title || t("home.assistant.roleFallback");
   const role = section && title && section !== title
     ? `${section} · ${title}`
     : title || section || t("home.assistant.roleFallback");
@@ -76,15 +81,16 @@ export function ChatHomeStage({
       <div className="conversation-viewport">
         <div className="conversation-content mx-auto w-full max-w-[580px] shrink-0">
           <div className="conversation-heading">
+            {plush
+              ? <ConversationScene key={bot.id} scene={tianshu ? "horizon" : "contours"} bot={bot} onOpen={onOpenProfile} />
+              : <BotAvatar bot={bot} size={64} state="idle" animated trackPointer={false} />}
             <button type="button" data-home-avatar="" onClick={onOpenProfile}
               title={tianshu ? name : [role, caption].filter(Boolean).join(" · ")}
               aria-label={t("chat.openProfileAria", { name: bot.name })}
               className="conversation-title">
               <h1 dir="auto">{tianshu && plush ? t("home.greeting", { name }) : name}</h1>
+              <span data-home-subtitle="" dir="auto">{subtitle}</span>
             </button>
-            {plush
-              ? <ConversationScene key={bot.id} scene={tianshu ? "horizon" : "contours"} bot={bot} onOpen={onOpenProfile} />
-              : <BotAvatar bot={bot} size={48} state="idle" motion="none" />}
           </div>
           <div data-home-composer={tianshu ? "tianshu" : ""} className="relative z-[1] w-full text-start">
             {composer}

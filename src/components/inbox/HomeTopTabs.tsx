@@ -6,7 +6,7 @@ import { WorkspaceTab, WorkspaceTabs } from "../WorkspaceTabs";
 
 const HOME_TABS: readonly { id: HomeTab; labelKey: "home.tab.workspace" | "home.tab.activity"; character: TuanziVariantKey }[] = [
   { id: "workspace", labelKey: "home.tab.workspace", character: TUANZI_PRESETS.sun },
-  { id: "activity", labelKey: "home.tab.activity", character: "mix-purple-bell-plain" },
+  { id: "activity", labelKey: "home.tab.activity", character: "mix-purple-bell-plain-fur" },
 ];
 
 export function HomeTopTabs({ className, pending }: { className?: string; pending: number }) {

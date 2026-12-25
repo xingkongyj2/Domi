@@ -150,17 +150,16 @@ describe("NewBotCreateHost & NewBotCreateModal", () => {
     });
 
     const choose = (selector:string) => flushSync(() => document.querySelector<HTMLButtonElement>(selector)!.click());
-    choose('[data-tuanzi-option="mix-blue-spark-plain"]');
+    choose('[data-tuanzi-option="mix-blue-spark-plain-fur"]');
     choose('[data-tuanzi-tab="color"]');
-    choose('[data-tuanzi-option="mix-orange-spark-plain"]');
+    choose('[data-tuanzi-option="mix-orange-spark-plain-fur"]');
     choose('[data-tuanzi-tab="shape"]');
-    choose('[data-tuanzi-option="mix-orange-bunny-plain"]');
+    choose('[data-tuanzi-option="mix-orange-bunny-plain-fur"]');
     choose('[data-tuanzi-tab="charm"]');
-    choose('[data-tuanzi-option="mix-orange-bunny-specs"]');
-    expect(document.querySelector("[data-new-bot-create-modal] [data-tuanzi-variant]")?.getAttribute("data-tuanzi-variant")).toBe("mix-orange-bunny-specs");
-
-    choose('[data-tuanzi-tab="material"]');
     choose('[data-tuanzi-option="mix-orange-bunny-specs-fur"]');
+    expect(document.querySelector("[data-new-bot-create-modal] [data-tuanzi-variant]")?.getAttribute("data-tuanzi-variant")).toBe("mix-orange-bunny-specs-fur");
+
+    expect(document.querySelector('[data-tuanzi-tab="material"]')).toBeNull();
     const mascot = () => document.querySelector("[data-new-bot-create-modal] [data-tuanzi-variant]");
     expect(mascot()?.getAttribute("data-tuanzi-material")).toBe("fur");
     expect(mascot()?.querySelector("image")?.getAttribute("href")).toContain("bunny-fur.webp");

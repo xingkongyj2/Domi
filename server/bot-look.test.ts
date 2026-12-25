@@ -20,7 +20,7 @@ describe("a new bot's first look", () => {
 
   it("avoids the visible yellow default even when it has no saved ID", () => {
     const look = freshLook([{color:"chrome"}], () => 0);
-    expect(look.mascotBody).not.toBe("tuanzi-mix-yellow-mochi-plain");
+    expect(look.mascotBody).not.toBe("tuanzi-mix-yellow-mochi-plain-fur");
   });
 
   it("prefers a 小团子 character no bot here wears yet", () => {

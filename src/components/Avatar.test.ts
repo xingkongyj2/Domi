@@ -31,17 +31,17 @@ describe("MausAvatar body", () => {
     expect(render({ bodyId: "tuanzi-party-cool" })).toContain('data-tuanzi-variant="party-cool"');
   });
 
-  it("uses a tinted fur texture for a saved plush avatar and the original atlas for smooth", () => {
-    const fur = renderBot({ mascotBody: "tuanzi-mix-pink-cat-plain-fur" });
-    expect(fur).toContain('data-tuanzi-color="pink"');
-    expect(fur).toContain('data-tuanzi-material="fur"');
-    expect(fur).toContain("cat-fur.webp");
-    expect(fur).toContain("<feComponentTransfer");
-    const smooth = renderBot({ mascotBody: "tuanzi-mix-pink-cat-plain" });
-    expect(smooth).toContain('data-tuanzi-material="smooth"');
-    expect(smooth).toContain("cat.webp");
-    expect(smooth).not.toContain("<feComponentTransfer");
-  });
+  it.each(["tuanzi-mix-pink-cat-plain-fur", "tuanzi-mix-pink-cat-plain"] as const)(
+    "renders %s with the same tinted fur texture",
+    (mascotBody) => {
+      const markup = renderBot({ mascotBody });
+      expect(markup).toContain('data-tuanzi-color="pink"');
+      expect(markup).toContain('data-tuanzi-material="fur"');
+      expect(markup).toContain("cat-fur.webp");
+      expect(markup).toContain("<feComponentTransfer");
+      expect(markup).not.toContain("cat.webp");
+    },
+  );
 
   it("keeps legacy shape IDs and uses matching Domi silhouettes", () => {
     expect(render({ bodyId: "star" })).toContain('data-object-body="star"');
@@ -52,8 +52,10 @@ describe("MausAvatar body", () => {
   });
 
   it("paints the default 小团子 body in its custom colour", () => {
-    expect(render({ bodyColor: "#123456" })).toContain('fill="#123456"');
-    expect(render({ bodyColor: "not a colour" })).not.toContain('fill="not a colour"');
+    const tinted = render({ bodyColor: "#123456" });
+    expect(tinted).toContain("square-fur.webp");
+    for (const channel of [0x12, 0x34, 0x56]) expect(tinted).toContain(` ${channel / 255} `);
+    expect(render({ bodyColor: "not a colour" })).toBe(render({}));
   });
 
   it("falls back to 小团子 for an unknown body", () => {

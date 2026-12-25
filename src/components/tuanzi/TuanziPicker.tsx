@@ -9,7 +9,6 @@ import {
   mixTuanzi,
   TUANZI_CHARMS,
   TUANZI_COLORS,
-  TUANZI_MATERIALS,
   TUANZI_SHAPES,
   tuanziBodyId,
   tuanziLook,
@@ -20,15 +19,14 @@ import {
 import { MASCOT_KEYS } from "./mascots";
 import { TuanziMascot } from "./TuanziMascot";
 
-const modes = ["presets", "color", "shape", "charm", "material"] as const;
+const modes = ["presets", "color", "shape", "charm"] as const;
 type Mode = (typeof modes)[number];
 
-function describe({ color, shape, charm, material }: TuanziLook) {
+function describe({ color, shape, charm }: TuanziLook) {
   return [
     t(`tuanzi.color.${color}`),
     t(`tuanzi.shape.${shape}`),
     charm === "plain" ? "" : t(`tuanzi.charm.${charm}`),
-    material === "fur" ? t("tuanzi.material.fur") : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -37,15 +35,7 @@ function describe({ color, shape, charm, material }: TuanziLook) {
 function choices(mode: Mode, look: TuanziLook) {
   switch (mode) {
     case "presets":
-      return MASCOT_KEYS.map((key) => {
-        const preset = { ...tuanziLook(key), material: look.material };
-        return { key: mixTuanzi(preset), title: describe(preset) };
-      });
-    case "material":
-      return TUANZI_MATERIALS.map((material) => ({
-        key: mixTuanzi({ ...look, material }),
-        title: t(`tuanzi.material.${material}`),
-      }));
+      return MASCOT_KEYS.map((key) => ({ key, title: describe(tuanziLook(key)) }));
     case "color":
       return TUANZI_COLORS.map((color) => ({
         key: mixTuanzi({ ...look, color }),
@@ -109,7 +99,7 @@ export function TuanziPicker({
         </button>
       </div>
       <div
-        className="grid grid-cols-5 rounded-xl bg-ink/[0.045] p-0.5"
+        className="grid grid-cols-4 rounded-xl bg-ink/[0.045] p-0.5"
         role="tablist"
         aria-label={t("newBot.setup.avatarFacesAria")}
       >
@@ -161,11 +151,9 @@ export function TuanziPicker({
         data-tuanzi-options={mode}
         className={cn(
           "mt-2 grid content-start gap-1 overflow-y-auto p-0.5",
-          mode === "material"
-            ? "grid-cols-2"
-            : compact
-              ? "max-h-[180px] grid-cols-[repeat(auto-fit,minmax(36px,1fr))]"
-              : "max-h-[240px] grid-cols-[repeat(auto-fit,minmax(44px,1fr))]",
+          compact
+            ? "max-h-[180px] grid-cols-[repeat(auto-fit,minmax(36px,1fr))]"
+            : "max-h-[240px] grid-cols-[repeat(auto-fit,minmax(44px,1fr))]",
         )}
       >
         {options.map(({ key: option, title }) => {
@@ -182,17 +170,16 @@ export function TuanziPicker({
               onClick={() => select(option)}
               className={cn(
                 "flex items-center justify-center rounded-xl transition-colors duration-[120ms] hover:bg-ink/[0.06] disabled:opacity-50 motion-reduce:transition-none",
-                mode === "material" ? "flex-col gap-1 py-2 text-[12px] text-ink" : compact ? "h-10" : "h-11",
+                compact ? "h-10" : "h-11",
                 selected && "bg-composer ring-[1.5px] ring-ink ring-inset",
               )}
             >
               <TuanziMascot
                 variant={option}
-                size={mode === "material" ? (compact ? 66 : 90) : compact ? 32 : 38}
+                size={compact ? 32 : 38}
                 animated={false}
                 trackPointer={false}
               />
-              {mode === "material" && <span>{title}</span>}
             </button>
           );
         })}

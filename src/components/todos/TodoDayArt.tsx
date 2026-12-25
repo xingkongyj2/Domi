@@ -50,11 +50,11 @@ export function TodoDayArt({ period }: { period: Period }) {
     </>}
     {period === "noon" && <>
       <g transform="translate(24 24) rotate(12)"><Rays /></g>
-      <g transform="translate(7 7)"><TuanziMascot variant="mix-yellow-mochi-shades" size={34} animated={false} /></g>
+      <g transform="translate(7 7)"><TuanziMascot variant="mix-yellow-mochi-shades-fur" size={34} animated={false} /></g>
     </>}
     {period === "afternoon" && <>
       <g transform="translate(7 4)">
-        <TuanziMascot variant="mix-orange-mochi-plain" size={34} mood="happy" animated={false} />
+        <TuanziMascot variant="mix-orange-mochi-plain-fur" size={34} mood="happy" animated={false} />
       </g>
       <path fill="var(--color-app)" d="M2 30h44v15H2z" />
       <path fill={peach.accent} d="M4 31Q8 21 17 28Q24 33 32 26T45 31Z" />
@@ -68,7 +68,7 @@ export function TodoDayArt({ period }: { period: Period }) {
       <path d={star} transform="translate(35 11)" fill={gold.body} />
       <path d={star} transform="translate(8 9) scale(.65)" fill={gold.shade} />
       <g transform="translate(1 15)">
-        <TuanziMascot variant="mix-purple-cloud-plain" size={32} mood="sleep" animated={false} />
+        <TuanziMascot variant="mix-purple-cloud-plain-fur" size={32} mood="sleep" animated={false} />
       </g>
     </>}
   </svg>;

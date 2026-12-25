@@ -27,10 +27,14 @@ const watchers = new Set<() => void>();
 export function openBotSettings(
   dispatch: (action: Action) => void,
   section: BotSettingsSection,
-  options: { botId?: string; page?: PageId; anchor?: string } = {},
+  options: { botId?: string; page?: PageId; anchor?: string; preserveSelection?: boolean } = {},
 ): void {
   latest = { section, ...(options.page ? { page: options.page } : {}), ...(options.anchor ? { anchor: options.anchor } : {}), nonce: (latest?.nonce ?? 0) + 1 };
-  dispatch({ type: "toggleSettings", open: true, section, ...(options.botId !== undefined ? { botId: options.botId } : {}) });
+  dispatch({
+    type: "toggleSettings", open: true, section,
+    ...(options.botId !== undefined ? { botId: options.botId } : {}),
+    ...(options.preserveSelection ? { preserveSelection: true } : {}),
+  });
   for (const watch of Array.from(watchers)) watch();
 }
 

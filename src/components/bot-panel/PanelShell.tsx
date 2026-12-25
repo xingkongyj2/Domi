@@ -118,7 +118,7 @@ export function BotPanel({ bot, derived, linkedSection, onClose, children }: {
       <div ref={bodyRef} data-bot-settings-scroller="" className="@container relative min-h-0 flex-1 overflow-y-auto px-4 pb-7">
         {page === null ? (
           <>
-            <div className="relative mt-3.5" ref={editorRef}>
+            <div className="relative mt-3.5 scroll-mt-3.5" data-panel-card="profile" ref={editorRef}>
               <PanelHero
                 bot={bot}
                 activeState={derived.activeState}

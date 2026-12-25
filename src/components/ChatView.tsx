@@ -13,7 +13,6 @@ import { VersionSwitch } from "@/components/VersionSwitch";
 import { rememberComputerPanelOpen } from "@/lib/computer-panel-focus";
 import { useCaptionChrome, useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import {
-  api,
   currentTaskBot,
   formatTime,
   openThread,
@@ -670,6 +669,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
   const showThreads = useShowThreads();
   const remoteClient = false;
   const { dragProps: headerDragProps, noDragStyle: headerNoDragStyle } = useCaptionChrome();
+  const [suggestionHost, setSuggestionHost] = useState<HTMLDivElement | null>(null);
   const composerDockRef = useRef<HTMLDivElement>(null);
   const composerDock = useComposerDockPad(composerDockRef);
   // An opened page fills the messages area, between the header and the message box, which stays usable.
@@ -849,6 +849,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
       bot={profile}
       home={isHome}
       tianshuHome={isHome}
+      suggestionHost={suggestionHost}
       replyTo={replyTo}
       onClearReply={clearReply}
       onConsumeReply={consumeReply}
@@ -877,7 +878,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
       >
         <div data-chathead-row className={cn("flex items-center justify-between", phone ? "gap-2" : "@max-[30rem]/chathead:flex-wrap @max-[30rem]/chathead:gap-y-1 @min-[30rem]/chathead:grid @min-[30rem]/chathead:grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)]")}>{advanced && !inForkPanel && <ChatActivityControls key={bot.threadId} activity={activity} botId={bot.id} style={headerNoDragStyle} />}
         <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1" : "@max-[30rem]/chathead:basis-full @min-[30rem]/chathead:col-start-2 @min-[30rem]/chathead:justify-self-center", simpleHead && phone && "justify-center")} style={headerNoDragStyle}>
-          {headTabs ? <HeaderThreadTabs bot={bot} /> : simpleHead ? (!isHome && (
+          {headTabs ? <HeaderThreadTabs bot={bot} /> : !inForkPanel ? null : simpleHead ? (!isHome && (
             <ChatHeadPill
               bot={bot} switcher={false}
               avatar={{ state: stateForBot({ ...bot, messages }), motion: headerMotion, motionKey: mascotMotion?.nonce ?? 0, animated: headerAnimated }}
@@ -904,15 +905,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
               </button>
               <RenameTitle
                 value={bot.name}
-                onCommit={(name) => {
-                  if (false) {
-                    void api(`/api/bots/${bot.id}/profile`, { method: "PATCH", body: JSON.stringify({ name }) })
-                      .then(({ bot: updated }) => dispatch({ type: "botPatched", bot: updated }))
-                      .catch((cause) => dispatch({ type: "error", message: cause instanceof Error ? cause.message : String(cause) }));
-                  } else {
-                    dispatch({ type: "updateBot", botId: bot.id, patch: { name } });
-                  }
-                }}
+                onCommit={(name) => dispatch({ type: "updateBot", botId: bot.id, patch: { name } })}
                 onActivate={() => dispatch({ type: "toggleSettings", open: true })}
                 showEditButton
                 className="truncate text-[14px] font-semibold text-ink"
@@ -1031,8 +1024,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
         <>
           <div
             ref={scrollRef}
-            className="glass-scroller h-full overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 [overflow-anchor:none]" data-top-fade={phone && !topBar && !inForkPanel && simpleHead ? "" : undefined}
-            data-card-top-fade={hideHeader ? "" : undefined}
+            className="glass-scroller h-full overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 [overflow-anchor:none]"
             style={{ scrollPaddingBottom: composerDock.pad }}
             {...scrollHandlers}
           >
@@ -1044,7 +1036,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
               style={
                 hideHeader || inForkPanel
                   ? {
-                      paddingTop: `calc(var(--glass-top, 0px) + ${hideHeader ? 24 : 12}px)`,
+                      paddingTop: inForkPanel ? "calc(var(--glass-top, 0px) + 12px)" : undefined,
                       paddingBottom: `calc(${composerDock.pad} + 12px)`,
                     }
                   : { paddingBottom: composerDock.pad }
@@ -1091,6 +1083,9 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
                   onReply={selectReply}
                 />
               </PagePaneContext></ChatBusyContext></LiveToolsContext></ChatRowsContext.Provider>
+              {!switchPending && laterCount === 0 && (
+                <div ref={setSuggestionHost} data-follow-up="" aria-live="polite" className="ms-10 max-w-[calc(100%-2.5rem)] self-start empty:hidden" />
+              )}
               {stopNoticeDue(messages, stoppedAt, busy) && <CancelledTurnRow name={PERSON_STOPPED_TURN_NAME} />}
               {laterCount > 0 && (
                 <div className="flex justify-center">

@@ -11,32 +11,33 @@ import {
   TUANZI_SHAPES,
   TUANZI_CHARMS,
   TUANZI_PRESETS,
-  TUANZI_MATERIALS,
 } from "./tuanzi-bodies.ts";
 import { botBodyId } from "./bot-body.ts";
 
 describe("Domi mascot combinations", () => {
   it("keeps every preset and generated appearance valid in a saved or exported bot", () => {
     const all = TUANZI_BODY_IDS.filter((body) => body.startsWith("tuanzi-mix-"));
-    expect(all).toHaveLength(TUANZI_COLORS.length * TUANZI_SHAPES.length * TUANZI_CHARMS.length * TUANZI_MATERIALS.length);
+    expect(all).toHaveLength(TUANZI_COLORS.length * TUANZI_SHAPES.length * TUANZI_CHARMS.length * 2);
     expect(new Set(Object.values(TUANZI_PRESETS)).size).toBe(24);
     for (const key of Object.values(TUANZI_PRESETS)) expect(all).toContain(tuanziBodyId(key));
     for (const body of all) {
       expect(body).toMatch(/^[a-z0-9-]{1,40}$/);
-      expect(tuanziBodyId(mixTuanzi(tuanziLook(tuanziVariantFromBodyId(botBodyId(body)))))).toBe(body);
+      expect(botBodyId(body)).toBe(body);
+      const look = tuanziLook(tuanziVariantFromBodyId(body));
+      expect(tuanziBodyId(mixTuanzi(look))).toBe(body.endsWith("-fur") ? body : body + "-fur");
     }
     expect(isTuanziBody("tuanzi-mix-blue-spark-nope")).toBe(false);
     expect(isTuanziBody("tuanzi-mix-red-unknown-sprout")).toBe(false);
   });
-  it("keeps the chosen finish on shuffle and preserves original IDs for smooth avatars", () => {
-    const base = tuanziLook(TUANZI_PRESETS.sun);
-    expect(base.material).toBe("smooth");
-    expect(mixTuanzi(base)).toBe("mix-yellow-mochi-plain");
-    const fur = mixTuanzi({ ...base, material: "fur" });
-    expect(fur).toBe("mix-yellow-mochi-plain-fur");
-    const next = freshTuanzi([tuanziBodyId(fur)], fur, () => 0);
-    expect(tuanziLook(next).material).toBe("fur");
+  it("uses a single fur look for saved IDs with and without the suffix", () => {
+    const legacy = "mix-yellow-mochi-plain";
+    const fur = TUANZI_PRESETS.sun;
+    expect(tuanziLook(legacy)).toEqual(tuanziLook(fur));
+    expect(freshTuanzi([], undefined, () => 0)).toBe(fur);
+    const next = freshTuanzi([tuanziBodyId(legacy)], undefined, () => 0);
+    expect(next).toMatch(/-fur$/);
     expect(next).not.toBe(fur);
+    expect(freshTuanzi([], legacy, () => 0)).toBe(next);
     expect(isTuanziBody(tuanziBodyId(fur) + "-fur")).toBe(false);
   });
 

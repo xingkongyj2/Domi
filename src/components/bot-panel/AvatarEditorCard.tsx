@@ -29,6 +29,10 @@ const CROP_KEY: Record<(typeof IMAGE_CROPS)[number], LocaleKey> = {
   square: "botPanel.avatar.square",
 };
 
+function editorBody(bot: Pick<Bot, "mascotBody" | "color">) {
+  return isTuanziBody(bot.mascotBody) ? displayedTuanzi(bot) : bot.mascotBody ?? "cursor";
+}
+
 export function AvatarEditorCard({ bot, activeState: _activeState, onPatch, onClose }: {
   bot: Bot;
   activeState: MausState;
@@ -45,9 +49,9 @@ export function AvatarEditorCard({ bot, activeState: _activeState, onPatch, onCl
     tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
   }, []);
   const pickMascot = (patch: AvatarPatch) => onPatch(crop === "mascot" ? patch : { ...patch, avatarCrop: "mascot" });
-  const body = bot.mascotBody ?? "cursor";
+  const body = editorBody(bot);
   const bots = useBotsApartFromTurns(), dispatch = useStoreDispatch();
-  const othersToMatch = bots.filter((other) => other.id !== bot.id && (other.mascotBody ?? "cursor") !== body);
+  const othersToMatch = bots.filter((other) => other.id !== bot.id && editorBody(other) !== body);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape") return;

@@ -80,19 +80,17 @@ describe("BotProfileAvatarCard mascot editor", () => {
     }
   });
 
-  it("selects the saved preset and exposes all four independently editable parts", () => {
-    const markup = renderCard(makeBot({mascotBody:"tuanzi-mix-green-square-specs"}));
-    for (const tab of ["presets", "color", "shape", "charm", "material"]) {
-      expect(markup).toContain(`data-tuanzi-tab="${tab}"`);
-    }
-    expect(markup).toContain('data-tuanzi-shuffle');
-    expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-tuanzi-option="mix-green-square-specs"/);
-  });
-
-  it("shows a saved plush look and keeps the preset selected", () => {
-    const markup = renderCard(makeBot({ mascotBody: "tuanzi-mix-green-square-specs-fur" }));
-    expect(markup).toContain('data-tuanzi-material="fur"');
-    expect(markup).toContain("square-fur.webp");
-    expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-tuanzi-option="mix-green-square-specs-fur"/);
-  });
+  it.each(["tuanzi-mix-green-square-specs", "tuanzi-mix-green-square-specs-fur"] as const)(
+    "selects the fur preset for %s without a material selector",
+    (mascotBody) => {
+      const markup = renderCard(makeBot({ mascotBody }));
+      expect(markup.match(/data-tuanzi-tab="[^"]+"/g)).toEqual([
+        'data-tuanzi-tab="presets"', 'data-tuanzi-tab="color"', 'data-tuanzi-tab="shape"', 'data-tuanzi-tab="charm"',
+      ]);
+      expect(markup).toContain("data-tuanzi-shuffle");
+      expect(markup).toContain('data-tuanzi-material="fur"');
+      expect(markup).toContain("square-fur.webp");
+      expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-tuanzi-option="mix-green-square-specs-fur"/);
+    },
+  );
 });

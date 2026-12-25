@@ -1077,6 +1077,8 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   const selectedGroup = state.activeView === "chat" ? state.groups.find((candidate) => candidate.id === state.selectedId) : undefined;
   const studioOpen = rail && !phone && !inboxPage && Boolean(selectedGroup);
   const compactNavigation = density === "icons" && !studioOpen;
+  const macChatRail = compactNavigation && topBar && capabilities.windowChrome === "mac-inset"
+    && state.activeView === "chat" && !selectedGroup && !inboxPage && !covered;
   const navigationRef = useCallback((node: HTMLDivElement | null) => {
     onNavigationSlot?.(node ? { node, compact: compactNavigation } : null);
   }, [onNavigationSlot, compactNavigation]);
@@ -1199,6 +1201,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
         rail ? "flex-row" : "flex-col",
         sizing.resizing && !sizing.snapping ? "transition-none" : "transition-[width] duration-200 motion-reduce:transition-none",
         density === "icons" ? (rail && studioOpen ? "w-[316px]" : "w-[56px]") : "w-[280px] md:w-[var(--sidebar-width)]",
+        macChatRail && "md:min-w-[76px] md:[&>[data-sidebar-rail]]:mx-auto",
         "md:max-w-[var(--sidebar-max)]",
         // max-md: rather than an md: cancel: Tailwind v4 emits the native `translate`, and any value but `none` makes
         // this a containing block for its `fixed` descendants.

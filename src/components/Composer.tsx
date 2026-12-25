@@ -1,6 +1,7 @@
 import { ComposerForkError, useComposerFork } from "./ComposerFork";
 import { isNewChatThread, newChatSurface } from "@/state/new-chat";
-import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
+import { createPortal } from "react-dom";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type SetStateAction } from "react";
 import { AtSign, Square } from "lucide-react";
 import { DefaultResponderSelect } from "./RoomHeader";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select"; import { useStoreRef } from "@/state/store-ref"; import { sameDrawnBots } from "@/lib/drawn-bots";
@@ -34,7 +35,7 @@ import {
 } from "@/lib/drafts";
 import { MentionMenu, type MentionChoice } from "./MentionMenu"; import { hiddenFromSidebar, useViewerEmail } from "@/lib/default-bot";
 import { SlashCommandMenu } from "./SlashCommandMenu"; import { ComposerFailedSends } from "./ComposerFailedSends";
-import { MentionTextarea } from "./MentionTextarea"; import { useSuggestedReply } from "./use-suggested-reply"; import { SUGGESTION_HINT_ID, SuggestedReplyGhost } from "./SuggestedReplyGhost";
+import { MentionTextarea } from "./MentionTextarea"; import { useSuggestedReply } from "./use-suggested-reply"; import { SuggestedReplyBubble } from "./SuggestedReplyBubble";
 import { ComposerAttachments, pathForFile } from "./ComposerAttachments";
 import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
 import { takePointedChips } from "@/lib/pointed-chips";
@@ -108,6 +109,7 @@ export function Composer({
   members,
   home = false,
   tianshuHome = false,
+  suggestionHost,
   onEditLast,
   replyTo,
   onClearReply,
@@ -120,6 +122,7 @@ export function Composer({
   members?: Bot[];
   home?: boolean;
   tianshuHome?: boolean;
+  suggestionHost?: HTMLElement | null;
   onEditLast?: () => void;
   replyTo?: Message | null;
   onClearReply?: () => void;
@@ -520,7 +523,8 @@ export function Composer({
     || isNewChatThread(threadId)
     || (group ? group.messages.length === 0 : bot ? visibleMessages(bot).filter((m) => !m.helperIntro && !m.helperFollowup).length === 0 : false);
   const homeHero = Boolean(home && simpleDock);
-  const suggestion = useSuggestedReply({ botId: group ? undefined : bot?.id, threadId, messages: !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: locked || blocking || pendingCount > 0 || Boolean(replyTo), draft: text, attached: attachments.length > 0, inputRef, fill: (value) => { editText(value); setCaret(value.length); } });
+  const suggestionId = useId();
+  const suggestion = useSuggestedReply({ botId: group || !suggestionHost ? undefined : bot?.id, threadId, messages: !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: locked || blocking || pendingCount > 0 || Boolean(replyTo), draft: text, attached: attachments.length > 0 });
   const stoppable = busy || Boolean(!group && bot?.waitingForTeammates);
   const stopInSlot = simpleDock && stoppable && !locked && !hasContent;
   const slot = slotColors(bot?.color, Boolean(group));
@@ -608,7 +612,7 @@ export function Composer({
       const points = effectiveChannelMode === "goal" ? null : takePointedChips(threadId);
       const page = effectiveChannelMode === "goal" ? undefined : openPageFor(threadId);
       dispatch({
-        type: "send", botId: bot.id, text: body, sendId: sentDraft.sendId, replyToId: replyTo?.id, threadId, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
+        type: "send", botId: bot.id, text: body, sendId: sentDraft.sendId, replyToId: replyTo?.id, questionId: suggestion.questionId, threadId, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
         ...(points ? { pointed: points.pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}),
         onError: () => { points?.restore(); restoreDraft(sentDraft); },
       });
@@ -719,6 +723,10 @@ export function Composer({
 
   return (
     <div className={cn("pointer-events-none relative px-4", singleRow ? "pb-3" : "pb-4")}>
+      {suggestionHost && suggestion.text && createPortal(
+        <SuggestedReplyBubble id={suggestionId} text={suggestion.text} onFocusInput={() => inputRef.current?.focus()} onDismiss={suggestion.dismiss} />,
+        suggestionHost,
+      )}
       <div className="pointer-events-auto relative w-full">
         {fork.error && <ComposerForkError message={fork.error} onRetry={() => { inputRef.current?.focus(); send(); }} />}
         <ComposerFailedSends draftId={draftId} failedSends={failedSends} onRetry={retryFailedSend} />
@@ -804,7 +812,7 @@ export function Composer({
             </div>
           )}
           <MentionTextarea
-          wrapperClassName={tianshuCard ? "w-full" : undefined} ghost={suggestion.text ? <SuggestedReplyGhost text={suggestion.text} onUse={suggestion.accept} /> : undefined}
+          wrapperClassName={tianshuCard ? "w-full" : undefined}
           inputRef={inputRef}
           peers={group ? members ?? [] : bots.filter((member) => member.id !== bot?.id)}
           everyone={Boolean(group && !group.dm)}
@@ -895,8 +903,8 @@ export function Composer({
           // Not disabled during an upload: a disabled element drops keyboard focus for good. send() refuses while one
           // is pending.
           disabled={blocking || locked}
-          aria-busy={bot?.awaitingThreadSnapshot || undefined} aria-describedby={suggestion.text ? SUGGESTION_HINT_ID : undefined}
-          placeholder={suggestion.text ?? composerPlaceholder({
+          aria-busy={bot?.awaitingThreadSnapshot || undefined} aria-describedby={suggestion.text ? suggestionId : undefined}
+          placeholder={composerPlaceholder({
             simple: true, home, tianshuHome: tianshuCard, approval: blocking, attaching: attachmentPending, listening: false,
             replying: Boolean(replyTo), busy, canSteer: steersNow, queued: pendingCount > 0, busyName, sendLabel, group, members: members ?? [],
             jevOn: jevRoomRoutingOn(state.config), goal: channelMode === "goal", botName: bot?.name ?? "",

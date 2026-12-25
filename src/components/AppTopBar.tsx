@@ -166,12 +166,12 @@ export function AppTopBar({
           showTopTabs
             ? "flex h-full min-w-0 flex-1 items-end gap-2"
             : "grid h-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-2",
-          macRailOnly ? "pl-3" : railOnly ? "pl-1" : "pl-2",
+          !showTopTabs && (macRailOnly ? "pl-3" : railOnly ? "pl-1" : "pl-2"),
           win ? "pr-[140px]" : "pr-3",
         )}
       >
-        {railOnly && (
-          <div className={cn("relative start-1 flex shrink-0 items-center gap-1", showTopTabs ? "self-center" : "col-start-1 justify-self-start")} style={noDragStyle}>
+        {railOnly && !showTopTabs && (
+          <div className="relative start-1 col-start-1 flex shrink-0 items-center gap-1 justify-self-start" style={noDragStyle}>
             <NavHistoryButtons buttonClassName={TOP_BAR_ICON_BUTTON} />
             {sidebarModeButton}
           </div>
@@ -247,6 +247,10 @@ export function AppTopBar({
         )}
 
         <div className={cn("relative start-1 flex shrink-0 items-center gap-1", showTopTabs ? "self-center" : "col-start-3 justify-self-end")} style={noDragStyle}>
+          {railOnly && showTopTabs && <>
+            <NavHistoryButtons buttonClassName={TOP_BAR_ICON_BUTTON} />
+            {sidebarModeButton}
+          </>}
           {page && (
             <button type="button" aria-label={page.closeLabel} title={page.closeLabel} onClick={page.onClose} className={TOP_BAR_ICON_BUTTON}>
               <X size={16} aria-hidden="true" />
