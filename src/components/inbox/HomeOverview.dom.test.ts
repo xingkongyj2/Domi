@@ -104,7 +104,8 @@ describe("HomeOverview Golden Bento dashboard", () => {
     const greeting = document.querySelector("[data-home-greeting]")!;
     expect(greeting.querySelector("[data-sidebar-brand-icon]")).not.toBeNull();
     expect(greeting.textContent).toContain("Alex");
-    expect(greeting.className).toContain("@3xl:col-span-5");
+    expect(greeting.querySelector("h1")?.textContent).toContain("Alex");
+    expect(greeting.className).toContain("@3xl:col-span-4");
 
     const weather = document.querySelector<HTMLElement>("[data-home-weather]")!;
     expect(weather.dataset.homeWeather).toBe("clear");
@@ -131,7 +132,7 @@ describe("HomeOverview Golden Bento dashboard", () => {
 
     const automations = document.querySelector("[data-home-automations]")!;
     expect(automations.textContent).toContain("Morning briefing");
-    expect(automations.className).toContain("@3xl:col-span-3");
+    expect(automations.className).toContain("@3xl:col-span-4");
   });
 
   it("renders full-bleed movie backdrop, last search badge, continue watching action, and balanced Golden Bento spans", async () => {

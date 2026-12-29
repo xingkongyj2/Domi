@@ -18,8 +18,7 @@
 }
 .notes-page[data-collapsed] .notes-list,
 .notes-list-header .notes-mobile-toggle,
-.notes-document-header .notes-mobile-toggle,
-.notes-page:not([data-collapsed]) .notes-document-header h1 { display: none; }
+.notes-document-header .notes-mobile-toggle { display: none; }
 .notes-divider {
   position: absolute;
   inset-block: 0;
@@ -54,11 +53,9 @@
   gap: 0.125rem;
 }
 .notes-list-header, .notes-document-header { flex: none; }
-.notes-list-header { padding-inline-end: 0.75rem; }
-.notes-list-header h1 { flex: 1; }
+.notes-list-header { justify-content: space-between; padding-inline-end: 0.75rem; }
 .notes-document-header { padding-inline-start: 1rem; }
 .notes-page[data-collapsed] .notes-document-header { padding-inline-start: 0; }
-.notes-document-header h1 { margin-inline-end: 0.5rem; }
 @media (width >= 48rem) {
   @container document (width >= 42rem) {
     .notes-page[data-note-open] .notes-document-header {
@@ -619,7 +616,6 @@
   .notes-page[data-mobile-list] .notes-list { display: flex; flex: 1; }
   .notes-list-header .notes-mobile-toggle,
   .notes-document-header .notes-mobile-toggle { display: inline-flex; }
-  .notes-page:not([data-collapsed]) .notes-document-header h1 { display: block; }
   .notes-document-header { padding-inline-start: 0; }
   .notes-list-header { padding-inline-end: 0; }
 }

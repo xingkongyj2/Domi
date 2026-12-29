@@ -108,7 +108,7 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
     expect(inboxHtml).not.toContain("data-top-bar-right=");
     expect(inboxHtml).not.toContain("data-home-top-tabs");
     expect(inboxHtml).toContain("data-home-greeting");
-    expect(inboxHtml).toContain("tool-page-heading");
+    expect(inboxHtml).not.toContain("tool-page-toolbar");
     expect(inboxHtml).not.toContain("data-home-activity-panel");
   });
 

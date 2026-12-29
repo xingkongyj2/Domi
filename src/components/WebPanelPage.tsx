@@ -3,7 +3,7 @@
 // never loads) falls back to a button that opens it in the browser.
 // A pinned chat page (a bot's show_html page) is fetched from the server and
 // framed exactly as the chat frames it.
-import { AppWindow, ExternalLink, Globe, PinOff, RotateCw } from "lucide-react";
+import { ExternalLink, PinOff, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { openExternalLink } from "@/lib/app-links";
@@ -17,7 +17,7 @@ import { useAppPagePatch } from "@/state/held-tails";
 import type { AppDocument } from "../../shared/app";
 import { AppDocumentError, fetchAppDocument } from "./app/app-api";
 import { AppFrame, type AppFrameHandle } from "./app/AppFrame";
-import { TOOL_PAGE_TITLE, ToolPage, ToolPageHeaderFrame } from "./ToolPageShell";
+import { ToolPage, ToolPageHeaderFrame } from "./ToolPageShell";
 import { AppPlaceholder } from "./app/AppChrome";
 
 const LOAD_TIMEOUT_MS = 10_000;
@@ -58,9 +58,7 @@ export function WebPanelPage() {
 
   return (
     <ToolPage label={panel.name}>
-      <ToolPageHeaderFrame>
-        <Globe size={16} className="shrink-0 text-ink-secondary" />
-        <h1 className={`${TOOL_PAGE_TITLE} flex-1`} title={panel.url}>{panel.name}</h1>
+      <ToolPageHeaderFrame className="justify-end">
         <button
           type="button"
           className="ui-icon-button shrink-0"
@@ -138,9 +136,7 @@ function PinnedChatPageView({ panel, page, panels }: { panel: WebPanel; page: Pi
 
   return (
     <ToolPage label={panel.name} data-pinned-page={page.messageId}>
-      <ToolPageHeaderFrame>
-        <AppWindow size={16} className="shrink-0 text-ink-secondary" />
-        <h1 className={`${TOOL_PAGE_TITLE} flex-1`}>{panel.name}</h1>
+      <ToolPageHeaderFrame className="justify-end">
         <button
           type="button"
           className="ui-icon-button shrink-0"

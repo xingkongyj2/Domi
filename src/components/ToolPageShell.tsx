@@ -25,15 +25,9 @@ export function ToolPage({ label, embedded = false, children, ...attributes }: T
   );
 }
 
-export function ToolPageHeading({ title, children, tourId, reserveCaption }: {
-  title: string;
-  children?: ReactNode;
-  tourId?: string;
-  reserveCaption?: boolean;
-}) {
+export function ToolPageToolbar({ children, tourId, reserveCaption }: Pick<ToolPageHeaderFrameProps, "children" | "tourId" | "reserveCaption">) {
   return (
-    <ToolPageHeaderFrame tourId={tourId} reserveCaption={reserveCaption} className="tool-page-column tool-page-heading">
-      <h1 className={TOOL_PAGE_TITLE} title={title}>{title}</h1>
+    <ToolPageHeaderFrame tourId={tourId} reserveCaption={reserveCaption} className="tool-page-column tool-page-toolbar">
       {children}
     </ToolPageHeaderFrame>
   );
@@ -58,7 +52,7 @@ interface ToolPageHeaderFrameProps {
   reserveCaption?: boolean;
   tourId?: string;
   className?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 /** A full-width header clears the macOS traffic lights. A header beside a sidebar clears the phone's drawer button. */

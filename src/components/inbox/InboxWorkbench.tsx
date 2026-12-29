@@ -5,7 +5,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useInboxPanel } from "@/state/inbox";
 import type { AttentionThread, BotFace, OpenThread } from "../SidebarBotActivity";
-import { TOOL_PAGE_SECTION, ToolPage, ToolPageActions, ToolPageContent, ToolPageHeading, ToolPageSearch } from "../ToolPageShell";
+import { useCaptionChrome } from "../DesktopCapabilities";
+import { TOOL_PAGE_SECTION, ToolPage, ToolPageActions, ToolPageContent, ToolPageSearch, ToolPageToolbar } from "../ToolPageShell";
 import { CONTENT_CARD } from "../elevated";
 import { TuanziMascot } from "../tuanzi/TuanziMascot";
 import { ActivityRow } from "./ActivityRow";
@@ -56,6 +57,7 @@ export function InboxWorkbench(props: InboxWorkbenchProps) {
   const [showDone, setShowDone] = useState<boolean>();
   const pinnedActive = useAttentionPinned();
   const { tab = "workspace" } = useInboxPanel();
+  const { dragProps, windowsCaption } = useCaptionChrome();
   const title = t(tab === "activity" ? "home.tab.activity" : "inbox.panel.title");
   const showReading = !!reading && !!view;
   const items = useMemo(() => activityItems(inboxRows, doneRows, pinnedRows, activeEntries, finishedEntries),
@@ -147,16 +149,18 @@ export function InboxWorkbench(props: InboxWorkbenchProps) {
         </div>
       ) : (
         <>
-          <ToolPageHeading title={title}>
-            {tab === "activity" && (items.length > 0 || filtered) && (
+          {tab === "activity" && (items.length > 0 || filtered) ? (
+            <ToolPageToolbar>
               <ToolPageActions className="max-w-76 flex-1 flex-nowrap">
                 <ToolPageSearch data-workbench-search="" label={t("inbox.activity.search")} value={query}
                   onChange={value => { setQuery(value); setShowDone(undefined); setExpanded(false); }} />
                 <InboxFilterMenu filter={filter} items={items} faces={faces} change={changeFilter} />
               </ToolPageActions>
-            )}
-          </ToolPageHeading>
-          <ToolPageContent key={tab} className="@container">
+            </ToolPageToolbar>
+          ) : (
+            <div aria-hidden="true" {...dragProps} className={cn("h-14 shrink-0", windowsCaption ? "md:h-8" : "md:h-4")} />
+          )}
+          <ToolPageContent key={tab} className={cn("@container", tab === "workspace" && "pt-2")}>
             {tab === "workspace" ? (
               <HomeOverview now={now} entries={[...pinnedRows, ...activeEntries, ...finishedEntries]} rows={inboxRows} onJump={onJumpThread} onOpen={row => onOpenRow(row, inboxRows.map(item => item.id))} />
             ) : items.length || filtered ? (

@@ -79,7 +79,7 @@ afterEach(() => {
 });
 
 describe("settings sections", () => {
-  it("keeps New website beside the settings title only on the website list", () => {
+  it("keeps New website in the settings toolbar only on the website list", () => {
     fx.section = "publishedApps";
     flushSync(() => root.render(createElement(SettingsModal)));
     expect(header().querySelector("[data-new-website]")?.textContent).toBe("新建网站");
@@ -113,7 +113,7 @@ describe("settings sections", () => {
       expect(fx.section).toBe("data");
       expect(fx.anchor).toBe(id);
     }
-    expect(header().textContent).toContain("数据");
+    expect(header().querySelector("h2.sr-only")?.textContent).toBe("数据");
     expect(Array.from(body().querySelectorAll("h3"), (heading) => heading.textContent))
       .toEqual(["存储", "事件记录清理", "导入内容", "导出内容", "数据清空"]);
     for (const selector of ["[data-import-section=apps]", "[data-backup-import]", "[data-backup-export]", "[data-data-reset]"]) {

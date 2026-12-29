@@ -1964,9 +1964,14 @@ body {
   }
 }
 
+[data-tool-width="chat"] {
+  --tool-page-max: var(--chat-column-max);
+  --tool-page-gutter: 1rem;
+}
+
 .tool-page-column {
   --tool-page-width: 100%;
-  --tool-page-inset: max(1.5rem, (var(--tool-page-width) - 64.5rem) / 2);
+  --tool-page-inset: max(var(--tool-page-gutter, 1.5rem), (var(--tool-page-width) - var(--tool-page-max, 64.5rem)) / 2);
   width: 100%;
   padding-inline: var(--tool-page-inset);
 }
@@ -1977,18 +1982,18 @@ body {
   padding-inline-end: max(0px, var(--tool-page-inset) - var(--scrollbar-width));
 }
 
-.tool-page-heading {
+.tool-page-toolbar {
   min-height: 4rem;
   padding-block: 0.625rem;
 }
 
 @media (width < 48rem) {
-  .tool-page-column { --tool-page-inset: 1rem; }
-  .tool-page-heading { padding-inline-start: 3.5rem; }
+  .tool-page-column { --tool-page-gutter: 1rem; }
+  .tool-page-toolbar { padding-inline-start: max(3.5rem, var(--tool-page-inset)); }
 }
 
 @media (width >= 48rem) {
-  [data-tool-caption] .tool-page-heading, .tool-page-heading[data-caption-inset] {
+  [data-tool-caption] .tool-page-toolbar, .tool-page-toolbar[data-caption-inset] {
     padding-inline-end: max(140px, var(--tool-page-inset));
   }
 }

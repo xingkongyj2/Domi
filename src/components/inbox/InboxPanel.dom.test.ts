@@ -551,6 +551,8 @@ describe("the inbox's bot and status filters", () => {
     const home = document.querySelector<HTMLButtonElement>("[data-sidebar-inbox]")!;
     const activity = document.querySelector<HTMLButtonElement>("[data-sidebar-activity]")!;
     expect(document.querySelector("[data-home-top-tabs], [data-home-tab]")).toBeNull();
+    expect(document.querySelector("main")?.getAttribute("aria-label")).toBe("首页");
+    expect(document.querySelector("main > header")).toBeNull();
     expect(home.getAttribute("aria-current")).toBe("page");
     expect(activity.hasAttribute("aria-current")).toBe(false);
     expect(activity.querySelector("[data-inbox-activity]")).not.toBeNull();
@@ -560,7 +562,8 @@ describe("the inbox's bot and status filters", () => {
     await act(async () => activity.click());
     expect(activity.getAttribute("aria-current")).toBe("page");
     expect(home.hasAttribute("aria-current")).toBe(false);
-    expect(document.querySelector("main h1")?.textContent).toBe("动态");
+    expect(document.querySelector("main")?.getAttribute("aria-label")).toBe("动态");
+    expect(document.querySelector("main header h1")).toBeNull();
     expect(document.querySelector("[data-home-greeting]")).toBeNull();
     await click('[data-inbox-row="line-question"] button');
     expect(document.querySelector("[data-inbox-reading]")).not.toBeNull();

@@ -114,7 +114,8 @@ describe("saved apps on the apps page", () => {
     saved = [];
     await act(async () => root.render(createElement(WebsitesPage)));
     await settle();
-    expect(host.querySelector("header h1")?.textContent).toBe("我的网站");
+    expect(host.querySelector("main")?.getAttribute("aria-label")).toBe("我的网站");
+    expect(host.querySelector("header h1")).toBeNull();
     expect(host.querySelector("header [data-new-website]")?.textContent).toBe("新建网站");
     expect(host.querySelector("[data-apps-empty]")?.textContent).toBe("还没有网站");
     expect(host.querySelector("select, [role=combobox]")).toBeNull();
@@ -253,7 +254,8 @@ describe("a saved app open in its own view", () => {
     await settle();
     const view = host.querySelector<HTMLElement>(`[data-local-app-view="${BOARD.id}"]`)!;
     expect(view.dataset.localAppState).toBe("live");
-    expect(host.querySelector("h1")?.textContent).toBe("Sales board");
+    expect(host.querySelector("main")?.getAttribute("aria-label")).toBe("Sales board");
+    expect(host.querySelector("header h1")).toBeNull();
     const frame = view.querySelector("iframe")!;
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
     expect(frame.srcdoc).toContain("Sales board version 3");

@@ -19,7 +19,7 @@ import { FixButton, StatusMark } from "./automations/parts";
 import { RoutineEditor } from "./RoutineCalendarPage";
 import { Select } from "./Select";
 import { Segmented, Switch } from "./SettingsPrimitives";
-import { TOOL_PAGE_TITLE, ToolPage, ToolPageActions, ToolPageContent, ToolPageHeader, ToolPageHeading } from "./ToolPageShell";
+import { ToolPage, ToolPageActions, ToolPageContent, ToolPageHeader, ToolPageToolbar } from "./ToolPageShell";
 
 /** The bot filter earns its place only on a long list shared by several bots. */
 const FILTER_FROM = 9;
@@ -78,14 +78,13 @@ export function TriggersPage({ onBack, onOpenRoom, reserveCaption = false }: { o
   );
 
   return (
-    <ToolPage label={title}>
+    <ToolPage label={title} data-tool-width={view === "list" ? "chat" : undefined}>
       {view === "calendar" ? (
         <ToolPageHeader backLabel={t("automations.back")} onBack={onBack} backRef={backButtonRef} besideSidebar={false} reserveCaption={reserveCaption} tourId="automations-page">
-          <h1 className={TOOL_PAGE_TITLE}>{title}</h1>
           {toolbar}
         </ToolPageHeader>
       ) : (
-        <ToolPageHeading title={title} reserveCaption={reserveCaption} tourId="automations-page">{toolbar}</ToolPageHeading>
+        <ToolPageToolbar reserveCaption={reserveCaption} tourId="automations-page">{toolbar}</ToolPageToolbar>
       )}
 
       <div className="relative flex min-h-0 flex-1">

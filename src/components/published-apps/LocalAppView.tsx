@@ -13,7 +13,7 @@ import { AppFrame, type AppFrameHandle, type AppFrameProblem } from "../app/AppF
 import { desktopFailedText, InstalledMark, installItems, LocalAppMark, type InstallActions } from "./LocalAppCard";
 import { addLocalAppToDesktop, installLocalApp, readInstalled, removeLocalAppFromDesktop, uninstallLocalApp, useAppInstall } from "@/lib/local-app-install";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "../SidebarPopoverMenu";
-import { TOOL_PAGE_TITLE, ToolPage, ToolPageActions, ToolPageHeader } from "../ToolPageShell";
+import { ToolPage, ToolPageActions, ToolPageHeader } from "../ToolPageShell";
 
 /** How often an open app looks for a version the bot made meanwhile. */
 const FOLLOW_MS = 15_000;
@@ -118,9 +118,8 @@ export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow, embe
 
   const header = (
     <>
-      <div className="flex min-w-0 flex-1 basis-40 items-center gap-2">
-        {app && <LocalAppMark app={app} bot={app ? botOf?.(app.botId) : undefined} size="sm" />}
-        <h1 dir="auto" className={TOOL_PAGE_TITLE} title={title}>{title}</h1>
+      <div className="flex items-center gap-2" title={title}>
+        {app && <LocalAppMark app={app} bot={botOf?.(app.botId)} size="sm" />}
         {app?.sample ? <span className="shrink-0 truncate text-[13px] text-ink-tertiary max-sm:hidden">{t("localApps.card.sample")}</span>
           : maker?.name && <span dir="auto" className="shrink-0 truncate text-[13px] text-ink-tertiary max-sm:hidden">{t("localApps.view.by", { bot: maker.name })}</span>}
         {installed && <span className="max-sm:hidden"><InstalledMark /></span>}

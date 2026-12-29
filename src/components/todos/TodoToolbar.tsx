@@ -5,7 +5,7 @@ import { WorkspaceTab, WorkspaceTabs } from "@/components/WorkspaceTabs";
 import { TuanziMascot } from "@/components/tuanzi/TuanziMascot";
 import { TUANZI_PRESETS } from "../../../shared/tuanzi-bodies";
 import { captionChrome, useDesktopCapabilities } from "@/components/DesktopCapabilities";
-import { ToolPageActions, ToolPageHeading } from "@/components/ToolPageShell";
+import { ToolPageActions, ToolPageToolbar } from "@/components/ToolPageShell";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { TODO_LIMITS, type Todo } from "../../../shared/todos";
@@ -35,8 +35,8 @@ export function TodoToolbar({ onHabit, onSearch, searching, disabled, onAdd, hab
   ];
   const add = modules[habit ? 1 : 0].action;
   return <>
-    <ToolPageHeading title={t("todos.title")}>
-      <WorkspaceTabs className="todo-tabs ms-auto" data-view={calendar ? "calendar" : habit ? "habits" : "list"}>
+    <ToolPageToolbar>
+      <WorkspaceTabs className="todo-tabs mx-auto" data-view={calendar ? "calendar" : habit ? "habits" : "list"}>
         {modules.map(({ label, character, isHabit }) => {
           const active = !calendar && isHabit === habit;
           return <WorkspaceTab key={character} character={character} aria-pressed={active}
@@ -45,7 +45,7 @@ export function TodoToolbar({ onHabit, onSearch, searching, disabled, onAdd, hab
           </WorkspaceTab>;
         })}
       </WorkspaceTabs>
-    </ToolPageHeading>
+    </ToolPageToolbar>
     <div className="tool-page-column todo-tools" style={noDragStyle}>
       {children}
       <ToolPageActions>

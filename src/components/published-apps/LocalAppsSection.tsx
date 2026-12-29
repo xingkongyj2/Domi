@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Grid2x2Plus } from "lucide-react";
-import { TOOL_PAGE_SECTION, ToolPageSearch } from "../ToolPageShell";
+import { TOOL_PAGE_SECTION } from "../ToolPageShell";
 import { CONTENT_CARD } from "../elevated";
 import { cn } from "@/lib/cn";
 
@@ -11,7 +11,7 @@ import { closeInbox } from "@/state/inbox";
 import { websiteUrl } from "./WebsiteLink";
 import { canBuildWebsite } from "./WebsiteComposer";
 import { t } from "@/lib/i18n";
-import { changeLocalApp, hideLocalApp, loadLocalApps, removeLocalApp, useLocalApps } from "@/lib/local-apps";
+import { changeLocalApp, hideLocalApp, loadLocalApps, removeLocalApp, type LocalAppsState } from "@/lib/local-apps";
 import { addLocalAppToDesktop, installLocalApp, removeLocalAppFromDesktop, uninstallLocalApp, useAppInstall } from "@/lib/local-app-install";
 import type { Action, AppState } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -74,10 +74,15 @@ export async function openAppWindow(id: string): Promise<boolean> {
 
 type Line = { kind: "removed"; app: LocalApp; undo(): void } | { kind: "failed"; text: string };
 
-export function LocalAppsSection({ onOpen, chat }: { onOpen: (id: string) => void; chat: ReturnType<typeof useWebsiteChat> }) {
+export function LocalAppsSection({ list, onOpen, chat, query, searchField }: {
+  list: LocalAppsState;
+  onOpen: (id: string) => void;
+  chat: ReturnType<typeof useWebsiteChat>;
+  query: string;
+  searchField?: ReactNode;
+}) {
   const bots = useStoreSelector((state) => state.bots);
-  const [query, setQuery] = useState("");
-  const { apps, status } = useLocalApps();
+  const { apps, status } = list;
   const [line, setLine] = useState<Line | null>(null);
   const pending = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   useEffect(() => { void loadLocalApps(); }, []);
@@ -144,7 +149,7 @@ export function LocalAppsSection({ onOpen, chat }: { onOpen: (id: string) => voi
     <section aria-labelledby="local-apps-title" data-local-apps={apps ? apps.length : status}>
       <div className="flex min-h-9 items-center justify-between gap-2">
         <h2 id="local-apps-title" className={cn(TOOL_PAGE_SECTION, "shrink-0")}>{heading}</h2>
-        {(query || (apps && apps.length > 1)) && <ToolPageSearch label={t("websites.search")} value={query} onChange={setQuery} />}
+        {searchField}
       </div>
       <div role="status" aria-live="polite" className="empty:hidden mt-3">
         {line?.kind === "removed" && (

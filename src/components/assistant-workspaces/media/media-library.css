@@ -104,10 +104,6 @@
     padding-block-start: 1.5rem;
   }
 
-  .media-toolbar-title {
-    margin-inline-start: calc(clamp(2rem, 5.5cqw, 5rem) - 1rem);
-  }
-
   .media-toolbar-header[data-caption-inset] .media-toolbar-search {
     max-inline-size: calc(100% - 124px);
   }

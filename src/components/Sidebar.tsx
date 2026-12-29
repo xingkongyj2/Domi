@@ -1079,8 +1079,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   const selectedGroup = state.activeView === "chat" ? state.groups.find((candidate) => candidate.id === state.selectedId) : undefined;
   const studioOpen = rail && !phone && !inboxPage && Boolean(selectedGroup);
   const compactNavigation = density === "icons" && !studioOpen;
-  const macChatRail = compactNavigation && topBar && capabilities.windowChrome === "mac-inset"
-    && state.activeView === "chat" && !selectedGroup && !inboxPage && !covered;
+  const macInsetRail = compactNavigation && topBar && capabilities.windowChrome === "mac-inset" && !covered;
   const navigationRef = useCallback((node: HTMLDivElement | null) => {
     onNavigationSlot?.(node ? { node, compact: compactNavigation, hasHeader: showNavTop } : null);
   }, [onNavigationSlot, compactNavigation, showNavTop]);
@@ -1180,7 +1179,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   );
 
   const resizeHandle = !phone && <SidebarResizeHandle sizing={sizing} sidebarRef={sidebarRef} avatars={density === "icons"}
-    avatarsWidth={studioOpen ? 316 : 56} onAvatars={(avatars) => setSidebarDensity(avatars ? "icons" : "comfortable")} style={windowNoDragStyle} />;
+    avatarsWidth={studioOpen ? 316 : macInsetRail ? 76 : 56} onAvatars={(avatars) => setSidebarDensity(avatars ? "icons" : "comfortable")} style={windowNoDragStyle} />;
 
   return (
     <aside
@@ -1203,7 +1202,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
         rail ? "flex-row" : "flex-col",
         sizing.resizing && !sizing.snapping ? "transition-none" : "transition-[width] duration-200 motion-reduce:transition-none",
         density === "icons" ? (rail && studioOpen ? "w-[316px]" : "w-[56px]") : "w-[280px] md:w-[var(--sidebar-width)]",
-        macChatRail && "md:min-w-[76px] md:[&>[data-sidebar-rail]]:mx-auto",
+        macInsetRail && "md:min-w-[76px] md:[&>[data-sidebar-rail]]:mx-auto",
         "md:max-w-[var(--sidebar-max)]",
         // max-md: rather than an md: cancel: Tailwind v4 emits the native `translate`, and any value but `none` makes
         // this a containing block for its `fixed` descendants.

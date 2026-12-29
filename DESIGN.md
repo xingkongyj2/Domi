@@ -25,7 +25,7 @@ rule in the same PR and say why in the description. Don't quietly break it.
 - **左侧菜单**　桌面默认宽 280px，可调整，收起后为 56px 图标栏。侧栏透明，无竖分割线。主导航复用 [SidebarNavRow](src/components/SidebarNavRow.tsx)，行高 36px，左右内边距 12px，图文间距 10px。20px 图标槽放 16px 单色图标，文字 13.5px、行高 20px、字重 500，过长省略。悬停用 4.5% 的前景色，当前页用 `aria-current="page"` 和 `rounded-xl` 浮起底色。暖白用轻阴影，深色靠明度区分。
 - **右侧单页**　宽度至少 768px 时，外壳自动给主区域和并列面板应用 16px 圆角、`--shadow-workspace-panel` 阴影和 8px 外间距。统一标题栏下方无需重复留白。窄屏使用抽屉导航，主页面铺满可用空间。
 - **首页多卡**　主区域使用 `data-workspace-layout="cards"` 露出窗口底色，每张卡复用 [HOME_CARD](src/components/inbox/home-card.ts)。普通页面内需要分组时用 [CONTENT_CARD](src/components/elevated.ts)，组内靠间距或细分割线排版，避免层层套卡。
-- **新工具页**　复用 [ToolPage、ToolPageHeader、ToolPageActions](src/components/ToolPageShell.tsx) 和 `TOOL_PAGE_TITLE`。筛选用 `TOOL_PAGE_FILTER` 或 `Select`，操作用 `.ui-button`，弹窗用 `.ui-modal`。保留键盘焦点、触控尺寸和窗口按钮安全区。
+- **新工具页**　复用 [ToolPage、ToolPageToolbar、ToolPageActions](src/components/ToolPageShell.tsx)。页面名称用 `ToolPage` 的 `label` 提供给读屏软件，左上角不重复展示页名。保留分组标题、笔记名称和返回按钮。筛选用 `TOOL_PAGE_FILTER` 或 `Select`，操作用 `.ui-button`，弹窗用 `.ui-modal`。保留键盘焦点、触控尺寸和窗口按钮安全区。
 - **界面文案只写重点**　标题和按钮已经说清用途时，省略重复的副标题、功能介绍和操作说明。需要补充时，只写影响判断或操作的新信息。
 - **已有页面**　统一样式时保留原有布局、内容层次和操作位置。页面、空状态、详情与弹窗继承全局主题。只有主题预览可以局部设置 `data-skin`。功能页不强制 `color-scheme`，也不另写一套控件配色。
 - **助手详情**　顶部居中显示可编辑的头像、名称和职务，下方依次是详情、资料库和电脑。详情先展示常用项，对话活动和其他设置放在详情底部的“更多设置”中。

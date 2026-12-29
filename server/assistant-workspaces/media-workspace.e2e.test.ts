@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { launchVerificationServer, runControlOmb } from "../../scripts/control-domi.ts";
 import { MOVIE_ASSISTANT_ID } from "../../shared/assistant-workspaces.ts";
 import { MOVIE_ASSISTANT_PROMPT } from "../../shared/movie-assistant.ts";
-import { BROWSER_DEFAULT_MEMORY, REQUEST_EGO_BROWSER_TOOL } from "../../shared/ego-browser.ts";
+import { BROWSER_DEFAULT_MEMORY, EGO_SKILL_GUIDE, REQUEST_EGO_BROWSER_TOOL } from "../../shared/ego-browser.ts";
 import type { OptionCardData } from "../../shared/wire.ts";
 import { MEDIA_LIBRARY_INTERNAL, MEDIA_LIBRARY_MODULE, MEDIA_LIBRARY_TOOL, type MediaEntry, type MediaLibrarySnapshot } from "../../shared/media-library.ts";
 
@@ -88,6 +88,7 @@ it("shares movie records between the installed assistant's real MCP turn and its
   try {
     fixture = await launchVerificationServer({
       ...process.env, FAKE_CLAUDE_TOOL_CALLS_FILE: calls, OMB_TEST_INTERNAL_CAPABILITY_KEY: "movie-workspace-isolated-fixture",
+      FAKE_CLAUDE_RUN_BASH: "1",
       FAKE_CLAUDE_TEXT_DUMP: join(scratch, "text-run.json"),
       OMB_TEST_TMDB_TOKEN: token, OMB_TEST_TMDB_URL: `http://127.0.0.1:${address.port}/3`,
       OMB_TEST_MEDIA_RESOURCES_ORIGIN: `http://127.0.0.1:${address.port}`,
@@ -161,9 +162,13 @@ it("shares movie records between the installed assistant's real MCP turn and its
       online: { status: "ready", items: [expect.any(Object), expect.any(Object)] },
       drives: { status: "rateLimited" },
       egoBrowser: ["darwin", "win32"].includes(process.platform) ? "notInstalled" : "unsupported",
+      searchPages: ["https://panhunt.com/search"], next: EGO_SKILL_GUIDE,
     });
     const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as { systemPrompt: string };
     expect(dump.systemPrompt).toContain(customPrompt);
+    expect(dump.systemPrompt).toContain("ego-browser skill");
+    expect(dump.systemPrompt).toContain("按 ego-browser 技能核验候选页面");
+    expect(dump.systemPrompt).not.toContain('mode="read"');
     expect(dump.systemPrompt).toContain(MOVIE_ASSISTANT_PROMPT);
     expect(dump.systemPrompt).toContain(BROWSER_DEFAULT_MEMORY);
     expect(dump.systemPrompt).toContain("以可点击链接发出来");
@@ -190,7 +195,7 @@ it("shares movie records between the installed assistant's real MCP turn and its
       await runControlOmb(["send", "--bot", ordinary.body.bot.id, "--text", "用浏览器核验公开网页", "--url", url]);
       const card = async () => (await api<{ messages: Array<{ card?: OptionCardData }> }>("GET", ordinaryTranscript)).body.messages
         .find(({ card }) => card?.requestId?.startsWith("ego-browser-"))?.card;
-      await expect.poll(card).toMatchObject({ title: "是否授权安装 Ego Lite？", requestType: "question",
+      await expect.poll(card, { timeout: 10_000 }).toMatchObject({ title: "是否授权安装 Ego Lite？", requestType: "question",
         options: ["授权安装并用于本次任务", "暂不授权"], fixedOptions: true });
       const { requestId } = (await card())!;
       const ordinaryDump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")) as { systemPrompt: string };
@@ -212,11 +217,8 @@ it("shares movie records between the installed assistant's real MCP turn and its
       mkdirSync(launcherDir, { recursive: true });
       const launcher = join(launcherDir, process.platform === "darwin" ? "ego-browser" : "ego-browser.exe");
       writeFileSync(launcher, process.platform === "darwin" ? `#!/bin/sh
-payload=$(/bin/cat)
-case "$payload" in
-  *'const url = "https://1.1.1.1/"'*) echo 'DOMI_EGO_OPEN {"opened":true,"label":"p2"}' ;;
-  *'task.finish({keep:["p2"]})'*) echo DOMI_EGO_FINISHED ;;
-esac
+[ "$1" = skill ] || exit 1
+echo 'Ego fixture usage guide'
 ` : "", { mode: 0o700 });
       await say(id, "再检查一次 Ego", { action: "browser_status" });
       const availableTranscript = await api<typeof resourceTranscript.body>("GET", `/api/threads/${threadId}/messages?limit=100`);
@@ -226,13 +228,22 @@ esac
       await say(ordinary.body.bot.id, "再用已安装的浏览器核验", { reason: "核验公开网页" }, REQUEST_EGO_BROWSER_TOOL);
       const { body: { messages } } = await api<{ messages: Array<{ card?: OptionCardData; tool?: { name: string; output: string } }> }>("GET", ordinaryTranscript);
       expect(messages.filter(({ card }) => card?.requestId?.startsWith("ego-browser-"))).toHaveLength(1);
-      expect(messages.findLast(({ tool }) => tool?.name === REQUEST_EGO_BROWSER_TOOL)?.tool?.output).toContain("available");
-      if (process.platform === "darwin") {
-        for (const bot of [ordinary.body.bot, movie.body.bot]) {
-          await say(bot.id, "帮我打开 https://1.1.1.1/", { reason: "打开网页", url: "https://1.1.1.1/" }, REQUEST_EGO_BROWSER_TOOL);
+      const status = messages.findLast(({ tool }) => tool?.name === REQUEST_EGO_BROWSER_TOOL)?.tool?.output;
+      expect(JSON.parse(status!)[0].text).toEqual({ status: "available", next: EGO_SKILL_GUIDE });
+      for (const bot of [ordinary.body.bot, movie.body.bot]) {
+        const skill = await api<{ text: string }>("GET", `/api/bots/${bot.id}/skills/ego-browser`);
+        expect(skill.body.text).toContain("ego-browser skill");
+        if (process.platform === "darwin") {
+          const prompt = bot.id === id ? dump.systemPrompt : ordinaryDump.systemPrompt;
+          const skillPath = prompt.match(/^- ego-browser: .* Read "([^"]+\/SKILL\.md)"\.$/m)?.[1];
+          expect(skillPath).toBe(join(fixture.info.dataDir, "workspaces", bot.id, "skills", "ego-browser", "SKILL.md"));
+          const commands = [`/bin/cat "$HOME/workspaces/${bot.id}/skills/ego-browser/SKILL.md"`, '"$HOME/.local/bin/ego-browser" skill'];
+          writeFileSync(calls, JSON.stringify(commands.map(command => ({ name: "Bash", input: { command } }))));
+          await runControlOmb(["send", "--bot", bot.id, "--text", "/ego-browser 读取当前版本手册", "--url", url]);
+          expect(await runControlOmb(["wait", "--bot", bot.id, "--timeout", "25", "--url", url])).toMatchObject({ status: "settled" });
           const transcript = await api<typeof resourceTranscript.body>("GET", `/api/threads/${bot.threadId}/messages?limit=100`);
-          const output = transcript.body.messages.findLast(({ tool }) => tool?.name === REQUEST_EGO_BROWSER_TOOL)?.tool?.output;
-          expect(JSON.parse(output!)[0].text, output).toMatchObject({ status: "available", opened: true, via: "ego" });
+          const outputs = transcript.body.messages.flatMap(({ tool }) => tool?.name === "Bash" ? [tool.output] : []);
+          expect(outputs.slice(-2)).toEqual([expect.stringContaining("Ego Lite"), expect.stringContaining("Ego fixture usage guide")]);
         }
       }
     }

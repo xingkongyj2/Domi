@@ -41,32 +41,37 @@ function GreetingCard({
       onPointerMove={onHomeCardSpotlight}
       className={cn(
         HOME_CARD,
-        "home-greeting-card flex min-h-[214px] flex-col justify-between gap-6 @lg:col-span-6 @3xl:col-span-5",
+        "home-greeting-card flex min-h-[214px] flex-col justify-between gap-6 @lg:col-span-6 @3xl:col-span-4",
       )}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="home-domi-plate flex size-9 shrink-0 items-center justify-center rounded-xl">
             <DomiMark className="home-domi-mark size-7" />
           </span>
           <div className="min-w-0">
-            <h2
+            <h1
               id="home-greeting-title"
               title={heading}
               dir="auto"
               className="truncate text-[20px] font-semibold leading-tight tracking-[-0.02em] text-ink"
             >
               {heading}
-            </h2>
+            </h1>
             <p className="mt-0.5 truncate text-[12px] leading-4 text-ink-tertiary">{t("home.workspace")}</p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {pendingCount > 0 && (
-            <span className="rounded-full bg-ink/[0.05] px-2.5 py-1 text-[11px] font-medium tabular-nums text-ink-secondary">
-              {t("home.pending", { count: pendingCount })}
-            </span>
-          )}
+        {pendingCount > 0 && (
+          <span className="rounded-full bg-ink/[0.05] px-2.5 py-1 text-[11px] font-medium tabular-nums text-ink-secondary">
+            {t("home.pending", { count: pendingCount })}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <time dateTime={date.toISOString()} className="text-[42px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">
+            {formatTime(now)}
+          </time>
           <button
             type="button"
             data-home-sample-toggle=""
@@ -83,15 +88,10 @@ function GreetingCard({
             <span>{t("home.sample.toggle")}</span>
           </button>
         </div>
-      </div>
-      <time dateTime={date.toISOString()} className="flex flex-col gap-1.5">
-        <span className="text-[42px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-ink">
-          {formatTime(now)}
-        </span>
         <span className="text-[13px] leading-5 text-ink-secondary">
           {date.toLocaleDateString(intlLocale(), { year: "numeric", month: "long", day: "numeric", weekday: "long" })}
         </span>
-      </time>
+      </div>
     </section>
   );
 }
@@ -128,7 +128,7 @@ function NextAutomationCard({ now, sampleEnabled }: { now: number; sampleEnabled
       onPointerMove={onHomeCardSpotlight}
       className={cn(
         HOME_CARD,
-        "flex min-h-[214px] flex-col justify-between gap-4 @lg:col-span-12 @3xl:col-span-3",
+        "flex min-h-[214px] flex-col justify-between gap-4 @lg:col-span-12 @3xl:col-span-4",
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -173,7 +173,7 @@ function NextAutomationCard({ now, sampleEnabled }: { now: number; sampleEnabled
                     {item.botName ? `${nextWhen(item.at, now)} · ${item.botName}` : nextWhen(item.at, now)}
                   </time>
                 </span>
-                <CalendarClock size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
+                <CalendarClock size={14} aria-hidden="true" className="hidden shrink-0 text-ink-tertiary @4xl:block" />
               </button>
             </li>
           ))}

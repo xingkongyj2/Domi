@@ -38,6 +38,7 @@ it("keeps the backdrop, centered actions and keyboard selection in the workspace
   const page = document.querySelector("main")!;
   expect(page.classList.contains("bg-app")).toBe(true);
   expect(page.querySelector(".media-backdrop")).not.toBeNull();
+  expect(page.querySelector("header h1")).toBeNull();
   const actions = page.querySelectorAll("header .media-toolbar [data-media-actions] button");
   expect([...actions].map((button) => button.getAttribute("aria-label"))).toEqual([
     t("mediaLibrary.back"), t("mediaLibrary.manual"), t("mediaLibrary.search"),

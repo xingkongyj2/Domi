@@ -4,13 +4,13 @@ import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 
 export const MEDIA_TOOL_DEFINITION = {
   name: MEDIA_LIBRARY_TOOL,
-  description: "Search TMDB and manage the user's media library. Call resources for a title even if saved. It uses installed Ego for unsuccessful provider searches. Call check_pages to verify candidate links. When the person asks to open one, call request_ego_browser with its url to keep it open. It operates Ego directly for supported public media sites, independently of desktop tools. Results identify the actual transport. For online TV pass the requested or latest aired episode. For cloud drives check only the landing page's files or folders. Omit confirmed invalid cloud shares. Share the remaining links with observed status. If Ego needs installation or setup, request_ego_browser shows the consent card. Exact TMDB matches are logged as queried. If ambiguous ask the user, then lookup. Use list for IDs, images for requested artwork. Demo records have demo: true. Only change status, pin or progress when asked.",
+  description: "Search TMDB and manage the user's media library. Call resources for a title even if saved. Use the ego-browser skill for all browsing, including opening links, reading dynamic pages and searching any returned searchPages. check_pages only tests static HTTP responses. For online TV pass the requested or latest aired episode. For cloud drives check only the landing page's files or folders. Omit confirmed invalid cloud shares. Share the remaining links with observed status. If Ego needs installation or setup, request_ego_browser shows the consent card. Exact TMDB matches are logged as queried. If ambiguous ask the user, then lookup. Use list for IDs, images for requested artwork. Demo records have demo: true. Only change status, pin or progress when asked.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
     properties: {
       action: { type: "string", enum: ["list", "search", "resources", "check_pages", "browser_status", "lookup", "images", "record", "update", "refresh"] },
-      urls: { type: "array", minItems: 1, maxItems: 8, items: { type: "string" }, description: "Candidate HTTPS links from search or page content, for check_pages." },
+      urls: { type: "array", minItems: 1, maxItems: 8, items: { type: "string" }, description: "Public addresses for static HTTP checks. On Fake-IP, continue with the ego-browser skill." },
       query: { type: "string", maxLength: 240, description: "Title for search or resources; optional title filter for list." },
       drive_type: { type: "string", enum: PANHUNT_DRIVE_TYPES, description: "For resources, set the requested PanHunt provider here (阿里云盘/阿里网盘 = aliyun). Keep query as the title alone. Items are a preview; countsByDrive and reportedTotal are the site's counts before filtering." },
       kind: { type: "string", enum: MEDIA_KINDS, description: "Type for lookup, images or record. Optional for search." },

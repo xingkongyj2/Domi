@@ -34,8 +34,8 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 
 import { Sidebar } from "./Sidebar";
 
-const render = (topBar = false) => renderToStaticMarkup(
-  createElement(StoreProvider, null, createElement(Sidebar, { topBar, open: true, onClose: () => {} })),
+const render = (topBar = false, inboxPage = false) => renderToStaticMarkup(
+  createElement(StoreProvider, null, createElement(Sidebar, { topBar, inboxPage, open: true, onClose: () => {} })),
 );
 
 beforeEach(() => {
@@ -188,6 +188,18 @@ describe("sidebar top row", () => {
     const row = topRow(render());
     expect(row).not.toContain("data-traffic-light-space");
     expect(row).not.toContain("app-region:drag");
+  });
+
+  it("keeps the same macOS rail width with a full or sidebar-only top bar", () => {
+    fixture.advanced = false;
+    fixture.density = "icons";
+    fixture.windowChrome = "mac-inset";
+    desktop();
+    for (const inboxPage of [false, true]) {
+      const html = render(true, inboxPage);
+      expect(html).toContain("md:min-w-[76px]");
+      expect(html).toContain('aria-valuenow="76"');
+    }
   });
 
   it("collapses Simple mode to a rail: traffic light clearance, search and Add, and Settings + account at the foot", () => {

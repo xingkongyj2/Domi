@@ -22,11 +22,9 @@ function windowsLaunchers(application: string): string[] {
   }
 }
 
-type EgoInstallation = { status: "available"; executable: string } | { status: "unsupported" | "setupRequired" | "notInstalled" | "restricted" };
-
-export function egoInstallation(): EgoInstallation {
+export function egoBrowserStatus() {
   const { platform, env } = process;
-  if (platform !== "darwin" && platform !== "win32") return { status: "unsupported" };
+  if (platform !== "darwin" && platform !== "win32") return "unsupported";
 
   const path = [env.PATH, join(homedir(), ".local", "bin")].filter(Boolean).join(delimiter);
   const windows = platform === "win32";
@@ -40,15 +38,13 @@ export function egoInstallation(): EgoInstallation {
     if (!isAbsolute(file) || !isFile(file, windows ? constants.F_OK : constants.X_OK)) continue;
     try {
       const executable = realpathSync(file);
-      if (serverMayRunFrom(file) && serverMayRunFrom(executable)) return { status: "available", executable };
+      if (serverMayRunFrom(file) && serverMayRunFrom(executable)) return "available";
       restricted = true;
     } catch { continue; }
   }
-  if (restricted) return { status: "restricted" };
+  if (restricted) return "restricted";
   const installed = windows ? applications.some((root) => isFile(join(root, "ego.exe"))) :
     [join(homedir(), "Applications"), ...(sealedFixture() ? [] : ["/Applications"])]
       .some((root) => isFile(join(root, "ego lite.app", "Contents", "Info.plist")));
-  return { status: installed ? "setupRequired" : "notInstalled" };
+  return installed ? "setupRequired" : "notInstalled";
 }
-
-export const egoBrowserStatus = () => egoInstallation().status;

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { resolveTarget } from "./resolve-target.ts";
-import { addressClass, ownAddresses } from "../electron/egress-addresses.mjs";
+import { addressClass, listed, ownAddresses } from "../electron/egress-addresses.mjs";
 
 export interface FileStamp {
   size: number;
@@ -178,7 +178,7 @@ export const PAGE_MAX_BYTES = 2 * 1024 * 1024;
 export const PAGE_MAX_REDIRECTS = 3;
 
 /** `status`: the answer's status, when the page answered with an error. */
-type Failure = { ok: false; refused: boolean; error: string; status?: number };
+type Failure = { ok: false; refused: boolean; error: string; status?: number; reason?: "fake-ip" };
 export type PageResult = { ok: true; text: string } | Failure;
 /** The 2xx answer a redirect chain ended on: its address, headers and at most `maxBytes` of its body. */
 export type PublicPage = { ok: true; url: URL; headers: IncomingHttpHeaders; body: Buffer } | Failure;
@@ -194,6 +194,19 @@ export interface PageFetchOptions {
 type Answer = { status: number; location?: string; headers: IncomingHttpHeaders; body: Buffer };
 
 const fail = (error: string, refused = false): Failure => ({ ok: false, refused, error });
+
+function hasProxyAnswer(host: string, addresses: readonly { address: string }[]) {
+  if (isIP(host)) return false;
+  const own = ownAddresses();
+  let proxy = false;
+  for (const { address } of addresses) {
+    if (listed(own, address)) return false;
+    if (addressClass(address, own) === "public") continue;
+    if (isIP(address) !== 4 || !/^198\.(18|19)\./.test(address)) return false;
+    proxy = true;
+  }
+  return proxy;
+}
 
 function requestOnce(url: URL, address: { address: string; family: number }, signal: AbortSignal, maxBytes: number): Promise<Answer> {
   return new Promise((resolve, reject) => {
@@ -248,6 +261,9 @@ export function withinSignal<T>(promise: Promise<T>, signal: AbortSignal): Promi
 
 export async function fetchPageText(rawUrl: string, options: PageFetchOptions = {}): Promise<PageResult> {
   const page = await fetchPublicPage(rawUrl, options);
+  if (!page.ok && page.reason === "fake-ip") {
+    return { ...page, error: page.error + " No background HTTP wait started. Use the ego-browser skill now. For a requested later check, use check_back if available." };
+  }
   return page.ok ? { ok: true, text: pageText(page.body.toString("utf8")) } : page;
 }
 
@@ -274,8 +290,8 @@ export async function fetchPublicPage(rawUrl: string, options: PageFetchOptions 
       const addresses = literal ? [{ address: host, family: literal }] : await withinSignal(lookup(host), signal);
       if (addresses.length === 0) return fail("That address could not be found.");
       if (!addresses.every(({ address }) => allow({ host, address }))) {
-        if (addresses.every(({ address }) => /^198\.(?:18|19)\./.test(address))) {
-          return fail(`${host} resolves to the reserved 198.18.0.0/15 range, often used by a TUN proxy for fake-IP DNS. The direct HTTP check was skipped.`, true);
+        if (hasProxyAnswer(host, addresses)) {
+          return { ...fail(`${host} resolved to a Fake-IP. The HTTP check was skipped.`, true), reason: "fake-ip" };
         }
         return fail(`${host} points at this computer or a private network, which waits never check. Use a page on the public web.`, true);
       }

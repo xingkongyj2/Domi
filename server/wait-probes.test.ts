@@ -136,6 +136,19 @@ describe("fetchPageText", () => {
       expect(await fetchPageText(url), url).toMatchObject({ ok: false, refused: true });
     }
   });
+  it("identifies proxy DNS on hostnames, including a public IPv6 answer, without dialing a fake address", async () => {
+    const check = (...addresses: string[]) => fetchPageText("https://site.test/", {
+      lookup: async () => addresses.map(address => ({ address, family: address.includes(":") ? 6 : 4 })),
+    });
+    for (const address of ["198.18.20.7", "198.19.255.254"]) {
+      expect(await check(address)).toMatchObject({ ok: false, refused: true, reason: "fake-ip", error: expect.stringContaining("ego-browser skill") });
+      expect(await check("2606:4700:4700::1111", address)).toMatchObject({ reason: "fake-ip" });
+      for (const result of [await check(address, "10.0.0.5"), await fetchPageText(`https://${address}/`)]) {
+        expect(result).toMatchObject({ ok: false, refused: true });
+        expect(result).not.toHaveProperty("reason");
+      }
+    }
+  });
   it("takes only http and https, with no sign-in in the address", async () => {
     for (const url of ["file:///etc/passwd", "ftp://example.com/", "https://user:pass@example.com/"]) {
       expect(await fetchPageText(url), url).toMatchObject({ ok: false, refused: true });

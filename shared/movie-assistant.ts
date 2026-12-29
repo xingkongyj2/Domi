@@ -65,13 +65,17 @@ const PAGE_CHECK_PROMPT = [
 const DRIVE_TYPE_PROMPT = PAGE_CHECK_PROMPT + "\n\n" +
   "用户指定网盘时，resources 的 query 只传作品名，drive_type 指定平台。例如「我要仙逆的阿里网盘资源」传 query=仙逆、drive_type=aliyun。追问换网盘时沿用上一部作品的片名。只给指定平台的候选和检查结果。reportedTotal 和 countsByDrive 是网站报告的总数和各平台数量，items 只是本次给你的预览。普通预览里没出现目标平台时，按平台查询后再答。把找到候选、分享已失效和请求超时分别说清。";
 
-export const MOVIE_ASSISTANT_PROMPT = DRIVE_TYPE_PROMPT
+const SHARE_STATUS_PROMPT = DRIVE_TYPE_PROMPT
   .replace("页面明确提示删除、取消、过期或目录为空时照实标明", "分享已删除、取消、过期、违规禁访或目录为空时直接过滤，无需列出链接")
   + "\n网盘候选里的 shareStatus=present 表示分享内容仍在，unconfirmed 表示本次未确认。shareNote 是分享页原文，可用来判断分享内容是否仍在。只要页面明确表示失效，即使使用了不同措辞，也省略该链接。网络超时或要求登录时保留候选并注明状态。filteredInvalid 是已经剔除的无效分享数，回复省略这些链接。";
 
+export const MOVIE_ASSISTANT_PROMPT = SHARE_STATUS_PROMPT
+  .replace("在同一轮用 check_pages 检查搜到的相关页面能否打开。", "在同一轮按 ego-browser 技能核验候选页面。check_pages 仅供快速检查静态 HTTP 响应。")
+  .replace("来源不可用时用已安装的 Ego 访问对应公开搜索页；在线播放的选集或网盘分享首页需要动态加载时也可用 Ego。", "对 resources 返回的 searchPages，按 ego-browser 技能到相应搜索页查询原关键词。频道、榜单、选集、分享页和 Fake-IP 网址直接用该技能读取。");
+
 export function movieAssistantSoul(soul: string): string {
   if (soul.includes(MOVIE_ASSISTANT_PROMPT)) return soul;
-  const prior = [DRIVE_TYPE_PROMPT, PAGE_CHECK_PROMPT, ...LEGACY_MOVIE_PROMPTS].find((prompt) => soul.includes(prompt));
+  const prior = [SHARE_STATUS_PROMPT, DRIVE_TYPE_PROMPT, PAGE_CHECK_PROMPT, ...LEGACY_MOVIE_PROMPTS].find((prompt) => soul.includes(prompt));
   if (prior) return soul.replace(prior, MOVIE_ASSISTANT_PROMPT);
   return [soul.trim(), MOVIE_ASSISTANT_PROMPT].filter(Boolean).join("\n\n");
 }

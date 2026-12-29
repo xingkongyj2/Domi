@@ -47,7 +47,7 @@ const titleText = (node: Html.Node) => Array.from(nodes(node))
 
 export async function checkMediaPage(url: string, episode?: number, fetchPage = fetchPublicPage) {
   const page = await fetchPage(url, { timeoutMs: 6_000, maxBytes: 384 * 1024 });
-  if (!page.ok) return { url, status: page.refused ? "unchecked" : "unreachable", error: page.error, httpStatus: page.status };
+  if (!page.ok) return { url, status: page.refused ? "unchecked" : "unreachable", error: page.error, httpStatus: page.status, reason: page.reason };
   const finalUrl = page.url.href;
   const type = page.headers["content-type"]?.toLowerCase() ?? "";
   if (type && !type.includes("html") && !type.startsWith("text/")) return { url, finalUrl, status: "reachable", contentType: type };

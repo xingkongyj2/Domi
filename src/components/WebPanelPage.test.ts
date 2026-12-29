@@ -78,7 +78,8 @@ describe("a pinned web panel's page", () => {
     expect(fixture.api).not.toHaveBeenCalled();
     expect(host.querySelector("[data-frame]")?.getAttribute("data-frame")).toBe("b1/t1");
     expect(host.querySelector("[data-frame]")?.getAttribute("data-fill")).toBe("true");
-    expect(host.querySelector("main[data-pinned-page=m1] header h1")?.textContent).toBe("Sales");
+    expect(host.querySelector("main[data-pinned-page=m1]")?.getAttribute("aria-label")).toBe("Sales");
+    expect(host.querySelector("header h1")).toBeNull();
   });
 
   it("says when a pinned chat page is gone, and unpins it", async () => {

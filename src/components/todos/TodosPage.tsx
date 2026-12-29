@@ -318,7 +318,7 @@ export function TodosPage() {
   </form>;
 
   return (
-    <ToolPage label={t("todos.title")}>
+    <ToolPage label={t("todos.title")} data-tool-width="chat">
       <div className="todos-page relative flex min-h-0 flex-1 flex-col text-[13px] text-ink">
         <TodoToolbar onHabit={changeArea} onSearch={openSearch} searching={searching} options={options}
           searchLabel={searchLabel} completed={notice?.message === "todos.completed" || notice?.message === "todos.checkSaved" || notice?.message === "todos.nextCreated"}

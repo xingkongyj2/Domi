@@ -258,9 +258,7 @@ export function SettingsWindow({ navigation, dragProps }: SettingsWindowProps = 
                   <NavigationIcon name="back" className="rtl:-scale-x-100" />
                 </button>
               )}
-              <h1 title={narrowTitle} className="ms-1 min-w-0 flex-1 truncate text-[17px] font-semibold leading-6 tracking-[-0.01em] text-ink">
-                {narrowTitle}
-              </h1>
+              <h1 className="sr-only">{narrowTitle}</h1>
             </ToolPageHeaderFrame>
           )}
           {showList ? <SettingsNav {...navProps} /> : showSearch ? (

@@ -7719,7 +7719,7 @@
   "settings.experimental.skillAuthoringShort": "把一次验证保存为技能，或让机器人创建一个。每次更改都会在聊天中显示并可撤销。",
   "settings.experimental.skillReviewShort": "步骤足够多后，机器人会回顾对话并可能改进自己的技能。会使用机器人的 AI。",
   "settings.experimental.shareSkillsShort": "机器人学会的技能会进入技能库，同部门的每个机器人都会获得。",
-  "settings.chatWidth.line": "消息气泡在这台设备上最多能有多宽。",
+  "settings.chatWidth.line": "待办清单和自动化列表也会跟随聊天宽度。",
   "settings.font.line": "在这台设备上替换主题字体。",
   "phone.pair.rowTitle": "你的手机",
   "phone.pair.rowLine": "在手机上安装 Domi，然后在这里配对。",

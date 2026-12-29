@@ -1,7 +1,7 @@
 import { Ellipsis, FolderPlus, LayoutGrid, List, PanelLeft, Plus, Upload } from "lucide-react";
 import { NavigationIcon } from "../NavigationIcon";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { TOOL_PAGE_TITLE, ToolPage } from "@/components/ToolPageShell";
+import { ToolPage } from "@/components/ToolPageShell";
 import { useCaptionChrome } from "@/components/DesktopCapabilities";
 import { t } from "@/lib/i18n";
 import { MAX_NOTE_BYTES, MAX_NOTE_FOLDER_DEPTH, type NoteFolderPath } from "../../../shared/notes";
@@ -120,8 +120,7 @@ export function NotesPage({ visible }: { visible: boolean }) {
   };
   const backLabel = t(atRoot ? "notes.title" : selection ? "notes.list" : "notes.parent");
   const header = (tools?: ReactNode) => (
-    <div className="notes-document-header tool-page-heading" {...dragProps}>
-      {atRoot && !selection && <h1 className={TOOL_PAGE_TITLE} title={title}>{title}</h1>}
+    <div className="notes-document-header tool-page-toolbar" {...dragProps}>
       {canPick && <button ref={openList} type="button" className="ui-icon-button notes-mobile-toggle"
         aria-label={t("notes.expand")} title={t("notes.expand")} aria-expanded={mobileList} aria-controls={listId}
         onClick={() => setMobileList(true)}>
@@ -166,12 +165,11 @@ export function NotesPage({ visible }: { visible: boolean }) {
       <div id={listId} className="notes-list" onKeyDown={(event) => {
         if (mobileList && event.key === "Escape" && !event.defaultPrevented) dismissList();
       }}>
-        <div className="notes-list-header tool-page-heading" {...dragProps}>
+        <div className="notes-list-header tool-page-toolbar" {...dragProps}>
           <button ref={closeList} type="button" className="ui-icon-button notes-mobile-toggle"
             aria-label={t("notes.collapse")} onClick={dismissList}>
             <NavigationIcon name="back" className="rtl:rotate-180" />
           </button>
-          <h1 className={TOOL_PAGE_TITLE} title={title}>{title}</h1>
           <button type="button" className="ui-icon-button" aria-haspopup="dialog" aria-label={t("notes.newFolder")}
             title={t("notes.newFolder")} disabled={folderDisabled} onClick={() => setFolderForm(true)}>
             <FolderPlus size={16} aria-hidden="true" />

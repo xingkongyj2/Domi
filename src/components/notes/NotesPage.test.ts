@@ -49,7 +49,8 @@ it("keeps the complete tree on the left and only lists the selected folder on th
   localStorage.setItem("domi.notes.view", "list");
   await open();
   expectMascot();
-  expect(container.querySelector(".notes-list-header h1")?.textContent).toBe(t("notes.title"));
+  expect(container.querySelector("main")?.getAttribute("aria-label")).toBe(t("notes.title"));
+  expect(container.querySelector(".tool-page-toolbar h1")).toBeNull();
   expect(container.querySelector(".notes-idle p")?.textContent).toBe(t("notes.noFileOpen"));
   expect(container.querySelector(".notes-idle .sr-only")).toBeNull();
   expect(container.querySelector(".notes-list")?.textContent).toContain("Outside");

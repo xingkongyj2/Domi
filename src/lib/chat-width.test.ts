@@ -10,6 +10,11 @@ const blocks = new Set(
   [...css.matchAll(/:root\[data-chat-width="([a-z-]+)"\]/g)].map(([, id]) => id),
 );
 
+function widthBlock(id: (typeof CHAT_WIDTH_IDS)[number]): string {
+  const selector = id === DEFAULT_CHAT_WIDTH ? ":root" : `:root\\[data-chat-width="${id}"\\]`;
+  return css.match(new RegExp(`${selector}\\s*\\{([^}]*--chat-bubble-max:[^}]*)\\}`))?.[1] ?? "";
+}
+
 describe("chat width", () => {
   beforeEach(() => {
     const store = new Map<string, string>();
@@ -28,7 +33,7 @@ describe("chat width", () => {
   });
 
   it("sizes the standard width like SheetMate: a 632px column with full-width message text", () => {
-    const body = css.match(/:root\s*\{\s*(--chat-bubble-max[^}]*)\}/)?.[1] ?? "";
+    const body = widthBlock(DEFAULT_CHAT_WIDTH);
     expect(body).toMatch(/--chat-bubble-max:\s*39\.5rem/);
     expect(body).toMatch(/--chat-bubble-pct:\s*100%/);
     expect(body).toMatch(/--chat-card-pct:\s*100%/);
@@ -39,7 +44,7 @@ describe("chat width", () => {
   it("gives every non-default width a stylesheet block that sets the bubble variables", () => {
     for (const id of CHAT_WIDTH_IDS.filter((w) => w !== DEFAULT_CHAT_WIDTH)) {
       expect(blocks).toContain(id);
-      const body = css.match(new RegExp(`:root\\[data-chat-width="${id}"\\]\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+      const body = widthBlock(id);
       expect(body).toMatch(/--chat-bubble-max\s*:/);
       expect(body).toMatch(/--chat-bubble-pct\s*:/);
       expect(body).toMatch(/--chat-card-pct\s*:/);
@@ -47,8 +52,7 @@ describe("chat width", () => {
   });
 
   it.each(CHAT_WIDTH_IDS)("sizes the %s column so its bubbles still reach their cap", (id) => {
-    const selector = id === DEFAULT_CHAT_WIDTH ? ":root" : `:root\\[data-chat-width="${id}"\\]`;
-    const body = css.match(new RegExp(`${selector}\\s*\\{\\s*(--chat-bubble-max[^}]*)\\}`))?.[1] ?? "";
+    const body = widthBlock(id);
     const token = (name: string) => body.match(new RegExp(`--${name}:\\s*([\\d.]+)(rem|%)?`))?.slice(1) ?? [];
     const [column, columnUnit] = token("chat-column-max");
     const [bubble, bubbleUnit] = token("chat-bubble-max");
@@ -67,6 +71,13 @@ describe("chat width", () => {
       expect(source, f).toMatch(/className="glass-scroller-content chat-column /);
       expect(source, f).toMatch(/ref=\{composerDockRef\} className="[^"]* chat-column-dock"/);
     }
+  });
+
+  it("shares the chat column limit with the todo page and the automations list", () => {
+    expect(css).toMatch(/\[data-tool-width="chat"\]\s*\{[^}]*--tool-page-max:\s*var\(--chat-column-max\)/);
+    expect(css).toMatch(/\.tool-page-column\s*\{[^}]*--tool-page-inset:[^;]*var\(--tool-page-max,/);
+    expect(readFileSync(join(root, "components/todos/TodosPage.tsx"), "utf8")).toContain('data-tool-width="chat"');
+    expect(readFileSync(join(root, "components/TriggersPage.tsx"), "utf8")).toContain('data-tool-width={view === "list" ? "chat" : undefined}');
   });
 
   it("registers every stylesheet block", () => {

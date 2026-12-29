@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Keyb
 import { MEDIA_STATUSES, type MediaEntry, type MediaResourceResults as ResourceResults, type MediaSearchResult, type MediaWork } from "../../../../shared/media-library";
 import { NavigationIcon } from "@/components/NavigationIcon";
 import { Select } from "@/components/Select";
-import { ToolPage, ToolPageHeaderFrame, TOOL_PAGE_FILTER, TOOL_PAGE_TITLE } from "@/components/ToolPageShell";
+import { ToolPage, ToolPageHeaderFrame, TOOL_PAGE_FILTER } from "@/components/ToolPageShell";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStoreDispatch } from "@/state/store-select";
@@ -150,8 +150,7 @@ export function MediaLibraryPage({ botId, reserveCaption }: { botId: string; res
         <MediaShowcaseArtwork work={active?.work} />
         <ToolPageHeaderFrame reserveCaption={reserveCaption} className="media-toolbar-header relative">
           <div className="media-toolbar mx-auto w-full max-w-7xl">
-            <h1 className={cn(TOOL_PAGE_TITLE, "media-toolbar-title")} title={title}>{title}</h1>
-            <div className="flex items-center gap-1" data-media-actions="">
+            <div className="col-start-2 flex items-center gap-1" data-media-actions="">
               <button type="button" aria-label={t("mediaLibrary.back")} title={t("mediaLibrary.back")} className={toolbarButton}
                 onClick={() => dispatch({ type: "select", id: botId })}>
                 <MessageCircle size={18} aria-hidden="true" />

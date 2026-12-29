@@ -11,9 +11,7 @@ import { pageLabel } from "./SettingsNav";
 export function SettingsPageHeader({ page, ctx, place, narrow, missing, sub = null, action = null, dragProps }: {
   page: SettingsPage; ctx: SettingsContext; place: SettingsPlace; narrow: boolean; missing?: string;
   dragProps?: WindowDragProps;
-  /** A step inside the page: its title in the page's place, with the way back above it. */
   sub?: SettingsSub | null;
-  /** The page's one action: on the title's line, or below the window's own narrow header. */
   action?: ReactNode;
 }) {
   const title = sub?.title ?? pageLabel(page, ctx.desktop);
@@ -28,13 +26,8 @@ export function SettingsPageHeader({ page, ctx, place, narrow, missing, sub = nu
           <ChevronLeft size={16} aria-hidden="true" className="rtl:-scale-x-100" />{sub.back}
         </button>
       )}
-      {!narrow && (
-        <div className="flex min-h-6 min-w-0 flex-wrap items-center gap-2">
-          <h2 id="settings-page-title" title={title} className="min-w-0 truncate text-[17px] font-semibold leading-6 tracking-[-0.01em] text-ink">{title}</h2>
-          {shownAction}
-        </div>
-      )}
-      {narrow && shownAction && <div className="flex min-w-0 items-center gap-3">{shownAction}</div>}
+      {!narrow && <h2 id="settings-page-title" className="sr-only">{title}</h2>}
+      {shownAction}
       {missing && <p role="status" className="text-[13px] leading-[18px] text-ink-secondary">{t("settings.missingHere", { page: missing, place: place.name })}</p>}
     </header>
   );
