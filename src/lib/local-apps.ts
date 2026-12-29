@@ -9,6 +9,17 @@ export type LocalAppsState = { status: "idle" | "loading" | "failed"; apps: read
 let state: LocalAppsState = { status: "idle", apps: null };
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
+const pendingRemoval = new Set<string>();
+let refresh: ReturnType<typeof setTimeout> | undefined;
+
+export function refreshWebsites(): void {
+  clearTimeout(refresh);
+  refresh = setTimeout(async () => {
+    if (loading) await loading;
+    if (listeners.size) void loadLocalApps();
+    else changed({ apps: null });
+  }, 150);
+}
 
 function changed(next: Partial<LocalAppsState>): void {
   state = { ...state, ...next };
@@ -26,7 +37,7 @@ export function loadLocalApps(): Promise<void> {
     try {
       const list = await api<LocalAppsList>("/api/local-apps");
       const apps = Array.isArray(list?.apps) ? list.apps : [];
-      changed({ status: "idle", apps });
+      changed({ status: "idle", apps: apps.filter((app) => !pendingRemoval.has(app.id)) });
       void tidyInstalled(apps.map((app) => app.id));
     } catch {
       changed({ status: "failed" });
@@ -72,12 +83,14 @@ export async function changeLocalApp(id: string, change: { name?: string; pinned
 
 /** Leaves the list at once; `restore` puts it back where it was if the person undoes before the server is told. */
 export function hideLocalApp(id: string): { restore(): void } {
+  pendingRemoval.add(id);
   const before = state.apps ?? [];
   const at = before.findIndex((app) => app.id === id);
   const app = before[at];
   changed({ apps: before.filter((one) => one.id !== id) });
   return {
     restore: () => {
+      pendingRemoval.delete(id);
       if (!app || state.apps?.some((one) => one.id === id)) return;
       const apps = [...(state.apps ?? [])];
       apps.splice(Math.min(at, apps.length), 0, app);
@@ -91,6 +104,8 @@ export async function removeLocalApp(id: string): Promise<void> {
     await api(onePath(id), { method: "DELETE" });
   } catch (error) {
     if (!(error instanceof ApiError && error.status === 404)) throw error;
+  } finally {
+    pendingRemoval.delete(id);
   }
   await afterRemoved(id);
 }
@@ -106,6 +121,8 @@ export async function fetchLocalAppDocument(id: string, rev?: number, signal?: A
 }
 
 export function resetLocalApps(apps: readonly LocalApp[] | null = null): void {
+  clearTimeout(refresh);
+  pendingRemoval.clear();
   loading = null;
   changed({ status: "idle", apps });
 }

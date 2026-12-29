@@ -29,7 +29,6 @@ export const waitingCount = (view: InboxView | null): number => (view?.rows ?? [
 /** What the inbox's number counts: the For you lines that wait on the person or are new. Activity is never counted. */
 export const forYouCount = (view: InboxView | null): number => (view?.rows ?? []).filter(countsForYou).length;
 
-/** Activity the person has not read yet: it makes the Inbox row bold, with no number. */
 export const activityUnread = (view: InboxView | null): boolean =>
   (view?.rows ?? []).some((row) => row.tab === "info" && row.unread && inboxGroup(row) === "activity");
 

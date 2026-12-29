@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { InstanceProviderMark } from "../ProviderIcons";
 import { FIELD_EDGE, SettingsLook, SettingsMark } from "../SettingsPrimitives";
-import { keyForInstance, looksLikeOtherKey, savedState, shownKeyEntry, type KeyEntry, type KeyId, type SavedState } from "./key-catalog";
+import { keyEntry, keyForInstance, looksLikeOtherKey, savedState, type KeyEntry, type KeyId, type SavedState } from "./key-catalog";
 import { checkKey, cleanKey, looksLikeKey, saveKey } from "./key-save";
 
 export const KEY_FIELD = `h-8 w-full min-w-0 rounded-lg ${FIELD_EDGE} bg-app px-2 text-[13px] leading-5 text-ink placeholder:text-ink-tertiary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus disabled:opacity-40`;
@@ -109,8 +109,8 @@ export function KeyRow({
     (goal === "input" ? inputRef.current : replaceRef.current)?.focus();
   });
 
-  const entry = shownKeyEntry(id, state.config);
-  const row = rowId ? shownKeyEntry(rowId, state.config) : entry;
+  const entry = keyEntry(id);
+  const row = rowId ? keyEntry(rowId) : entry;
   const [draftFor, setDraftFor] = useState(entry.name);
   if (draftFor !== entry.name) {
     setDraftFor(entry.name);

@@ -1,6 +1,7 @@
 // The settings a bot can ask the app to show in chat as the real control (app_settings show_card). The bot picks an id
 // from this list and hears one fixed status back. The person works the control; the row stores the id and fixed words.
 import type { SettingsCardId } from "../../shared/app-settings.ts";
+import { placePath } from "./places.ts";
 
 export interface SettingsCard {
   label: string;
@@ -20,12 +21,12 @@ export interface SettingsCard {
 export const SETTINGS_CARDS: Record<SettingsCardId, SettingsCard> = {
   "ai-sign-in": {
     label: "AI sign-in",
-    where: "Settings → AI",
+    where: placePath("page:ai"),
     when: "when the person wants to sign in to an AI account (Claude, ChatGPT or Codex, Antigravity), or one is signed out",
-    text: "AI sign-in: the person signs in to their AI accounts in Settings → AI → Providers.",
+    text: `AI sign-in: the person signs in at ${placePath("providers")} or, for Codex, ${placePath("cli-providers")}.`,
     guide: "Tell the user in one plain sentence to sign in on the AI they want in the card; their account never passes through you. Once it shows signed in, they can send their message again.",
     action: true,
-    path: "Settings → AI → Providers",
+    path: placePath("page:ai"),
   },
 };
 

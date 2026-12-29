@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { placePath } from "../app-settings/places.ts";
 import type { EngineInstall, ProviderSnapshot } from "../contracts.ts";
 import { BUILT_IN_DRIVERS } from "../drivers/builtIn.ts";
 import { DEFAULT_FLEET } from "../instance-fleets.ts";
@@ -7,8 +8,9 @@ import { modelMenu, type MenuEngine } from "../routes/internal-models.ts";
 import { botPersona } from "../system-prompt.ts";
 import { createEngineHints, engineHint, type EngineHint, type EngineHintInput } from "./engine-hints.ts";
 
-const PROVIDERS = "Settings → AI → Providers";
-const KEYS = "Settings → AI → Other services";
+const PROVIDERS = placePath("providers");
+const CLI = placePath("cli-providers");
+const KEYS = placePath("api-providers");
 const notInstalled: ProviderSnapshot = { state: "unavailable", reason: "agy: command not found" };
 const signedOut: ProviderSnapshot = { state: "available", authenticated: false };
 const driver = (kind: string) => BUILT_IN_DRIVERS.find((one) => one.driverKind === kind)!;
@@ -18,6 +20,13 @@ const hint = (input: Partial<EngineHintInput>) => engineHint({
 });
 
 describe("engineHint", () => {
+  it("distinguishes ChatGPT sign-in from Codex CLI and API setup", () => {
+    expect(hint({ driverKind: "codex", signIn: { method: "browser-pkce" }, snapshot: signedOut }).connect).toContain(PROVIDERS);
+    expect(hint({ driverKind: "codex", signIn: { method: "device-code" }, snapshot: signedOut }).connect).toContain(CLI);
+    expect(hint({ driverKind: "qwenAgent", snapshot: notInstalled }).connect).toContain(CLI);
+    expect(hint({ driverKind: "qwenApi", access: "api", snapshot: signedOut }).connect).toContain(KEYS);
+  });
+
   it("says Google's engine signs in with a Google account, not an API key, whether it is set up yet or only signed out", () => {
     const antigravity = { name: "Google Gemini (Antigravity)", driverKind: "antigravityAgent", access: "subscription" as const,
       account: driver("antigravityAgent").metadata.signInAccount, signIn: { method: "callback-url" } };
@@ -32,31 +41,29 @@ describe("engineHint", () => {
   });
 
   it("sends a key-only engine to the key, billed to it, and never claims a plan covers it", () => {
-    const mistral = { name: "Mistral (API)", driverKind: "mistral", access: "api" as const, install: driver("mistral").install };
-    expect(hint({ ...mistral, snapshot: { state: "unavailable", reason: "No API key" } })).toEqual({ why: "no API key saved",
+    const deepseek = { name: "DeepSeek", driverKind: "openai-compat", access: "api" as const, install: driver("openai-compat").install };
+    expect(hint({ ...deepseek, snapshot: { state: "unavailable", reason: "No API key" } })).toEqual({ why: "no API key saved",
       connect: `save its API key in ${KEYS} (use is billed to that key)` });
-    expect(hint({ ...mistral, snapshot: { state: "available", authenticated: false } }).why).toBe("no working API key saved");
+    expect(hint({ ...deepseek, snapshot: { state: "available", authenticated: false } }).why).toBe("no working API key saved");
     // Claude's API-key instance once Claude Code is installed, as the card decides it.
     const claudeKey = { name: "Claude (API key)", driverKind: "claudeAgent", access: "api" as const, install: driver("claudeAgent").install };
     expect(hint({ ...claudeKey, snapshot: { state: "available", authenticated: false, version: "2.1.0" } }).connect).toMatch(/^save its API key/u);
     // Before Claude Code is installed the card offers the install; the key still follows, never "no API key".
-    expect(hint({ ...claudeKey, signIn: { method: "paste-code" }, snapshot: notInstalled }).connect).toBe(`install it in ${PROVIDERS}, then save its API key in ${KEYS} (use is billed to that key)`);
+    expect(hint({ ...claudeKey, signIn: { method: "paste-code" }, snapshot: notInstalled }).connect).toBe(`install it in ${CLI}, then save its API key in ${KEYS} (use is billed to that key)`);
     expect(hint({ ...claudeKey, signIn: { method: "paste-code" }, snapshot: { state: "available", authenticated: false } }).connect).not.toMatch(/no API key/u);
-    // A key engine with its own program is installed first, then given the key.
-    expect(hint({ name: "DeepSeek Harness", driverKind: "deepseekAgent", access: "subscription", install: driver("deepseekAgent").install, snapshot: notInstalled }).connect)
-      .toBe(`install it in ${PROVIDERS}, then save its API key in ${KEYS} (use is billed to that key)`);
+    expect(hint({ ...deepseek, enabled: false }).connect).toBe(`turn it on in ${KEYS}`);
     // A company's key is the company's: no key of the person's own is asked for.
-    expect(hint({ ...mistral, managed: true, snapshot: { state: "available", authenticated: false } }).connect).not.toMatch(/API key/u);
+    expect(hint({ ...deepseek, managed: true, snapshot: { state: "available", authenticated: false } }).connect).not.toMatch(/API key/u);
   });
 
   it("names the account and the terminal step of an engine signed in outside the app", () => {
     expect(hint({ name: "Codex", driverKind: "codex", account: "ChatGPT", signIn: { method: "device-code" }, snapshot: signedOut }).connect)
-      .toBe(`sign in with your ChatGPT account in ${PROVIDERS}; a subscription on that account covers it, no API key`);
-    expect(hint({ name: "Kiro", driverKind: "kiroAgent", install: driver("kiroAgent").install, snapshot: signedOut }).connect)
-      .toBe(`run \`kiro-cli login\` in a terminal on the computer the bots run on, or follow ${PROVIDERS}`);
+      .toBe(`sign in with your ChatGPT account in ${CLI}; a subscription on that account covers it, no API key`);
+    expect(hint({ name: "Qwen", driverKind: "qwenAgent", install: driver("qwenAgent").install, snapshot: signedOut }).connect)
+      .toBe(`run \`qwen\` in a terminal on the computer the bots run on, or follow ${CLI}`);
     // Nothing known about how it signs in: no claim either way.
-    expect(hint({ name: "Gemini", driverKind: "geminiAgent", access: "subscription", install: driver("geminiAgent").install, snapshot: notInstalled }).connect)
-      .toBe(`install it in ${PROVIDERS}; it then shows how it signs in`);
+    expect(hint({ name: "Qwen", driverKind: "qwenAgent", access: "subscription", install: driver("qwenAgent").install, snapshot: notInstalled }).connect)
+      .toBe(`install it in ${CLI}; it then shows how it signs in`);
   });
 
   it("gives each other reason its own line", () => {
@@ -67,8 +74,7 @@ describe("engineHint", () => {
       [{ offered: false }, { why: "not offered on this server", connect: "its admin chooses which AIs it offers" }],
       [{ snapshot: { ...notInstalled, installing: true } }, { why: "being installed now", connect: "nothing to do: it is ready in a few minutes" }],
       [{ snapshot: { state: "available", notEngineCli: true } }, { why: "its program path runs another program", connect: `reset the path in ${PROVIDERS}` }],
-      [{ snapshot: { state: "unavailable", ollama: { state: "not-running", url: "http://127.0.0.1:11434" } } },
-        { why: "its Ollama server is not answering", connect: `start Ollama and pull a model, or change its address in ${PROVIDERS}` }],
+      [{ driverKind: "openai-compat", access: "api", broken: true }, { why: "its saved settings can't be read", connect: `fix or remove it in ${KEYS}` }],
       [{ snapshot: { ...signedOut, authenticationUnavailableReason: "Sign-in needs the desktop app." } }, { why: "can't be signed in here", connect: "Sign-in needs the desktop app." }],
       [{ broken: true }, { why: "its saved settings can't be read", connect: `fix or remove it in ${PROVIDERS}` }],
       [{ snapshot: { state: "available", authenticated: true } }, { why: "can't run now", connect: `${PROVIDERS} shows why` }],
@@ -83,13 +89,11 @@ describe("engineHint", () => {
     expect(hint({ name: "ChatGPT plan", driverKind: "codex", account: "ChatGPT", signIn: { method: "browser-pkce" }, install: driver("codex").install,
       snapshot: { state: "unavailable", authenticated: false, chatgptPlan: true, reason: plan, authenticationUnavailableReason: plan } }))
       .toEqual({ why: "can't be signed in here", connect: plan });
-    // Muse Code installed, signed out (muse-code.ts).
-    expect(hint({ name: "Muse Code", driverKind: "museCode", access: "subscription", install: driver("museCode").install,
-      snapshot: { state: "unavailable", reason: "Sign in to Muse Code: run `muse login` in a terminal.", authenticated: false, version: "1.2.0" } }))
-      .toEqual({ why: "not signed in", connect: `run \`muse login\` in a terminal on the computer the bots run on, or follow ${PROVIDERS}` });
-    // Muse Code not installed (no version) is the install step.
-    expect(hint({ name: "Muse Code", driverKind: "museCode", access: "subscription", install: driver("museCode").install,
-      snapshot: { state: "unavailable", reason: "Muse Code isn't installed on this computer.", authenticated: false } }).why).toBe("not installed");
+    expect(hint({ name: "Kimi", driverKind: "kimiAgent", access: "subscription", install: driver("kimiAgent").install,
+      snapshot: { state: "unavailable", reason: "Sign in to Kimi: run `kimi login` in a terminal.", authenticated: false, version: "1.2.0" } }))
+      .toEqual({ why: "not signed in", connect: `run \`kimi login\` in a terminal on the computer the bots run on, or follow ${CLI}` });
+    expect(hint({ name: "Kimi", driverKind: "kimiAgent", access: "subscription", install: driver("kimiAgent").install,
+      snapshot: { state: "unavailable", reason: "Kimi isn't installed on this computer.", authenticated: false } }).why).toBe("not installed");
     // Claude's API-key instance, Claude Code installed, no key saved (claude.ts).
     expect(hint({ name: "Claude (API key)", driverKind: "claudeAgent", access: "api", account: "Claude", signIn: { method: "paste-code" }, install: driver("claudeAgent").install,
       snapshot: { state: "unavailable", version: "2.1.300", reason: "Add an Anthropic API key." } }))
@@ -98,15 +102,13 @@ describe("engineHint", () => {
 
   it("says what the app's own sign-in is for engines without a named subscription, and no more (core.ts snapshots)", () => {
     const acpSignedOut: ProviderSnapshot = { state: "available", version: "1.0.0", authenticated: false };
-    const lines = Object.fromEntries(["cursorAgent", "kimiAgent", "grokAgent", "mistralVibeAgent"].map((kind) => [kind, hint({
+    const lines = Object.fromEntries(["kimiAgent", "qwenAgent"].map((kind) => [kind, hint({
       name: driver(kind).metadata.displayName, driverKind: kind, access: driver(kind).metadata.access, install: driver(kind).install,
-      signIn: { method: kind === "mistralVibeAgent" ? "browser" : "device-code" }, snapshot: acpSignedOut,
+      signIn: { method: "device-code" }, snapshot: acpSignedOut,
     })]));
     expect(lines).toEqual({
-      cursorAgent: { why: "not signed in", connect: `sign in with your Cursor account in ${PROVIDERS}; no API key needed` },
-      kimiAgent: { why: "not signed in", connect: `sign in with your Kimi account in ${PROVIDERS}; no API key needed` },
-      grokAgent: { why: "not signed in", connect: `sign in with your Grok account in ${PROVIDERS}; no API key needed` },
-      mistralVibeAgent: { why: "not signed in", connect: `sign in with your Mistral account in ${PROVIDERS}; no API key needed` },
+      kimiAgent: { why: "not signed in", connect: `sign in with your Kimi account in ${CLI}; no API key needed` },
+      qwenAgent: { why: "not signed in", connect: `sign in with your Qwen account in ${CLI}; no API key needed` },
     });
     for (const line of Object.values(lines)) expect(line.connect).not.toMatch(/subscription|plan/u);
   });
@@ -142,7 +144,7 @@ describe("list_models on a fresh install with nothing set up", () => {
         models: kind.models, adapter: { capabilities: {} }, account: kind.metadata.signInAccount,
         // Pinned: whether Google publishes a runtime to download depends on the platform the test runs on.
         install: entry.driver === "antigravityAgent" ? managed : kind.install,
-        signIn: ["antigravityAgent", "codex", "claudeAgent", "kimiAgent", "grokAgent", "cursorAgent"].includes(entry.driver) ? { method: "browser" } : undefined };
+        signIn: instanceId === "chatgpt" ? { method: "browser-pkce" } : ["antigravityAgent", "codex", "claudeAgent", "kimiAgent"].includes(entry.driver) ? { method: "browser" } : undefined };
     });
     const byId = new Map(live.map((one) => [one.instanceId, one]));
     const hints = createEngineHints({
@@ -162,7 +164,7 @@ describe("list_models on a fresh install with nothing set up", () => {
     const named = menu.unavailable!.flatMap((group) => group.engines);
     expect(named.toSorted()).toEqual(live.map((engine) => engine.displayName!).toSorted());
     for (const group of menu.unavailable!) expect(group.why && group.connect).toBeTruthy();
-    const google = menu.unavailable!.find((group) => group.engines.includes("Google Gemini (Antigravity)"))!;
+    const google = menu.unavailable!.find((group) => group.engines.includes(DEFAULT_FLEET.antigravity!.displayName!))!;
     expect(google.connect).toMatch(/Google account.*no API key/u);
     // Before: the names alone. The lines repeat once per group, not once per engine.
     const before = JSON.stringify({ current, engines: [], unavailable: named });

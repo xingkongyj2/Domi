@@ -19,6 +19,7 @@ import { ThemeRow } from "../../ThemeRow";
 import { useSettingsShell } from "../settings-shell";
 import { InertRow } from "../inert";
 import { WindowFrameRow } from "../../WindowFrameRow";
+import { FeatureGroup } from "./FeatureGroup";
 
 export function AppPage() {
   const { ctx } = useSettingsShell();
@@ -43,6 +44,7 @@ export function AppPage() {
 
 export function GeneralPage() {
   const { ctx } = useSettingsShell();
+  const [autoStart, setAutoStart] = useState<boolean>();
   return <>
     <SettingsGroup label={t("settings.simple.group.typing")} block="typing">
       <SettingsRows selectWidth={208}>
@@ -53,9 +55,14 @@ export function GeneralPage() {
     <SettingsGroup label={t("notifications.title")} block="notifications">
       <SettingsRows><NotificationRows /></SettingsRows>
     </SettingsGroup>
+    {!ctx.client && <FeatureGroup onAutoStartChange={setAutoStart} />}
     {ctx.desktop && !ctx.client && (
       <SettingsGroup label={t("settings.general.startup")} block="startup">
-        <SettingsRows>{window.ogb?.openAtLogin ? <OpenAtLoginRow simple /> : <InertRow title={t("settings.openAtLogin.title")} control={<Switch checked={false} tabIndex={-1} aria-label={t("settings.openAtLogin.title")} />} />}</SettingsRows>
+        <SettingsRows>
+          {window.ogb?.openAtLogin
+            ? <OpenAtLoginRow simple autoStart={autoStart} />
+            : <InertRow title={t("settings.openAtLogin.title")} control={<Switch checked={false} tabIndex={-1} aria-label={t("settings.openAtLogin.title")} />} />}
+        </SettingsRows>
       </SettingsGroup>
     )}
   </>;

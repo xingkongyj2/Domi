@@ -40,7 +40,8 @@ afterEach(() => {
 
 function expectMascot() {
   const pane = container.querySelector(".notes-document")!;
-  expect(pane.querySelector(".notes-idle img[alt='']")?.getAttribute("src")).toBeTruthy();
+  const mascot = pane.querySelector('.notes-idle svg.notes-mascot[aria-hidden="true"]');
+  expect(mascot?.querySelector('[data-tuanzi-material="fur"] image')?.getAttribute("href")).toBeTruthy();
   expect(pane.querySelector(".notes-view-switch, .notes-list-row")).toBeNull();
 }
 
@@ -48,7 +49,7 @@ it("keeps the complete tree on the left and only lists the selected folder on th
   localStorage.setItem("domi.notes.view", "list");
   await open();
   expectMascot();
-  expect(container.querySelector(".notes-document-header")?.textContent).toBe("");
+  expect(container.querySelector(".notes-list-header h1")?.textContent).toBe(t("notes.title"));
   expect(container.querySelector(".notes-idle p")?.textContent).toBe(t("notes.noFileOpen"));
   expect(container.querySelector(".notes-idle .sr-only")).toBeNull();
   expect(container.querySelector(".notes-list")?.textContent).toContain("Outside");

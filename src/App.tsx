@@ -1,6 +1,6 @@
 import { marketWorkspaceAssistantId, workspaceAssistantFor } from "../shared/assistant-workspaces";
-import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { ChevronLeft, Menu } from "lucide-react";
+import { Activity, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import { openBot, StoreProvider, useStore, type AppState } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { useStoreRef } from "@/state/store-ref";
@@ -21,8 +21,8 @@ import { PHONE_LAYOUT, SIDEBAR_AND_BOT_PANEL_FIT, SIDEBAR_AND_PANEL_FIT, SIDEBAR
 import { anySidePanel, botPanelFloats, panelsMovingSidebar, type OpenSidePanels } from "@/lib/sidebar-fold";
 import {
   ActivityPanel, AppPreviewPanel, AssistantWorkspacePage, BotSettingsDialog, ComputerPanel, EmptyChatShell, FilePreviewPanel, FirstConversationTour, ForkPanel,
-  GroupView, GuidedTour, InboxPanel, KeyboardShortcutsModal, DomiWelcome, NoEngines, NotesPage, NotificationRail, TodosPage,
-  NotificationsPanel, preloadScreens, ProfileOnboardingGate, RemoteAgentSettingsPanel, RoomFeedView,
+  GroupView, GuidedTour, InboxPanel, KeyboardShortcutsModal, DomiWelcome, NoEngines, NotesPage, TodosPage, WebsitesPage,
+  preloadScreens, ProfileOnboardingGate, RemoteAgentSettingsPanel, RoomFeedView,
   RoomPanel, SettingsModal, SkillBurgersPage, TriggersPage, WebPanelPage, WelcomeGate,
 } from "@/components/lazy-screens";
 import { useAdvancedMode } from "@/lib/interface-mode";
@@ -33,13 +33,12 @@ import { closeFilePreview, useFilePreview } from "@/lib/file-preview";
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupRecovery";
 import { AutoUpdateBanner } from "@/components/AutoUpdateBanner";
 import { UpdateTransitionOverlay } from "@/components/UpdateTransitionOverlay";
-import { useNotificationFeed } from "@/lib/notification-preferences";
 import { CliLoginCard } from "@/components/CliLoginCard";
 import { LiveConnectionStrip } from "@/components/LiveConnectionStrip";
 import { SenderDetailsHost } from "@/components/SenderAvatar";
 import { newChatBot } from "@/state/new-chat";
 import { shownThread } from "@/state/shown-thread";
-import { closeInbox, inboxVersion, useInboxLoader, useInboxPanel, useInboxReady, useInboxSupport, useInboxView } from "@/state/inbox";
+import { closeInbox, type InboxPage, inboxVersion, useInboxLoader, useInboxPanel, useInboxReady, useInboxSupport, useInboxView } from "@/state/inbox";
 import { waitingCount } from "@/components/inbox/inbox-view";
 import { DesktopCapabilitiesProvider, useCaptionChrome, useDesktopCapabilities, WindowDragStrip, windowFramed } from "@/components/DesktopCapabilities";
 import { WindowCaptionButtons } from "@/components/WindowCaptionButtons";
@@ -86,7 +85,7 @@ const ShellEffects = memo(function ShellEffects({
   advanced: boolean;
   chiefStep: boolean;
   viewerEmail: string | null | undefined;
-  inboxFullPage: boolean;
+  inboxFullPage: InboxPage | false;
   inboxReading: string | null;
 }) {
   const { state, dispatch } = useStore();
@@ -143,18 +142,14 @@ const ShellTopBar = memo(function ShellTopBar({
   activeView,
   inboxOpen,
   roomPanelOpen,
-  notifications,
   sidebarOnly,
-  page,
 }: {
   botId: string | undefined;
   groupId: string | undefined;
   activeView: AppState["activeView"];
   inboxOpen: boolean;
   roomPanelOpen: boolean;
-  notifications: boolean;
   sidebarOnly: boolean;
-  page?: ComponentProps<typeof AppTopBar>["page"];
 }) {
   const { bot, newChat, group } = useStoreSelector((s) => ({
     bot: botId ? s.bots.find((b) => b.id === botId) : undefined,
@@ -173,9 +168,7 @@ const ShellTopBar = memo(function ShellTopBar({
       activeView={activeView}
       inboxOpen={inboxOpen}
       roomPanelOpen={roomPanelOpen}
-      notifications={notifications}
       sidebarOnly={sidebarOnly}
-      page={page}
     />
   );
 });
@@ -227,12 +220,12 @@ const SelectedComputerView = memo(function SelectedComputerView({ botId }: { bot
   return <ComputerPanel key={`computer:${bot.id}`} bot={active} />;
 });
 
-const SelectedRoomPanel = memo(function SelectedRoomPanel({ groupId, overlay }: { groupId: string; overlay: boolean }) {
+const SelectedRoomPanel = memo(function SelectedRoomPanel({ groupId }: { groupId: string }) {
   const group = useStoreSelector((s) => s.groups.find((g) => g.id === groupId));
   if (!group) return null;
   return (
     <InterfaceScopeContext.Provider value="group">
-      <RoomPanel key={`room:${group.id}`} group={group} overlay={overlay} />
+      <RoomPanel key={`room:${group.id}`} group={group} />
     </InterfaceScopeContext.Provider>
   );
 });
@@ -274,6 +267,7 @@ function Shell() {
       selectedId: s.selectedId,
       newChatBotId: s.newChat?.botId,
       webPanelId: s.webPanelId,
+      websiteId: s.websiteId,
       routinesFocusView: s.routinesFocus.view,
       routinesFocusBotId: s.routinesFocus.botId,
       forkPanel: s.forkPanel,
@@ -281,8 +275,6 @@ function Shell() {
       computerOpen: s.computerOpen,
       inspectorOpen: s.inspectorOpen,
       activityOpen: s.activityOpen,
-      notificationsOpen: s.notificationsOpen,
-      notificationsPinned: s.notificationsPinned,
       appSettingsOpen: s.appSettingsOpen,
       mcpServersOpen: s.mcpServersOpen,
       shortcutsOpen: s.shortcutsOpen,
@@ -319,7 +311,7 @@ function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const previousViewRef = useRef(shell.activeView);
-  const calendarOriginRef = useRef<"chat" | "web-panel" | "notes" | "todos" | "assistant-workspace">("chat");
+  const calendarOriginRef = useRef<"chat" | "web-panel" | "notes" | "todos" | "websites" | "assistant-workspace">("chat");
   const loading = loadingLine({ connected: shell.connected, hydrated: shell.hydrated && shell.configLoaded, developer: import.meta.env.DEV });
   const { open: drawerOpen, show: openDrawer, hide: hideDrawer, noteAction: noteDrawerAction } = useBotListDrawer({
     selectedId: shell.selectedId,
@@ -330,7 +322,6 @@ function Shell() {
     settingsOpen: shell.settingsOpen,
   });
   const closeDrawer = useCallback(() => { hideDrawer(); menuButtonRef.current?.focus(); }, [hideDrawer]);
-  const notificationFeed = useNotificationFeed() && !remoteClient;
   const skillBurger = useFeature("skillBurger");
   const groupStub = useMemo(
     () => (shell.groupId ? { id: shell.groupId, dm: shell.groupDm } : undefined),
@@ -353,18 +344,18 @@ function Shell() {
   const [settingsNavigation, setSettingsNavigation] = useState<SidebarNavigationSlot | null>(null);
   const workspaceFocus = useRef<HTMLElement | null>(null);
   const wasSettingsOpen = useRef(false);
-  const closeSettings = useCallback(() => dispatch({ type: "toggleAppSettings", open: false }), [dispatch]);
   useLayoutEffect(() => {
     if (!settingsOpen && wasSettingsOpen.current) workspaceFocus.current?.focus({ preventScroll: true });
     wasSettingsOpen.current = settingsOpen;
   }, [settingsOpen]);
-  const inboxFullPage = unifiedTopBar && inboxPanel.open && inboxSupport !== "no";
+  const inboxFullPage = (unifiedTopBar || (phoneLayout && !!inboxPanel.tab)) && inboxPanel.open && inboxSupport !== "no";
   const notesPageOpen = shell.activeView === "notes";
+  const websitesOpen = shell.activeView === "websites";
   const todosPageOpen = shell.activeView === "todos";
   const assistantWorkspace = shell.activeView === "assistant-workspace" ? marketWorkspaceAssistantId(shell.assistantWorkspace) : undefined;
   const assistantWorkspaceOpen = Boolean(assistantWorkspace);
   const groupHome = shell.activeView === "chat" && shell.emptyGroup && !roomFeed;
-  const toolWorkspace = unifiedTopBar && !settingsOpen && (groupHome || inboxFullPage || notesPageOpen || todosPageOpen || assistantWorkspaceOpen || shell.activeView === "routines");
+  const toolWorkspace = unifiedTopBar && (settingsOpen || groupHome || inboxFullPage || notesPageOpen || todosPageOpen || websitesOpen || assistantWorkspaceOpen || shell.activeView === "routines");
   const toolCaption = toolWorkspace && capabilities.windowChrome === "win-caption";
   const notesVisible = notesPageOpen && !inboxFullPage && !settingsOpen;
   const [notesOpened, setNotesOpened] = useState(false);
@@ -374,7 +365,6 @@ function Shell() {
   const preview = shell.activeView === "chat" && (appPreview !== null || filePreview !== null);
   const sidePanels: OpenSidePanels = {
     remoteClient, bot: !inboxFullPage && Boolean(shell.settingsBotId) && shell.settingsOpen, room: !inboxFullPage && roomPanelOpen, inbox: inboxShown && !inboxFullPage, inboxWide: inboxPanel.wide === true,
-    notifications: notificationFeed && shell.notificationsOpen,
     wide: (!inboxFullPage && Boolean(shell.botId) && (shell.computerOpen || shell.activityOpen)) || Boolean(shell.forkPanel) || (!inboxFullPage && preview),
   };
   const rightSidePanelOpen = Boolean(
@@ -383,8 +373,7 @@ function Shell() {
       shell.computerOpen ||
       shell.activityOpen ||
       shell.forkPanel ||
-      roomPanelOpen ||
-      (notificationFeed && shell.notificationsOpen && !shell.notificationsPinned)
+      roomPanelOpen
     ),
   );
   const dockedInboxOpen = inboxShown && !inboxFullPage;
@@ -405,7 +394,6 @@ function Shell() {
     }
   }, [rightSidePanelOpen, dockedInboxOpen, dispatch]);
   const sidebarBesidePanel = anySidePanel(panelsMovingSidebar(sidePanels)) && !sidebarAndPanelFit;
-  const notificationTray = notificationFeed && !calendarFocus;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -487,7 +475,7 @@ function Shell() {
   useEffect(() => {
     if (shell.activeView === "routines" && previousViewRef.current !== "routines") {
       const origin = previousViewRef.current;
-      calendarOriginRef.current = origin === "web-panel" || origin === "notes" || origin === "todos" || origin === "assistant-workspace" ? origin : "chat";
+      calendarOriginRef.current = origin === "web-panel" || origin === "notes" || origin === "todos" || origin === "websites" || origin === "assistant-workspace" ? origin : "chat";
     }
     previousViewRef.current = shell.activeView;
   }, [shell.activeView]);
@@ -495,6 +483,10 @@ function Shell() {
   const closeCalendar = useCallback(() => {
     if (calendarOriginRef.current === "assistant-workspace" && shell.assistantWorkspace) {
       dispatch({ type: "showAssistantWorkspace", botId: shell.selectedId });
+      return;
+    }
+    if (calendarOriginRef.current === "websites") {
+      dispatch({ type: "showWebsites", id: shell.websiteId });
       return;
     }
     if (calendarOriginRef.current === "todos") {
@@ -510,7 +502,7 @@ function Shell() {
       return;
     }
     dispatch({ type: "select", id: shell.selectedId });
-  }, [dispatch, shell.selectedId, shell.webPanelId, shell.assistantWorkspace]);
+  }, [dispatch, shell.selectedId, shell.webPanelId, shell.websiteId, shell.assistantWorkspace]);
   const openCalendarRoom = useCallback((id: string) => {
     dispatch({ type: "select", id });
   }, [dispatch]);
@@ -577,7 +569,7 @@ function Shell() {
         advanced={advanced}
         chiefStep={chiefStep}
         viewerEmail={viewerEmail}
-        inboxFullPage={inboxFullPage}
+        inboxFullPage={inboxFullPage && (inboxPanel.tab ?? "workspace")}
         inboxReading={inboxPanel.reading}
       />
       {unifiedTopBar ? (
@@ -587,12 +579,10 @@ function Shell() {
           activeView={shell.activeView}
           inboxOpen={inboxFullPage}
           roomPanelOpen={roomPanelOpen}
-          notifications={notificationTray}
           sidebarOnly={toolWorkspace}
-          page={settingsOpen ? { title: t("settings.title"), closeLabel: t("settings.close"), onClose: closeSettings } : undefined}
         />
       ) : (
-        <WindowFrameBar notifications={notificationTray} force={forceFrameBar} settingsOpen={settingsOpen} />
+        <WindowFrameBar force={forceFrameBar} settingsOpen={settingsOpen} />
       )}
       <PublishTemplateHost />
       <CliLoginCard />
@@ -606,8 +596,7 @@ function Shell() {
         onClick={openDrawer}
         className={cn("absolute left-3 top-3 z-30 rounded-md p-1.5 text-ink-secondary hover:bg-raised hover:text-ink max-md:size-9 max-md:items-center max-md:justify-center max-md:rounded-full max-md:border max-md:border-hairline max-md:bg-card max-md:p-0 max-md:text-ink md:hidden", settingsOpen ? "hidden" : "max-md:flex")}
       >
-        <Menu size={18} className="max-md:hidden" />
-        <ChevronLeft size={20} aria-hidden="true" className="hidden max-md:block" />
+        <ChevronLeft size={20} aria-hidden="true" className="rtl:-scale-x-100" />
       </button>}
       {drawerOpen && !calendarFocus && !settingsOpen && (
         <div
@@ -631,11 +620,13 @@ function Shell() {
       />}
       <LiveConnectionStrip connected={shell.connected} hydrated={shell.hydrated} />
       {shell.configLoaded && shell.connected && <TodoReminders />}
-      {settingsOpen && <SettingsModal navigation={settingsNavigation} topBar={unifiedTopBar || framed || forceFrameBar} />}
+      {settingsOpen && <SettingsModal navigation={settingsNavigation} dragProps={captionChrome.dragProps} />}
       <Activity mode={settingsOpen ? "hidden" : "visible"}>
       {(notesOpened || notesVisible) && <NotesPage visible={notesVisible && shell.configLoaded} />}
       {!shell.configLoaded ? loadingMain : inboxFullPage ? (
         <InboxPanel fullPage />
+      ) : websitesOpen ? (
+        <WebsitesPage reserveCaption={toolCaption} />
       ) : todosPageOpen ? (
         <TodosPage />
       ) : assistantWorkspace && shell.botId ? (
@@ -660,24 +651,22 @@ function Shell() {
           botId={shell.settingsBotId}
           remoteClient={remoteClient}
           remoteOverlay={shell.computerOpen && !twoSidePanelsFit}
-          dialogOverlay={((shell.inspectorOpen || shell.computerOpen || (notificationFeed && shell.notificationsOpen)) && !twoSidePanelsFit) || botPanelFloats(sidePanels, sidebarAndBotPanelFit)}
+          dialogOverlay={((shell.inspectorOpen || shell.computerOpen) && !twoSidePanelsFit) || botPanelFloats(sidePanels, sidebarAndBotPanelFit)}
         />
       )}
       {!inboxFullPage && shell.computerOpen && shell.botId && (
         <SelectedComputerView botId={shell.botId} />
       )}
-      {!inboxFullPage && !notesPageOpen && !todosPageOpen && !assistantWorkspaceOpen && appPreview !== null && <AppPreviewPanel />}
-      {!inboxFullPage && !notesPageOpen && !todosPageOpen && !assistantWorkspaceOpen && filePreview !== null && <FilePreviewPanel threadId={activeThreadId} />}
+      {!inboxFullPage && !notesPageOpen && !todosPageOpen && !websitesOpen && !assistantWorkspaceOpen && appPreview !== null && <AppPreviewPanel />}
+      {!inboxFullPage && !notesPageOpen && !todosPageOpen && !websitesOpen && !assistantWorkspaceOpen && filePreview !== null && <FilePreviewPanel threadId={activeThreadId} />}
       {!inboxFullPage && shell.forkPanel && sidebarInline && !feedThreadFull && <ForkPanel />}
       {!inboxFullPage && !shell.forkPanel && !shell.settingsOpen && roomPanelOpen && shell.groupId && (
-        <SelectedRoomPanel groupId={shell.groupId} overlay={notificationFeed && shell.notificationsOpen && !twoSidePanelsFit} />
+        <SelectedRoomPanel groupId={shell.groupId} />
       )}
       {!inboxFullPage && !remoteClient && shell.activityOpen && shell.botId && (
         <SelectedActivityView botId={shell.botId} />
       )}
       {!inboxFullPage && inboxShown && <InboxPanel />}
-      {notificationTray && shell.notificationsOpen && <NotificationsPanel />}
-      {notificationTray && !framed && <NotificationRail />}
       </Activity>
       </div>
       </div>

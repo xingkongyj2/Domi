@@ -1,6 +1,6 @@
 import { ChevronDown, CornerDownLeft, Ellipsis, Folder, Plus, Search, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ToolPage } from "@/components/ToolPageShell";
+import { ToolPage, ToolPageContent } from "@/components/ToolPageShell";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { TODO_LIMITS, type Todo, type TodoChange, type TodoDraft } from "../../../shared/todos";
@@ -328,65 +328,63 @@ export function TodosPage() {
             <HabitViews items={searching ? [] : items ?? []} archived={archived} setArchived={setArchived} today={days.today} /> :
             <TodoViews view={active} onView={(next) => choose(next, group)} />}
         </TodoToolbar>
-        <div className="min-h-0 flex-1 overflow-y-auto" ref={scroller}>
-          <div className="todo-content">
-            {!habit && group && (!searching || calendar) && groupForm === undefined &&
-              <button type="button" className="ui-pill mb-3 max-w-full" title={t("todos.allGroups")} onClick={() => selectGroup("")}>
-                <Folder size={14} aria-hidden="true" /><bdi className="truncate">{group}</bdi><X size={12} aria-hidden="true" />
-              </button>}
-            {groupForm !== undefined && <TodoGroupForm original={groupForm} groups={lists} save={(value) => void updateGroup(groupForm, value)}
-              disabled={disabled} close={() => setGroupForm(undefined)} />}
-            {searching && <div className="todo-search flex items-center gap-2 rounded-lg bg-inset ps-3 pe-1 animate-msg-in motion-reduce:animate-none">
-              <Search size={14} className="shrink-0 text-ink-tertiary" aria-hidden="true" />
-              <input ref={search} type="search" dir="auto" aria-label={calendar || habit ? searchLabel : t("todos.search")} placeholder={searchLabel}
-                className="h-9 min-w-0 flex-1 bg-transparent placeholder:text-ink-tertiary focus:outline-none"
-                onKeyDown={(event) => { if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.preventDefault(); reset(); } }}
-                value={query} onChange={(event) => { setQuery(event.target.value); setSelected(undefined); }} />
-              <button type="button" className="ui-icon-button" onClick={reset} aria-label={t("common.close")}><X size={16} aria-hidden="true" /></button>
-            </div>}
-            {selected && <TodoBatch rows={rows} picked={picked} groups={lists} select={setSelected} disabled={disabled}
-              apply={(action, name) => void bulk(action, name)} close={() => setSelected(undefined)} />}
-            {(loadFailed || (failure && !editor)) && <div role="alert" className="sticky top-2 z-10 mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-app p-2 text-danger">
-              {t(failure ?? "todos.loadError")}
-              <button type="button" className="ui-button" onClick={() => { dismissError(); reload(); }}>{t("todos.refresh")}</button>
-            </div>}
-            <div className="todo-body">
-              {adding === "start" && quickEntry}
-              {!items && !loadFailed && <p role="status" className="text-ink-secondary">{t("todos.loading")}</p>}
-              {items && habit && <HabitsPanel items={items} query={query} today={days.today} saving={saving} commit={commit}
-                archived={archived}
-                edit={(item) => openEditor(item ?? newDraft("habits", "", days), item)}
-                remove={(item) => void remove([item])} />}
-              {items && !habit && <AnimatedRows key={calendar ? "calendar" : filtering ? "search" : `list:${active}:${group}`}>
-                {calendar ? <TodoCalendar {...calendarDate} filtered={filtering || !!group} renderRow={row} disabled={disabled || !!selected}
-                  onMove={(id, due) => {
-                    const item = items.find((entry) => entry.id === id);
-                    if (item && !item.checkIns && item.due !== due) void commit([{ type: "save", item: { ...item, due } }], "todos.rescheduled");
-                  }}
-                  onAdd={(period) => openEditor({ ...defaults, time: startTimes[period] })} />
-                  : !sections.size && active === "today" && !filtering && !group ?
-                    !adding && <TodoRest label={t("todos.empty.today")} />
-                  : !sections.size ? !adding && <div className="todo-empty" role="status">
-                    <p>{t(filtering ? "todos.noResults" : group ? "todos.empty.group" : `todos.empty.${active}`)}</p>
-                    {filtering ? <button type="button" className="ui-button" onClick={reset}>{t("todos.reset")}</button>
-                      : !selected && groupForm === undefined && active !== "done" && <button type="button" className="ui-pill" onClick={() => add()} disabled={disabled}>
-                        <Plus size={16} aria-hidden="true" />{t("todos.add")}
-                      </button>}
-                  </div> : [...sections].map(([key, groupRows]) =>
-                    !filtering && (active === "inbox" || (active === "today" && key !== "habits")) ?
-                    <ul key={key} className="-mx-2">{groupRows.map((item) => row(item, active === "today"))}</ul> :
-                    <TodoSection key={key} count={groupRows.length} title={t(key === "habits" ? "todos.habitsToday" : `todos.${key}`)} warning={key === "overdue"}
-                      clear={key === "done" && !selected && !disabled ? () => void remove(groupRows) : undefined}>
-                      {groupRows.map((item) => row(item, key === "today"))}
-                    </TodoSection>)}
-                {adding === "end" ? quickEntry : !!sections.size && !filtering && !calendar && active !== "done" && !adding && !selected && groupForm === undefined &&
-                  <button type="button" ref={inlineTrigger} className="todo-add-line" onClick={() => add("end")} disabled={disabled}>
-                    <span className="todo-leading-icon"><Plus size={16} aria-hidden="true" /></span>{t("todos.add")}
-                  </button>}
-              </AnimatedRows>}
-            </div>
+        <ToolPageContent scrollRef={scroller} className="todo-content">
+          {!habit && group && (!searching || calendar) && groupForm === undefined &&
+            <button type="button" className="ui-pill mb-3 max-w-full" title={t("todos.allGroups")} onClick={() => selectGroup("")}>
+              <Folder size={14} aria-hidden="true" /><bdi className="truncate">{group}</bdi><X size={12} aria-hidden="true" />
+            </button>}
+          {groupForm !== undefined && <TodoGroupForm original={groupForm} groups={lists} save={(value) => void updateGroup(groupForm, value)}
+            disabled={disabled} close={() => setGroupForm(undefined)} />}
+          {searching && <div className="todo-search flex items-center gap-2 rounded-lg bg-inset ps-3 pe-1 animate-msg-in motion-reduce:animate-none">
+            <Search size={14} className="shrink-0 text-ink-tertiary" aria-hidden="true" />
+            <input ref={search} type="search" dir="auto" aria-label={calendar || habit ? searchLabel : t("todos.search")} placeholder={searchLabel}
+              className="h-9 min-w-0 flex-1 bg-transparent placeholder:text-ink-tertiary focus:outline-none"
+              onKeyDown={(event) => { if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.preventDefault(); reset(); } }}
+              value={query} onChange={(event) => { setQuery(event.target.value); setSelected(undefined); }} />
+            <button type="button" className="ui-icon-button" onClick={reset} aria-label={t("common.close")}><X size={16} aria-hidden="true" /></button>
+          </div>}
+          {selected && <TodoBatch rows={rows} picked={picked} groups={lists} select={setSelected} disabled={disabled}
+            apply={(action, name) => void bulk(action, name)} close={() => setSelected(undefined)} />}
+          {(loadFailed || (failure && !editor)) && <div role="alert" className="sticky top-2 z-10 mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-app p-2 text-danger">
+            {t(failure ?? "todos.loadError")}
+            <button type="button" className="ui-button" onClick={() => { dismissError(); reload(); }}>{t("todos.refresh")}</button>
+          </div>}
+          <div className="todo-body">
+            {adding === "start" && quickEntry}
+            {!items && !loadFailed && <p role="status" className="text-ink-secondary">{t("todos.loading")}</p>}
+            {items && habit && <HabitsPanel items={items} query={query} today={days.today} saving={saving} commit={commit}
+              archived={archived}
+              edit={(item) => openEditor(item ?? newDraft("habits", "", days), item)}
+              remove={(item) => void remove([item])} />}
+            {items && !habit && <AnimatedRows key={calendar ? "calendar" : filtering ? "search" : `list:${active}:${group}`}>
+              {calendar ? <TodoCalendar {...calendarDate} filtered={filtering || !!group} renderRow={row} disabled={disabled || !!selected}
+                onMove={(id, due) => {
+                  const item = items.find((entry) => entry.id === id);
+                  if (item && !item.checkIns && item.due !== due) void commit([{ type: "save", item: { ...item, due } }], "todos.rescheduled");
+                }}
+                onAdd={(period) => openEditor({ ...defaults, time: startTimes[period] })} />
+                : !sections.size && active === "today" && !filtering && !group ?
+                  !adding && <TodoRest label={t("todos.empty.today")} />
+                : !sections.size ? !adding && <div className="todo-empty" role="status">
+                  <p>{t(filtering ? "todos.noResults" : group ? "todos.empty.group" : `todos.empty.${active}`)}</p>
+                  {filtering ? <button type="button" className="ui-button" onClick={reset}>{t("todos.reset")}</button>
+                    : !selected && groupForm === undefined && active !== "done" && <button type="button" className="ui-pill" onClick={() => add()} disabled={disabled}>
+                      <Plus size={16} aria-hidden="true" />{t("todos.add")}
+                    </button>}
+                </div> : [...sections].map(([key, groupRows]) =>
+                  !filtering && (active === "inbox" || (active === "today" && key !== "habits")) ?
+                  <ul key={key} className="-mx-2">{groupRows.map((item) => row(item, active === "today"))}</ul> :
+                  <TodoSection key={key} count={groupRows.length} title={t(key === "habits" ? "todos.habitsToday" : `todos.${key}`)} warning={key === "overdue"}
+                    clear={key === "done" && !selected && !disabled ? () => void remove(groupRows) : undefined}>
+                    {groupRows.map((item) => row(item, key === "today"))}
+                  </TodoSection>)}
+              {adding === "end" ? quickEntry : !!sections.size && !filtering && !calendar && active !== "done" && !adding && !selected && groupForm === undefined &&
+                <button type="button" ref={inlineTrigger} className="todo-add-line" onClick={() => add("end")} disabled={disabled}>
+                  <span className="todo-leading-icon"><Plus size={16} aria-hidden="true" /></span>{t("todos.add")}
+                </button>}
+            </AnimatedRows>}
           </div>
-        </div>
+        </ToolPageContent>
         {notice && <div className="pointer-events-none absolute inset-x-0 bottom-6 z-10 flex justify-center px-4">
           <div role="status" className="popover-surface pointer-events-auto flex items-center gap-3 rounded-xl py-2 ps-4 pe-2 animate-pop-in motion-reduce:animate-none">
             {t(notice.message)}

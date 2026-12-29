@@ -17,7 +17,7 @@ export const setupImportApi: SetupImportClient = {
 
 /** The desktop app's own window on its own server: never a hosted server, another server it connects to, or a browser. */
 export function localSetupImport(hosted: boolean): boolean {
-  return !hosted && Boolean(globalThis.window?.ogb);
+  return !hosted && globalThis.window?.ogb?.remoteClient?.active === false;
 }
 
 export const DETECT_TIME_BOX_MS = 2_000;

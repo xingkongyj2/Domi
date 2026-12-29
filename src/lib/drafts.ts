@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type SetStateAction } from "react";
 import type { FollowUp } from "../../shared/follow-up.js";
+import { LOCAL_APP_ID } from "../../shared/local-apps.js";
 import { mentionPicksFor } from "./mention-picks.js";
 import { isAttachment, type Attachment } from "./composer-attachments.js";
 
@@ -10,7 +11,8 @@ const CHANNEL_MODES_KEY = "omb-draft-channel-modes";
 // Outside React, so a late failure from an unmounted composer cannot overwrite a newer draft.
 const draftRevisions = new Map<string, number>();
 const replyDrafts = new Map<string, string>();
-type ChannelMode = "chat" | "goal";
+export type WebsiteDraft = { website: string; name?: string };
+type ChannelMode = "chat" | "goal" | WebsiteDraft;
 type DraftRestore = { text: string; attachments: Attachment[]; channelMode?: ChannelMode };
 type DraftRestoreListener = (draft: DraftRestore) => void;
 const restoreListeners = new Map<string, Set<DraftRestoreListener>>();
@@ -24,7 +26,7 @@ export interface FailedComposerSend {
   requestText: string;
   replyToId?: string;
   threadId: string;
-  channelMode?: "chat" | "goal";
+  channelMode?: ChannelMode;
   /** Bot ids picked from the @ list. */
   mentions?: string[];
   followUp?: FollowUp;
@@ -126,7 +128,12 @@ function saveDrafts(): void {
 export function getDraftChannelMode(store: Store, id: string): ChannelMode {
   const memory = memoryFor(store, channelModesByStore, fallbackChannelModes);
   if (memory.has(id)) return memory.get(id)!;
-  const mode = read(store, CHANNEL_MODES_KEY)[id] === "goal" ? "goal" : "chat";
+  const saved = read(store, CHANNEL_MODES_KEY)[id];
+  const mode: ChannelMode = saved === "goal" ? "goal"
+    : saved && typeof saved === "object" && "website" in saved && typeof saved.website === "string"
+      && (saved.website === "new" || LOCAL_APP_ID.test(saved.website))
+      ? { website: saved.website, ...("name" in saved && typeof saved.name === "string" ? { name: saved.name } : {}) }
+      : "chat";
   memory.set(id, mode);
   return mode;
 }
@@ -134,7 +141,7 @@ export function getDraftChannelMode(store: Store, id: string): ChannelMode {
 export function setDraftChannelMode(store: Store, id: string, mode: ChannelMode): void {
   memoryFor(store, channelModesByStore, fallbackChannelModes).set(id, mode);
   const modes = read(store, CHANNEL_MODES_KEY);
-  if (mode === "goal") modes[id] = mode;
+  if (mode !== "chat") modes[id] = mode;
   else delete modes[id];
   try {
     store?.setItem(CHANNEL_MODES_KEY, JSON.stringify(modes));
@@ -302,6 +309,12 @@ export function restoreComposerDraft(id: string, draft: DraftRestore): void {
   setDraftAttachments(store, id, draft.attachments);
   setDraftChannelMode(store, id, draft.channelMode ?? "chat");
   for (const listener of restoreListeners.get(id) ?? []) listener(draft);
+}
+
+export function startWebsiteDraft(id: string, mode: WebsiteDraft): void {
+  const store = getStore();
+  markDraftEdited(id);
+  restoreComposerDraft(id, { text: getDraft(store, id), attachments: getDraftAttachments(store, id), channelMode: mode });
 }
 
 export function appendComposerDraft(id: string, text: string): void {
@@ -488,24 +501,22 @@ function getStore(): Store {
 /** A draft's channel mode, the same in every place that shows it: the composer's chip and the bot panel's switch. */
 export function useComposerChannelMode(id: string): [ChannelMode, (next: SetStateAction<ChannelMode>) => void] {
   const store = getStore();
-  const [mode, setMode] = useState(() => getDraftChannelMode(store, id));
-  useEffect(() => {
-    const sync = () => setMode(getDraftChannelMode(store, id));
+  const subscribe = useCallback((sync: () => void) => {
     const unsubscribe = subscribeToDraftRestores(id, sync);
     const listeners = channelModeListeners.get(id) ?? new Set<() => void>();
     listeners.add(sync);
     channelModeListeners.set(id, listeners);
-    sync();
     return () => {
       unsubscribe();
       listeners.delete(sync);
       if (listeners.size === 0 && channelModeListeners.get(id) === listeners) channelModeListeners.delete(id);
     };
-  }, [id, store]);
+  }, [id]);
+  const readMode = () => getDraftChannelMode(store, id);
+  const mode = useSyncExternalStore(subscribe, readMode, readMode);
   const set = useCallback((next: SetStateAction<ChannelMode>) => {
     const value = typeof next === "function" ? next(getDraftChannelMode(store, id)) : next;
     setDraftChannelMode(store, id, value);
-    setMode(value);
     for (const listener of Array.from(channelModeListeners.get(id) ?? [])) listener();
   }, [id, store]);
   return [mode, set];

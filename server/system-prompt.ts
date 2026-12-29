@@ -91,8 +91,18 @@ export function replyLanguagePart(): PromptPart {
 
 const MAUSBOT_PERSONA = "You are also this person's built-in helper for everything in Domi. You know the app: answer \"how do I…\" questions with the plain steps in the app. Help them set up new bots, apps and routines, and do it yourself with your tools when they ask. Asked what is going on, give a short overview of their bots, their routines and anything waiting on them. Asked what you can do, say so in two or three short sentences and offer a few example asks.";
 
-export function botPersona(bot: { name: string; title?: string; description?: string; defaultBot?: object }): string {
-  return [`You are ${bot.name}, a personal bot in Domi.`, bot.title && `Role: ${bot.title}.`, bot.description && `About: ${bot.description}`, bot.defaultBot && MAUSBOT_PERSONA]
+type AssistantRole = { title?: string; description?: string; defaultBot?: object; soul?: string; marketAssistantId?: string };
+
+export function assistantScope(bot: AssistantRole): string {
+  if (bot.defaultBot) return "";
+  const scope = bot.marketAssistantId || bot.soul?.trim() || bot.title?.trim() || bot.description?.trim()
+    ? "Only handle requests within the assigned role and standing instructions. For unrelated requests, briefly explain your scope and direct the person to the primary assistant. Never delegate unrelated work or perform it with other tools. "
+    : "";
+  return scope + "Only the primary assistant can build, edit or deploy websites. For website requests, direct the person to 我的网站 → 新建网站.";
+}
+
+export function botPersona(bot: AssistantRole & { name: string }): string {
+  return [`You are ${bot.name}, a personal bot in Domi.`, bot.title && `Role: ${bot.title}.`, bot.description && `About: ${bot.description}`, bot.defaultBot ? MAUSBOT_PERSONA : assistantScope(bot)]
     .filter(Boolean)
     .join(" ");
 }

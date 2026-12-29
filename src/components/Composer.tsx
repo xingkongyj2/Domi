@@ -19,11 +19,10 @@ import {
   draftRevision,
   appendDraftAttachments,
   changeDraftAttachmentPending,
-  forgetFailedComposerSend,
+  startWebsiteDraft,
   markDraftEdited,
   prependComposerDraft,
   recoverFailedComposerSend,
-  rememberFailedComposerSend,
   restoredSendId,
   restoredRequestText,
   useComposerDraft,
@@ -33,8 +32,8 @@ import {
   type ComposerSendSnapshot,
   type FailedComposerSend,
 } from "@/lib/drafts";
-import { MentionMenu, type MentionChoice } from "./MentionMenu"; import { hiddenFromSidebar, useViewerEmail } from "@/lib/default-bot";
-import { SlashCommandMenu } from "./SlashCommandMenu"; import { ComposerFailedSends } from "./ComposerFailedSends";
+import { MentionMenu, type MentionChoice } from "./MentionMenu"; import { hiddenFromSidebar, myDefaultBot, useViewerEmail } from "@/lib/default-bot";
+import { SlashCommandMenu } from "./SlashCommandMenu"; import { ComposerFailedSends, retryComposerSend } from "./ComposerFailedSends";
 import { MentionTextarea } from "./MentionTextarea"; import { useSuggestedReply } from "./use-suggested-reply"; import { SuggestedReplyBubble } from "./SuggestedReplyBubble";
 import { ComposerAttachments, pathForFile } from "./ComposerAttachments";
 import { PointedChips } from "./app/PointedChips"; import { SetupRequestChip, setupRequestPlaceholder } from "./SetupOffer";
@@ -94,6 +93,7 @@ import {
 } from "@/lib/composer-commands";
 import { useSlashSkills } from "@/lib/use-slash-skills";
 import { randomUuid } from "@/lib/random-uuid";
+import { canBuildWebsite, WebsiteComposer, websiteItems } from "./published-apps/WebsiteComposer";
 import { useComposerThreadCommand } from "./use-composer-thread-command";
 
 const supportsAgents = (instances: InstanceInfo[], candidate?: Bot) =>
@@ -296,7 +296,10 @@ export function Composer({
     const route = roomRouteForComposer(message, members ?? [], group, picks.ids(message));
     return route.ambiguous || (route.responders.length > 0 && route.responders.every(botSupportsImages));
   };
-  const typedGoalText = !group?.dm ? goalTextFromComposer(text) : null;
+  const viewer = useViewerEmail();
+  const primary = bot?.defaultBot && bot.id === myDefaultBot(bots, viewer)?.id;
+  const website = primary && !group && typeof channelMode === "object" ? channelMode : undefined;
+  const typedGoalText = !website && !group?.dm ? goalTextFromComposer(text) : null;
   const effectiveText = typedGoalText ?? text;
   // A room's threads are managed from the room, and a blank New thread has no conversation to act on yet.
   const threadCommandAvailable = !group && Boolean(composerTask);
@@ -304,7 +307,7 @@ export function Composer({
     text: threadCommandAvailable ? text : "", botId: threadCommandAvailable ? bot?.id : undefined, threadId, mainThreadId: profile?.mainThreadId, threads: profile?.tasks,
     title: composerTask?.title, busy, dispatch, returnFocusRef: inputRef, onCleared: () => { editText(""); setAttachments([]); picks.clear(); setCaret(0); setDismissedSlashAt(null); onConsumeReply?.(); setChannelMode("chat"); },
   });
-  const effectiveChannelMode = typedGoalText !== null ? "goal" : channelMode;
+  const effectiveChannelMode = typedGoalText !== null || channelMode === "goal" ? "goal" : "chat";
   const engineSupportsImages = imageTargetsSupport(effectiveText, effectiveChannelMode);
 
   const slash = composerSlashTrigger(text, caret);
@@ -344,7 +347,7 @@ export function Composer({
   }, [slash, dismissedSlashAt, group, bot, composerTask, canLearn, state.instances, locale, slashSkills, forkOwnerId]);
   const commandPickerOpen = commandCandidates.length > 0;
 
-  const mention = mentionQueryAt(text, caret); const viewer = useViewerEmail();
+  const mention = mentionQueryAt(text, caret);
   const candidates = useMemo(() => {
     if (!mention || mention.start === dismissedAt) return [];
     const pool: MentionChoice[] = group
@@ -425,12 +428,7 @@ export function Composer({
 
   const queuedMessages = state.queued ?? [];
   const pendingCount = queuedMessages.length;
-  const canSteerQueued = composerCanSteerQueuedMessages(
-    busy,
-    locked,
-    pendingCount,
-    blocking,
-  );
+  const canSteerQueued = !queuedMessages.some((item) => item.website) && composerCanSteerQueuedMessages(busy, locked, pendingCount, blocking);
   const roomSteers = Boolean(group) && roomSteersQueued(canSteer, groupBusyBotId);
   const [steering, setSteering] = useState(false);
   const interruptTurn = () => {
@@ -439,7 +437,7 @@ export function Composer({
   };
   const queueHeadId = queuedMessages[0]?.queueId;
   const steerQueued = () => {
-    if (!queueHeadId) return;
+    if (!queueHeadId || !canSteerQueued) return;
     setSteering(true);
     const settle = () => setSteering(false);
     if (group) {
@@ -458,6 +456,7 @@ export function Composer({
     if (!queued) return;
     const targetDraftId = draftId;
     const onCancelled = () => {
+      if (queued.website) startWebsiteDraft(targetDraftId, { website: queued.website });
       const cited = splitTranscriptCitations(queued.text);
       if (cited.display) prependComposerDraft(targetDraftId, cited.display);
       appendDraftAttachments(targetDraftId, cited.citations);
@@ -524,48 +523,31 @@ export function Composer({
     || (group ? group.messages.length === 0 : bot ? visibleMessages(bot).filter((m) => !m.helperIntro && !m.helperFollowup).length === 0 : false);
   const homeHero = Boolean(home && simpleDock);
   const suggestionId = useId();
-  const suggestion = useSuggestedReply({ botId: group || !suggestionHost ? undefined : bot?.id, threadId, messages: !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: locked || blocking || pendingCount > 0 || Boolean(replyTo), draft: text, attached: attachments.length > 0 });
+  const suggestion = useSuggestedReply({ botId: group || website || !suggestionHost ? undefined : bot?.id, threadId, messages: !group && bot ? visibleMessages(bot) : [], working: busy || Boolean(bot?.waitingForTeammates), held: locked || blocking || pendingCount > 0 || Boolean(replyTo), draft: text, attached: attachments.length > 0 });
   const stoppable = busy || Boolean(!group && bot?.waitingForTeammates);
   const stopInSlot = simpleDock && stoppable && !locked && !hasContent;
   const slot = slotColors(bot?.color, Boolean(group));
   // A bot at work: Enter does the chosen follow-up and Ctrl/⌘ with it the other one. A room joins in when its speaking engine can steer,
   // without the send menu: a room's turn has no restart.
-  const followUpFor = (alternate: boolean) => resolveFollowUp({ running: busy && (group ? roomSteers : Boolean(bot)), alternate, preferred: followUpDefault, canSteer }) ?? undefined;
+  const followUpFor = (alternate: boolean) => website ? undefined : resolveFollowUp({ running: busy && (group ? roomSteers : Boolean(bot)), alternate, preferred: followUpDefault, canSteer }) ?? undefined;
   const steersNow = followUpFor(false) === "steer";
   const sendNames = fork.command ? { label: t("composer.command.forkDesc"), title: t("composer.command.forkDesc") }
     : sendLabels({ simple: true, busy, canSteer: steersNow, name: busyName, sendLabel });
   const retryFailedSend = (failed: FailedComposerSend) => {
-    const failedMode = failed.channelMode ?? "chat";
+    const failedMode = failed.channelMode === "goal" ? "goal" : "chat";
     if (failed.requestText.includes("<attached-image ") && !imageTargetsSupport(failed.requestText, failedMode)) {
       dispatch({ type: "error", message: t("composer.error.noImages") });
       return;
     }
-    forgetFailedComposerSend(draftId, failed.id);
-    const retry = {
-      sendId: failed.sendId,
-      text: failed.requestText,
-      replyToId: failed.replyToId,
-      threadId: failed.threadId, mentions: failed.mentions,
-      onError: () => {
-        rememberFailedComposerSend(draftId, {
-          sendId: failed.sendId,
-          text: failed.text,
-          requestText: failed.requestText,
-          replyToId: failed.replyToId,
-          threadId: failed.threadId, mentions: failed.mentions,
-          channelMode: failed.channelMode,
-          followUp: failed.followUp,
-        });
-      },
-    };
+    const retry = retryComposerSend(draftId, failed);
     if (group) {
       (onSendGroup ?? dispatch)({ type: "sendGroup", groupId: group.id, mode: failedMode, ...(failed.followUp ? { followUp: failed.followUp } : {}), ...retry });
     } else if (bot) {
-      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...retry });
+      dispatch({ type: "send", botId: bot.id, mode: failedMode, followUp: failed.followUp, ...(typeof failed.channelMode === "object" ? { website: failed.channelMode.website } : {}), ...retry });
     }
   };
   const send = (followUp: FollowUp | undefined = followUpFor(false)) => {
-    if (locked || attachmentPending) return;
+    if (locked || attachmentPending || (website && !siteAvailable)) return;
     if (threadCommand) { setDismissedSlashAt(slash?.start ?? 0); runThreadCommand(); return; }
     if (fork.command) {
       setDismissedSlashAt(slash?.start ?? 0);
@@ -593,7 +575,7 @@ export function Composer({
       reply: replyTo ?? null,
       replyToId: replyTo?.id,
       threadId,
-      channelMode: effectiveChannelMode, mentions: picks.ids(body), followUp,
+      channelMode: website ?? effectiveChannelMode, mentions: picks.ids(body), followUp,
     };
     if (group) {
       const points = effectiveChannelMode === "goal" ? null : takePointedChips(threadId);
@@ -610,9 +592,9 @@ export function Composer({
       });
     } else if (bot) {
       const points = effectiveChannelMode === "goal" ? null : takePointedChips(threadId);
-      const page = effectiveChannelMode === "goal" ? undefined : openPageFor(threadId);
+      const page = website || effectiveChannelMode === "goal" ? undefined : openPageFor(threadId);
       dispatch({
-        type: "send", botId: bot.id, text: body, sendId: sentDraft.sendId, replyToId: replyTo?.id, questionId: suggestion.questionId, threadId, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
+        type: "send", botId: bot.id, text: body, sendId: sentDraft.sendId, replyToId: replyTo?.id, questionId: website ? undefined : suggestion.questionId, threadId, dataContext, ...(website ? { website: website.website } : {}), mode: effectiveChannelMode, mentions: sentDraft.mentions,
         ...(points ? { pointed: points.pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}),
         onError: () => { points?.restore(); restoreDraft(sentDraft); },
       });
@@ -719,6 +701,14 @@ export function Composer({
     }
     setChannelMode((current) => current === "goal" ? "chat" : "goal");
   };
+  const siteAvailable = Boolean(primary && bot && !group && canBuildWebsite(bot, state.instances));
+  const toggleWebsite = () => {
+    markDraftEdited(draftId);
+    setChannelMode(website ? "chat" : { website: "new" });
+    inputRef.current?.focus();
+  };
+  const siteItems = siteAvailable ? websiteItems(Boolean(website), toggleWebsite) : [];
+  const disabled = !hasContent || attachmentPending || Boolean(website && !siteAvailable);
   const goal = !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
 
   return (
@@ -748,6 +738,8 @@ export function Composer({
             />
           </div>
         )}
+        {website && <WebsiteComposer draft={website} onCancel={toggleWebsite} available={siteAvailable}
+          onExample={text ? undefined : (example) => { editText(example); setCaret(example.length); inputRef.current?.focus(); }} />}
         <PointedChips threadId={threadId} />{!group && bot && <SetupRequestChip bot={bot} threadId={threadId} />}
         <ComposerAttachments
           items={attachments}
@@ -796,9 +788,9 @@ export function Composer({
               e.target.value = "";
             }}
           />
-          {!locked && simpleDock && (
+          {!locked && (simpleDock || singleRow) && (
             <div className="flex items-center gap-1 shrink-0">
-              <ComposerPlusMenu card={Boolean(homeHero && group)} large={homeHero && !group} onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined} />
+              <ComposerPlusMenu quiet={singleRow} extraItems={siteItems} card={Boolean(homeHero && group)} large={homeHero && !group} onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined} />
               {homeHero && group && members?.length && !group.dm ? (
                 <button type="button" aria-label={t("composer.mention.aria")} title={t("composer.mention.aria")}
                   onClick={startMention} className="flex size-8 items-center justify-center rounded-lg hover:bg-ink/[0.05] focus-visible:outline-2 focus-visible:outline-focus touch:size-11">
@@ -904,7 +896,7 @@ export function Composer({
           // is pending.
           disabled={blocking || locked}
           aria-busy={bot?.awaitingThreadSnapshot || undefined} aria-describedby={suggestion.text ? suggestionId : undefined}
-          placeholder={composerPlaceholder({
+          placeholder={website ? t(website.website === "new" ? "websites.placeholder" : "websites.editPlaceholder") : composerPlaceholder({
             simple: true, home, tianshuHome: tianshuCard, approval: blocking, attaching: attachmentPending, listening: false,
             replying: Boolean(replyTo), busy, canSteer: steersNow, queued: pendingCount > 0, busyName, sendLabel, group, members: members ?? [],
             jevOn: jevRoomRoutingOn(state.config), goal: channelMode === "goal", botName: bot?.name ?? "",
@@ -930,9 +922,9 @@ export function Composer({
             <ComposerTianshuBar
               profile={profile} bot={modeBot} placeTask={effectivePlaceTask} locked={locked}
               hasContent={hasContent} stoppable={stoppable} waits={hasContent && !fork.command && busy && !steersNow}
-              disabled={!hasContent || attachmentPending} sendLabel={sendNames.label} sendTitle={sendNames.title} sendLook={slot.button}
+              disabled={disabled} sendLabel={sendNames.label} sendTitle={sendNames.title} sendLook={slot.button}
               followUpMenu={hasContent && !fork.command && !group && followUpFor(false) ? { choices: followUpChoices(followUpDefault, canSteer), name: busyName, sendKey: sendLabel, alternateKey: alternateSendLabel(sendKey) } : undefined}
-              goal={goal} teach={canLearn ? teachTask : undefined} approvalChoice={approvalChoice}
+              goal={goal} extraItems={siteItems} teach={canLearn ? teachTask : undefined} approvalChoice={approvalChoice}
               onAttach={() => fileInput.current?.click()} onInterrupt={interruptTurn}
               onSend={(alternate) => { if (hasContent) send(followUpFor(alternate)); }} onChooseFollowUp={send}
             />
@@ -979,7 +971,7 @@ export function Composer({
                 label={sendNames.label}
                 title={sendNames.title}
                 look={slot.button}
-                disabled={!hasContent || attachmentPending}
+                disabled={disabled}
                 onSend={(alternate) => { if (hasContent) send(followUpFor(alternate)); }}
                 onChoose={send}
                 menu={hasContent && !fork.command && !group && followUpFor(false) ? { choices: followUpChoices(followUpDefault, canSteer), name: busyName, sendKey: sendLabel, alternateKey: alternateSendLabel(sendKey) } : undefined}

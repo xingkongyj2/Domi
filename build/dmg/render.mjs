@@ -87,7 +87,9 @@ function encodeOpaquePng(width, height, rgba) {
   return Buffer.concat([PNG_SIGNATURE, chunk("IHDR", header), chunk("pHYs", density), chunk("IDAT", pixels), chunk("IEND", Buffer.alloc(0))]);
 }
 
-const svg = readFileSync(new URL("background.svg", import.meta.url), "utf8");
+const icon = "../../electron/resources/tray-icon.png";
+const svg = readFileSync(new URL("background.svg", import.meta.url), "utf8")
+  .replace(icon, "data:image/png;base64," + readFileSync(new URL(icon, import.meta.url)).toString("base64"));
 for (const [scale, name] of [
   [1, "background.png"],
   [2, "background@2x.png"],

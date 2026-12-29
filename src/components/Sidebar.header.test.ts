@@ -274,6 +274,16 @@ describe("sidebar mode and unified toolbar", () => {
 });
 
 describe("sidebar head and foot", () => {
+  it.each([true, false])("puts a single Activity icon immediately before Settings in both densities (advanced %s)", (advanced) => {
+    fixture.advanced = advanced;
+    for (const density of ["comfortable", "icons"] as const) {
+      fixture.density = density;
+      const html = render(true);
+      expect(html.match(/data-sidebar-activity=/g)).toHaveLength(1);
+      expect(html).toMatch(/data-sidebar-activity="".*?data-navigation-icon="activity".*?<\/button><button[^>]*data-sidebar-settings=/);
+    }
+  });
+
   it.each(["comfortable", "icons"] as const)(
     "puts search and Automations in the head and keeps the fading list between the head and foot at %s density",
     (density) => {

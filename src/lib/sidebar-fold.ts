@@ -8,14 +8,12 @@ export interface OpenSidePanels {
   /** The inbox: 320 in Simple, 380 in Advanced, wider still when widened. */
   inbox: boolean;
   inboxWide: boolean;
-  /** Notifications, 300. */
-  notifications: boolean;
   /** Computer (360 and up), Inspector (up to 460), Activity (400), Fork (360). */
   wide: boolean;
 }
 
 export function anySidePanel(panels: OpenSidePanels): boolean {
-  return panels.bot || panels.room || panels.inbox || panels.notifications || panels.wide;
+  return panels.bot || panels.room || panels.inbox || panels.wide;
 }
 
 function localBotPanel(panels: OpenSidePanels): boolean {

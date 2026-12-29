@@ -49,7 +49,7 @@ type AcceptInput = Parameters<BotMessageRouteDeps["acceptDirectSend"]>[0];
 
 async function fixture() {
   const store = new Store(() => sonnet);
-  const bot = store.createBot({ name: "Scout" });
+  const bot = store.patchBot(store.createBot({ name: "Scout" }).id, { defaultBot: {} })!;
   const threadId = bot.threadId;
   const apps = createChatApps({ store, dataDir: DATA_DIR, sweeps: false });
   opened.push(apps);
@@ -86,6 +86,7 @@ async function fixture() {
 
   const deps = {
     store,
+    registry: { get: () => ({ adapter: { capabilities: { agentsMcp: true } } }) },
     routines: () => null,
     desktopManaged: true,
     cloudHome: false,
@@ -131,6 +132,39 @@ async function fixture() {
   const sent = (): Message[] => store.messagesFor(threadId).filter((message) => message.role === "user");
   return { store, bot, threadId, apps, state, post, page, row, sent };
 }
+
+describe("website requests", () => {
+  it("keeps building instructions out of the transcript and starts a separate turn", async () => {
+    const { threadId, state, post, sent } = await fixture();
+    const text = "给我的工作室做个主页";
+    const result = await post({ threadId, text, website: "new", followUp: "steer" });
+    expect(result.status, JSON.stringify(result.body)).toBe(202);
+    expect(sent().map((message) => message.text)).toEqual([text]);
+    expect(state.accepted[0]).toMatchObject({ followUp: "queue", app: { website: { target: "new" } } });
+    expect(state.prompts[0]).toContain("show_html");
+    await post({ threadId, text: "hello" });
+    expect(state.prompts[1]).toBe("hello");
+    expect(state.accepted[1]?.app?.website).toBeUndefined();
+  });
+
+  it("rejects explicit website requests to a specialist and still accepts ordinary work", async () => {
+    const { bot, threadId, state, store, post } = await fixture();
+    store.patchBot(bot.id, { defaultBot: undefined, description: "比价选品助手" });
+    const text = "对比这两件商品";
+    expect((await post({ threadId, text, website: "new" })).status).toBe(403);
+    expect(state.accepted).toHaveLength(0);
+    expect((await post({ threadId, text })).status).toBe(202);
+    expect(state.prompts).toEqual([text]);
+  });
+
+  it("rejects incompatible modes and unavailable sites without sending", async () => {
+    const { threadId, state, post } = await fixture();
+    const message = { threadId, text: "hello", website: "new" };
+    expect((await post({ ...message, mode: "goal" })).status).toBe(400);
+    expect((await post({ ...message, website: "unknown" })).status).toBe(404);
+    expect(state.accepted).toHaveLength(0);
+  });
+});
 
 describe("POST /api/bots/:id/messages with appMessage", () => {
   it("sends the app's words as the person's message, a reply to its row that says which app sent it", async () => {

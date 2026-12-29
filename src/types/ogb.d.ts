@@ -44,6 +44,7 @@ declare global {
       platform: NodeJS.Platform;
       softwareRendering?: boolean;
       app?: { version: string; ownPage: boolean };
+      remoteClient?: { active: boolean };
       desktopNotifications?: import("../../electron/desktop-notifications.mjs").DesktopNotificationsBridge;
       desktopProfile?: { systemName(): Promise<string | null> };
       resetAllData?: () => Promise<{ ok: boolean }>;

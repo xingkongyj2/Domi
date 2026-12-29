@@ -156,29 +156,19 @@ export async function replyToInboxRow(view: Pick<InboxView, "botId" | "threadId"
   void refreshInbox();
 }
 
-export type HomeTab = "workspace" | "activity";
-const homeTab = store<HomeTab>("workspace");
-export const useHomeTab = (): HomeTab => useSyncExternalStore(homeTab.subscribe, homeTab.get, homeTab.get);
-export const currentHomeTab = homeTab.get;
-export function setHomeTab(tab: HomeTab): void {
-  if (panel.get().reading) panel.set({ ...panel.get(), reading: null });
-  homeTab.set(tab);
-}
-
-export interface InboxPanelState { open: boolean; reading: string | null; wide?: boolean }
+export type InboxPage = "workspace" | "activity";
+export interface InboxPanelState { open: boolean; reading: string | null; tab?: InboxPage; wide?: boolean }
 const panel = store<InboxPanelState>({ open: false, reading: null });
 export const useInboxPanel = (): InboxPanelState => useSyncExternalStore(panel.subscribe, panel.get, panel.get);
 export const currentInboxPanel = panel.get;
 
-/** Opens the inbox in the right panel: its list, or straight on one line. */
-export function openInbox(at: { reading?: string; tab?: HomeTab } = {}): void {
-  if (at.tab) homeTab.set(at.tab);
-  panel.set({ ...panel.get(), open: true, reading: at.reading ?? null });
+export function openInbox(at: { reading?: string; tab?: InboxPage } = {}): void {
+  const current = panel.get();
+  panel.set({ ...current, open: true, tab: at.tab ?? current.tab, reading: at.reading ?? null });
   void refreshInbox();
 }
 export const closeInbox = (): void => {
-  panel.set({ ...panel.get(), open: false, reading: null });
-  homeTab.set("workspace");
+  panel.set({ ...panel.get(), open: false, tab: undefined, reading: null });
 };
 export const readInboxLine = (id: string | null): void => panel.set({ ...panel.get(), reading: id });
 /** The panel at its usual width or wider, for a long message. */

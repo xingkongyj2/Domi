@@ -6,7 +6,6 @@
   --notes-surface: var(--color-app);
   background: var(--notes-surface);
 }
-[data-skin="sheetmate"] .notes-page { --notes-surface: var(--color-composer); }
 .notes-list, .notes-document {
   display: flex;
   flex-direction: column;
@@ -20,7 +19,7 @@
 .notes-page[data-collapsed] .notes-list,
 .notes-list-header .notes-mobile-toggle,
 .notes-document-header .notes-mobile-toggle,
-.notes-mobile-title { display: none; }
+.notes-page:not([data-collapsed]) .notes-document-header h1 { display: none; }
 .notes-divider {
   position: absolute;
   inset-block: 0;
@@ -54,17 +53,12 @@
   align-items: center;
   gap: 0.125rem;
 }
-.notes-list-header, .notes-document-header {
-  flex: none;
-  min-height: 3rem;
-  padding: 0.5rem 0.75rem;
-}
-.notes-list-header {
-  justify-content: center;
-  gap: 0.5rem;
-  margin-bottom: 0.25rem;
-}
-.notes-document-header { padding-block: 0.3125rem; padding-inline-start: 1rem; }
+.notes-list-header, .notes-document-header { flex: none; }
+.notes-list-header { padding-inline-end: 0.75rem; }
+.notes-list-header h1 { flex: 1; }
+.notes-document-header { padding-inline-start: 1rem; }
+.notes-page[data-collapsed] .notes-document-header { padding-inline-start: 0; }
+.notes-document-header h1 { margin-inline-end: 0.5rem; }
 @media (width >= 48rem) {
   @container document (width >= 42rem) {
     .notes-page[data-note-open] .notes-document-header {
@@ -103,7 +97,7 @@
 }
 .notes-page .ui-icon-button { color: var(--color-ink); flex-shrink: 0; }
 .notes-list-back { display: none; }
-[data-tool-caption] .notes-document-header { padding-inline-end: 140px; }
+[data-tool-caption] .notes-list-header { padding-inline-end: 0.75rem; }
 .notes-alert { padding: 0.25rem 1rem; color: var(--color-danger); font-size: 0.8125rem; }
 
 .notes-breadcrumb { min-width: 0; }
@@ -247,7 +241,7 @@
 .notes-rows .notes-list-item[data-active] { background-color: color-mix(in srgb, var(--color-ink) 7%, transparent); }
 .notes-list .notes-list-item:is(:hover, :focus-within, [data-active]) .notes-list-row { padding-inline-end: 2.5rem; }
 .notes-rows .notes-list-item { color: var(--color-ink); }
-.notes-browser { flex: 1; overflow-y: auto; padding: 0.625rem 1.25rem 4rem; scrollbar-width: thin; }
+.notes-browser { flex: 1; overflow-y: auto; padding: 0 0 3rem 1rem; scrollbar-width: thin; }
 .notes-browser .notes-rows { max-width: 56rem; margin-inline: auto; }
 .notes-browser .notes-rows .notes-list-row {
   padding-inline: 0.75rem 2.875rem;
@@ -423,8 +417,8 @@
   font-weight: 500;
   text-align: center;
 }
-.notes-idle > img {
-  width: min(clamp(8.25rem, 24cqi, 10.5rem), 36dvh);
+.notes-mascot {
+  width: min(clamp(10rem, 24cqi, 12rem), 45dvh, 80cqi);
   height: auto;
   user-select: none;
 }
@@ -625,15 +619,16 @@
   .notes-page[data-mobile-list] .notes-list { display: flex; flex: 1; }
   .notes-list-header .notes-mobile-toggle,
   .notes-document-header .notes-mobile-toggle { display: inline-flex; }
-  .notes-mobile-title { display: block; flex: 1; font-size: 0.9375rem; font-weight: 600; }
-  .notes-list-header { padding-inline: 1rem 0.75rem; }
+  .notes-page:not([data-collapsed]) .notes-document-header h1 { display: block; }
+  .notes-document-header { padding-inline-start: 0; }
+  .notes-list-header { padding-inline-end: 0; }
 }
 @container document (width < 42rem) {
   .notes-list-back { display: inline-flex; }
   .notes-document-header:has(.notes-list-back) .notes-breadcrumb li:not(:last-child), .notes-document-header:has(.notes-list-back) .notes-breadcrumb svg { display: none; }
   .notes-breadcrumb [aria-current] { max-width: 100%; }
   .notes-breadcrumb li:last-child { min-width: 0; flex-shrink: 1; }
-  .notes-browser { padding-inline: 1rem; }
+  .notes-browser { padding-inline: 0; }
   .notes-gallery { gap: 0.875rem 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(8.25rem, 100%), 1fr)); }
 }
 @container document (width < 30rem) {
@@ -663,7 +658,8 @@
   .notes-editor table:has([data-tool-cell]) { margin-inline-start: 0; width: 100%; }
 }
 @media (width < 48rem) {
-  .notes-document-header, .notes-list-header { padding-inline: 3.5rem 0.5rem; min-height: 3.75rem; }
+  .notes-page .notes-document-header, .notes-page .notes-list-header,
+  .notes-page[data-collapsed] .notes-document-header { padding-inline-start: 2.5rem; }
 }
 @media (hover: none), (pointer: coarse) {
   .notes-new-folder-input { min-height: 2.75rem; font-size: 1rem; }

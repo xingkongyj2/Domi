@@ -30,6 +30,9 @@ vi.mock("@/state/store", async (importOriginal) => {
     dispatch: fixture.dispatch,
   }) };
 });
+vi.mock("@/lib/default-bot", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/default-bot")>(), useViewerEmail: () => null,
+}));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: vi.fn() }));
 vi.mock("./CallView", () => ({ CallButton: (props: Record<string, unknown>) => {
@@ -44,11 +47,11 @@ vi.mock("./GroupCallView", () => ({ GroupCallButton: (props: Record<string, unkn
 import { Composer } from "./Composer";
 
 const bot: Bot = {
-  id: "atlas", threadId: "atlas-thread", name: "Atlas", title: "", description: "",
+  defaultBot: {}, id: "atlas", threadId: "atlas-thread", name: "Atlas", title: "", description: "",
   color: "purple", notifications: false, unread: false, busy: false, messages: [], approvalMode: "ask",
   modelSelection: { instanceId: ENGINE, model: "fake" },
 };
-const peer: Bot = { ...bot, id: "juniper", threadId: "juniper-thread", name: "Juniper", color: "teal" };
+const peer: Bot = { ...bot, defaultBot: undefined, id: "juniper", threadId: "juniper-thread", name: "Juniper", color: "teal" };
 const room: Group = {
   id: "room", threadId: "room-thread", name: "Launch planning", memberIds: [bot.id, peer.id],
   defaultResponder: { kind: "member", botId: bot.id }, bulletin: "", unread: false,
@@ -75,7 +78,7 @@ function expectBotButton(button: HTMLElement | null, color: Bot["color"]) {
   expect(button?.style.getPropertyValue("--bot-button-hover")).toBe(tone.hover);
   expect(button?.style.getPropertyValue("--bot-button-pressed")).toBe(tone.pressed);
 }
-const sendButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Send message"]');
+const sendButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="发送消息"]');
 
 function openPlus() {
   click(plus());
@@ -107,7 +110,35 @@ afterEach(() => {
 });
 
 describe("the Simple composer in a bot chat", () => {
-  it("is one pill: a round + with three rows, the field, and one round button in the bot's tone", () => {
+  it("makes a website from an editable example for just one message", () => {
+    render({ bot });
+    click(plus());
+    click(item("website"));
+    const mode = () => container.querySelector("[data-website-mode]");
+    expect(mode()?.getAttribute("data-website-mode")).toBe("new");
+    click(mode()!.querySelectorAll("button")[1]!);
+    const text = container.querySelector("textarea")!.value;
+    expect(text).toContain("作品");
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "send" }));
+    click(sendButton());
+    expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "send", website: "new", text }));
+    expect(mode()).toBeNull();
+  });
+
+  it("omits website mode for custom assistants even when the model supports tools", () => {
+    render({ bot: { ...bot, defaultBot: undefined, soul: "比价选品助手", chiefOfStaff: true } });
+    click(plus());
+    expect(item("website")).toBeNull();
+    expect(item("attach")).not.toBeNull();
+  });
+
+  it("omits website mode for assistants without page tools", () => {
+    render({ bot: { ...bot, toolsOff: ["pages"] } });
+    click(plus());
+    expect(item("website")).toBeNull();
+  });
+
+  it("is one pill: a round + with four rows, the field, and one round button in the bot's tone", () => {
     render({ bot });
     expect(plus()?.getAttribute("aria-label")).toBe("Add");
     const pill = container.querySelector('[data-tour="composer"]')!.className.split(" ");
@@ -124,8 +155,8 @@ describe("the Simple composer in a bot chat", () => {
     const tone = userBubbleTone("purple");
     expect(fixture.call).toMatchObject({ bot: { id: "atlas" }, placement: "composer", fill: tone.background, ink: tone.ink });
     openPlus();
-    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach"]);
-    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.textContent)).toEqual(["Attach files", "Work until done", "Teach a task"]);
+    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach", "website"]);
+    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.textContent)).toEqual(["附加文件", "做到完成", "教它一项任务", "制作网站"]);
     const row = menu()!.querySelector("[data-menu-key='attach']")!.className.split(" ");
     expect(row).toEqual(expect.arrayContaining(["h-8", "gap-2", "px-2", "rounded-md", "text-[14px]", "leading-5"]));
     expect(menu()!.className.split(" ")).toEqual(expect.arrayContaining(["popover-surface", "rounded-[12px]", "w-max", "min-w-[200px]", "max-w-[280px]"]));
@@ -138,7 +169,7 @@ describe("the Simple composer in a bot chat", () => {
     expect(container.querySelector('[data-testid="place-chip"]')).toBeNull();
     expect(container.querySelector('[data-testid="place-mark"]')).toBeNull();
     openPlus();
-    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach"]);
+    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach", "website"]);
     expect(document.body.textContent).not.toContain("Works on");
 
     for (const [shown, marked] of [[chat("cloud"), true], [chat("local"), false], [chat("cloud", true), false]] as const) {

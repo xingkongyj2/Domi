@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// Settings → Features: the always-on home's Auto start switch sits with the other switches.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -11,13 +10,13 @@ vi.mock("@/state/store-select", () => ({
   useStoreDispatch: () => vi.fn(),
 }));
 
-const { FeaturesPage } = await import("./FeaturesPage");
+const { FeatureGroup } = await import("./FeatureGroup");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement, root: Root | null = null;
 const mount = async () => {
   root = createRoot(host);
-  await act(async () => { root!.render(createElement(FeaturesPage)); });
+  await act(async () => { root!.render(createElement(FeatureGroup, { onAutoStartChange: vi.fn() })); });
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 };
 const autoStart = () => host.querySelector<HTMLButtonElement>("[data-feature-switch=autoStart]");

@@ -2,15 +2,13 @@
 import { act, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
-import { DeviceNotificationsRow } from "./NotificationSettingsRows";
+import { setLocale, t } from "@/lib/i18n";
+import { DeviceNotificationsRow, NotificationRows } from "./NotificationSettingsRows";
 
 const fixture = vi.hoisted(() => ({ optedIn: true, reports: true, setFinishedNotifications: vi.fn(), setReportNotifications: vi.fn() }));
 vi.mock("@/lib/notification-preferences", () => ({
   useNotificationSounds: () => true,
   setNotificationSounds: vi.fn(),
-  useNotificationFeed: () => false,
-  setNotificationFeed: vi.fn(),
   useFinishedNotifications: () => fixture.optedIn,
   setFinishedNotifications: fixture.setFinishedNotifications,
   useReportNotifications: () => fixture.reports,
@@ -49,6 +47,16 @@ const mount = async () => { await act(async () => root!.render(createElement(Str
 const resume = async (event: "visibilitychange" | "focus") => {
   await act(async () => (event === "focus" ? window : document).dispatchEvent(new Event(event)));
 };
+
+it("offers only device notifications, scheduled reports and sounds", async () => {
+  await act(async () => root!.render(createElement(NotificationRows)));
+  const switches = [...container.querySelectorAll('[role="switch"]')];
+  expect(switches.map((row) => row.getAttribute("aria-label"))).toEqual([
+    t("settings.deviceNotifications.show"),
+    t("settings.reportNotifications.show"),
+    t("settings.notificationSounds.play"),
+  ]);
+});
 
 it("keeps a muted device muted when permission is granted elsewhere, and toggles without asking once allowed", async () => {
   fixture.optedIn = false;

@@ -3,14 +3,13 @@ import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { BurstCard } from "./BurstCard";
 import { GoalRunRow } from "./GoalRunCard";
-import { HelperKeySuggestion } from "./HelperKeySuggestion";
 import { AppMessage, WidgetMessage } from "./lazy-screens";
 import { MessageBoundary } from "./MessageBoundary";
 import { SettingsCard } from "./SettingsCard";
 
 export function richRowKind(message: Message): Message["kind"] {
   if (message.helperFollowup) return "options";
-  if (message.setupSuggestion || message.settingsCard || (message.kind === "goal.run" && message.goalRun) || (message.kind === "burst" && message.burst)) return "widget";
+  if (message.settingsCard || (message.kind === "goal.run" && message.goalRun) || (message.kind === "burst" && message.burst)) return "widget";
   if (message.kind === "widget" && !message.widget) return "text";
   if (message.kind === "app" && !message.app) return "text";
   return message.kind;
@@ -21,8 +20,6 @@ export function RichMessageRow({ botId, botName, threadId, message, room }: { bo
     <MessageBoundary fallbackText={message.text ?? ""}>
       {message.settingsCard
         ? <SettingsCard message={message} />
-        : message.setupSuggestion
-        ? <HelperKeySuggestion threadId={threadId} message={message} />
         : message.kind === "burst" && message.burst
           ? <div className="flex w-full justify-start"><BurstCard card={message.burst} /></div>
         : message.kind === "goal.run"

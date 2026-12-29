@@ -25,7 +25,7 @@ export function LocalAppWindow({ id }: { id: string }) {
       <BotEditorStore value={value}>
         <div data-local-app-window={id} className="flex h-dvh min-h-0 flex-col bg-app">
           <LocalAppView id={id}
-            onGoToChat={(app) => (openChat && app.chat ? () => void openChat(chatLink(app.threadId, app.botId)).catch(() => undefined) : undefined)} />
+            onGoToChat={(app) => (openChat && app.chat ? { edit: false, run: () => void openChat(chatLink(app.threadId, app.botId)).catch(() => undefined) } : undefined)} />
         </div>
       </BotEditorStore>
     </DesktopCapabilitiesProvider>

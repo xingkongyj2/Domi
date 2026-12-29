@@ -26,6 +26,10 @@ export interface HelperIntroField extends HelperFollowupField {
   helperIntro?: true;
 }
 
+export function isWebsiteBuilder(bot?: (DefaultBotFields & { hidden?: boolean; marketAssistantId?: string }) | null): boolean {
+  return Boolean(bot?.defaultBot && !bot.hidden && !bot.marketAssistantId);
+}
+
 export const defaultBotPerson = (bot: DefaultBotFields): string => bot.defaultBot?.person?.trim().toLowerCase() ?? "";
 
 /** The MausBot a viewer sees as theirs: their own on a Team Cloud (by email), else the place's. */

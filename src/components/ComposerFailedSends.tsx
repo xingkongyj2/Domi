@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { t } from "@/lib/i18n";
-import { forgetFailedComposerSend, type FailedComposerSend } from "@/lib/drafts";
+import { forgetFailedComposerSend, rememberFailedComposerSend, type FailedComposerSend } from "@/lib/drafts";
 
 /** A row per message that didn't send: its text, Retry, and dismiss. */
 export function ComposerFailedSends({ draftId, failedSends, onRetry }: {
@@ -36,4 +36,17 @@ export function ComposerFailedSends({ draftId, failedSends, onRetry }: {
       </button>
     </div>
   ));
+}
+
+export function retryComposerSend(draftId: string, failed: FailedComposerSend) {
+  const { id, ...sent } = failed;
+  forgetFailedComposerSend(draftId, id);
+  return {
+    sendId: sent.sendId,
+    text: sent.requestText,
+    replyToId: sent.replyToId,
+    threadId: sent.threadId,
+    mentions: sent.mentions,
+    onError: () => { rememberFailedComposerSend(draftId, sent); },
+  };
 }

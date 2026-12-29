@@ -42,8 +42,11 @@ const clip = (text: string) => {
 };
 
 export function engineHint(engine: EngineHintInput): EngineHint {
-  const providers = placePath("providers");
-  const key = `save its API key in ${placePath("keys")} (use is billed to that key)`;
+  const cli = engine.driverKind === "kimiAgent" || engine.driverKind === "qwenAgent"
+    || (engine.driverKind === "claudeAgent" && (engine.access === "api" || engine.snapshot?.account?.method === "api-key"))
+    || (engine.driverKind === "codex" && !engine.snapshot?.chatgptPlan && engine.signIn?.method !== "browser-pkce");
+  const providers = placePath(cli ? "cli-providers" : engine.access === "api" ? "api-providers" : "providers");
+  const key = `save its API key in ${placePath("api-providers")} (use is billed to that key)`;
   const snapshot = engine.snapshot;
   const keyOnly = keyOnlyEngine({ ...engine, snapshot: snapshot ?? {} }) || engine.install?.settings === "connections";
   // A named account is a subscription sign-in (Google, ChatGPT, Claude); any other app sign-in only replaces a key.
@@ -94,7 +97,7 @@ export function createEngineHints(deps: {
   policy(instance: { instanceId: string; driverKind: string }): string | undefined;
   offered?(selection: { instanceId: string; model: string }): boolean;
 }) {
-  const providers = () => placePath("providers");
+  const providers = () => placePath("page:ai");
   return {
     hint(instanceId: string): EngineHint {
       const live = deps.registry.get(instanceId);

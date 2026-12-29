@@ -13,15 +13,15 @@ import { BotAvatar } from "./Avatar";
 import { useMotionBeat } from "./mascot-beat";
 import { openBotContextMenu, useVisibleMessages, type BotRowProps } from "./Sidebar";
 import { sidebarBotStatus } from "./SidebarBotActivity";
-import { SidebarPlaceStatus, SidebarSettingsButton, useSimplePlace } from "./SidebarFooter";
-import { SidebarUpdateButton } from "./SidebarUpdateButton";
+import { SidebarFooterActions, SidebarPlaceStatus, useSimplePlace } from "./SidebarFooter";
 import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
 import { SidebarInboxRow } from "./SidebarInboxRow";
+import { SidebarWebsitesRow } from "./published-apps/SidebarWebsitesRow";
 import { SidebarTodosRow } from "./todos/SidebarTodosRow";
 import { SidebarNotesRow } from "./notes/SidebarNotesRow";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
 import { GroupChatAvatar } from "./GroupChatAvatar";
-import { SidebarWordmark, SIMPLE_ROW_FOCUS, SidebarModeToggle, shortcutPrefix } from "./SidebarSimpleTop";
+import { DomiMark, SidebarWordmark, SIMPLE_ROW_FOCUS, SidebarModeToggle, shortcutPrefix } from "./SidebarSimpleTop";
 import { selectBotChat } from "./sidebar-bot-chats";
 import { useBotUnread } from "./unread-notice";
 
@@ -150,8 +150,7 @@ export function SimpleRailFooter({ archived }: {
   return (
     <div data-sidebar-rail-footer="" className="relative flex flex-col items-center gap-2 px-1.5 pb-3 pt-2">
       <div data-sidebar-footer-dock="" className={cn(FLOAT_SURFACE, "flex flex-col items-center gap-1 rounded-2xl p-1")}>
-        <SidebarUpdateButton variant="rail" />
-        <SidebarSettingsButton variant="rail" />
+        <SidebarFooterActions variant="rail" />
         <SidebarProfileMenu iconOnly rail simple={account} />
       </div>
       <SidebarPlaceStatus place={place} className="absolute bottom-3 left-full z-40 ml-2 w-56 rounded-md bg-menu px-2 py-1 text-[12px] leading-4 shadow-lg" />
@@ -208,7 +207,7 @@ export function SidebarRailTopBar({
             className="flex size-9 shrink-0 items-center justify-center"
           >
             {brandStatus().source === "file" ? (
-              <img src="/app-icon.svg" alt="" width={24} height={24} className="size-6 rounded-[7px]" />
+              <DomiMark className="size-6" />
             ) : (
               <SidebarWordmark className="w-9" />
             )}
@@ -251,6 +250,7 @@ export function SidebarRailTopBar({
           <SidebarInboxRow icons={false} large={false} rail running={inboxRunning} />
           <SidebarNotesRow iconsOnly />
           <SidebarTodosRow iconsOnly />
+          <SidebarWebsitesRow iconsOnly />
           <SidebarAutomationsRow iconsOnly />
         </div>
       </div>

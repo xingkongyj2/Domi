@@ -11,8 +11,11 @@ import { botHtmlDocument } from "../../../shared/app-frame/document";
 
 const fixture = vi.hoisted(() => ({
   state: {
-    bots: [{ id: "mira", name: "Mira", color: "blue", threadId: "main", tasks: [{ threadId: "main" }, { threadId: "sales" }] }],
+    selectedId: "specialist",
+    bots: [{ id: "specialist", name: "比价选品助手", threadId: "pricing", chiefOfStaff: true, modelSelection: { instanceId: "test" } },
+      { defaultBot: {}, id: "mira", name: "Mira", color: "blue", modelSelection: { instanceId: "test" }, threadId: "main", tasks: [{ threadId: "main" }, { threadId: "sales" }] }],
     groups: [],
+    instances: [{ instanceId: "test", capabilities: { agentsMcp: true } }],
     config: {},
   },
   dispatch: vi.fn(),
@@ -25,9 +28,9 @@ class FakeApiError extends Error {
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: fixture.state, dispatch: fixture.dispatch, flushBotPatches: async () => null }), api: fixture.api, ApiError: FakeApiError }));
 vi.mock("@/state/api", () => ({ api: fixture.api, ApiError: FakeApiError }));
 
-const { PublishedAppsPage } = await import("./PublishedAppsPage");
+const { PublishedAppsPage, WebsitesPage } = await import("./PublishedAppsPage");
 const { REMOVE_UNDO_MS } = await import("./LocalAppsSection");
-const { resetLocalApps } = await import("@/lib/local-apps");
+const { refreshWebsites, resetLocalApps } = await import("@/lib/local-apps");
 const { resetAppInstall } = await import("@/lib/local-app-install");
 
 const NOW = Date.parse("2026-11-26T12:00:00Z");
@@ -35,14 +38,13 @@ const app = (id: string, name: string, more: Partial<LocalApp> = {}): LocalApp =
   id, name, botId: "mira", bot: { name: "Mira", color: "blue" }, threadId: "sales", messageId: `m-${id}`, versions: [{ rev: 0, at: NOW }], rev: 0,
   createdAt: NOW - 86_400_000, updatedAt: NOW - 2 * 3_600_000, manifest: { name }, chat: true, ...more,
 });
-const BOARD = app("la_board0000000000000", "Sales board", { versions: [{ rev: 0, at: NOW }, { rev: 1, at: NOW }, { rev: 2, at: NOW }], rev: 2 });
-const ROTA = app("la_rota00000000000000", "Staff rota", { chat: false, botId: "gone", bot: null });
+const BOARD = app("la_board00000000000", "Sales board", { versions: [{ rev: 0, at: NOW }, { rev: 1, at: NOW }, { rev: 2, at: NOW }], rev: 2 });
+const ROTA = app("la_rota000000000000", "Staff rota", { chat: false, botId: "gone", bot: null });
 const SAMPLE = app("la_starter_ledger__", "Ledger", { chat: false, botId: "", threadId: "", messageId: "la_starter_ledger__", bot: null, sample: true });
 
 let root: Root;
 let host: HTMLElement;
 let saved: LocalApp[];
-let published: unknown[];
 const calls: Array<{ method: string; path: string; body?: unknown }> = [];
 
 let open: string | null = null;
@@ -64,7 +66,6 @@ function AppsFixture() {
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   saved = [BOARD, ROTA];
-  published = [];
   calls.length = 0;
   fixture.dispatch.mockReset();
   fixture.state.config = {};
@@ -72,8 +73,6 @@ beforeEach(() => {
   fixture.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
     const method = init?.method ?? "GET";
     calls.push({ method, path, ...(init?.body ? { body: JSON.parse(init.body) } : {}) });
-    if (path === "/api/published-apps") return { apps: published };
-    if (path.startsWith("/api/published-apps/framing")) return { framing: "blocked" };
     if (path === "/api/local-apps") return { apps: saved };
     if (path.endsWith("/rpc")) return { columns: [{ name: "region", type: "VARCHAR" }], rows: [{ region: "north" }], truncated: false };
     const one = /^\/api\/local-apps\/(la_\w+)(\/app)?/.exec(path);
@@ -110,52 +109,76 @@ const menuItem = (name: string) => [...([...document.querySelectorAll("[role=men
   .find((one) => one.textContent?.includes(name))!;
 
 describe("saved apps on the apps page", () => {
-  it("says how to get one when nothing is saved, above the published apps", async () => {
+  it("starts a website with the primary bot even when a specialist is selected", async () => {
+    const { getDraftChannelMode } = await import("@/lib/drafts");
     saved = [];
-    published = [{ id: "page-a", source: "page", title: "Bakery", url: "https://abcdefghijklmnopqrstuvwxyz.mausbot.page/", bot: { id: "mira", name: "Mira" },
-      threadId: "main", publishedAt: NOW, access: "link", canDelete: true }];
-    await show();
-    const headings = [...host.querySelectorAll("h2")].map((heading) => heading.textContent);
-    expect(headings.slice(0, 2)).toEqual(["On this computer", "Published"]);
-    expect(host.querySelector("[data-local-apps-empty]")?.textContent).toBe("No saved apps yetAsk a bot to build a page, then Save as app.");
+    await act(async () => root.render(createElement(WebsitesPage)));
+    await settle();
+    expect(host.querySelector("header h1")?.textContent).toBe("我的网站");
+    expect(host.querySelector("header [data-new-website]")?.textContent).toBe("新建网站");
+    expect(host.querySelector("[data-apps-empty]")?.textContent).toBe("还没有网站");
+    expect(host.querySelector("select, [role=combobox]")).toBeNull();
+    act(() => button(host, "新建网站").click());
+    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "newTask", botId: "mira" });
+    expect(getDraftChannelMode(localStorage, "bot:mira:new-chat-mira")).toEqual({ website: "new" });
   });
 
-  it("shows one empty state, not two, when nothing is saved or published", async () => {
-    saved = [];
+  it("starts with the example list when there are no saved sites", async () => {
+    saved = [SAMPLE];
     await show();
-    expect(host.querySelector("[data-apps-empty]")?.textContent).toBe("No apps yetAsk a bot to build a page, then save it as an app or publish it.");
-    expect(host.querySelector("[data-local-apps-empty]")).toBeNull();
-    expect(host.textContent).not.toContain("Nothing published yet");
+    expect(host.querySelector("[data-published-apps]")?.firstElementChild).toBe(host.querySelector("[data-local-apps]"));
+    expect(host.querySelector("h2")?.textContent).toBe("示例网站");
   });
 
-  it("words the place as this Cloud on a Cloud", async () => {
-    fixture.state.config = { cloudHome: true };
+  it("keeps examples separate and filters both lists by site or assistant", async () => {
+    saved = [SAMPLE, BOARD, ROTA];
     await show();
-    expect(host.querySelector("h2")?.textContent).toBe("In this Cloud");
+    expect([...host.querySelectorAll("ul")].map((list) => list.getAttribute("aria-label"))).toEqual(["最近更新", "示例网站"]);
+    const search = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const query = (value: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, value);
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    query("mira");
+    expect(card(BOARD.id)).not.toBeNull();
+    expect(card(SAMPLE.id)).toBeNull();
+    query("ledger");
+    expect(card(BOARD.id)).toBeNull();
+    expect(card(SAMPLE.id)).not.toBeNull();
+    query("nothing");
+    expect(host.textContent).toContain("没有找到匹配的网站");
+  });
+
+  it("opens the site in a separate browser tab without desktop integration", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    await show();
+    act(() => button(card(BOARD.id), "在独立窗口中打开").click());
+    expect(open).toHaveBeenCalledWith(`${window.location.origin}/local-app?id=${BOARD.id}`, "_blank", "noopener,noreferrer");
+    open.mockRestore();
   });
 
   it("shows a card for each app with its name, its bot and when it changed", async () => {
     await show();
     expect([...host.querySelectorAll("[data-local-app-name]")].map((title) => title.textContent)).toEqual(["Sales board", "Staff rota"]);
-    expect(card(BOARD.id).textContent).toContain("Mira · 2 hr ago");
-    expect(card(ROTA.id).textContent).toContain("Bot removed");
-    expect(button(card(BOARD.id), "Open in its own window")).toBeUndefined();
+    expect(card(BOARD.id).textContent).toContain("Mira · 2 小时前");
+    expect(card(ROTA.id).textContent).toContain("助手已移除");
+    expect(button(card(BOARD.id), "继续修改")).toBeDefined();
   });
 
   it("labels a starter app Sample, with no chat to go to, in its card and its view", async () => {
     saved = [BOARD, SAMPLE];
     await show();
-    expect(card(SAMPLE.id).textContent).toContain("Sample · 2 hr ago");
-    expect(card(SAMPLE.id).textContent).not.toContain("Bot removed");
-    act(() => button(card(SAMPLE.id), "More for Ledger").click());
-    expect(menuItem("Go to chat")).toBeUndefined();
-    expect(menuItem("Remove")).toBeDefined();
-    act(() => button(card(SAMPLE.id), "Open Ledger").click());
+    expect(card(SAMPLE.id).textContent).toContain("示例 · 2 小时前");
+    expect(card(SAMPLE.id).textContent).not.toContain("助手已移除");
+    act(() => button(card(SAMPLE.id), "Ledger 的更多操作").click());
+    expect(menuItem("继续修改")).toBeUndefined();
+    expect(menuItem("移除")).toBeDefined();
+    act(() => button(card(SAMPLE.id), "打开 Ledger").click());
     await settle();
     const header = host.querySelector("header")!.textContent;
-    expect(header).toContain("Sample");
+    expect(header).toContain("示例");
     expect(header).not.toContain("By ");
-    expect(button(host, "Go to chat")).toBeUndefined();
+    expect(button(host, "继续修改")).toBeUndefined();
     expect(host.textContent).not.toContain("chat it came from");
     expect(host.querySelector(`[data-local-app-view="${SAMPLE.id}"]`)?.getAttribute("data-local-app-state")).toBe("live");
   });
@@ -164,20 +187,20 @@ describe("saved apps on the apps page", () => {
     const openWindow = vi.fn(async () => true);
     vi.stubGlobal("ogb", { localApps: { openWindow, openChat: vi.fn() } });
     await show();
-    act(() => button(card(BOARD.id), "Open in its own window").click());
+    act(() => button(card(BOARD.id), "在独立窗口中打开").click());
     expect(openWindow).toHaveBeenCalledWith(BOARD.id);
   });
 
   it("renames in place, Esc keeping the old name", async () => {
     await show();
-    act(() => button(card(BOARD.id), "More for Sales board").click());
-    await act(async () => menuItem("Rename").click());
+    act(() => button(card(BOARD.id), "Sales board 的更多操作").click());
+    await act(async () => menuItem("重命名").click());
     const field = card(BOARD.id).querySelector<HTMLInputElement>("[data-local-app-name-field]")!;
     expect(document.activeElement).toBe(field);
     act(() => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(calls.some((call) => call.method === "PATCH")).toBe(false);
-    act(() => button(card(BOARD.id), "More for Sales board").click());
-    await act(async () => menuItem("Rename").click());
+    act(() => button(card(BOARD.id), "Sales board 的更多操作").click());
+    await act(async () => menuItem("重命名").click());
     const again = card(BOARD.id).querySelector<HTMLInputElement>("[data-local-app-name-field]")!;
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(again, "Team board");
@@ -192,34 +215,41 @@ describe("saved apps on the apps page", () => {
   it("removes at once with Undo, and tells the server only once Undo has passed", async () => {
     await show();
     vi.useFakeTimers({ now: NOW, toFake: ["Date", "setTimeout", "clearTimeout"] });
-    act(() => button(card(ROTA.id), "More for Staff rota").click());
-    await act(async () => menuItem("Remove").click());
+    act(() => button(card(ROTA.id), "Staff rota 的更多操作").click());
+    await act(async () => menuItem("移除").click());
     expect(card(ROTA.id)).toBeNull();
-    expect(host.textContent).toContain("“Staff rota” removed.");
-    act(() => button(host, "Undo").click());
+    expect(host.textContent).toContain("已移除「Staff rota」。");
+    saved = [...saved, SAMPLE];
+    refreshWebsites();
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    expect(card(SAMPLE.id)).not.toBeNull();
+    expect(card(ROTA.id)).toBeNull();
+    act(() => button(host, "撤销").click());
     expect(card(ROTA.id)).not.toBeNull();
-    act(() => button(card(ROTA.id), "More for Staff rota").click());
-    await act(async () => menuItem("Remove").click());
+    act(() => button(card(ROTA.id), "Staff rota 的更多操作").click());
+    await act(async () => menuItem("移除").click());
     expect(calls.some((call) => call.method === "DELETE")).toBe(false);
     await act(async () => { await vi.advanceTimersByTimeAsync(REMOVE_UNDO_MS + 10); });
     expect(calls.filter((call) => call.method === "DELETE").map((call) => call.path)).toEqual([`/api/local-apps/${ROTA.id}`]);
-    expect(host.textContent).not.toContain("removed.");
+    expect(host.textContent).not.toContain("已移除「Staff rota」。");
   });
 
   it("goes to the chat it came from, and offers no chat once it is gone", async () => {
     await show();
-    act(() => button(card(BOARD.id), "More for Sales board").click());
-    await act(async () => menuItem("Go to chat").click());
+    act(() => button(card(BOARD.id), "Sales board 的更多操作").click());
+    await act(async () => menuItem("继续修改").click());
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "switchTask", botId: "mira", threadId: "sales" });
-    act(() => button(card(ROTA.id), "More for Staff rota").click());
-    expect(menuItem("Go to chat")).toBeUndefined();
+    const { getDraftChannelMode } = await import("@/lib/drafts");
+    expect(getDraftChannelMode(localStorage, "bot:mira:sales")).toMatchObject({ website: BOARD.id });
+    act(() => button(card(ROTA.id), "Staff rota 的更多操作").click());
+    expect(menuItem("继续修改")).toBeUndefined();
   });
 });
 
 describe("a saved app open in its own view", () => {
   it("fills the page with the app's frame, sandboxed as in the chat, under its name", async () => {
     await show();
-    act(() => button(card(BOARD.id), "Open Sales board").click());
+    act(() => button(card(BOARD.id), "打开 Sales board").click());
     await settle();
     const view = host.querySelector<HTMLElement>(`[data-local-app-view="${BOARD.id}"]`)!;
     expect(view.dataset.localAppState).toBe("live");
@@ -228,22 +258,38 @@ describe("a saved app open in its own view", () => {
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-forms");
     expect(frame.srcdoc).toContain("Sales board version 3");
     expect(calls.find((call) => call.path.startsWith(`/api/local-apps/${BOARD.id}/app`))!.path).toContain("rev=2");
-    act(() => button(host, "Back to apps").click());
+    act(() => button(host, "返回我的网站").click());
     expect(host.querySelector("[data-local-app-view]")).toBeNull();
+  });
+
+  it("copies a private launch link on desktop and the current workspace URL in the browser", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(navigator.clipboard, "writeText").mockImplementation(writeText);
+    openLocalApp(BOARD.id);
+    await show();
+    await act(async () => button(host, "复制访问链接").click());
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/local-app?id=${BOARD.id}`);
+    act(() => button(host, "返回我的网站").click());
+    vi.stubGlobal("ogb", { localApps: { openWindow: vi.fn(), openChat: vi.fn() } });
+    act(() => button(card(BOARD.id), "打开 Sales board").click());
+    await settle();
+    await act(async () => button(host, "复制访问链接").click());
+    expect(writeText).toHaveBeenLastCalledWith(`domi://app/${BOARD.id}?window=1`);
+    vi.restoreAllMocks();
   });
 
   it("keeps an earlier version from the version menu, and follows the newest again", async () => {
     openLocalApp(BOARD.id);
     await show();
-    expect(host.querySelector("[data-local-app-version]")?.textContent).toBe("Version 3");
-    act(() => button(host, "Versions").click());
-    await act(async () => menuItem("Version 1").click());
+    expect(host.querySelector("[data-local-app-version]")?.textContent).toBe("版本 3");
+    act(() => button(host, "版本").click());
+    await act(async () => menuItem("版本 1").click());
     await settle();
     expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ pinnedRev: 0 });
-    expect(host.querySelector("[data-local-app-version]")?.textContent).toBe("Version 1 · kept");
+    expect(host.querySelector("[data-local-app-version]")?.textContent).toBe("版本 1 · 已固定");
     expect(host.querySelector("iframe")!.srcdoc).toContain("Sales board version 1");
-    act(() => button(host, "Versions").click());
-    await act(async () => menuItem("Newest").click());
+    act(() => button(host, "版本").click());
+    await act(async () => menuItem("最新版本").click());
     await settle();
     expect(calls.filter((call) => call.method === "PATCH").at(-1)?.body).toEqual({ pinnedRev: null });
     expect(host.querySelector("iframe")!.srcdoc).toContain("Sales board version 3");
@@ -252,17 +298,17 @@ describe("a saved app open in its own view", () => {
   it("goes to the chat from the header, and has none for an app whose chat is gone", async () => {
     openLocalApp(BOARD.id);
     await show();
-    act(() => button(host, "Go to chat").click());
+    act(() => button(host, "继续修改").click());
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "switchTask", botId: "mira", threadId: "sales" });
     act(() => openLocalApp(ROTA.id));
     await settle();
-    expect(button(host, "Go to chat")).toBeUndefined();
+    expect(button(host, "继续修改")).toBeUndefined();
   });
 
   it("says so when the app is gone", async () => {
     openLocalApp("la_missing0000000000");
     await show();
-    expect(host.textContent).toContain("This app is no longer here.");
+    expect(host.textContent).toContain("找不到这个网站。");
   });
 });
 
@@ -283,13 +329,13 @@ describe("installing a saved app on this computer", () => {
   it("tidies launchers against the whole list, marks an installed app, and offers Install or Uninstall in its menu", async () => {
     await show();
     expect(bridge.cleanup).toHaveBeenCalledWith([BOARD.id, ROTA.id]);
-    expect(card(BOARD.id).querySelector("[data-local-app-installed]")?.textContent).toBe("Installed");
+    expect(card(BOARD.id).querySelector("[data-local-app-installed]")?.textContent).toBe("已安装");
     expect(card(ROTA.id).querySelector("[data-local-app-installed]")).toBeNull();
-    act(() => button(card(BOARD.id), "More for Sales board").click());
-    expect(menuItem("Uninstall")).toBeDefined();
-    expect(menuItem("Install on this computer")).toBeUndefined();
-    act(() => button(card(ROTA.id), "More for Staff rota").click());
-    await act(async () => menuItem("Install on this computer").click());
+    act(() => button(card(BOARD.id), "Sales board 的更多操作").click());
+    expect(menuItem("卸载")).toBeDefined();
+    expect(menuItem("安装到这台电脑")).toBeUndefined();
+    act(() => button(card(ROTA.id), "Staff rota 的更多操作").click());
+    await act(async () => menuItem("安装到这台电脑").click());
     await settle();
     expect(bridge.install).toHaveBeenCalledWith({ id: ROTA.id, name: "Staff rota" });
     expect(card(ROTA.id).querySelector("[data-local-app-installed]")).not.toBeNull();
@@ -299,8 +345,8 @@ describe("installing a saved app on this computer", () => {
   it("installs a starter app like any saved one", async () => {
     saved = [BOARD, SAMPLE];
     await show();
-    act(() => button(card(SAMPLE.id), "More for Ledger").click());
-    await act(async () => menuItem("Install on this computer").click());
+    act(() => button(card(SAMPLE.id), "Ledger 的更多操作").click());
+    await act(async () => menuItem("安装到这台电脑").click());
     await settle();
     expect(bridge.install).toHaveBeenCalledWith({ id: SAMPLE.id, name: "Ledger" });
     expect(card(SAMPLE.id).querySelector("[data-local-app-installed]")).not.toBeNull();
@@ -309,24 +355,24 @@ describe("installing a saved app on this computer", () => {
   it("says so in one line when a launcher couldn't be written", async () => {
     bridge.install.mockResolvedValueOnce({ ok: false, reason: "failed" });
     await show();
-    act(() => button(card(ROTA.id), "More for Staff rota").click());
-    await act(async () => menuItem("Install on this computer").click());
+    act(() => button(card(ROTA.id), "Staff rota 的更多操作").click());
+    await act(async () => menuItem("安装到这台电脑").click());
     await settle();
-    expect(host.querySelector("[role=alert]")?.textContent).toBe("“Staff rota” couldn't be installed on this computer. Try again.");
+    expect(host.querySelector("[role=alert]")?.textContent).toBe("无法将「Staff rota」安装到这台电脑，请重试。");
   });
 
   it("offers nothing where launchers can't be installed", async () => {
     bridge.list.mockResolvedValue({ available: false, apps: [] });
     await show();
-    act(() => button(card(ROTA.id), "More for Staff rota").click());
-    expect(menuItem("Install on this computer")).toBeUndefined();
+    act(() => button(card(ROTA.id), "Staff rota 的更多操作").click());
+    expect(menuItem("安装到这台电脑")).toBeUndefined();
     expect(host.querySelector("[data-local-app-installed]")).toBeNull();
   });
 
   it("uninstalls once a removal is past its Undo, and reinstalls under a new name", async () => {
     await show();
-    act(() => button(card(BOARD.id), "More for Sales board").click());
-    await act(async () => menuItem("Rename").click());
+    act(() => button(card(BOARD.id), "Sales board 的更多操作").click());
+    await act(async () => menuItem("重命名").click());
     const field = card(BOARD.id).querySelector<HTMLInputElement>("[data-local-app-name-field]")!;
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Team board");
@@ -336,8 +382,8 @@ describe("installing a saved app on this computer", () => {
     await settle();
     expect(bridge.install).toHaveBeenCalledWith({ id: BOARD.id, name: "Team board" });
     vi.useFakeTimers({ now: NOW, toFake: ["Date", "setTimeout", "clearTimeout"] });
-    act(() => button(card(BOARD.id), "More for Team board").click());
-    await act(async () => menuItem("Remove").click());
+    act(() => button(card(BOARD.id), "Team board 的更多操作").click());
+    await act(async () => menuItem("移除").click());
     expect(bridge.uninstall).not.toHaveBeenCalled();
     await act(async () => { await vi.advanceTimersByTimeAsync(REMOVE_UNDO_MS + 10); });
     expect(bridge.uninstall).toHaveBeenCalledWith(BOARD.id);
@@ -347,8 +393,8 @@ describe("installing a saved app on this computer", () => {
     openLocalApp(BOARD.id);
     await show();
     expect(host.querySelector("header [data-local-app-installed]")).not.toBeNull();
-    act(() => button(host, "More for Sales board").click());
-    await act(async () => menuItem("Uninstall").click());
+    act(() => button(host, "Sales board 的更多操作").click());
+    await act(async () => menuItem("卸载").click());
     await settle();
     expect(bridge.uninstall).toHaveBeenCalledWith(BOARD.id);
     expect(host.querySelector("header [data-local-app-installed]")).toBeNull();
@@ -379,79 +425,79 @@ describe("an installed app's icon on the Desktop", () => {
 
   it("offers Add to Desktop on the card, and Remove from Desktop once it is there", async () => {
     await show();
-    act(() => button(card(BOARD.id), "More for Sales board").click());
-    expect(menuItem("Remove from Desktop")).toBeUndefined();
-    await act(async () => menuItem("Add to Desktop").click());
+    act(() => button(card(BOARD.id), "Sales board 的更多操作").click());
+    expect(menuItem("从桌面移除")).toBeUndefined();
+    await act(async () => menuItem("添加到桌面").click());
     await settle();
     expect(bridge.addToDesktop).toHaveBeenCalledWith(BOARD.id);
     expect(bridge.install).not.toHaveBeenCalled();
-    act(() => button(card(BOARD.id), "More for Sales board").click());
-    expect(menuItem("Add to Desktop")).toBeUndefined();
-    expect(menuItem("Uninstall")).toBeDefined();
-    await act(async () => menuItem("Remove from Desktop").click());
+    act(() => button(card(BOARD.id), "Sales board 的更多操作").click());
+    expect(menuItem("添加到桌面")).toBeUndefined();
+    expect(menuItem("卸载")).toBeDefined();
+    await act(async () => menuItem("从桌面移除").click());
     await settle();
     expect(bridge.removeFromDesktop).toHaveBeenCalledWith(BOARD.id);
-    act(() => button(card(BOARD.id), "More for Sales board").click());
-    expect(menuItem("Add to Desktop")).toBeDefined();
+    act(() => button(card(BOARD.id), "Sales board 的更多操作").click());
+    expect(menuItem("添加到桌面")).toBeDefined();
     expect(document.querySelector("[role=dialog], [role=alertdialog]")).toBeNull();
   });
 
   it("installs an app that is not installed yet, then adds it to the Desktop", async () => {
     await show();
-    act(() => button(card(ROTA.id), "More for Staff rota").click());
-    expect(menuItem("Install on this computer")).toBeDefined();
-    await act(async () => menuItem("Add to Desktop").click());
+    act(() => button(card(ROTA.id), "Staff rota 的更多操作").click());
+    expect(menuItem("安装到这台电脑")).toBeDefined();
+    await act(async () => menuItem("添加到桌面").click());
     await settle();
     expect(order).toEqual([`install ${ROTA.id}`, `desktop ${ROTA.id}`]);
     expect(card(ROTA.id).querySelector("[data-local-app-installed]")).not.toBeNull();
-    act(() => button(card(ROTA.id), "More for Staff rota").click());
-    expect(menuItem("Uninstall")).toBeDefined();
-    expect(menuItem("Remove from Desktop")).toBeDefined();
+    act(() => button(card(ROTA.id), "Staff rota 的更多操作").click());
+    expect(menuItem("卸载")).toBeDefined();
+    expect(menuItem("从桌面移除")).toBeDefined();
   });
 
   it("says so in one line when the install or the Desktop icon failed, and never adds one after a failed install", async () => {
     bridge.addToDesktop.mockResolvedValueOnce({ ok: false, reason: "no-desktop" });
     await show();
-    act(() => button(card(BOARD.id), "More for Sales board").click());
-    await act(async () => menuItem("Add to Desktop").click());
+    act(() => button(card(BOARD.id), "Sales board 的更多操作").click());
+    await act(async () => menuItem("添加到桌面").click());
     await settle();
-    expect([...host.querySelectorAll("[role=alert]")].map((line) => line.textContent)).toEqual(["“Sales board” couldn't be added to the Desktop. Try again."]);
+    expect([...host.querySelectorAll("[role=alert]")].map((line) => line.textContent)).toEqual(["无法将「Sales board」添加到桌面，请重试。"]);
     bridge.install.mockResolvedValueOnce({ ok: false, reason: "failed" });
     bridge.addToDesktop.mockClear();
-    act(() => button(card(ROTA.id), "More for Staff rota").click());
-    await act(async () => menuItem("Add to Desktop").click());
+    act(() => button(card(ROTA.id), "Staff rota 的更多操作").click());
+    await act(async () => menuItem("添加到桌面").click());
     await settle();
     expect(bridge.addToDesktop).not.toHaveBeenCalled();
-    expect([...host.querySelectorAll("[role=alert]")].map((line) => line.textContent)).toEqual(["“Staff rota” couldn't be installed on this computer. Try again."]);
+    expect([...host.querySelectorAll("[role=alert]")].map((line) => line.textContent)).toEqual(["无法将「Staff rota」安装到这台电脑，请重试。"]);
   });
 
   it("offers no Desktop item in a desktop build without it", async () => {
     vi.stubGlobal("ogb", { appInstall: { list: bridge.list, install: bridge.install, uninstall: bridge.uninstall, cleanup: bridge.cleanup } });
     await show();
-    act(() => button(card(BOARD.id), "More for Sales board").click());
-    expect(menuItem("Uninstall")).toBeDefined();
-    expect(menuItem("Add to Desktop")).toBeUndefined();
+    act(() => button(card(BOARD.id), "Sales board 的更多操作").click());
+    expect(menuItem("卸载")).toBeDefined();
+    expect(menuItem("添加到桌面")).toBeUndefined();
   });
 
   it("offers both from the app view's header, and Uninstall clears the Desktop item", async () => {
     onDesktop = [BOARD.id];
     openLocalApp(BOARD.id);
     await show();
-    act(() => button(host, "More for Sales board").click());
-    expect(menuItem("Uninstall")).toBeDefined();
-    await act(async () => menuItem("Remove from Desktop").click());
+    act(() => button(host, "Sales board 的更多操作").click());
+    expect(menuItem("卸载")).toBeDefined();
+    await act(async () => menuItem("从桌面移除").click());
     await settle();
     expect(bridge.removeFromDesktop).toHaveBeenCalledWith(BOARD.id);
-    act(() => button(host, "More for Sales board").click());
-    await act(async () => menuItem("Add to Desktop").click());
+    act(() => button(host, "Sales board 的更多操作").click());
+    await act(async () => menuItem("添加到桌面").click());
     await settle();
     expect(bridge.addToDesktop).toHaveBeenCalledWith(BOARD.id);
-    act(() => button(host, "More for Sales board").click());
-    await act(async () => menuItem("Uninstall").click());
+    act(() => button(host, "Sales board 的更多操作").click());
+    await act(async () => menuItem("卸载").click());
     await settle();
-    act(() => button(host, "More for Sales board").click());
-    expect(menuItem("Install on this computer")).toBeDefined();
-    expect(menuItem("Add to Desktop")).toBeDefined();
+    act(() => button(host, "Sales board 的更多操作").click());
+    expect(menuItem("安装到这台电脑")).toBeDefined();
+    expect(menuItem("添加到桌面")).toBeDefined();
   });
 
   it("shows a failed Desktop change in the app view's one line", async () => {
@@ -459,10 +505,10 @@ describe("an installed app's icon on the Desktop", () => {
     onDesktop = [BOARD.id];
     openLocalApp(BOARD.id);
     await show();
-    act(() => button(host, "More for Sales board").click());
-    await act(async () => menuItem("Remove from Desktop").click());
+    act(() => button(host, "Sales board 的更多操作").click());
+    await act(async () => menuItem("从桌面移除").click());
     await settle();
-    expect(host.querySelector("[role=alert]")?.textContent).toBe("“Sales board” couldn't be removed from the Desktop. Try again.");
+    expect(host.querySelector("[role=alert]")?.textContent).toBe("无法将「Sales board」从桌面移除，请重试。");
   });
 });
 
@@ -498,11 +544,11 @@ describe("a saved app's live data and state", () => {
     saved = [{ ...ROTA, manifest: { name: "Staff rota", uses: ["data"] } }];
     openLocalApp(ROTA.id);
     await show();
-    expect(host.querySelector("[data-local-app-chat-gone]")?.textContent).toBe("This app's chat was deleted, so its live data and saved state aren't available.");
+    expect(host.querySelector("[data-local-app-chat-gone]")?.textContent).toBe("网站的来源对话已删除，无法访问实时数据和已保存的状态。");
     await handshake();
     await fromPage(QUERY);
     expect(calls.some((one) => one.path.endsWith("/rpc"))).toBe(false);
-    expect(toPage.find((message) => message.id === "q1")?.error?.message).toBe("This app's chat was deleted, so its live data and saved state aren't available.");
+    expect(toPage.find((message) => message.id === "q1")?.error?.message).toBe("网站的来源对话已删除，无法访问实时数据和已保存的状态。");
   });
 });
 

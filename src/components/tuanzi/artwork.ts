@@ -21,6 +21,19 @@ export const silhouettes = {
   bell: "M-73 -23C-63 -108 65 -107 73 -25C75 3 103 12 99 43C94 87 46 56 24 77Q-1 99 -28 76C-47 60 -102 87 -99 42C-97 14 -76 6 -73 -23Z",
 } as const satisfies Record<TuanziShape, string>;
 
+export const furTones = {
+  yellow: ["ac5312", "e99019", "f7c731", "fff09a", "fffdf1"],
+  blue: ["1b2964", "3063d0", "42a3f4", "ade3fa", "fffdf6"],
+  green: ["144833", "258955", "55ce80", "c0f4a9", "fffceb"],
+  red: ["881c27", "cd3432", "fa6040", "ffaf82", "fff6db"],
+  purple: ["402680", "7950cf", "a986f5", "dbbffe", "fffbf3"],
+  pink: ["802c46", "d2517b", "f78abc", "ffd0e0", "fffcef"],
+  orange: ["8b3515", "df5f1a", "ff9b45", "ffd896", "fffbe6"],
+  cyan: ["144179", "168abd", "4ed4ed", "adf1f9", "fffdf0"],
+  teal: ["124741", "118979", "35cfb6", "a9f5dd", "fffdec"],
+  coral: ["8f2940", "d44362", "ff8189", "ffc5ad", "fffcef"],
+} as const satisfies Record<TuanziColor, readonly [string, string, string, string, string]>;
+
 export const pigments = {
   yellow: ["fffacc", "ffeb69", "ffd123", "ff9e00", "c96100", "ffef4f"],
   blue: ["bcf2ff", "58c2ff", "318cff", "2446ee", "142998", "8868ff"],

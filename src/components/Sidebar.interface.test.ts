@@ -87,12 +87,12 @@ describe("the full sidebar", () => {
     await draw();
     const home = document.querySelector("[data-sidebar-inbox]")!;
     const icons = document.querySelectorAll("[data-sidebar-inbox] [data-navigation-icon], [data-sidebar-nav] [data-navigation-icon]");
-    expect(Array.from(icons, (icon) => icon.getAttribute("data-navigation-icon"))).toEqual(["home", "notes", "todos", "automations"]);
+    expect(Array.from(icons, (icon) => icon.getAttribute("data-navigation-icon"))).toEqual(["home", "notes", "todos", "website", "automations"]);
     expect(document.querySelector('[data-sidebar-nav="notes"] .lucide-feather')).not.toBeNull();
     expect(document.querySelector('[data-sidebar-settings] .lucide-settings')).not.toBeNull();
     expect(home.parentElement?.nextElementSibling?.querySelector('[data-sidebar-nav="automations"]')).not.toBeNull();
     expect(document.querySelectorAll('[data-sidebar-nav="todos"]')).toHaveLength(1);
     expect(document.querySelectorAll('[data-sidebar-nav="automations"]')).toHaveLength(1);
-    expect(document.querySelector('[data-sidebar-nav="published-apps"]')).toBeNull();
+    expect(document.querySelector('[data-sidebar-nav="websites"]')?.textContent).toBe("我的网站");
   });
 });

@@ -35,7 +35,7 @@ afterAll(async () => { await engine.closeAll(); });
 
 async function fixture() {
   const store = new Store(() => sonnet);
-  const bot = store.createBot({ name: "Scout" });
+  const bot = store.patchBot(store.createBot({ name: "Scout" }).id, { defaultBot: {} })!;
   const chatApps: ChatApps = createChatApps({ store, dataDir: DATA_DIR, sweeps: false, references: withLocalAppDocs(DATA_DIR) });
   const localApps: LocalApps = createLocalApps({ chat: store, docs: chatApps.docs, dataDir: DATA_DIR });
   closers.push(chatApps, localApps);

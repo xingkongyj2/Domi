@@ -2,6 +2,7 @@
 // tool that came or went between two turns of one conversation would re-bill the whole conversation at the uncached
 // price: what the server lists comes from the conversation alone, and a turn that may not use a listed tool is told why
 // when it calls it.
+import { isWebsiteBuilder } from "../shared/default-bot.ts";
 import { AGENTS_PROXY_ENV } from "./agents-bridge-switch.ts";
 import { roleToolEnv } from "./chief-level.ts";
 import { ASSISTANT_WORKSPACES, workspaceAssistantFor, type MarketWorkspaceAssistantId } from "../shared/assistant-workspaces.ts";
@@ -55,7 +56,8 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     ...roleToolEnv(bot),
     OMB_IMAGE_GENERATION: flag(host.imageGeneration),
     OMB_MEETINGS: flag(host.meetings === true && !conversation.room),
-    OMB_APP_HOSTING: flag(host.appHosting === true),
+    OMB_WEBSITE_BUILDER: flag(isWebsiteBuilder(bot)),
+    OMB_APP_HOSTING: flag(host.appHosting === true && isWebsiteBuilder(bot)),
     OMB_COMPUTER_SELECTION: flag(!conversation.room && bot.computer !== "off" && !conversation.teamComputer && !conversation.botDriven),
     OMB_LOCAL_VM: flag(host.localVm),
     [TOOLS_OFF_ENV]: (bot.toolsOff ?? []).join(","),

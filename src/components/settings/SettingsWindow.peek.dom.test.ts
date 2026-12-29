@@ -13,7 +13,6 @@ const fx = vi.hoisted(() => ({
   dispatch: vi.fn(),
   features: {} as Record<string, boolean>,
 }));
-const { marker } = vi.hoisted(() => ({ marker: (name: string) => () => `MARKER:${name};` }));
 
 vi.mock("@/state/store", async (original) => {
   const actual = await original<typeof import("@/state/store")>();
@@ -32,11 +31,6 @@ vi.mock("@/state/store", async (original) => {
 vi.mock("@/lib/analytics", () => ({ analyticsEnabled: () => false, setAnalyticsEnabled: vi.fn(), track: vi.fn() }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("../DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: {} }) }));
-vi.mock("../EnginesSettings", async (importOriginal) => ({ ...await importOriginal<typeof import("../EnginesSettings")>(), EnginesSettings: marker("engines") }));
-vi.mock("../keys/KeysPage", () => ({ KeysPage: marker("keys") }));
-vi.mock("../AutomaticRecoverySettings", () => ({ AutomaticRecoverySettings: marker("backup-model") }));
-vi.mock("../DecisionModelSettings", () => ({ DecisionModelSettings: marker("routing") }));
-vi.mock("../ImageGenerationSettings", () => ({ ImageGenerationSettings: marker("images") }));
 vi.mock("../CustomDomainSettings", () => ({ CustomDomainSettings: () => null }));
 vi.mock("../WindowPlaceTitle", () => ({ useWindowPlace: () => null, windowPlaceName: () => "This computer" }));
 
@@ -85,35 +79,104 @@ afterEach(() => {
 });
 
 describe("settings sections", () => {
-  it("opens the requested control from search and keeps all model settings visible", async () => {
+  it("keeps New website beside the settings title only on the website list", () => {
+    fx.section = "publishedApps";
     flushSync(() => root.render(createElement(SettingsModal)));
-    search("routing");
-    flushSync(() => hit("routing").click());
-    expect(fx.section).toBe("ai");
-    expect(fx.anchor).toBe("routing");
-    await vi.waitFor(() => expect(body().textContent).toContain("MARKER:routing;"));
-    expect(body().textContent).toContain("MARKER:backup-model;");
-    expect(body().textContent).toContain("MARKER:images;");
-
-    search("");
-    expect(body().textContent).toContain("MARKER:routing;");
-    expect(fx.section).toBe("ai");
+    expect(header().querySelector("[data-new-website]")?.textContent).toBe("新建网站");
+    expect(body().querySelector("[data-new-website]")).toBeNull();
+    flushSync(() => host.querySelector<HTMLButtonElement>('[data-settings-page="data"]')!.click());
+    expect(header().querySelector("[data-new-website]")).toBeNull();
   });
 
-  it("opens the General page with language and notifications", async () => {
+  it("selects a method from search, including when already on the models page", async () => {
+    flushSync(() => root.render(createElement(SettingsModal)));
+    for (const [query, id] of [["DeepSeek", "api-providers"], ["Codex", "cli-providers"], ["订阅", "providers"]] as const) {
+      search(query);
+      flushSync(() => hit(id).click());
+      expect(fx.section).toBe("ai");
+      expect(fx.anchor).toBe(id);
+      await vi.waitFor(() => expect(body().querySelector('[aria-selected="true"]')?.getAttribute("data-settings-block")).toBe(id));
+    }
+    search("");
+    expect(body().querySelectorAll('[role="tab"]')).toHaveLength(3);
+    expect(body().textContent).not.toMatch(/小助手与图片|备用模型|分配和提取|图片生成|方案用量/);
+  });
+
+  it("opens both import and export search results on Data alongside storage and cleanup", () => {
+    flushSync(() => root.render(createElement(SettingsModal)));
+    expect(host.querySelector('[data-settings-page="transfer"]')).toBeNull();
+    search("导入导出");
+    expect(hit("page:transfer")).toBeNull();
+    for (const id of ["bring-in", "take-out"]) {
+      expect(hit(id).textContent).toContain("数据");
+      flushSync(() => hit(id).click());
+      expect(fx.section).toBe("data");
+      expect(fx.anchor).toBe(id);
+    }
+    expect(header().textContent).toContain("数据");
+    expect(Array.from(body().querySelectorAll("h3"), (heading) => heading.textContent))
+      .toEqual(["存储", "事件记录清理", "导入内容", "导出内容", "数据清空"]);
+    for (const selector of ["[data-import-section=apps]", "[data-backup-import]", "[data-backup-export]", "[data-data-reset]"]) {
+      expect(body().querySelectorAll(selector)).toHaveLength(1);
+    }
+  });
+
+  it.each([["import", "bring-in"], ["backups", "take-out"]] as const)("opens the %s shortcut in Data", (section, block) => {
+    fx.section = section;
+    flushSync(() => root.render(createElement(SettingsModal)));
+    expect(body().getAttribute("data-settings-page-body")).toBe("data");
+    expect(body().querySelector("[data-settings-highlight]")?.getAttribute("data-settings-block")).toBe(block);
+  });
+
+  it("opens General with typing, notifications and feature switches", async () => {
+    fx.features = { skillBurger: false, suggestedReplies: true };
     flushSync(() => root.render(createElement(SettingsModal)));
     search("general");
     flushSync(() => hit("page:general").click());
     await vi.waitFor(() => expect(body().getAttribute("data-settings-page-body")).toBe("general"));
-    expect(header().textContent).toContain("General");
+    expect(header().textContent).toContain("通用");
     expect(body().querySelector('[data-settings-block="typing"]')).not.toBeNull();
     expect(body().querySelector('[data-settings-block="notifications"]')).not.toBeNull();
+    const group = body().querySelector('[data-settings-block="features"]')!;
+    expect(group.querySelector("h3")?.textContent).toBe("功能");
+    expect(group.querySelector('[data-feature-switch="skillBurger"]')?.getAttribute("aria-checked")).toBe("false");
+    expect(group.querySelector('[data-feature-switch="suggestedReplies"]')?.getAttribute("aria-checked")).toBe("true");
+    search("自启动");
+    expect(hit("always-on")).toBeNull();
+  });
+
+  it("finds the feature group and its switches in General, refreshing Open at login after Auto start changes", async () => {
+    fx.features = { skillBurger: true, suggestedReplies: false };
+    let login = false;
+    vi.stubGlobal("ogb", {
+      openAtLogin: { state: async () => ({ available: true, on: login }) },
+      alwaysOnHome: {
+        state: async () => ({ on: false }),
+        set: async (on: boolean) => { login = on; return { on }; },
+      },
+      routines: { wakeState: async () => ({ keepAwake: true, onBattery: true }) },
+    });
+    flushSync(() => root.render(createElement(SettingsModal)));
+    for (const [query, id] of [["功能", "features"], ["技能录制", "skill-burger-switch"], ["团子追问", "suggested-replies"],
+      ["保持唤醒", "keep-awake"], ["自启动", "always-on"]] as const) {
+      search(query);
+      expect(hit("page:features")).toBeNull();
+      expect(hit(id).textContent).toContain("通用");
+      flushSync(() => hit(id).click());
+      expect(fx.section).toBe("general");
+      expect(fx.anchor).toBe("features");
+    }
+    const loginSwitch = () => body().querySelector('[data-settings-block="startup"] [role="switch"]');
+    await vi.waitFor(() => expect(loginSwitch()?.getAttribute("aria-checked")).toBe("false"));
+    expect(body().querySelector('[data-feature-switch="keepAwake"]')?.getAttribute("aria-checked")).toBe("true");
+    flushSync(() => body().querySelector<HTMLButtonElement>('[data-feature-switch="autoStart"]')!.click());
+    await vi.waitFor(() => expect(loginSwitch()?.getAttribute("aria-checked")).toBe("true"));
   });
 
   it("resolves older links to the same setting", async () => {
     fx.section = "decisionModel";
     flushSync(() => root.render(createElement(SettingsModal)));
-    await vi.waitFor(() => expect(body().textContent).toContain("MARKER:routing;"));
+    await vi.waitFor(() => expect(body().querySelector('[aria-selected="true"]')?.textContent).toBe("订阅"));
   });
 
   it("offers saved steps only on servers that support it", async () => {
@@ -126,6 +189,8 @@ describe("settings sections", () => {
     flushSync(() => root.render(createElement(SettingsModal)));
     search("repeat");
     flushSync(() => hit("saved-steps").click());
-    await vi.waitFor(() => expect(body().querySelector('[data-settings-block="automation"]')?.textContent).toContain("Repeat computer tasks without AI"));
+    expect(fx.section).toBe("general");
+    expect(fx.anchor).toBe("saved-steps");
+    await vi.waitFor(() => expect(body().querySelector('[data-settings-block="saved-steps"]')?.textContent).toContain("无需 AI 重复电脑操作"));
   });
 });

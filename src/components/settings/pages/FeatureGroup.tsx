@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import type { LocaleKey } from "@/locales";
+import { savedStepsHere } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import { useFeature, type Feature } from "@/lib/use-feature";
 import { api, type ConfigStatus } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
+import { SavedStepsRow } from "../../SavedStepsRow";
 import { SettingRow, SettingsGroup, SettingsRows, Switch } from "../../SettingsPrimitives";
 
 const COPY: Record<Feature, LocaleKey> = {
@@ -87,7 +89,7 @@ function RoutineWakeRow() {
 }
 
 /** On this computer: one switch makes it an always-on home, so the bots keep running while it is closed or away. */
-function AutoStartRow() {
+function AutoStartRow({ onChange }: { onChange: (on: boolean) => void }) {
   const bridge = typeof window !== "undefined" ? window.ogb?.alwaysOnHome : undefined;
   const [home, setHome] = useState<AlwaysOnHomeState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -103,7 +105,10 @@ function AutoStartRow() {
   const set = (on: boolean) => {
     setBusy(true);
     setFailed(false);
-    void bridge.set(on).then(setHome, () => setFailed(true)).finally(() => setBusy(false));
+    void bridge.set(on).then((next) => {
+      setHome(next);
+      onChange(next.on);
+    }, () => setFailed(true)).finally(() => setBusy(false));
   };
   return (
     <SettingRow title={title} message={failed ? <span role="alert" className="text-danger">{t("alwaysOn.failed")}</span> : undefined}>
@@ -113,14 +118,16 @@ function AutoStartRow() {
   );
 }
 
-export function FeaturesPage() {
+export function FeatureGroup({ onAutoStartChange }: { onAutoStartChange: (on: boolean) => void }) {
+  const canRepeat = useStoreSelector((state) => savedStepsHere(state.config));
   return (
-    <SettingsGroup block="features">
+    <SettingsGroup label={t("settings.general.features")} block="features">
       <SettingsRows>
         <FeatureRow name="skillBurger" />
         <FeatureRow name="suggestedReplies" />
+        {canRepeat && <div className="contents" data-settings-block="saved-steps"><SavedStepsRow /></div>}
         <RoutineWakeRow />
-        <AutoStartRow />
+        <AutoStartRow onChange={onAutoStartChange} />
       </SettingsRows>
     </SettingsGroup>
   );

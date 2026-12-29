@@ -2,11 +2,9 @@ import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import {
   setFinishedNotifications,
-  setNotificationFeed,
   setNotificationSounds,
   setReportNotifications,
   useFinishedNotifications,
-  useNotificationFeed,
   useNotificationSounds,
   useReportNotifications,
 } from "@/lib/notification-preferences";
@@ -19,7 +17,6 @@ export function NotificationRows() {
       <DeviceNotificationsRow />
       <ReportNotificationsRow />
       <NotificationSoundsRow />
-      <NotificationFeedRow />
     </>
   );
 }
@@ -107,19 +104,6 @@ export function NotificationSoundsRow() {
         checked={enabled}
         aria-label={t("settings.notificationSounds.play")}
         onClick={() => setNotificationSounds(!enabled)}
-      />
-    </SettingRow>
-  );
-}
-
-export function NotificationFeedRow() {
-  const enabled = useNotificationFeed();
-  return (
-    <SettingRow title={t("settings.notificationFeed.title")}>
-      <Switch
-        checked={enabled}
-        aria-label={t("settings.notificationFeed.show")}
-        onClick={() => setNotificationFeed(!enabled)}
       />
     </SettingRow>
   );

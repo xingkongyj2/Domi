@@ -1,4 +1,3 @@
-// The phones read only the row's English words, so those carry the same line and action.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -83,10 +82,11 @@ describe("J11: a failed place's row", () => {
 
   it("reads the Cloud Sandbox sign-up as My Cloud's on a desktop with a paid plan", () => {
     const needsKey: PlaceRow = { state: "cc-needs-key", params: { bot: "Scout" }, source: "works-on" };
-    expect(show(stored(needsKey)).html).toContain("Paste one API key from Alibaba Cloud Agent Sandbox Express or PPIO to give bots isolated cloud desktops.");
+    expect(show(stored(needsKey)).html).toContain("云端桌面尚未配置");
+    expect(show(stored(needsKey)).buttons).toHaveLength(0);
     const seat = { server: "mac", plan: true, role: "admin", mode: "simple" } as const;
     expect(placeRowViewFor(needsKey, seat)).toMatchObject({
-      state: "cc-on-my-cloud", line: "Cloud desktops from your plan work for Cloud bots for now.", action: { id: "open-my-cloud" },
+      state: "cc-on-my-cloud", line: "目前方案包含的云端桌面仅适用于 Cloud 上的机器人。", action: { id: "open-my-cloud" },
     });
     expect(placeRowViewFor(needsKey, { ...seat, server: "my-cloud" }).state).toBe("cc-needs-key");
   });
@@ -99,13 +99,13 @@ describe("the phone row", () => {
 
   it("carries the line and its action in words, whole, for every source", () => {
     const rows: Array<[PlaceRow, string]> = [
-      [hours, "This month's 50 cloud desktop hours are used up. They come back on 1 November. See your plan on the Plan page."],
+      [hours, "本月的 50 小时云端桌面时长已用完，将于 November 1 日恢复。 在套餐页面查看你的套餐。"],
       [{ state: "cc-unavailable", params: { bot: "Scout" }, source: "auto-pin" },
-        "Cloud desktops can't start right now. It isn't anything you did. This conversation is back on Auto. Send your message again."],
+        "云端桌面目前无法启动，这不是你的操作导致的。 此对话已恢复为「自动」。 请重新发送消息。"],
       [{ state: "cc-unavailable", params: { bot: "Scout" }, source: "routine" },
-        "Cloud desktops can't start right now. It isn't anything you did. Change where this routine runs."],
+        "云端桌面目前无法启动，这不是你的操作导致的。 更改这个例行任务的运行位置。"],
       [{ state: "cc-at-once", params: { bot: "Bo", plan: "Personal", max: 1, holders: ["Ada"] }, source: "works-on" },
-        "Your Personal plan includes 1 cloud desktop, and Ada has it. Manage your cloud desktops in Settings → Desktops & browser → Desktops."],
+        "你的 Personal 方案包含 1 台云端桌面，目前由Ada使用。"],
     ];
     for (const [place, words] of rows) {
       const tool = stored(place);

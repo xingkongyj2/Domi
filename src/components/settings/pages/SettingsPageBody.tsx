@@ -12,13 +12,10 @@ const LOADERS: Record<SettingsPageId, PageLoader> = {
   skillMarket: async () => (await import("./SkillMarketPage")).SkillMarketPage,
   publishedApps: async () => (await import("../../published-apps/PublishedAppsPage")).PublishedAppsSettings,
   bots: async () => (await import("./PlacePages")).BotsPage,
-  desktops: async () => (await import("./PlacePages")).DesktopsPage,
-  transfer: async () => (await import("./DataPages")).ImportExportPage,
   data: async () => (await import("./DataPages")).DataPage,
   app: async () => (await import("./AppPages")).AppPage,
   general: async () => (await import("./AppPages")).GeneralPage,
   appearance: async () => (await import("./AppPages")).AppearancePage,
-  features: async () => (await import("./FeaturesPage")).FeaturesPage,
 };
 
 const resolved = new Map<SettingsPageId, PageComponent>();

@@ -1,4 +1,4 @@
-import { DOMI_MARK_SVG } from "./brand-mark.mjs";
+import { domiMark } from "./brand-mark.mjs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import nativeText from "./native-text.cjs";
@@ -29,7 +29,7 @@ export function buildErrorPage({ allPortsOccupied, logDir, keepTrying = false },
   return (
     "data:text/html;charset=utf-8," +
     encodeURIComponent(
-      `<!doctype html><html lang="${escapeText(text.intlTag())}"><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#121212;color:#fcfcfc;font:15px 'Segoe UI',-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif"><div style="text-align:center;max-width:360px">${DOMI_MARK_SVG}<h2 style="font-weight:600;margin:12px 0 6px">${escapeText(text.t("native.dialog.serverFailed.title"))}</h2><p style="color:#fcfcfc99;line-height:1.5">${escapeHtml(reason)} ${escapeText(before)}<a target="_blank" rel="noopener" href="${serverLogHref}" style="color:#fcfcfc">${escapeHtml(serverLogPath)}</a>${escapeText(after)}</p>${keepTrying ? `<p style="color:#fcfcfc99;line-height:1.5">${escapeText(text.t("native.dialog.serverFailed.keepTrying"))}</p>` : ""}</div></body></html>`,
+      `<!doctype html><html lang="${escapeText(text.intlTag())}"><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;background:#121212;color:#fcfcfc;font:15px 'Segoe UI',-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif"><div style="text-align:center;max-width:360px">${domiMark()}<h2 style="font-weight:600;margin:12px 0 6px">${escapeText(text.t("native.dialog.serverFailed.title"))}</h2><p style="color:#fcfcfc99;line-height:1.5">${escapeHtml(reason)} ${escapeText(before)}<a target="_blank" rel="noopener" href="${serverLogHref}" style="color:#fcfcfc">${escapeHtml(serverLogPath)}</a>${escapeText(after)}</p>${keepTrying ? `<p style="color:#fcfcfc99;line-height:1.5">${escapeText(text.t("native.dialog.serverFailed.keepTrying"))}</p>` : ""}</div></body></html>`,
     )
   );
 }

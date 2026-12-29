@@ -1,50 +1,25 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
+import { describe, expect, it } from "vitest";
+import { t } from "@/lib/i18n";
+import { openSetupFor } from "./keys/key-focus";
+import { fullContext, resolveSettingsTarget, searchSettings } from "./settings/settings-index";
 
-const fixture = vi.hoisted(() => ({ config: undefined as import("@/state/store").ConfigStatus | undefined }));
-vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: {} }) }));
-vi.mock("@/state/store", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/state/store")>(),
-  api: vi.fn(),
-  useStore: () => ({ state: { appSettingsSection: "connections", instances: [], config: fixture.config }, dispatch: vi.fn() }),
-}));
-vi.mock("@/lib/analytics", () => ({ analyticsEnabled: () => false, setAnalyticsEnabled: vi.fn() }));
-
-beforeEach(() => {
-  fixture.config = undefined;
-  vi.stubGlobal("window", {});
-  vi.stubGlobal("document", { documentElement: { dataset: {} } });
-  setLocale("en");
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  setLocale("en");
-});
-
-describe("Settings → Connections", () => {
-  it.each(["router", "OpenRouter", "base URL", "API key", "OpenAI", "Anthropic", "Groq"])("is found by searching for %s", async (typed) => {
-    const { fullContext, searchSettings } = await import("./settings/settings-index");
-    const { t } = await import("@/lib/i18n");
-    const hits = searchSettings(typed, fullContext(), (entry) => t(entry.labelKey), (page) => t(page.labelKey));
-    expect(hits.some((hit) => hit.entry.page === "ai" && hit.entry.anchor === "ai-keys")).toBe(true);
+describe("model connection destinations", () => {
+  it.each([
+    ["订阅", "providers"], ["订阅登录", "providers"], ["ChatGPT", "providers"], ["Claude", "providers"],
+    ["CLI", "cli-providers"], ["Codex", "cli-providers"], ["Kimi", "cli-providers"],
+    ["API key", "api-providers"], ["DeepSeek", "api-providers"], ["千问", "api-providers"],
+    ["自定义", "api-providers"], ["base URL", "api-providers"],
+  ])("finds the matching tab for %s", (query, anchor) => {
+    const hits = searchSettings(query, fullContext(), (entry) => t(entry.labelKey), (page) => t(page.labelKey));
+    expect(hits[0]?.entry).toMatchObject({ page: "ai", anchor });
   });
 
-  it("points OpenCode users at `opencode auth login` for other providers", async () => {
-    const { SettingsModal } = await import("./SettingsModal");
-    const html = renderToStaticMarkup(createElement(SettingsModal));
-    expect(html).toContain("More providers for OpenCode bots");
-    expect(html).toContain('<code class="font-mono">opencode auth login</code>');
+  it("opens the API tab from a key link", () => {
+    expect(resolveSettingsTarget("connections", fullContext())).toEqual({ page: "ai", anchor: "api-providers" });
   });
 
-  it("offers keys for other OpenCode providers next to the OpenCode key", async () => {
-    const { SettingsModal } = await import("./SettingsModal");
-    const html = renderToStaticMarkup(createElement(SettingsModal));
-    const opencode = html.indexOf('data-api-key-row="opencodeGo"');
-    expect(opencode).toBeGreaterThan(0);
-    expect(html.indexOf("data-opencode-provider-keys")).toBeGreaterThan(opencode);
-    expect(html).toContain("Keys for other OpenCode providers");
+  it("routes a model picker's CLI setup to the right tab", () => {
+    expect(openSetupFor({ instanceId: "codex", driverKind: "codex" })).toMatchObject({ section: "engines", anchor: "cli-providers" });
+    expect(openSetupFor({ instanceId: "chatgpt-work", driverKind: "codex" })).not.toHaveProperty("anchor");
   });
 });

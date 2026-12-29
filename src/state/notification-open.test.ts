@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { ServerFrame } from "../../shared/wire";
 import type { Action, AppState, BotAnnouncement } from "./store";
 import { LAST_CONVERSATION_KEY } from "@/lib/last-conversation";
+import { setInboxSupport } from "./inbox";
 
 class FixtureEventSource {
   static opened: FixtureEventSource[] = [];
@@ -113,10 +114,10 @@ async function launch() {
 }
 beforeEach(async () => {
   firstBot = "other";
+  requests.length = 0;
   await launch();
   expect(state.selectedId).toBe("other");
   expect(server.threadId).toBe("left-behind");
-  requests.length = 0;
   FixtureNotification.shown.length = 0;
 });
 afterEach(() => flushSync(() => root.unmount()));
@@ -130,16 +131,32 @@ const reads = () => requests.filter((request) => request.path === "/api/bots/sco
 const scoutNow = () => state.bots.find((bot) => bot.id === "scout")!;
 const unread = (threadId: string) => scoutNow().tasks!.find((task) => task.threadId === threadId)!.unread;
 
-async function followNotification() {
+async function receiveNotification() {
   const frame: ServerFrame = { kind: "notify", notification: { id: "n1", at: 1, read: false, kind: "done", botId: "scout", botName: "Scout", threadId: "finished", title: "Scout finished", body: "Side job done." } };
   stream().send(frame, "run:1");
   await settle();
   expect(FixtureNotification.shown).toHaveLength(1);
+}
+
+async function followNotification() {
+  await receiveNotification();
   FixtureNotification.shown[0]!.onclick!();
   await settle();
 }
 
 describe("following a notification", () => {
+  it("refreshes Home activity on a live notification without loading a separate notification list", async () => {
+    setInboxSupport("yes");
+    try {
+      const start = requests.length;
+      await receiveNotification();
+      expect(sent().slice(start)).toContain("/api/inbox");
+      expect(sent()).not.toContain("/api/notifications");
+    } finally {
+      setInboxSupport("unknown");
+    }
+  });
+
   it("opens its thread by the switch alone while threads are hidden, leaving the reply the bot was left on unread", async () => {
     await threadsShown(false);
     await followNotification();
@@ -224,7 +241,7 @@ describe("a click on a bot's message", () => {
     expect(unread("left-behind")).toBe(true);
   });
 
-  it("lands from the bell on a thread another bot opened, over Settings, and the thread's row is revealed", async () => {
+  it("opens a thread over Settings and reveals its row", async () => {
     await threadsShown(true);
     flushSync(() => dispatch({ type: "toggleAppSettings", open: true }));
     expect(state.appSettingsOpen).toBe(true);

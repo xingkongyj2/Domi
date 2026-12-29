@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { anySidePanel, botPanelFloats, panelsMovingSidebar, type OpenSidePanels } from "./sidebar-fold";
 import { SIDEBAR_AND_BOT_PANEL_FIT } from "./use-media-query";
 
-const none: OpenSidePanels = { remoteClient: false, bot: false, room: false, inbox: false, inboxWide: false, notifications: false, wide: false };
+const none: OpenSidePanels = { remoteClient: false, bot: false, room: false, inbox: false, inboxWide: false, wide: false };
 const minWidth = (query: string) => Number(/min-width: (\d+)px/.exec(query)![1]);
 
 describe("The bot panel and the sidebar", () => {

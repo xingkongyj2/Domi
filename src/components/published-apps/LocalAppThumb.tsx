@@ -8,7 +8,7 @@ import { APP_FRAME_SANDBOX } from "../app/app-frame-host";
 import { appThemeContext } from "../app/app-host-context";
 import { LocalAppMark } from "./LocalAppMark";
 
-const PAGE_WIDTH = 880, PAGE_HEIGHT = 550;
+const PAGE_WIDTH = 1280, PAGE_HEIGHT = 800;
 const LOAD_TIMEOUT_MS = 12_000;
 /** A page that draws itself with script gets a moment before it is shown. */
 const SETTLE_MS = 350;

@@ -3,25 +3,20 @@ import { Check, Grid2x2Plus, Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { loadLocalApps, saveLocalApp, savedAppFor, useLocalApps } from "@/lib/local-apps";
-import { openPublishedApp } from "@/lib/published-app-navigation";
+import { closeInbox } from "@/state/inbox";
 import { useStoreDispatch } from "@/state/store-select";
 import { ASK_CHIP, ASK_CHIP_IDLE } from "../AskCard";
 
-const LIST_AFTER_MS = 1_500;
-
 /** Save as app for a bot's page: saved with the page's title, no questions; once saved it opens the app instead. */
-export function useSaveAsApp(page: { botId: string; threadId: string; messageId: string }, room?: boolean) {
+export function useSaveAsApp(page: { botId: string; threadId: string; messageId: string }, unavailable?: boolean) {
   const dispatch = useStoreDispatch();
   const { apps } = useLocalApps();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  // The page itself loads first; which pages are saved is read once for the whole window, a moment later.
   useEffect(() => {
-    if (room || apps) return undefined;
-    const timer = setTimeout(() => void loadLocalApps(), LIST_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [room, apps]);
-  const saved = savedAppFor(apps, page.threadId, page.messageId);
+    if (!unavailable && !apps) void loadLocalApps();
+  }, [unavailable, apps]);
+  const saved = unavailable ? undefined : savedAppFor(apps, page.threadId, page.messageId);
   const save = async () => {
     setBusy(true);
     setFailed(false);
@@ -33,7 +28,12 @@ export function useSaveAsApp(page: { botId: string; threadId: string; messageId:
       setBusy(false);
     }
   };
-  return { show: !room, saved, busy, failed, run: () => (saved ? dispatch(openPublishedApp(saved.id)) : void save()) };
+  const run = () => {
+    if (!saved) return void save();
+    closeInbox();
+    dispatch({ type: "showWebsites", id: saved.id });
+  };
+  return { show: !unavailable, saved, busy, failed, run };
 }
 
 export function SaveAsAppButton({ app }: { app: ReturnType<typeof useSaveAsApp> }) {

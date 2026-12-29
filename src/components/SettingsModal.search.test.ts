@@ -2,8 +2,9 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "@/lib/i18n";
+import { readSettingsPosition } from "@/lib/settings-position";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), scrolled: [] as Element[], section: "overview" }));
 vi.mock("@/lib/scroll-within", () => ({ scrollWithin: (_scroller: unknown, target: Element) => { fixture.scrolled.push(target); }, scrollParent: () => null }));
@@ -32,14 +33,10 @@ let host: HTMLDivElement;
 let root: Root;
 const scrolled = fixture.scrolled;
 
-beforeAll(() => {
-  HTMLElement.prototype.checkVisibility ??= () => true;
-});
-
 beforeEach(async () => {
   vi.clearAllMocks();
   fixture.section = "overview";
-  setLocale("en");
+  localStorage.clear();
   scrolled.length = 0;
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
   host = document.createElement("div");
@@ -54,7 +51,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const dialog = () => document.querySelector<HTMLElement>("[data-settings-inline]")!;
 const search = () => document.querySelector<HTMLInputElement>("[data-settings-search]")!;
 const type = (value: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search(), value);
@@ -62,10 +58,9 @@ const type = (value: string) => {
 };
 
 describe("Settings search", () => {
-  it("opens with the search field focused, and / or ⌘F come back to it from anywhere in Settings", () => {
-    expect(document.activeElement).toBe(search());
-    flushSync(() => dialog().focus());
-    flushSync(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true })));
+  it.each([{ key: "/" }, { key: "f", metaKey: true }, { key: "f", ctrlKey: true }])("focuses search only on request with %o", (shortcut) => {
+    expect(document.activeElement).toBe(document.querySelector('[data-settings-page][aria-current="page"]'));
+    flushSync(() => window.dispatchEvent(new KeyboardEvent("keydown", { ...shortcut, bubbles: true, cancelable: true })));
     expect(document.activeElement).toBe(search());
   });
 
@@ -73,11 +68,11 @@ describe("Settings search", () => {
     type("notifications");
     const first = document.querySelector<HTMLButtonElement>("[data-settings-hit]")!;
     expect(first.getAttribute("data-settings-hit")).toBe("notifications");
-    expect(first.textContent).toContain("General");
+    expect(first.textContent).toContain(t("settings.section.general"));
   });
 
   it("opens a matching control on its page", () => {
-    type("parallel threads");
+    type(t("settings.threads.title"));
     const hit = document.querySelector<HTMLButtonElement>('[data-settings-hit="parallel"]')!;
     flushSync(() => hit.click());
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "bots", anchor: "parallel" });
@@ -86,7 +81,7 @@ describe("Settings search", () => {
   it("says plainly when nothing matches, without linking out to an external Help Center", () => {
     type("zzqx");
     const noMatch = document.querySelector("[data-settings-no-match]")!;
-    expect(noMatch.textContent).toContain("Nothing matches “zzqx”");
+    expect(noMatch.textContent).toContain(t("settings.noMatch", { query: "zzqx" }));
     expect(noMatch.querySelector("a")).toBeNull();
     expect(document.querySelector("[data-settings-hit]")).toBeNull();
   });
@@ -96,5 +91,18 @@ describe("Settings search", () => {
     expect(document.querySelector("[data-settings-results]")).not.toBeNull();
     type("");
     expect(document.querySelector('[data-settings-page="appearance"]')).not.toBeNull();
+  });
+
+  it("restores the last scroll position without reopening search or carrying over the query", () => {
+    const pane = () => host.querySelector<HTMLElement>("[data-settings-scroll]")!;
+    pane().scrollTop = 245;
+    search().focus();
+    type("appearance");
+    flushSync(() => root.render(null));
+    expect(readSettingsPosition()).toEqual({ page: "ai", scrollTop: 245 });
+    flushSync(() => root.render(createElement(SettingsModal)));
+    expect(pane().scrollTop).toBe(245);
+    expect(search().value).toBe("");
+    expect(document.activeElement).not.toBe(search());
   });
 });

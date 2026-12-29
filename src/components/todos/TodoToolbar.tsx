@@ -5,7 +5,7 @@ import { WorkspaceTab, WorkspaceTabs } from "@/components/WorkspaceTabs";
 import { TuanziMascot } from "@/components/tuanzi/TuanziMascot";
 import { TUANZI_PRESETS } from "../../../shared/tuanzi-bodies";
 import { captionChrome, useDesktopCapabilities } from "@/components/DesktopCapabilities";
-import { ToolPageActions, ToolPageHeaderFrame, WorkspaceTabRow } from "@/components/ToolPageShell";
+import { ToolPageActions, ToolPageHeading } from "@/components/ToolPageShell";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { TODO_LIMITS, type Todo } from "../../../shared/todos";
@@ -34,9 +34,9 @@ export function TodoToolbar({ onHabit, onSearch, searching, disabled, onAdd, hab
     { label: t("todos.habits"), action: t("todos.newHabit"), character: TUANZI_PRESETS.habits, isHabit: true },
   ];
   const add = modules[habit ? 1 : 0].action;
-  return <ToolPageHeaderFrame className="todo-header">
-    <WorkspaceTabRow>
-      <WorkspaceTabs as="h1" className="todo-tabs" data-view={calendar ? "calendar" : habit ? "habits" : "list"}>
+  return <>
+    <ToolPageHeading title={t("todos.title")}>
+      <WorkspaceTabs className="todo-tabs ms-auto" data-view={calendar ? "calendar" : habit ? "habits" : "list"}>
         {modules.map(({ label, character, isHabit }) => {
           const active = !calendar && isHabit === habit;
           return <WorkspaceTab key={character} character={character} aria-pressed={active}
@@ -45,8 +45,8 @@ export function TodoToolbar({ onHabit, onSearch, searching, disabled, onAdd, hab
           </WorkspaceTab>;
         })}
       </WorkspaceTabs>
-    </WorkspaceTabRow>
-    <div className="todo-tools" style={noDragStyle}>
+    </ToolPageHeading>
+    <div className="tool-page-column todo-tools" style={noDragStyle}>
       {children}
       <ToolPageActions>
         <button type="button" className="ui-icon-button todo-calendar-toggle" aria-pressed={calendar}
@@ -70,7 +70,7 @@ export function TodoToolbar({ onHabit, onSearch, searching, disabled, onAdd, hab
           </button>}
       </ToolPageActions>
     </div>
-  </ToolPageHeaderFrame>;
+  </>;
 }
 
 const viewLabel = (key: TodoView) => t(key === "open" ? "todos.all" : `todos.${key}`);

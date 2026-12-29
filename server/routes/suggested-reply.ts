@@ -33,7 +33,7 @@ export class CompanionQuestions {
 
 export interface SuggestedReplyDeps {
   questions?: CompanionQuestions;
-  /** Settings → Features → Suggested replies. */
+  /** Settings → General → Features → Suggested replies. */
   enabled(): boolean;
   /** True when this thread is one of the bot's own conversations. */
   owns(botId: string, threadId: string): boolean;

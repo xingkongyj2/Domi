@@ -24,7 +24,7 @@ import { initialState, StoreContext, type AppState, type Bot } from "@/state/sto
 import { closeInbox, currentInbox, openInbox, replyToInboxRow, setInboxView } from "@/state/inbox";
 import { approvalRow, inboxView, messageRow, questionRow, reportRow } from "@/testing/inbox-fixture";
 import type { InboxView } from "../../../shared/inbox";
-import { SidebarInboxRow } from "../SidebarInboxRow";
+import { SidebarActivityButton, SidebarInboxRow } from "../SidebarInboxRow";
 import { InboxPanel } from "./InboxPanel";
 import { READ_AFTER_MS } from "./use-inbox-hold";
 
@@ -149,8 +149,8 @@ describe("reading a line in the inbox", () => {
 });
 
 describe("the sidebar's Inbox row", () => {
-  it("counts For you only, and is bold with no number while only Activity is new", async () => {
-    await mount(createElement(SidebarInboxRow, { icons: false, large: true, running: false }));
+  it("keeps For you counts on Home and moves the unread activity dot to the footer", async () => {
+    await mount(createElement("div", null, createElement(SidebarInboxRow, { icons: false, large: true, running: false }), createElement(SidebarActivityButton)));
     const row = () => document.querySelector<HTMLElement>("[data-sidebar-inbox]")!;
     expect(row().dataset.sidebarInbox).toBe("3");
     expect(row().hasAttribute("data-inbox-activity")).toBe(false);
@@ -158,8 +158,9 @@ describe("the sidebar's Inbox row", () => {
     await act(async () => { shown(inboxView([reportRow, { ...messageRow, unread: false }])); });
     expect(row().dataset.sidebarInbox).toBe("0");
     expect(document.querySelector("[data-inbox-count]")).toBeNull();
-    expect(row().hasAttribute("data-inbox-activity")).toBe(true);
-    expect(row().getAttribute("aria-label")).toBe(t("inbox.row.activity"));
-    expect(row().querySelector(".font-semibold")?.textContent).toBe(t("inbox.panel.title"));
+    expect(row().getAttribute("aria-label")).toBe(t("inbox.panel.title"));
+    const activity = document.querySelector("[data-sidebar-activity]")!;
+    expect(activity.getAttribute("aria-label")).toBe(t("inbox.row.activity"));
+    expect(activity.querySelector("[data-inbox-activity]")).not.toBeNull();
   });
 });

@@ -22,8 +22,8 @@ export type PlaceSource = "works-on" | "pin" | "auto-pin" | "routine" | "room";
 /** The next actions a place offers. Each is one button in the app and, on a
  * stored row, one sentence a phone can read. */
 export const PLACE_ACTIONS = [
-  "choose-model", "open-tools", "sign-in", "start", "wake", "watch", "see-plan", "manage-computers",
-  "try-again", "open-my-cloud", "add-boat-key", "open-team-map", "open-vm-settings",
+  "choose-model", "open-tools", "sign-in", "start", "wake", "watch", "see-plan",
+  "try-again", "open-my-cloud", "open-team-map",
   "clear-pin", "change-routine", "open-computer-panel",
 ] as const;
 export type PlaceActionId = (typeof PLACE_ACTIONS)[number];
@@ -116,12 +116,9 @@ export const PLACE_WORDS: Record<PlaceActionId, string> = {
   wake: "请检查这台电脑能否恢复运行。",
   watch: "正在准备电脑。",
   "see-plan": "在套餐页面查看你的套餐。",
-  "manage-computers": "在设置 → 桌面 → 桌面中管理云端桌面。",
   "try-again": "请重试。",
   "open-my-cloud": "从侧边栏顶部的菜单打开我的云端。",
-  "add-boat-key": "在设置 → 大模型 → 其他服务中连接云端桌面的 API 密钥（阿里云 Agent Sandbox 或 PPIO）。",
   "open-team-map": "打开团队地图进行管理。",
-  "open-vm-settings": "请在设置 → 桌面 → 桌面中检查。",
   "clear-pin": "在输入框中清除这个对话指定的位置以继续。",
   "change-routine": "更改这个例行任务的运行位置。",
   "open-computer-panel": "检查电脑配置后重试。",
@@ -148,18 +145,18 @@ const STATE: Record<PlaceState, { key: string; action: PlaceActionId | null }> =
   "cc-on": { key: "ccOn", action: "watch" },
   "cc-asleep": { key: "ccAsleep", action: "wake" },
   "cc-no-hours": { key: "ccNoHours", action: "see-plan" },
-  "cc-at-once": { key: "ccAtOnce", action: "manage-computers" },
+  "cc-at-once": { key: "ccAtOnce", action: null },
   "cc-unavailable": { key: "ccUnavailable", action: "try-again" },
   "cc-ended": { key: "ccEnded", action: "see-plan" },
   "cc-no-start": { key: "ccNoStart", action: "try-again" },
   "cc-clearing": { key: "ccClearing", action: "try-again" },
   "cc-provider": { key: "ccProvider", action: "try-again" },
   "cc-on-my-cloud": { key: "ccOnMyCloud", action: "open-my-cloud" },
-  "cc-needs-key": { key: "ccNeedsKey", action: "add-boat-key" },
+  "cc-needs-key": { key: "ccNeedsKey", action: null },
   vps: { key: "vps", action: null },
   local: { key: "local", action: null },
   "local-unavailable": { key: "localUnavailable", action: null },
-  vm: { key: "vm", action: "open-vm-settings" },
+  vm: { key: "vm", action: null },
   "vm-cannot": { key: "vmCannot", action: "choose-model" },
   "place-failed": { key: "placeFailed", action: "open-computer-panel" },
   off: { key: "off", action: null },
@@ -172,8 +169,8 @@ const PASSING: ReadonlySet<PlaceState> = new Set(["cc-unavailable", "cc-no-start
 /** Actions that change a setting, a sign-in or the plan: a User can't take
  * them, so the line ends "Ask an Admin to change it." instead. */
 const ADMIN_ONLY: ReadonlySet<PlaceActionId> = new Set([
-  "choose-model", "open-tools", "sign-in", "see-plan", "manage-computers", "open-my-cloud",
-  "add-boat-key", "open-team-map", "open-vm-settings", "change-routine",
+  "choose-model", "open-tools", "sign-in", "see-plan", "open-my-cloud",
+  "open-team-map", "change-routine",
 ]);
 /** Starting or waking a computer early: a User's own message does it, so
  * there is nothing to ask anyone for. */
@@ -187,12 +184,9 @@ const ACTION_KEY: Record<PlaceActionId, PlaceKey> = {
   wake: "place.action.wake",
   watch: "place.action.watch",
   "see-plan": "place.action.seePlan",
-  "manage-computers": "place.action.manageComputers",
   "try-again": "place.action.tryAgain",
   "open-my-cloud": "place.action.openMyCloud",
-  "add-boat-key": "place.action.addBoatKey",
   "open-team-map": "place.action.openTeamMap",
-  "open-vm-settings": "place.action.openVmSettings",
   "clear-pin": "place.action.clearPin",
   "change-routine": "place.action.changeRoutine",
   "open-computer-panel": "place.action.openComputerPanel",
@@ -301,8 +295,6 @@ export function placeViewOf(state: PlaceState, params: PlaceParams, context: Pla
   // A failed row never offers what only the panel can do on the spot.
   if (context.source && (action === "start" || action === "wake" || action === "watch")) action = null;
   if (context.source === "auto-pin") line = `${line} ${translate("place.backOnAuto")}`;
-  // Simple mode leaves Local VM setup to Advanced.
-  if (action === "open-vm-settings" && context.mode === "simple") action = null;
   if (action && context.role === "user" && ADMIN_SHORTCUT.has(action)) action = null;
   if (action && context.role === "user" && ADMIN_ONLY.has(action)) {
     action = null;

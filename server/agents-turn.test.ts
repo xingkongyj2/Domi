@@ -2,6 +2,7 @@
 // whatever started the turn and whatever the turn may do, so the provider's cached prompt carries over from turn to turn.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { botPersona } from "./system-prompt.ts";
 import { TOOL_BRIDGE_ENV } from "./drivers/agents-bridge.ts";
 import { agentsMcp } from "./drivers/agents-mcp.ts";
 import { agentsServerEnv, botDrivenConversation, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, handRoomSkills, roomSkillsRefusal, roomSkillsTurn, roomTurnMayWriteSkills, takeRoomSkills, type AgentsConversation, type AgentsTurn, type RoomSkillsClaim } from "./agents-turn.ts";
@@ -86,16 +87,31 @@ describe("one conversation's agents tools", () => {
     expect(await names({ ...CHAT, bot: { ...CHAT.bot, xResearch: false } })).toEqual([]);
   });
 
+  it("only lists the website tool for the primary bot and preserves the specialist's business tools", async () => {
+    const bot = { ...CHAT.bot, name: "比价选品助手", soul: "按商品比价" };
+    expect(botPersona(bot)).toContain("Only handle requests within the assigned role");
+    const primary = { ...bot, defaultBot: {}, chiefOfStaff: false };
+    expect(botPersona(primary)).not.toContain("Only handle requests within the assigned role");
+    const names = async (agent: AgentsConversation["bot"]) =>
+      (JSON.parse((await everyTurn({ ...CHAT, bot: agent }))[0]!.wire) as { tools: { name: string }[] }).tools.map((tool) => tool.name);
+    expect(await names(primary)).toContain("show_html");
+    const specialist = await names(bot);
+    expect(specialist).not.toContain("show_html");
+    expect(specialist).toContain("show_widget");
+    expect(await names({ ...bot, marketAssistantId: "movie-finder" })).not.toContain("show_html");
+  });
+
   it("leaves out the tool groups the bot's person turned off, on every kind of turn, and only for that bot", async () => {
-    const off = { ...CHAT, host: { ...HOST, meetings: true, imageGeneration: true }, bot: { ...CHAT.bot, toolsOff: ["meetings", "pages"] } };
+    const main = { ...CHAT.bot, defaultBot: {} };
+    const off = { ...CHAT, host: { ...HOST, meetings: true, imageGeneration: true }, bot: { ...main, toolsOff: ["meetings", "pages"] } };
     const turns = await everyTurn(off);
     for (const { kind, env, wire } of turns) {
       expect(env.OMB_TOOLS_OFF, kind).toBe("meetings,pages");
       expect(wire, kind).toBe(turns[0]!.wire);
     }
     const names = (wire: string) => (JSON.parse(wire) as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name);
-    const kept = names(turns[0]!.wire), everything = names((await everyTurn({ ...off, bot: CHAT.bot }))[0]!.wire);
-    for (const tool of ["join_meeting", "show_html", "publish_page"]) {
+    const kept = names(turns[0]!.wire), everything = names((await everyTurn({ ...off, bot: main }))[0]!.wire);
+    for (const tool of ["join_meeting", "show_html", "share"]) {
       expect(everything).toContain(tool);
       expect(kept).not.toContain(tool);
     }

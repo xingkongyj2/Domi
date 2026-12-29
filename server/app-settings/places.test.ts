@@ -12,19 +12,19 @@ const ARROW = " → ";
 
 describe("places", () => {
   it("name a place by its path, and reports the window or environment when needed", () => {
-    expect(placePath("keys")).toBe("Settings → Models → Helpers and pictures");
-    expect(placePath("send-key")).toBe("Settings → General → Send messages with");
+    expect(placePath("api-providers")).toBe("设置 → 大模型 → API");
+    expect(placePath("send-key")).toContain("设置 → 通用 → ");
     expect(placesList()).not.toContain("Advanced mode");
   });
 
   it("find a place by the person's words", () => {
-    expect(findPlaces("api key")[0]).toBe("Settings → Models → API");
+    expect(findPlaces("api key")[0]).toBe("设置 → 大模型 → API");
     expect(findPlaces("zz")).toEqual([]);
   });
 
   it("list every place after how Settings opens", () => {
     const lines = placesList().split("\n");
-    expect(lines[0]).toMatch(/^Settings opens from/);
+    expect(lines[0]).toMatch(/^点击侧边栏/);
     expect(lines).toHaveLength(SETTINGS_PLACES.length + 1);
   });
 });

@@ -30,6 +30,7 @@ export function InlineName({ name, onDone }: { name: string; onDone: (next: stri
     <input ref={field} dir="auto" value={value} maxLength={80} aria-label={t("localApps.card.nameLabel")} data-local-app-name-field=""
       onChange={(event) => setValue(event.target.value)} onBlur={() => finish(value)}
       onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
         if (event.key === "Enter") { event.preventDefault(); finish(value); }
         if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finish(null); }
       }}
@@ -65,15 +66,14 @@ export function InstalledMark() {
   return <span data-local-app-installed="" className="shrink-0 rounded-full bg-ink/[0.06] px-1.5 text-[11px] leading-4 text-ink-secondary">{t("localApps.install.installed")}</span>;
 }
 
-export function LocalAppCard({ app, bot, onOpen, onOpenWindow, onRename, onGoToChat, onRemove, install }: {
+export function LocalAppCard({ app, bot, onOpen, onOpenWindow, onRename, chat, onRemove, install }: {
   app: LocalApp;
   bot?: Bot;
   onOpen: () => void;
-  /** Absent outside the desktop app. */
   onOpenWindow?: () => void;
   onRename: (name: string) => void;
   /** Absent when the chat it came from is gone. */
-  onGoToChat?: () => void;
+  chat?: { edit: boolean; run(): void };
   onRemove: () => void;
   /** Present only where this computer can install launchers. */
   install?: InstallActions;
@@ -83,7 +83,7 @@ export function LocalAppCard({ app, bot, onOpen, onOpenWindow, onRename, onGoToC
   const facts = [maker ?? t(app.sample ? "localApps.card.sample" : "localApps.card.botGone"), relativeTime(app.updatedAt)].join(" · ");
   const items: SidebarMenuItem[] = [
     { key: "rename", label: t("localApps.card.rename"), icon: <Pencil size={16} />, onSelect: () => setRenaming(true) },
-    ...(onGoToChat ? [{ key: "chat", label: t("localApps.card.goToChat"), icon: <MessageSquare size={16} />, onSelect: onGoToChat }] : []),
+    ...(chat ? [{ key: "chat", label: t(chat.edit ? "websites.edit" : "localApps.card.goToChat"), icon: <MessageSquare size={16} />, onSelect: chat.run }] : []),
     ...installItems(install),
     { key: "remove", label: t("localApps.card.remove"), icon: <Trash2 size={16} />, separatorBefore: true, onSelect: onRemove },
   ];
@@ -99,7 +99,7 @@ export function LocalAppCard({ app, bot, onOpen, onOpenWindow, onRename, onGoToC
           {renaming ? (
             <div className="relative z-[2] flex min-w-0 flex-1"><InlineName name={app.name} onDone={(next) => { setRenaming(false); if (next) onRename(next); }} /></div>
           ) : (
-            <span dir="auto" data-local-app-name="" className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-[22px] text-ink">{app.name}</span>
+            <span dir="auto" data-local-app-name="" title={app.name} className="min-w-0 flex-1 truncate text-[14px] font-semibold leading-5 text-ink">{app.name}</span>
           )}
           <span className="relative z-[2] flex shrink-0 items-center">
             {onOpenWindow && (
@@ -114,6 +114,9 @@ export function LocalAppCard({ app, bot, onOpen, onOpenWindow, onRename, onGoToC
         <span className="flex min-w-0 items-center gap-1.5 pe-1.5">
           <span dir="auto" className="min-w-0 truncate text-[13px] leading-[18px] text-ink-secondary" title={facts}>{facts}</span>
           {install?.installed && <InstalledMark />}
+          {chat?.edit && <button type="button" onClick={chat.run} className="ui-button ui-button-sm relative z-[2] ms-auto shrink-0 touch:min-h-10">
+            <MessageSquare size={14} aria-hidden="true" />{t("websites.edit")}
+          </button>}
         </span>
       </div>
     </li>

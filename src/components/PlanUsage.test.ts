@@ -2,68 +2,52 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const fixture = vi.hoisted(() => ({ report: null as unknown }));
-vi.mock("react", async (original) => ({
-  ...await original<typeof import("react")>(),
-  useState: (initial: unknown) => [initial === null ? fixture.report : initial === true ? false : typeof initial === "function" ? (initial as () => unknown)() : initial, () => {}],
-}));
 vi.mock("@/state/store", () => ({ api: vi.fn() }));
-import { PlanUsage } from "./PlanUsage";
+import { AccountUsage, type PlanProvider } from "./PlanUsage";
 
-describe("Plan usage presentation", () => {
-  it("distinguishes remaining account allowance, per-model usage, and unavailable windows", () => {
-    fixture.report = {
-      fetchedAt: "2026-10-02T09:00:00Z",
-      providers: [{
-        id: "fixture", name: "Fixture provider", driver: "claude", plan: "Pro", ok: true, error: null,
-        fiveHour: { available: true, remainingPercent: 68, usedPercent: 32, resetsAt: null },
-        weekly: { available: false, remainingPercent: null, usedPercent: null, resetsAt: null }, extra: [],
-        models: [{ name: "Sonnet", windows: [{ label: "Weekly", remainingPercent: 30, usedPercent: 70, resetsAt: null }] }],
-      }],
-    };
-    const html = renderToStaticMarkup(createElement(PlanUsage));
-    expect(html).toContain("68% left");
-    expect(html).toContain("70% used");
-    expect(html).toContain("Not reported by this plan");
-    expect(html).not.toContain("100% left");
+const empty = { available: false, usedPercent: null, remainingPercent: null, resetsAt: null };
+const plan = (patch: Partial<PlanProvider>) => renderToStaticMarkup(createElement(AccountUsage, { now: 0, provider: {
+  id: "fixture", name: "Test", driver: "claude", plan: "Pro", ok: true, error: null, fiveHour: empty, weekly: empty, extra: [], ...patch,
+} }));
+
+describe("account usage", () => {
+  it("shows a weekly-only allowance with its own reset time", () => {
+    const html = plan({ weekly: { available: true, remainingPercent: 96, usedPercent: 4, resetsAt: "1970-01-07T17:00:00Z" } });
+    expect(html.match(/role="meter"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="每周"');
+    expect(html).toContain('aria-valuetext="已用 4%"');
+    expect(html).toContain("6 天 17 小时后重置");
+  });
+
+  it("labels used percentages consistently and skips unavailable windows", () => {
+    const html = plan({
+      fiveHour: { available: true, remainingPercent: 68, usedPercent: 32, resetsAt: "1970-01-01T03:30:00Z" },
+      models: [{ name: "Sonnet", windows: [{ label: "Weekly", remainingPercent: 30, usedPercent: 70, resetsAt: null }] }],
+    });
+    expect(html).toContain("已用 32%");
+    expect(html).toContain("3 小时 30 分钟后重置");
+    expect(html).toContain("Sonnet");
+    expect(html).toContain("已用 70%");
+    expect(html.match(/role="meter"/g)).toHaveLength(2);
     expect(html).toContain('aria-valuenow="32"');
     expect(html).toContain('aria-valuenow="70"');
   });
 
-  it("shows a monthly budget's amounts beside how much of it is used", () => {
-    fixture.report = {
-      fetchedAt: "2026-10-02T09:00:00Z",
-      providers: [{
-        id: "fixture", name: "Fixture provider", driver: "claude", plan: "Enterprise", ok: true, error: null,
-        fiveHour: { available: false, remainingPercent: null, usedPercent: null, resetsAt: null },
-        weekly: { available: false, remainingPercent: null, usedPercent: null, resetsAt: null },
-        extra: [{ label: "Monthly spend", remainingPercent: 90.7, usedPercent: 9.3, resetsAt: null, spend: { usedMinor: 4_631, limitMinor: 50_000, currency: "USD", exponent: 2 } }],
-        models: [],
-      }],
-    };
-    const html = renderToStaticMarkup(createElement(PlanUsage));
-    expect(html).toContain("Monthly spend");
-    expect(html).toContain("9% used");
-    expect(html).toContain("$46.31 of $500.00 spent");
-    expect(html).toContain('aria-valuenow="9"');
+  it("shows monthly amounts with their percentage and no empty weekly meter", () => {
+    const html = plan({ extra: [{ label: "Monthly spend", remainingPercent: 90.7, usedPercent: 9.3, resetsAt: null,
+      spend: { usedMinor: 4_631, limitMinor: 50_000, currency: "USD", exponent: 2 } }] });
+    expect(html).toContain("每月支出");
+    expect(html).toContain("已用 9%");
+    expect(html).toContain("46.31");
+    expect(html).toContain("500.00");
+    expect(html).not.toContain("每周");
   });
 
-  it("names the monthly budget in the person's language", async () => {
-    const { loadLocale, setLocale } = await import("@/lib/i18n");
-    await loadLocale("zh");
-    try {
-      expect(renderToStaticMarkup(createElement(PlanUsage))).toContain("每月支出");
-    } finally {
-      setLocale("en");
-    }
-  });
-
-  it("shows an account error without inventing zero usage", () => {
-    fixture.report = { providers: [{ id: "fixture", name: "Fixture provider", ok: false, error: "Sign in to this account." }] };
-    const html = renderToStaticMarkup(createElement(PlanUsage));
-    expect(html).toContain("Sign in to this account.");
+  it("shows missing reports and account errors without inventing a quota", () => {
+    expect(plan({})).toContain("暂未提供用量");
+    const html = plan({ ok: false, error: "Sign in again in Claude" });
+    expect(html).toContain("在 Claude 中重新登录");
     expect(html).not.toContain('role="meter"');
-    expect(html).not.toContain("100% left");
   });
 });
 

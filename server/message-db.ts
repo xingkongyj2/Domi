@@ -198,6 +198,7 @@ function transaction<T>(fn: (database: DatabaseSync) => T): T {
 }
 
 export interface FollowupPayload {
+  website?: import("./local-apps/website.ts").WebsiteTurn;
   text: string;
   prompt?: string;
   replyToId?: string;

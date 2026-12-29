@@ -3,18 +3,15 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
 import type { AppSettingsSection } from "@/state/store";
 
 const fx = vi.hoisted(() => ({
   section: "engines" as AppSettingsSection,
-  advanced: false,
   config: {} as Record<string, unknown>,
   listeners: new Set<() => void>(),
   dispatch: vi.fn(),
   api: vi.fn(),
 }));
-const { marker } = vi.hoisted(() => ({ marker: (name: string) => () => `MARKER:${name};` }));
 
 vi.mock("@/state/store", async (original) => {
   const actual = await original<typeof import("@/state/store")>();
@@ -31,28 +28,13 @@ vi.mock("@/state/store", async (original) => {
     },
   };
 });
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fx.advanced, setAdvancedMode: vi.fn() }));
 vi.mock("@/lib/analytics", () => ({ analyticsEnabled: () => false, setAnalyticsEnabled: vi.fn(), track: vi.fn() }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => null }));
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: {} }) }));
-vi.mock("./EnginesSettings", async (importOriginal) => ({ ...await importOriginal<typeof import("./EnginesSettings")>(), EnginesSettings: marker("engines") }));
-vi.mock("./DecisionModelSettings", () => ({ DecisionModelSettings: marker("decisionModel") }));
-vi.mock("./RemoteComputerSection", () => ({ RemoteComputerSection: marker("companion") }));
-vi.mock("./CustomDomainSettings", () => ({ CustomDomainSettings: () => null }));
-vi.mock("./PhoneDevicesSection", () => ({ PhoneDevicesSection: () => null }));
-vi.mock("./ServerPairingCard", () => ({ ServerPairingCard: () => null }));
-vi.mock("./ConnectedWorkspacesSettings", () => ({ ConnectedWorkspacesSettings: marker("desktopWorkspaces") }));
-vi.mock("./LocalComputerSection", () => ({ LocalComputerSection: marker("computer") }));
-vi.mock("./CloudAccountSettings", () => ({ CloudAccountSettings: marker("cloudAccount") }));
-vi.mock("./OrganizationSettings", () => ({ OrganizationSettings: marker("organization") }));
-vi.mock("./PeopleSection", () => ({ PeopleSection: marker("people") }));
-vi.mock("./ActivitySection", () => ({ ActivitySection: marker("activity") }));
-vi.mock("./UsageSection", () => ({ UsageSection: marker("usage") }));
-vi.mock("./ImportSettings", () => ({ ImportSettings: marker("import") }));
-vi.mock("./VaultSettings", () => ({ VaultSettings: marker("logins") }));
-vi.mock("./WindowPlaceTitle", () => ({ useWindowPlace: () => null, windowPlaceName: () => "This computer" }));
 
 const { SettingsModal } = await import("./SettingsModal");
+const { preloadAllSettingsPages } = await import("./settings/pages/SettingsPageBody");
+await preloadAllSettingsPages();
 
 let host: HTMLDivElement;
 let root: Root;
@@ -63,7 +45,6 @@ function publish() {
 
 const search = () => document.querySelector<HTMLInputElement>("[data-settings-search]")!;
 const result = (id: string) => document.querySelector<HTMLButtonElement>(`[data-settings-key-result="${id}"]`);
-const row = (id: string) => document.querySelector<HTMLElement>(`[data-key-row="${id}"]`)!;
 
 function type(value: string) {
   flushSync(() => {
@@ -73,7 +54,6 @@ function type(value: string) {
 }
 
 beforeEach(() => {
-  setLocale("en");
   fx.section = "engines";
   fx.config = { composio: { configured: false }, box: { configured: false }, vps: { configured: false, sshAlias: "" } };
   fx.dispatch.mockReset();
@@ -94,33 +74,23 @@ afterEach(() => {
 });
 
 describe("searching Settings for a key", () => {
-  it.each([false, true])("lists it by name and section and lands on its row, focused (Advanced: %s)", async (advanced) => {
-    fx.advanced = advanced;
+  it.each([["DeepSeek", "deepseek"], ["千问", "qwenApi"], ["自定义", "openaiCompat"]])("opens the %s form from search", async (query, id) => {
+    fx.api.mockResolvedValue({});
     flushSync(() => root.render(createElement(SettingsModal)));
-    type("fish");
-    const found = result("fishAudio")!;
-    expect(found.textContent).toContain("Fish Audio API key");
-    expect(found.textContent).toContain("AI › Voice and calls");
+    type(query);
+    const found = result(id)!;
+    expect(found.textContent).toContain("大模型 › API");
     flushSync(() => found.click());
     expect(search().value).toBe("");
     expect(fx.section).toBe("connections");
-    const input = () => row("fishAudio").querySelector<HTMLInputElement>("[data-key-input]");
-    await vi.waitFor(() => expect(document.activeElement).toBe(input()));
-    expect(row("fishAudio").hasAttribute("data-key-highlight")).toBe(true);
-    expect(row("fishAudio").closest("[hidden]")).toBeNull();
+    await vi.waitFor(() => expect(document.querySelector(`[data-api-setup="${id}"]`)).toBeTruthy());
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("API");
+    expect(document.activeElement?.closest("[data-api-setup]")?.getAttribute("data-api-setup")).toBe(id);
   });
 
-  it("names the OpenAI key twice: once for models, once for live calls", () => {
+  it.each(["jev", "生图", "小助手与图片", "万相"])("does not offer a key for %s", (query) => {
     flushSync(() => root.render(createElement(SettingsModal)));
-    type("openai");
-    expect(result("openai")!.textContent).toMatch(/^OpenAI API key.*AI › AI providers$/);
-    expect(result("liveCalls")!.textContent).toMatch(/^OpenAI key.*AI › Voice and calls$/);
-  });
-
-  it("says plainly when nothing matches", () => {
-    flushSync(() => root.render(createElement(SettingsModal)));
-    type("zzzz");
-    expect(document.body.textContent).toContain("Nothing matches “zzzz”");
+    type(query);
     expect(document.querySelector("[data-settings-key-result]")).toBeNull();
   });
 });

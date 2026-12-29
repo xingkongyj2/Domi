@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { useWebPanels } from "@/lib/web-panel-preferences";
 import { useSidebarToolsLayout, type SidebarDensity } from "@/lib/sidebar-preferences";
+import { closeInbox, useInboxPanel } from "@/state/inbox";
 import { useStore } from "@/state/store";
 
 import { ToolsMarkIcon } from "./PlaceIcons";
@@ -22,6 +23,7 @@ export function SidebarFooterNav({
   onToggleCollapsed?: () => void;
 }) {
   const { state, dispatch } = useStore();
+  const { open: inboxOpen } = useInboxPanel();
   const advanced = useAdvancedMode();
   const webPanels = useWebPanels();
   const iconsOnly = density === "icons";
@@ -39,9 +41,12 @@ export function SidebarFooterNav({
           id={`web-panel-${panel.id}`}
           label={panel.name}
           iconsOnly={iconsOnly || toolbar}
-          active={state.activeView === "web-panel" && state.webPanelId === panel.id}
+          active={!inboxOpen && state.activeView === "web-panel" && state.webPanelId === panel.id}
           icon={(active) => (panel.page ? <AppWindow size={iconSize} className={tone(active)} /> : <Globe size={iconSize} className={tone(active)} />)}
-          onClick={() => dispatch({ type: "showWebPanel", id: panel.id })}
+          onClick={() => {
+            closeInbox();
+            dispatch({ type: "showWebPanel", id: panel.id });
+          }}
         />
       ))}
     </>

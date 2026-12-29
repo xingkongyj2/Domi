@@ -19,6 +19,10 @@ import { MENU_SHEET } from "./menu-recipe";
 /** Providers whose accounts are listed together on one card, each signed in on its own. */
 export type AccountGroup = "claude" | "chatgpt" | "antigravity";
 
+export function isChatgptPlan(instance: InstanceInfo) {
+  return instance.snapshot.chatgptPlan === true || instance.authentication?.method === "browser-pkce";
+}
+
 export function accountGroupOf(instance: InstanceInfo): AccountGroup | null {
   if (instance.readOnly || instance.access === "custom" || instance.access === "api") return null;
   if (instance.driverKind === "claudeAgent") return "claude";
@@ -221,16 +225,14 @@ function AccountRow({ group, instance, several, simple, signingIn, onSignIn, onS
     return () => { focusWasInPanel.current = node.contains(document.activeElement); };
   }, []);
   const wasSigningIn = useRef(false);
-  const webAccount = group === "chatgpt" && (instance.snapshot.chatgptPlan === true || instance.authentication?.method === "browser-pkce");
+  const webAccount = group === "chatgpt" && isChatgptPlan(instance);
   const state = webAccount && instance.snapshot.authenticated !== undefined
     ? instance.snapshot.authenticated ? "signedIn" : "signedOut"
     : accountState(instance);
   const account = instance.snapshot.account;
   // This server cannot run the provider's sign-in (a remote browser for a local-only flow): say why, offer nothing.
   const blocked = instance.snapshot.authenticationUnavailableReason;
-  const detail = simple
-    ? t(state === "signedIn" ? "settings.ai.statusSetUp" : state === "signedOut" ? "settings.ai.statusPending" : "settings.ai.notSetUp")
-    : blocked && state !== "signedIn" ? blocked : state === "signedIn"
+  const detail = blocked && state !== "signedIn" ? blocked : state === "signedIn"
     ? account?.method === "api-key" ? t("accounts.apiKey") : [account?.email, account?.organization].filter(Boolean).join(" · ") || t(group === "antigravity" ? "engineSetup.antigravity.signedInGoogle" : "accounts.signedIn")
     : state === "signedOut" ? t("accounts.notSignedIn")
     : state === "unknown" ? t("accounts.unknown")
@@ -379,7 +381,7 @@ export function AccountsCard({ group, accounts, advanced, bare = false, simple =
   });
   const primary = accounts[0];
   // Only the browser sign-in can be refused by a ChatGPT organization; Codex's own device-code sign-in is not.
-  const browserAccounts = group === "chatgpt" && accounts.some((instance) => instance.snapshot.chatgptPlan === true || instance.authentication?.method === "browser-pkce");
+  const browserAccounts = group === "chatgpt" && accounts.some(isChatgptPlan);
   const noteId = useId();
   const listed = group === "antigravity" || browserAccounts || accounts.some((instance) => instance.snapshot.state === "available");
   if (!primary) {

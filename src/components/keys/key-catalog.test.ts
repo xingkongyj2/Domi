@@ -26,6 +26,14 @@ const NOT_A_PERSONS_KEY: Record<string, string> = {
   E2B_DESKTOP_TEMPLATE: "E2B template name, not a secret",
   E2B_DESKTOP_IMAGE: "E2B container image, not a secret",
   // Legacy / removed upstream providers retained in WORKSPACE_CREDENTIAL_ENV so child spawns still strip them.
+  OMB_JEV_API_KEY: "not a model connection",
+  OMB_CUSTOM_DECIDER_KEY: "not a model connection",
+  OMB_ALIYUN_IMAGE_KEY: "not a model connection",
+  E2B_API_KEY: "desktop service",
+  PPIO_API_KEY: "desktop service",
+  BOX_TOKEN: "desktop service",
+  XAI_API_KEY: "external provider",
+  OPENCODE_API_KEY: "external provider",
   OMB_TTS_KEY: "removed voice provider",
   OMB_FISH_AUDIO_API_KEY: "removed voice provider",
   OMB_GEMINI_API_KEY: "removed voice provider",
@@ -43,6 +51,7 @@ const NOT_A_PERSONS_KEY: Record<string, string> = {
 };
 
 const LEGACY_DESKTOP_SLOTS = new Set([
+  "boxToken", "jevApiKey", "customDeciderKey", "aliyunImageApiKey",
   "ttsKey", "fishAudioKey", "geminiTtsKey",
   "openrouterDeciderKey", "workersAiToken",
   "openaiImageApiKey", "xaiImageApiKey", "openrouterImageApiKey", "customImageApiKey", "geminiImageApiKey",
@@ -83,12 +92,11 @@ describe("every credential has one home on the keys page", () => {
   // A key saved from a bot's card lands exactly where its Settings row puts it: the same desktop slot, or the same config.
   it("covers every credential a bot can ask for in a chat, saved where Settings saves it", () => {
     const homes: Partial<Record<keyof typeof CREDENTIAL_TARGETS, KeyId>> = {
-      aliyunImageApiKey: "imageAliyun",
       anthropicApiKey: "anthropic",
       deepseekApiKey: "deepseek",
       qwenApiKey: "qwenApi",
     };
-    expect([...Object.keys(homes), "boxToken"].sort()).toEqual(Object.keys(CREDENTIAL_TARGETS).sort());
+    expect([...Object.keys(homes), "boxToken", "aliyunImageApiKey"].sort()).toEqual(Object.keys(CREDENTIAL_TARGETS).sort());
     for (const [name, id] of Object.entries(homes) as Array<[keyof typeof CREDENTIAL_TARGETS, KeyId]>) {
       const entry = keyEntry(id);
       if (!entry.target) continue;
@@ -99,7 +107,7 @@ describe("every credential has one home on the keys page", () => {
 
   it("names each section plainly and says what each row is for in one line", () => {
     expect(KEY_SECTIONS.map((section) => t(section.titleKey))).toEqual([
-      "AI providers", "Helpers and pictures",
+      "API",
     ]);
     for (const entry of KEY_CATALOG) {
       const purpose = t(entry.purposeKey);
@@ -115,9 +123,9 @@ describe("searching the keys", () => {
   const found = (query: string) => KEY_CATALOG.filter((entry) => keyMatches(entry, query)).map((entry) => entry.id);
 
   it("matches a provider's name, what the key is for, and its section's title", () => {
-    expect(found("Helpers and pictures")).toEqual(["jev", "imageAliyun"]);
+    expect(found("小助手与图片")).toEqual([]);
     expect(found("deepseek")).toEqual(["deepseek"]);
-    expect(found("aliyun")).toEqual(["qwenApi", "imageAliyun"]);
+    expect(found("aliyun")).toEqual(["qwenApi"]);
     expect(found("no such key anywhere")).toEqual([]);
   });
 });
@@ -125,7 +133,7 @@ describe("searching the keys", () => {
 describe("a key pasted into the wrong row", () => {
   it("names the provider the key belongs to", () => {
     expect(looksLikeOtherKey(keyEntry("deepseek"), "sk-ant-api03-abcdefghijkl")?.id).toBe("anthropic");
-    expect(looksLikeOtherKey(keyEntry("deepseek"), "e2b_abcdefghijkl")?.id).toBe("box");
+    expect(looksLikeOtherKey(keyEntry("deepseek"), "e2b_abcdefghijkl")).toBeNull();
   });
 
   it("stays quiet for the row's own key and for keys with no telling shape", () => {

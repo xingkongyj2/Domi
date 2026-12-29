@@ -61,7 +61,6 @@ export type MausAvatarProps = {
   faceColor?: MascotFaceColor | null;
   /** A custom `#rrggbb` body colour; it wins over `color` for the body only. */
   bodyColor?: string | null;
-  /** The finish (matte, metallic or fluffy fur) of a body the engine draws (the shapes and objects); the default 小团子 and festival bodies stay flat. */
   material?: MascotMaterial | null;
   /** Whose face this is; a decorative mascot has none. */
   kind?: AvatarKind;

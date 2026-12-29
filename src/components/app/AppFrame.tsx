@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type MutableRefObject } from "react";
 import { appVersion, openExternalLink } from "@/lib/app-links";
+import { starterState } from "@/lib/starter-state";
 import { useStore } from "@/state/store";
 import type { AppBlockedReason, AppDocument } from "../../../shared/app";
 import { PAGE_RPC_METHODS, RPC_HOST_REFUSED, type JsonRpcError } from "../../../shared/app-frame/bridge";
@@ -41,6 +42,7 @@ export interface AppFrameProps {
   onDraft?(text: string): void;
   /** Why the page's data and state calls can't be answered here (a saved app whose chat is gone): they fail with it. */
   pageRefusal?: string;
+  starterId?: string;
 }
 
 const refusal = (message: string): JsonRpcError => ({ code: RPC_HOST_REFUSED, message });
@@ -72,6 +74,10 @@ export function AppFrame(props: AppFrameProps) {
       onHeading: (heading) => latest.current.onHeading?.(heading),
       adapter: {
         async callRpc(method, params) {
+          const starter = latest.current.starterId;
+          if (starter && starter === messageId && doc.can.state && method.startsWith("mausbot/state/")) {
+            return starterState(starter, method, params);
+          }
           const refused = latest.current.pageRefusal;
           if (refused && (PAGE_RPC_METHODS as readonly string[]).includes(method)) throw refusal(refused);
           const outcome = await callAppRpc({ botId, threadId, messageId, method, params });

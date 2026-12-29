@@ -6,8 +6,12 @@ import { SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
 import { ThreadCleanupSettings } from "../../ThreadCleanupSettings";
 import { WorkspaceBackupSettings } from "../../WorkspaceBackupSettings";
 
-export function ImportExportPage() {
-  return (
+export function DataPage() {
+  return <>
+    <SettingsGroup label={t("settings.data.storage")} block="storage">
+      <SettingsRows><AttachmentStorageSettings /></SettingsRows>
+    </SettingsGroup>
+    <ThreadCleanupSettings />
     <WorkspaceBackupSettings layout={({ importRow, exportRow }) => <>
       <SettingsGroup label={t("settings.data.bringIn")} block="bring-in">
         <ImportSettings>{importRow}</ImportSettings>
@@ -17,14 +21,5 @@ export function ImportExportPage() {
       </SettingsGroup>
       {exportRow && <DataResetSettings />}
     </>} />
-  );
-}
-
-export function DataPage() {
-  return <>
-    <SettingsGroup label={t("settings.data.storage")} block="storage">
-      <SettingsRows><AttachmentStorageSettings /></SettingsRows>
-    </SettingsGroup>
-    <ThreadCleanupSettings />
   </>;
 }

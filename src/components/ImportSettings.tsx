@@ -1,5 +1,3 @@
-// Settings → Import: everything that brings work in from elsewhere, in one place. "From your AI apps" brings the skills
-// and MCP servers another AI tool keeps on this computer.
 import { BookOpen, Check, Info, Loader2, Plug } from "lucide-react";
 import { useContext, useEffect, useState, type ReactNode } from "react";
 import { SettingRow, SettingsLook, SettingsRows, Switch } from "./SettingsPrimitives";
@@ -7,6 +5,7 @@ import { SettingRow, SettingsLook, SettingsRows, Switch } from "./SettingsPrimit
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { importOutcome, localSetupImport, setupImportApi, skillsSummary, toolsSummary, type SetupImportClient } from "@/lib/setup-import";
+import { ApiError } from "@/state/api";
 import { detectionCount, detectionSources, type SetupDetection, type SetupImportResult, type SetupSource } from "../../shared/setup-import";
 import { ClaudeMark, CodexMark, PresetProviderMark } from "./ProviderIcons";
 
@@ -87,7 +86,7 @@ const BUTTON = "ui-button ui-button-primary rounded-xl px-3.5 py-2 text-[13px] f
 export interface AiAppsImportViewProps {
   local: boolean;
   /** undefined while looking; null when the look failed. */
-  detection: SetupDetection | null | undefined;
+  detection: SetupDetection | "unavailable" | null | undefined;
   chosen: { skills: boolean; tools: boolean };
   status: "idle" | "working" | "failed";
   result: SetupImportResult | null;
@@ -101,6 +100,17 @@ export interface AiAppsImportViewProps {
 export function AiAppsImportView({ local, detection, chosen, status, result, onChoose, onBring, onRetry, onSkip }: AiAppsImportViewProps) {
   const working = status === "working";
   const settings = useContext(SettingsLook);
+  const unavailable = !local || detection === "unavailable";
+  const reason = unavailable ? t(local ? "settings.import.appsUnavailable" : "settings.import.appsLocalOnly") : undefined;
+  if (settings && reason) {
+    return (
+      <div data-import-section="apps" className="contents">
+        <SettingRow title={t("settings.import.appsTitle")} inert={reason} inertText={reason}>
+          <button type="button" className="ui-button" tabIndex={-1}>{t("settings.import.choose")}</button>
+        </SettingRow>
+      </div>
+    );
+  }
   // In Settings a failure is the row's error line (§6.5: 12/16 danger, 4 under the description, ending in Try again),
   // with Skip as the row's quiet button, never a dead end.
   if (settings && local && (detection === null || status === "failed")) {
@@ -116,7 +126,7 @@ export function AiAppsImportView({ local, detection, chosen, status, result, onC
   }
   const buttonClass = settings ? "ui-button self-end gap-1.5" : BUTTON;
   let body;
-  if (!local) body = <p className="text-[13px] text-ink-secondary">{t("settings.import.appsLocalOnly")}</p>;
+  if (unavailable) body = <p className="text-[13px] text-ink-secondary">{reason}</p>;
   else if (detection === undefined) {
     body = <p className="flex items-center gap-2 text-[13px] text-ink-secondary"><Loader2 size={14} className="animate-spin" />{t("settings.import.appsLooking")}</p>;
   } else if (result) {
@@ -157,16 +167,6 @@ export function AiAppsImportView({ local, detection, chosen, status, result, onC
       </>
     );
   }
-  if (settings && !local) {
-    // Only the desktop app on the computer running MausBot can read that computer's AI apps: the row stays, inert.
-    return (
-      <div data-import-section="apps" className="contents">
-        <SettingRow title={t("settings.import.appsTitle")} inert={t("settings.import.appsLocalOnly")} inertText={t("settings.import.appsLocalOnly")}>
-          <button type="button" className="ui-button" tabIndex={-1}>{t("settings.import.choose")}</button>
-        </SettingRow>
-      </div>
-    );
-  }
   if (settings) {
     return (
       <div data-import-section="apps" className="flex flex-col gap-2 px-4 py-3">
@@ -186,7 +186,7 @@ export function AiAppsImportView({ local, detection, chosen, status, result, onC
 
 /** The welcome step's importer, outside the tour: look, tick, bring in. */
 function AiAppsImport({ client, local }: { client: SetupImportClient; local: boolean }) {
-  const [detection, setDetection] = useState<SetupDetection | null | undefined>(undefined);
+  const [detection, setDetection] = useState<AiAppsImportViewProps["detection"]>(undefined);
   const [chosen, setChosen] = useState({ skills: true, tools: true });
   const [status, setStatus] = useState<"idle" | "working" | "failed">("idle");
   const [result, setResult] = useState<SetupImportResult | null>(null);
@@ -196,12 +196,14 @@ function AiAppsImport({ client, local }: { client: SetupImportClient; local: boo
     if (!local) return;
     const controller = new AbortController();
     setDetection(undefined);
-    client.detect(controller.signal).then(setDetection, () => setDetection(null));
+    client.detect(controller.signal).then(setDetection, (error) => {
+      if (!controller.signal.aborted) setDetection(error instanceof ApiError && error.status === 404 ? "unavailable" : null);
+    });
     return () => controller.abort();
   }, [client, local, look]);
 
   const bring = async () => {
-    if (!detection || status === "working") return;
+    if (!detection || detection === "unavailable" || status === "working") return;
     const request = { ...(chosen.skills && detection.skills.length ? { skills: true } : {}), ...(chosen.tools && detection.tools.length ? { tools: true } : {}) };
     if (!request.skills && !request.tools) return;
     setStatus("working");

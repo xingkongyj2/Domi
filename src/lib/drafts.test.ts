@@ -70,12 +70,23 @@ function copyStorage(store: Storage): Storage {
 function renderedChannelMode(id: string): string {
   function Mode() {
     const [mode] = useComposerChannelMode(id);
-    return createElement("span", null, mode);
+    return createElement("span", null, typeof mode === "object" ? mode.website : mode);
   }
   return renderToStaticMarkup(createElement(Mode));
 }
 
 describe("channel draft delivery mode", () => {
+  it("restores the selected website only in its conversation and clears it after sending", () => {
+    const storage = memoryStorage();
+    const target = { website: "la_AbCdEfGhIjKlMnOp", name: "My site" };
+    setDraftChannelMode(storage, "bot:a:first", target);
+    const fresh = copyStorage(storage);
+    expect(getDraftChannelMode(fresh, "bot:a:first")).toEqual(target);
+    expect(getDraftChannelMode(fresh, "bot:a:other")).toBe("chat");
+    setDraftChannelMode(fresh, "bot:a:first", "chat");
+    expect(getDraftChannelMode(copyStorage(fresh), "bot:a:first")).toBe("chat");
+  });
+
   it("keeps the exact request paired with a failed send until the person edits", () => {
     const store = memoryStorage();
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });

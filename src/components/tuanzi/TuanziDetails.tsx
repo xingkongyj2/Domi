@@ -217,7 +217,7 @@ export function Expression({ shape, charm, ink, mood, state, blinking, animated,
             <stop offset="1" stopColor={star ? "#ffc1c8" : "#fa4b52"} stopOpacity="0" />
           </radialGradient>
           {[-1, 1].map((sign) => (
-            <ellipse key={sign} cx={sign * (flower ? 36 : 43)} cy="11" rx="16" ry="9" fill={`url(#${uid}blush)`} />
+            <ellipse key={sign} cx={sign * (flower ? 36 : 43)} cy="11" rx="18" ry="12" fill={`url(#${uid}blush)`} />
           ))}
         </>
       )}
@@ -259,6 +259,7 @@ export function Expression({ shape, charm, ink, mood, state, blinking, animated,
                 <g transform={thinking ? "translate(5 -5)" : focused ? "translate(0 6) scale(1 .65)" : undefined}>
                   <ellipse rx="9.5" ry="18" fill={ink} />
                   <ellipse cx="-2.3" cy="-8.2" rx="2.8" ry="3.9" fill={white ? "#25202e" : "#ffffff"} opacity=".9" />
+                  <circle cx="2.2" cy="-10" r=".95" fill={white ? "#25202e" : "#ffffff"} />
                 </g>
               )}
             </g>

@@ -70,7 +70,7 @@ const makeGroup = (): Group => ({
 });
 
 describe("Advanced mode visual style alignment with Simple mode", () => {
-  it("renders assistant tabs and group titles in the top bar and Home tabs in the workspace without the Simple RoomPanel toggle", () => {
+  it("renders assistant tabs and group titles in the top bar and a separate Home workspace without the Simple RoomPanel toggle", () => {
     const botHtml = renderToStaticMarkup(
       createElement(StoreProvider, null, createElement(AppTopBar, {
         bot: makeBot(),
@@ -106,11 +106,10 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       }), createElement(InboxPanel, { fullPage: true })),
     );
     expect(inboxHtml).not.toContain("data-top-bar-right=");
-    expect(inboxHtml.match(/data-home-top-tabs=/g)).toHaveLength(1);
-    expect(inboxHtml).toContain("data-top-bar-title=");
-    expect(inboxHtml).toContain("workspace-tab-highlight");
-    expect(inboxHtml).toContain('data-tuanzi-variant="mix-yellow-mochi-plain-fur"');
-    expect(inboxHtml).toContain('data-tuanzi-variant="mix-purple-bell-plain-fur"');
+    expect(inboxHtml).not.toContain("data-home-top-tabs");
+    expect(inboxHtml).toContain("data-home-greeting");
+    expect(inboxHtml).toContain("tool-page-heading");
+    expect(inboxHtml).not.toContain("data-home-activity-panel");
   });
 
   it("renders multi-tab HeaderThreadTabs in AppTopBar without duplicating tabs or bot pill in ChatView by default", () => {
@@ -402,7 +401,7 @@ describe("Advanced mode visual style alignment with Simple mode", () => {
       expect(triggersHtml).not.toContain("bg-accent text-accent-ink");
 
       const emptyAppsHtml = renderToStaticMarkup(
-        createElement(AppsEmpty, { title: "No apps", hint: "Ask a bot", data: "apps-empty" }),
+        createElement(AppsEmpty),
       );
       expect(emptyAppsHtml).toContain("bg-composer");
       expect(emptyAppsHtml).not.toContain("bg-accent/10");

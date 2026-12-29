@@ -25,14 +25,30 @@ const open = (dataDir: string, starters?: StarterSource) => {
 };
 
 describe("starter apps", () => {
-  it("ship four pages with fixed ids, each found where the server looks", () => {
-    expect(STARTER_APPS).toHaveLength(4);
+  it("ships a standalone walking guide with the server", () => {
+    expect(STARTER_APPS.map((app) => app.file)).toEqual(["kamakura.html"]);
     expect(new Set(STARTER_APPS.map((app) => app.id)).size).toBe(STARTER_APPS.length);
     const source = bundledStarterApps();
     for (const app of STARTER_APPS) {
       expect(app.id).toMatch(LOCAL_APP_ID);
       expect(source.html(app), app.file).toBeTruthy();
     }
+  });
+
+  it("retires only the four built-in examples and never restores a removed guide", () => {
+    const dir = fresh();
+    const mine = new LocalAppsStore(dir).add({ name: "Ledger", botId: "b", threadId: "t", messageId: "m", versions: [{ rev: 0, doc: "a".repeat(64), at: 0 }], manifest: { name: "Ledger" } });
+    const old = ["la_starter_ledger__", "la_starter_cohorts_", "la_starter_fleet___", "la_starter_bigtable"];
+    const legacy = open(dir, { apps: old.map((id) => ({ id, name: "Sample", file: "example.html" })), html: () => "<p>Sample</p>" });
+    expect(legacy.list()).toHaveLength(5);
+    legacy.close();
+    const next = open(dir, bundledStarterApps());
+    const guide = "la_starter_kamakura";
+    expect(next.list().map((app) => app.id)).toEqual([mine.id, guide]);
+    expect(next.document(guide)?.srcdoc).toContain("镰仓夏日散步手帖");
+    expect(next.remove(guide)).toBe(true);
+    next.close();
+    expect(open(dir, bundledStarterApps()).list().map((app) => app.id)).toEqual([mine.id]);
   });
 
   it("are added once after the person's own apps, from no bot and no chat", () => {

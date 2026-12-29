@@ -95,8 +95,6 @@ export interface RegistryDeps {
 export const display = (value: unknown): string => (value === undefined || value === null || value === "" ? "" : typeof value === "string" ? value : JSON.stringify(value));
 const url = z.string().trim().max(2048).refine((text) => text === "" || /^https?:\/\/\S+$/.test(text), "an http(s) address, or empty to clear");
 
-const KEY_WHERE: Partial<Record<CredentialTargetId, Where>> = {};
-
 export type WritableSpec = Omit<Base, "read"> & Omit<Writable, "tier" | "current" | "write" | "describe" | "writeBatch" | "undoTag"> & {
   read?(): string; current(value: never): unknown; write(value: never): Promise<string | null>; writeBatch?(value: never): Promise<BatchWriteResult>; describe?(value: never): { change: string } | { refusal: string }; undoTag?(before: unknown): string;
 };
@@ -204,36 +202,36 @@ export function createSettingsRegistry(deps: RegistryDeps): SettingEntry[] {
   ];
 
   const provider = (id: string, label: string, synonyms: string[], current: () => string | undefined, patch: (text: string) => Record<string, unknown>): SettingEntry => writable({
-    id, label, help: `${label}: the address MausBot sends requests to. Empty uses the provider's own.`, where: "keys", synonyms: [...synonyms, "url", "base url", "endpoint", "address", "proxy"],
+    id, label, help: `${label}: the address MausBot sends requests to. Empty uses the provider's own.`, where: "api-providers", synonyms: [...synonyms, "url", "base url", "endpoint", "address", "proxy"],
     value: url, allowed: "an http(s) address, or empty to clear", current: () => current() ?? "", write: config(patch),
   });
   const providers: SettingEntry[] = [
     provider("providers.anthropic.url", "Anthropic address", ["anthropic", "claude"], () => cfg().anthropic?.url, (text) => ({ anthropic: { ...cfg().anthropic, url: text } })),
     provider("providers.deepseek.url", "DeepSeek address", ["deepseek"], () => cfg().deepseek?.url, (text) => ({ deepseek: { ...cfg().deepseek, url: text } })),
     writable({
-      id: "providers.deepseek.model", label: "DeepSeek model", help: "The model name sent to DeepSeek.", where: "providers",
+      id: "providers.deepseek.model", label: "DeepSeek model", help: "The model name sent to DeepSeek.", where: "api-providers",
       synonyms: ["deepseek", "model name"], value: z.string().trim().max(200), allowed: "a model name, or empty to clear",
       current: () => cfg().deepseek?.model ?? "", write: config((model: string) => ({ deepseek: { ...cfg().deepseek, model } })),
     }),
     provider("providers.qwenApi.url", "Qwen API address", ["qwen", "dashscope"], () => cfg().qwenApi?.url, (text) => ({ qwenApi: { ...cfg().qwenApi, url: text } })),
     writable({
-      id: "providers.qwenApi.model", label: "Qwen API model", help: "The model name sent to Qwen API.", where: "providers",
+      id: "providers.qwenApi.model", label: "Qwen API model", help: "The model name sent to Qwen API.", where: "api-providers",
       synonyms: ["qwen", "dashscope", "model name"], value: z.string().trim().max(200), allowed: "a model name, or empty to clear",
       current: () => cfg().qwenApi?.model ?? "", write: config((model: string) => ({ qwenApi: { ...cfg().qwenApi, model } })),
     }),
     provider("providers.openaiCompat.url", "Custom API address", ["openai compatible", "custom provider"], () => cfg().openaiCompat?.url, (text) => ({ openaiCompat: { ...cfg().openaiCompat, url: text } })),
     writable({
-      id: "providers.openaiCompat.model", label: "Custom API model", help: "The model name sent to the custom OpenAI-compatible provider.", where: "providers",
+      id: "providers.openaiCompat.model", label: "Custom API model", help: "The model name sent to the custom OpenAI-compatible provider.", where: "api-providers",
       synonyms: ["openai compatible", "custom provider", "model name"], value: z.string().trim().max(200), allowed: "a model name, or empty to clear",
       current: () => cfg().openaiCompat?.model ?? "", write: config((model: string) => ({ openaiCompat: { ...cfg().openaiCompat, model } })),
     }),
   ];
 
-  const secret: SettingEntry[] = (Object.keys(CREDENTIAL_TARGETS) as CredentialTargetId[]).map((credentialId) => {
+  const secret: SettingEntry[] = (Object.keys(CREDENTIAL_TARGETS) as CredentialTargetId[]).filter((id) => id !== "aliyunImageApiKey").map((credentialId) => {
     const target = CREDENTIAL_TARGETS[credentialId];
     return {
       id: `keys.${credentialId}`, label: target.label, help: target.description, synonyms: ["key", "api key", "token", "credential", target.label.split(" ")[0]!.toLowerCase()],
-      where: KEY_WHERE[credentialId] ?? ((PROVIDER_CREDENTIAL_TARGETS as readonly string[]).includes(credentialId) ? "providers" : "keys"),
+      where: credentialId === "boxToken" ? "server-config" : "api-providers",
       tier: "secret", credentialId, read: () => (credentialIsConfigured(deps.credentials(), credentialId) ? "set" : ""),
     };
   });
@@ -247,13 +245,13 @@ export function createSettingsRegistry(deps: RegistryDeps): SettingEntry[] {
     return `${instanceId}: ${name}${url ? ` at ${url}` : ""}${working ? "" : " (not working)"}${removableKind(instanceId, entry) ? "" : " (removed only in Settings)"}`;
   }).join("; ");
   const engines = writable({
-    id: "engines", label: "AI engines", help: "The AI engines bots run on. get lists each one's id; set adds one, with Undo. Removing one deletes its setup and key, so only the person does that, in Settings.", where: "providers",
+    id: "engines", label: "AI engines", help: "The AI engines bots run on. get lists each one's id; set adds one, with Undo. Removing one deletes its setup and key, so only the person does that, in Settings.", where: "page:ai",
     synonyms: ["engine", "engines", "ai engine", "add engine", "remove engine", "provider", "providers", "bedrock", "endpoint"],
     value: engineChange,
     allowed: '{"kind":"openai-compat","name","url","keyFrom":"<a keys.* id>","models"?:[...]}; {"kind":"bedrock","name","awsProfile","awsRegion","model"}. Sign-in accounts (Claude, Codex, Antigravity) are signed in by the user: show_card ai-sign-in puts that sign-in in the chat',
     current: (): EngineKeep => ({ kind: "keep", instanceIds: deps.engines().map((engine) => engine.instanceId) }), read: listEngines,
     describe: (change: EngineChange) => {
-      if (change.kind === "remove") return { refusal: personOnly("Removing an AI engine", "providers") };
+      if (change.kind === "remove") return { refusal: personOnly("Removing an AI engine", "page:ai") };
       if (change.kind === "bedrock") return { change: `Add the engine "${change.name}" (Claude on Amazon Bedrock), AWS profile ${change.awsProfile} in ${change.awsRegion}, model ${change.model}` };
       if (!savedKey(change.keyFrom)) return { refusal: keyMissing(change.keyFrom) };
       return { change: `Add the engine "${change.name}" (OpenAI-compatible) at ${change.url}, sending it your saved ${CREDENTIAL_TARGETS[change.keyFrom].label}` };
@@ -267,7 +265,7 @@ export function createSettingsRegistry(deps: RegistryDeps): SettingEntry[] {
         }
         return null;
       }
-      if (change.kind === "remove") return personOnly("Removing an AI engine", "providers");
+      if (change.kind === "remove") return personOnly("Removing an AI engine", "page:ai");
       if (change.kind === "bedrock") return deps.addEngine("claude-bedrock", { displayName: change.name, awsProfile: change.awsProfile, awsRegion: change.awsRegion, model: change.model });
       const key = savedKey(change.keyFrom);
       return key ? deps.addEngine("openai-compat", { displayName: change.name, url: change.url, key, ...(change.models ? { models: change.models } : {}) }) : keyMissing(change.keyFrom);
@@ -278,7 +276,7 @@ export function createSettingsRegistry(deps: RegistryDeps): SettingEntry[] {
   const owner: SettingEntry[] = [
     ownerOnly("data.backups", "Backups", "Making a backup (it takes a password), restoring or deleting one.", "backup-export",
       ["backup", "backups", "restore", "export", "import"], () => "managed in Settings"),
-    ownerOnly("remote.domain", "Custom domain", "The web address this self-hosted server answers on. Changing it can cut off the address the person is using right now.", "domain",
+    ownerOnly("remote.domain", "Custom domain", "The web address this self-hosted server answers on. Changing it can cut off the address the person is using right now.", "server-config",
       ["domain", "custom domain", "dns", "public url"], () => cfg().customDomain ?? ""),
   ];
 

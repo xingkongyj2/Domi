@@ -1,15 +1,14 @@
-import { Image, Zap, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import type { AppSettingsSection, ConfigStatus } from "@/state/store";
 import type { SavedKey } from "@/state/config-status";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import type { ProviderIconPreset } from "../../../shared/provider-icon";
 
-export type KeySectionId = "ai" | "helpers";
+export type KeySectionId = "ai";
 
 export const KEY_SECTIONS: ReadonlyArray<{ id: KeySectionId; titleKey: LocaleKey; purposeKey: LocaleKey }> = [
   { id: "ai", titleKey: "keys.section.ai", purposeKey: "keys.section.ai.purpose" },
-  { id: "helpers", titleKey: "keys.section.helpers", purposeKey: "keys.section.helpers.purpose" },
 ];
 
 export type TestableProvider = "anthropic" | "deepseek" | "qwenApi" | "openaiCompat";
@@ -36,9 +35,7 @@ export interface KeyTarget {
   noteKey?: LocaleKey;
 }
 
-export type KeyId =
-  | "anthropic" | "deepseek" | "qwenApi" | "openaiCompat"
-  | "jev" | "imageAliyun";
+export type KeyId = "anthropic" | "deepseek" | "qwenApi" | "openaiCompat";
 
 export type KeyMark = { driverKind: string; preset?: ProviderIconPreset } | { icon: LucideIcon };
 
@@ -51,7 +48,7 @@ export interface KeyEntry {
   env: readonly string[];
   words: readonly string[];
   mark: KeyMark;
-  kind: "key" | "uses" | "panel" | "elsewhere";
+  kind: "key" | "uses" | "elsewhere";
   target?: KeyTarget;
   uses?: KeyId;
   opens?: AppSettingsSection;
@@ -83,22 +80,12 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     words: ["custom", "openai-compatible", "openai compatible", "自定义", "base url", "api"], mark: provider("openai-compat", "custom"), kind: "key",
     target: { patch: (value) => ({ openaiCompat: { key: value } }), slot: "openaiCompatApiKey", saved: (config) => flag(config.openaiCompat),
       placeholder: "…", placeholderKey: "keys.openaiCompat.placeholder", test: "openaiCompat", testAt: (config) => config.openaiCompat?.url } },
-  { id: "jev", section: "helpers", labelKey: "keys.label.jevDecider", purposeKey: "keys.purpose.jev", name: "Jev API", env: ["OMB_JEV_API_KEY", "OMB_CUSTOM_DECIDER_KEY"],
-    words: ["jev", "typesafe", "decisions", "extraction", "helper", "rooms", "custom", "endpoint", "gateway", "system one", "判断", "小助手", "自定义"], mark: { icon: Zap }, kind: "panel",
-    status: (config) => ({ configured: config.decider?.configured === true || config.helpers?.own.jev === true || config.helpers?.own.custom === true }) },
-  { id: "imageAliyun", section: "helpers", labelKey: "keys.label.imageAliyun", purposeKey: "keys.purpose.imageAliyun", name: "阿里云百炼图片", env: ["OMB_ALIYUN_IMAGE_KEY"],
-    words: ["aliyun", "alibaba", "dashscope", "wan", "wanx", "qwen-image", "百炼", "阿里云", "万相", "图片", "生图", "图像", "image", "images", "pictures", "avatar"], mark: { icon: Image }, kind: "panel",
-    status: (config) => ({ configured: config.imageGen?.aliyunConfigured === true || config.imageGen?.aliyunSharedFromQwen === true }) },
 ];
 
 export function keyEntry(id: KeyId): KeyEntry {
   const entry = KEY_CATALOG.find((candidate) => candidate.id === id);
   if (!entry) throw new Error(`no key ${id}`);
   return entry;
-}
-
-export function shownKeyEntry(id: KeyId, _config?: ConfigStatus | null): KeyEntry {
-  return keyEntry(id);
 }
 
 export function keySection(entry: KeyEntry) {
@@ -111,15 +98,10 @@ export function savedState(entry: KeyEntry, config: ConfigStatus | null | undefi
   return entry.target?.saved(config) ?? entry.status?.(config) ?? { configured: false };
 }
 
-export function keyHidden(_id: KeyId, _config?: ConfigStatus | null): boolean {
-  return false;
-}
-
-export function keyMatches(entry: KeyEntry, query: string, config?: ConfigStatus | null): boolean {
+export function keyMatches(entry: KeyEntry, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  const shown = config ? shownKeyEntry(entry.id, config) : entry;
-  return [t(shown.labelKey), t(shown.purposeKey), t(keySection(shown).titleKey), shown.name, ...shown.words].some((part) => part.toLowerCase().includes(q));
+  return [t(entry.labelKey), t(entry.purposeKey), t(keySection(entry).titleKey), entry.name, ...entry.words].some((part) => part.toLowerCase().includes(q));
 }
 
 export function looksLikeOtherKey(entry: KeyEntry, value: string): KeyEntry | null {

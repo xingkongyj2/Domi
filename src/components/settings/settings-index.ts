@@ -1,10 +1,12 @@
 import {
-  AppWindow, ArrowDownUp, Bot, Database, Monitor, Palette, Puzzle, Rocket, SlidersHorizontal, Sparkles, Store, ToggleRight,
+  AppWindow, Bot, Database, Palette, Puzzle, Globe, SlidersHorizontal, Sparkles, Store,
   type LucideIcon,
 } from "lucide-react";
 import type { LocaleKey } from "@/locales";
-import type { AppSettingsSection, SettingsPageId } from "@/state/store";
+import { isSettingsPage, type SettingsPageId } from "../../lib/settings-position.ts";
+import type { AppSettingsSection } from "@/state/store";
 
+export { isSettingsPage };
 export type { SettingsPageId };
 export type SettingsOwner = "place" | "app";
 
@@ -43,23 +45,17 @@ const notClient = (ctx: SettingsContext) => !ctx.client;
 const adminPage = (ctx: SettingsContext) => !ctx.client;
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "ai", owner: "place", labelKey: "settings.group.ai", icon: Sparkles, when: adminPage,
-    synonyms: ["ai", "大模型", "llm", "subscription", "api", "models", "model providers", "providers", "api keys", "keys", "key", "claude", "anthropic", "kimi", "codex", "qwen", "gemini", "google gemini", "deepseek", "usage", "plan"] },
+    synonyms: ["ai", "大模型", "llm", "subscription", "cli", "api", "models", "model providers", "providers", "api keys", "keys", "key", "claude", "anthropic", "kimi", "codex", "qwen", "gemini", "google gemini", "deepseek", "usage", "plan"] },
   { id: "assistants", owner: "place", labelKey: "settings.page.assistants", icon: Store, when: notClient,
     synonyms: ["assistant", "assistants", "market", "store", "助手", "助手市场", "内置助手", "影视", "网盘", "菜单", "打卡", "ppt", "文档"] },
   { id: "skillMarket", owner: "place", labelKey: "settings.page.skillMarket", icon: Puzzle, when: notClient,
     synonyms: ["skill", "skills", "skill market", "import skill", "技能", "技能市场", "导入技能", "github", "skills.sh"] },
-  { id: "publishedApps", owner: "place", labelKey: "publishedApps.title", icon: Rocket, when: () => true,
-    synonyms: ["published apps", "saved apps", "local apps", "applications", "已发布的应用", "应用"] },
+  { id: "publishedApps", owner: "place", labelKey: "publishedApps.title", icon: Globe, when: () => true,
+    synonyms: ["website", "website builder", "网站", "做网站", "建站", "网页", "published apps", "saved apps", "local apps", "applications", "已发布的应用", "应用"] },
   { id: "bots", owner: "place", labelKey: "settings.page.bots", icon: Bot, when: notClient,
     synonyms: ["all bots", "bots", "about you", "about me", "profile", "new bots", "defaults", "effort", "limits", "rules"] },
-  { id: "desktops", owner: "place", labelKey: "settings.page.desktops", icon: Monitor, when: adminPage,
-    synonyms: ["bot desktops", "computer", "desktop", "desktops"] },
-  { id: "transfer", owner: "place", labelKey: "settings.page.importExport", icon: ArrowDownUp, when: adminPage,
-    synonyms: ["import", "export", "backup", "backups", "restore", "bring"] },
   { id: "data", owner: "place", labelKey: "settings.page.data", icon: Database, when: adminPage,
-    synonyms: ["data", "storage", "attachments", "cleanup", "retention"] },
-  { id: "features", owner: "place", labelKey: "settings.page.features", icon: ToggleRight, when: adminPage,
-    synonyms: ["features", "turn off", "turn on", "hide", "skill burger", "skill burgers", "awake", "keep awake", "sleep", "唤醒", "保持唤醒"] },
+    synonyms: ["data", "storage", "attachments", "cleanup", "retention", "import", "export", "backup", "backups", "restore", "bring"] },
   { id: "app", owner: "app", labelKey: "settings.page.app", icon: AppWindow, when: () => true,
     synonyms: ["this app", "version", "help", "about", "logs", "tour"] },
   { id: "general", owner: "app", labelKey: "settings.section.general", icon: SlidersHorizontal, when: () => true,
@@ -91,21 +87,18 @@ export const LEGACY_SETTINGS: Record<Exclude<AppSettingsSection, SettingsPageId>
   desktopWorkspaces: () => ({ page: "app" }),
   experimental: () => ({ page: "bots", anchor: "early" }),
   connections: () => ({ page: "ai", anchor: "api-providers" }),
-  decisionModel: () => ({ page: "ai", anchor: "routing" }),
-  imageGeneration: () => ({ page: "ai", anchor: "images" }),
+  decisionModel: () => ({ page: "ai" }),
+  imageGeneration: () => ({ page: "ai" }),
   engines: () => ({ page: "ai", anchor: "providers" }),
   phone: (ctx) => ({ page: defaultSettingsPage(ctx) }),
   companion: (ctx) => ({ page: defaultSettingsPage(ctx) }),
   remote: (ctx) => ({ page: defaultSettingsPage(ctx) }),
-  computer: () => ({ page: "desktops" }),
   logins: (ctx) => ({ page: defaultSettingsPage(ctx) }),
   activity: () => ({ page: "data" }),
-  backups: () => ({ page: "transfer", anchor: "take-out" }),
+  backups: () => ({ page: "data", anchor: "take-out" }),
   skills: (ctx) => (ctx.skills ? { page: "bots", anchor: "skills" } : { page: "bots" }),
-  import: () => ({ page: "transfer", anchor: "bring-in" }),
+  import: () => ({ page: "data", anchor: "bring-in" }),
 };
-
-export const isSettingsPage = (id: string | null | undefined): id is SettingsPageId => SETTINGS_PAGES.some((page) => page.id === id);
 
 export function resolveSettingsTarget(requested: AppSettingsSection, ctx: SettingsContext): SettingsTarget & { missing?: SettingsPageId } {
   const target = isSettingsPage(requested) ? { page: requested } : LEGACY_SETTINGS[requested](ctx);
@@ -138,18 +131,13 @@ export interface SettingsIndexEntry {
 }
 
 const desk = (ctx: SettingsContext) => ctx.desktop && !ctx.client;
+const localDesktop = (ctx: SettingsContext) => desk(ctx) && ctx.here;
 const hereOnly = (ctx: SettingsContext) => ctx.here;
 
 export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
-  { id: "keep-awake", page: "features", anchor: "features", labelKey: "automations.wake", when: (ctx) => ctx.desktop && ctx.here, topFor: ["sleep", "overnight", "scheduled"], synonyms: ["awake", "keep awake", "唤醒", "保持唤醒"] },
-  { id: "always-on", page: "features", anchor: "features", labelKey: "alwaysOn.title", when: (ctx) => ctx.desktop && ctx.here,
-    topFor: ["always on", "always-on", "home server", "spare computer", "mac mini"], synonyms: ["mini", "server at home", "run all day", "24/7", "open at login", "awake", "自启动"] },
-  { id: "providers", page: "ai", anchor: "providers", labelKey: "settings.ai.providers", topFor: ["subscription", "model providers"], synonyms: ["models", "engines", "claude", "anthropic", "kimi", "codex", "qwen", "gemini", "google gemini", "sign in", "hidden providers", "unhide"] },
-  { id: "api-providers", page: "ai", anchor: "api-providers", labelKey: "settings.ai.api", topFor: ["api", "deepseek", "qwen api", "api keys", "api key"], synonyms: ["deepseek", "qwen", "custom api", "openai-compatible", "base url", "thinking", "keys", "key"] },
-  { id: "keys", page: "ai", anchor: "ai-keys", labelKey: "keys.section.helpers", synonyms: ["keys", "key", "images", "jev", "aliyun", "dashscope", "百炼", "阿里云", "万相", "小助手", "图片", "判断", "other services"] },
-  { id: "backup-model", page: "ai", anchor: "backup-model", labelKey: "settings.recovery.title", sectionKey: "settings.ai.backupModel", synonyms: ["backup model", "fallback", "recovery"] },
-  { id: "routing", page: "ai", anchor: "routing", labelKey: "settings.ai.routing", synonyms: ["decision and extraction", "decision", "extraction", "routing", "who answers", "jev", "typesafe", "custom"] },
-  { id: "images", page: "ai", anchor: "images", labelKey: "settings.ai.images", synonyms: ["image generation", "images", "generate", "picture"] },
+  { id: "providers", page: "ai", anchor: "providers", labelKey: "settings.ai.web", topFor: ["subscription", "chatgpt", "claude", "antigravity", "订阅", "订阅登录", "用量"], synonyms: ["models", "model providers", "providers", "engines", "anthropic", "gemini", "google gemini", "sign in", "hidden providers", "unhide", "登录", "账号", "额度", "订阅用量", "usage", "plan"] },
+  { id: "cli-providers", page: "ai", anchor: "cli-providers", labelKey: "settings.ai.cli", topFor: ["cli", "codex", "kimi", "qwen", "命令行"], synonyms: ["terminal", "claude code", "install", "终端", "安装", "千问", "用量", "usage"] },
+  { id: "api-providers", page: "ai", anchor: "api-providers", labelKey: "settings.ai.api", topFor: ["api", "deepseek", "qwen api", "api keys", "api key", "密钥", "千问"], synonyms: ["qwen", "custom api", "openai-compatible", "base url", "thinking", "keys", "key", "自定义", "接口", "阿里云百炼", "dashscope"] },
   { id: "about-you", page: "bots", anchor: "about-you", labelKey: "settings.bots.aboutYou", topFor: ["name", "my name", "photo", "avatar", "picture", "profile", "profile picture", "about me"], synonyms: ["rules", "rules for every bot"] },
   { id: "new-bots", page: "bots", anchor: "new-bots", labelKey: "settings.bots.newBots", synonyms: ["defaults", "effort", "reasoning", "preset", "share as preset"] },
   { id: "limits", page: "bots", anchor: "limits", labelKey: "settings.simple.more.limits", synonyms: ["group turns", "timeout", "tool time limit", "parallel threads", "concurrency", "keep warm"] },
@@ -158,15 +146,14 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "skills", page: "bots", anchor: "skills", labelKey: "settings.section.skills", when: (ctx) => ctx.skills, synonyms: ["skills", "library"] },
   { id: "early", page: "bots", anchor: "early", labelKey: "settings.bots.early", synonyms: ["experimental", "early", "preview", "write their own skills"] },
   { id: "all-bots", page: "bots", labelKey: "settings.page.bots", topFor: ["all bots"] },
-  { id: "saved-steps", page: "desktops", anchor: "automation", labelKey: "settings.savedSteps.title", when: (ctx) => ctx.savedSteps === true, synonyms: ["repeat", "saved steps", "without ai"] },
-  { id: "ai-apps", page: "transfer", anchor: "bring-in", labelKey: "settings.import.appsTitle", sectionKey: "settings.data.bringIn", synonyms: ["import", "bring", "skills", "claude code", "codex", "cursor", "gemini", "hermes", "openclaw"] },
-  { id: "backup-import", page: "transfer", anchor: "bring-in", labelKey: "backup.import", sectionKey: "settings.data.bringIn", topFor: ["restore"], synonyms: ["import", "bring", "backup", "backups", "bring back"] },
-  { id: "bring-in", page: "transfer", anchor: "bring-in", labelKey: "settings.data.bringIn", synonyms: ["import", "move from", "bring"] },
-  { id: "backup-export", page: "transfer", anchor: "take-out", labelKey: "backup.export", sectionKey: "settings.data.takeOut", topFor: ["backup", "backups", "export"], synonyms: ["full backup", "download"] },
-  { id: "take-out", page: "transfer", anchor: "take-out", labelKey: "settings.data.takeOut", synonyms: ["export", "backup"] },
+  { id: "ai-apps", page: "data", anchor: "bring-in", labelKey: "settings.import.appsTitle", sectionKey: "settings.data.bringIn", synonyms: ["import", "bring", "skills", "claude code", "codex", "cursor", "gemini", "hermes", "openclaw"] },
+  { id: "backup-import", page: "data", anchor: "bring-in", labelKey: "backup.import", sectionKey: "settings.data.bringIn", topFor: ["restore"], synonyms: ["import", "bring", "backup", "backups", "bring back"] },
+  { id: "bring-in", page: "data", anchor: "bring-in", labelKey: "settings.data.bringIn", synonyms: ["import", "move from", "bring", "导入导出"] },
+  { id: "backup-export", page: "data", anchor: "take-out", labelKey: "backup.export", sectionKey: "settings.data.takeOut", topFor: ["backup", "backups", "export"], synonyms: ["full backup", "download"] },
+  { id: "take-out", page: "data", anchor: "take-out", labelKey: "settings.data.takeOut", synonyms: ["export", "backup", "导入导出"] },
   {
     id: "clear-data",
-    page: "transfer",
+    page: "data",
     anchor: "clear-data",
     labelKey: "settings.data.clearTitle",
     sectionKey: "settings.data.clearGroup",
@@ -175,15 +162,20 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "storage", page: "data", anchor: "storage", labelKey: "settings.data.storage", synonyms: ["attachments", "clear attachments", "event log", "cleanup", "retention"] },
   { id: "help", page: "app", anchor: "help", labelKey: "sidebar.menu.helpShort", synonyms: ["help center", "logs", "tour", "welcome tour"] },
   { id: "send-key", page: "general", anchor: "typing", labelKey: "settings.sendKey.title", synonyms: ["enter", "return", "shift+enter", "new line", "keyboard"] },
-  { id: "notifications", page: "general", anchor: "notifications", labelKey: "notifications.title", topFor: ["notifications", "notify", "alerts", "sounds"], synonyms: ["mute", "silent", "chime", "feed"] },
+  { id: "notifications", page: "general", anchor: "notifications", labelKey: "notifications.title", topFor: ["notifications", "notify", "alerts", "sounds"], synonyms: ["mute", "silent", "chime"] },
+  { id: "features", page: "general", anchor: "features", labelKey: "settings.general.features", when: notClient, synonyms: ["features", "turn off", "turn on", "hide"] },
+  { id: "skill-burger-switch", page: "general", anchor: "features", labelKey: "settings.features.skillBurger", sectionKey: "settings.general.features", when: notClient, topFor: ["skill burger", "skill burgers"], synonyms: ["burger", "saved runs", "workflows"] },
+  { id: "suggested-replies", page: "general", anchor: "features", labelKey: "settings.features.suggestedReplies", sectionKey: "settings.general.features", when: notClient, synonyms: ["建议回复", "追问", "suggestions", "follow-up questions"] },
+  { id: "saved-steps", page: "general", anchor: "saved-steps", labelKey: "settings.savedSteps.title", sectionKey: "settings.general.features", when: (ctx) => notClient(ctx) && ctx.savedSteps === true, synonyms: ["repeat", "saved steps", "without ai"] },
+  { id: "keep-awake", page: "general", anchor: "features", labelKey: "automations.wake", sectionKey: "settings.general.features", when: localDesktop, topFor: ["sleep", "overnight", "scheduled"], synonyms: ["awake", "keep awake", "唤醒", "保持唤醒"] },
+  { id: "always-on", page: "general", anchor: "features", labelKey: "alwaysOn.title", sectionKey: "settings.general.features", when: localDesktop,
+    topFor: ["always on", "always-on", "home server", "spare computer", "mac mini"], synonyms: ["mini", "server at home", "run all day", "24/7", "open at login", "awake", "自启动"] },
   { id: "startup", page: "general", anchor: "startup", labelKey: "settings.general.startup", when: desk, synonyms: ["open at login", "startup", "launch"] },
   { id: "light-dark", page: "appearance", anchor: "look", labelKey: "settings.theme.lightOrDark", topFor: ["dark mode", "night mode", "light mode"], synonyms: ["dark", "light", "system"] },
   { id: "theme", page: "appearance", anchor: "look", labelKey: "settings.theme.title", synonyms: ["skin", "looks", "themes"] },
   { id: "bubbles", page: "appearance", anchor: "look", labelKey: "settings.userBubbles.simpleTitle", synonyms: ["message color", "my messages", "bubbles"] },
   { id: "tool-calls", page: "appearance", anchor: "chat", labelKey: "settings.appearance.chat", synonyms: ["tool calls", "this run", "chat width", "font", "typeface"] },
   { id: "layout", page: "appearance", anchor: "appearance", labelKey: "settings.appearance.layout", synonyms: ["window frame", "title bar", "threads", "tools layout", "pinned", "circles", "universal pins", "pinned panels"] },
-  { id: "skill-burger-switch", page: "features", anchor: "features", labelKey: "settings.features.skillBurger", topFor: ["skill burger", "skill burgers"], synonyms: ["burger", "saved runs", "workflows"] },
-  { id: "suggested-replies", page: "features", anchor: "features", labelKey: "settings.features.suggestedReplies", synonyms: ["建议回复", "追问", "suggestions", "follow-up questions"] },
   { id: "bot-settings", page: "app", labelKey: "settings.search.bot", jump: "bot", synonyms: ["approvals", "safety", "routines", "memory", "bot's notifications"] },
   { id: "shortcuts", page: "app", labelKey: "sidebar.menu.shortcuts", jump: "shortcuts", synonyms: ["keyboard shortcuts", "hotkeys", "cheat sheet"] },
 ];

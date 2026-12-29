@@ -3,13 +3,13 @@ import { Check, ChevronDown, Pin, PinOff, Search, X } from "lucide-react";
 import type { InboxRow } from "../../../shared/inbox";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useHomeTab } from "@/state/inbox";
+import { useInboxPanel } from "@/state/inbox";
 import type { AttentionThread, BotFace, OpenThread } from "../SidebarBotActivity";
-import { WorkspaceTabRow } from "../ToolPageShell";
+import { TOOL_PAGE_SECTION, ToolPage, ToolPageActions, ToolPageContent, ToolPageHeading, ToolPageSearch } from "../ToolPageShell";
+import { CONTENT_CARD } from "../elevated";
 import { TuanziMascot } from "../tuanzi/TuanziMascot";
 import { ActivityRow } from "./ActivityRow";
 import { HomeOverview } from "./HomeOverview";
-import { HomeTopTabs } from "./HomeTopTabs";
 import { InboxReading } from "./InboxReading";
 import { InboxFilterMenu } from "./InboxFilterMenu";
 import { setAttentionPinned, useAttentionPinned } from "./attention-pinned";
@@ -55,11 +55,11 @@ export function InboxWorkbench(props: InboxWorkbenchProps) {
   const [expanded, setExpanded] = useState(false);
   const [showDone, setShowDone] = useState<boolean>();
   const pinnedActive = useAttentionPinned();
-  const homeTab = useHomeTab();
+  const { tab = "workspace" } = useInboxPanel();
+  const title = t(tab === "activity" ? "home.tab.activity" : "inbox.panel.title");
   const showReading = !!reading && !!view;
   const items = useMemo(() => activityItems(inboxRows, doneRows, pinnedRows, activeEntries, finishedEntries),
     [inboxRows, doneRows, pinnedRows, activeEntries, finishedEntries]);
-  const pending = items.filter(item => item.section === "waiting").length;
   const filtered = filter.scope !== "all" || filter.read !== "all" || !!filter.owner || filter.pinned || !!query.trim();
   const grouped: Record<ActivitySection, ActivityItem[]> = { waiting: [], working: [], recent: [] };
   const history: ActivityItem[] = [];
@@ -82,7 +82,7 @@ export function InboxWorkbench(props: InboxWorkbenchProps) {
     setQuery("");
   };
   const heading = (key: ActivitySection) => (
-    <h2 className="flex min-w-0 items-center gap-2 text-[17px] font-semibold leading-6 tracking-[-0.01em] text-ink">
+    <h2 className={cn(TOOL_PAGE_SECTION, "flex items-center gap-2")}>
       <span className="truncate">{t(titles[key])}</span>
       {key === "waiting" && <span data-inbox-tab-count className="rounded-full bg-warning/10 px-2 text-[13px] font-medium leading-5 tabular-nums text-warning">{grouped.waiting.length}</span>}
     </h2>
@@ -117,8 +117,8 @@ export function InboxWorkbench(props: InboxWorkbenchProps) {
     return (
       <section key={key} aria-label={t(titles[key])} data-inbox-list={key === "waiting" ? "" : undefined}
         data-inbox-active={key === "working" ? "" : undefined} data-inbox-finished={recent ? "" : undefined}>
-        {key !== first && <div className="mb-3 flex items-center justify-between gap-2">{heading(key)}{controls(key)}</div>}
-        <div className="workspace-card divide-y divide-ink/[0.06] overflow-hidden">
+        {key !== first && <div className="mb-3 flex min-h-9 items-center justify-between gap-2">{heading(key)}{controls(key)}</div>}
+        <div className={cn(CONTENT_CARD, "divide-y divide-ink/[0.06] overflow-hidden")}>
           {shown.map(line)}
           {more && <button type="button" data-inbox-earlier aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
             className="flex min-h-12 w-full items-center justify-center gap-1 text-[13px] text-ink-secondary hover:bg-ink/[0.03]">
@@ -139,76 +139,67 @@ export function InboxWorkbench(props: InboxWorkbenchProps) {
   };
 
   return (
-    <main aria-label={t("inbox.panel.title")} data-inbox-panel="page"
-      data-workspace-layout={showReading ? undefined : "cards"} data-look="inbox" onKeyDown={onKeyDown}
-      className={cn("flex h-full min-w-0 flex-1 flex-col overflow-hidden", showReading ? "bg-app" : "bg-transparent")}>
-      <WorkspaceTabRow className={showReading ? undefined : "md:box-content md:pe-(--workspace-gap) md:pt-(--workspace-top-gap)"}>
-        <HomeTopTabs pending={pending} />
-      </WorkspaceTabRow>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {showReading ? (
-          <div className="mx-auto flex min-h-0 w-full max-w-[780px] flex-1 flex-col px-4 py-3 sm:px-8">
-            <InboxReading view={view} row={reading} now={now} position={readPosition} onStep={onStep} closeOnOpen />
-          </div>
-        ) : (
-          <div key={homeTab} className="min-h-0 flex-1 overflow-y-auto max-md:[scrollbar-gutter:stable]">
-            <div className="@container mx-auto flex min-h-full w-full max-w-[1080px] flex-col gap-5 px-4 pb-12 pt-2 xl:px-6">
-              {homeTab === "workspace" ? (
-                <HomeOverview now={now} entries={[...pinnedRows, ...activeEntries, ...finishedEntries]} rows={inboxRows} onJump={onJumpThread} onOpen={row => onOpenRow(row, inboxRows.map(item => item.id))} />
-              ) : items.length || filtered ? (
-                <div data-home-activity-panel="" className="mx-auto w-full max-w-[880px]">
-                  <div className="mb-3 flex flex-wrap items-center gap-1 @lg:gap-2">
-                    {first ? heading(first) : <h2 className="text-[17px] font-semibold text-ink">{t("inbox.activity.found")}</h2>}
-                    <div className="ms-auto flex min-w-0 items-center gap-1 @lg:gap-2">
-                      <label className={cn("flex h-9 min-w-0 cursor-text items-center justify-center rounded-lg px-2 text-ink-secondary focus-within:ring-2 focus-within:ring-focus touch:h-11 @lg:gap-2 @lg:bg-ink/[0.045] @lg:px-3",
-                        query ? "gap-2 bg-ink/[0.045]" : "focus-within:gap-2 focus-within:bg-ink/[0.045]")}>
-                        <Search size={16} aria-hidden="true" className="shrink-0" />
-                        <input type="search" data-workbench-search value={query} placeholder={t("inbox.activity.search")} aria-label={t("inbox.activity.search")}
-                          onChange={event => { setQuery(event.target.value); setShowDone(undefined); setExpanded(false); }}
-                          className={cn("min-w-0 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-tertiary @lg:w-40", query ? "w-32" : "w-0 focus:w-32 @lg:focus:w-40")} />
-                      </label>
-                      <InboxFilterMenu filter={filter} items={items} faces={faces} change={changeFilter} />
-                    </div>
+    <ToolPage label={title} data-inbox-panel="page" data-look="inbox" onKeyDown={onKeyDown}
+      data-workspace-layout={tab === "workspace" && !showReading ? "cards" : undefined}>
+      {showReading ? (
+        <div className="tool-page-column flex min-h-0 flex-1 flex-col py-3">
+          <InboxReading view={view} row={reading} now={now} position={readPosition} onStep={onStep} closeOnOpen />
+        </div>
+      ) : (
+        <>
+          <ToolPageHeading title={title}>
+            {tab === "activity" && (items.length > 0 || filtered) && (
+              <ToolPageActions className="max-w-76 flex-1 flex-nowrap">
+                <ToolPageSearch data-workbench-search="" label={t("inbox.activity.search")} value={query}
+                  onChange={value => { setQuery(value); setShowDone(undefined); setExpanded(false); }} />
+                <InboxFilterMenu filter={filter} items={items} faces={faces} change={changeFilter} />
+              </ToolPageActions>
+            )}
+          </ToolPageHeading>
+          <ToolPageContent key={tab} className="@container">
+            {tab === "workspace" ? (
+              <HomeOverview now={now} entries={[...pinnedRows, ...activeEntries, ...finishedEntries]} rows={inboxRows} onJump={onJumpThread} onOpen={row => onOpenRow(row, inboxRows.map(item => item.id))} />
+            ) : items.length || filtered ? (
+              <div data-home-activity-panel="">
+                <div className="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-2">
+                  {first ? heading(first) : <h2 className={TOOL_PAGE_SECTION}>{t("inbox.activity.found")}</h2>}
+                  <div className="flex items-center gap-1">
+                    {filtered && first && <button type="button" onClick={clear} className={quietButton}>
+                      <X size={14} aria-hidden="true" />{t("inbox.filter.clear")}
+                    </button>}
+                    {first && controls(first)}
+                    {pinnedActive && !grouped.working.length && <button type="button" data-inbox-pin className={quietButton}
+                      aria-label={t("inbox.activity.unpin")} title={t("inbox.activity.unpin")} onClick={() => setAttentionPinned(false)}>
+                      <PinOff size={15} aria-hidden="true" />
+                    </button>}
                   </div>
-                  {((filtered && first) || first === "working" || (first === last && hasUnread) || (pinnedActive && !grouped.working.length)) && (
-                    <div className="mb-2 flex flex-wrap items-center justify-end gap-1">
-                      {filtered && <button type="button" onClick={clear} className={cn(quietButton, "me-auto")}>
-                        <X size={14} aria-hidden="true" />{t("inbox.filter.clear")}
-                      </button>}
-                      {first && controls(first)}
-                      {pinnedActive && !grouped.working.length && <button type="button" data-inbox-pin className={quietButton}
-                        aria-label={t("inbox.activity.unpin")} title={t("inbox.activity.unpin")} onClick={() => setAttentionPinned(false)}>
-                        <PinOff size={15} aria-hidden="true" />
-                      </button>}
-                    </div>
-                  )}
-                  {first ? <div className="space-y-6">{visible.map(section)}</div> : (
-                    <div data-inbox-filter-empty className="workspace-card flex flex-col items-center gap-3 px-6 py-10 text-center">
-                      <Search size={22} aria-hidden="true" className="text-ink-secondary" />
-                      <p role="status" className="text-[14px] text-ink-secondary">{t("inbox.activity.none")}</p>
-                      <button type="button" onClick={clear} className="ui-button ui-button-secondary">{t("inbox.filter.clear")}</button>
-                    </div>
-                  )}
                 </div>
-              ) : (
-                <div data-home-activity-empty="" className="workspace-card mx-auto flex min-h-56 w-full max-w-[880px] flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-                  <TuanziMascot variant="mix-purple-bell-plain-fur" size={56} animated={false} trackPointer={false} />
-                  <h2 className="text-[17px] font-semibold text-ink">{t("inbox.activity.empty")}</h2>
-                  <p className="text-[14px] leading-6 text-ink-secondary">{t("inbox.activity.hint")}</p>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-        {marked && (
-          <p role="status" data-inbox-marked className="flex shrink-0 items-center justify-center gap-2 border-t border-ink/[0.06] px-3 py-2.5 text-[13px] text-ink-tertiary">
-            {t("inbox.markedRead")}<span aria-hidden="true">·</span>
-            <button type="button" data-inbox-undo onClick={onUndo} className="font-medium text-accent-text hover:underline">
-              {t("common.undo")}
-            </button>
-          </p>
-        )}
-      </div>
-    </main>
+                {first ? <div className="space-y-6">{visible.map(section)}</div> : (
+                  <div data-inbox-filter-empty className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+                    <Search size={22} aria-hidden="true" className="text-ink-secondary" />
+                    <p role="status" className="text-[14px] text-ink-secondary">{t("inbox.activity.none")}</p>
+                    <button type="button" onClick={clear} className="ui-button ui-button-secondary">{t("inbox.filter.clear")}</button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div data-home-activity-empty="" className="flex min-h-56 flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+                <TuanziMascot variant="mix-purple-bell-plain-fur" size={56} animated={false} trackPointer={false} />
+                <h2 className={TOOL_PAGE_SECTION}>{t("inbox.activity.empty")}</h2>
+                <p className="text-[14px] leading-6 text-ink-secondary">{t("inbox.activity.hint")}</p>
+              </div>
+            )}
+          </ToolPageContent>
+        </>
+      )}
+      {marked && (
+        <p role="status" data-inbox-marked className="flex shrink-0 items-center justify-center gap-2 border-t border-ink/[0.06] px-3 py-2.5 text-[13px] text-ink-tertiary">
+          {t("inbox.markedRead")}<span aria-hidden="true">·</span>
+          <button type="button" data-inbox-undo onClick={onUndo} className="font-medium text-accent-text hover:underline">
+            {t("common.undo")}
+          </button>
+        </p>
+      )}
+    </ToolPage>
   );
 }

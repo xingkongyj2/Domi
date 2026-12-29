@@ -1,9 +1,8 @@
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { NavigationIcon } from "./NavigationIcon";
+import { shortcutLabel } from "./ShortcutHint";
 import type { CSSProperties, ReactNode, Ref } from "react";
 
-import { TUANZI_PRESETS } from "../../shared/tuanzi-bodies";
-import { TuanziMascot } from "./tuanzi/TuanziMascot";
 import { brandStatus, productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
@@ -14,7 +13,7 @@ import { SidebarModeIcon, type SidebarMode } from "./SidePanelIcon";
 export function DomiMark({ className }: { className?: string }) {
   return (
     <span data-sidebar-brand-icon="" className={cn("inline-flex shrink-0 items-center justify-center", className)} aria-hidden="true">
-      <TuanziMascot variant={TUANZI_PRESETS.sun} className="size-full" animated={false} trackPointer={false} />
+      <img src="/app-icon.svg?v=plush" alt="" draggable={false} className="size-full" />
     </span>
   );
 }
@@ -90,21 +89,25 @@ export function shortcutPrefix(): string {
   return isMacPlatform() ? "⌘" : "Ctrl+";
 }
 
-export function SidebarNavHeader({ children }: { children?: ReactNode }) {
+export function SettingsCloseButton({ onClose, done = false }: { onClose: () => void; done?: boolean }) {
+  const label = t("settings.close");
   return (
-    <div data-sidebar-nav-top="" className="flex flex-col gap-0.5 px-3 pb-0.5 pt-0">
-      <SidebarBrandHeader />
-      {children}
-    </div>
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label={label}
+      title={`${label} (${shortcutLabel("close-panel")})`}
+      className={cn(
+        SIDEBAR_GHOST_BUTTON, done ? "text-[13px] font-medium" : "rounded-full text-ink/90",
+        SIMPLE_ROW_FOCUS, "size-9 touch:size-10 motion-reduce:transition-none",
+      )}
+    >
+      {done ? t("common.done") : <ArrowLeft size={16} aria-hidden="true" className="rtl:-scale-x-100" />}
+    </button>
   );
 }
 
-export function SidebarSimpleNavTop({
-  searchOpen = false,
-  createOpen = false,
-  onSearch,
-  onCreate,
-}: {
+export function SidebarSimpleNavTop(props: { onCloseSettings: () => void } | {
   searchOpen?: boolean;
   createOpen?: boolean;
   onSearch: () => void;
@@ -112,33 +115,42 @@ export function SidebarSimpleNavTop({
 }) {
   const mod = shortcutPrefix();
   const buttonClass = cn(SIMPLE_CORNER_BUTTON, "size-9 touch:size-10");
+  const settings = "onCloseSettings" in props;
   return (
-    <div data-sidebar-nav-top="" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center px-3 pb-1">
-      <button
-        type="button"
-        data-sidebar-search-item=""
-        aria-haspopup="dialog"
-        aria-expanded={searchOpen}
-        onClick={onSearch}
-        aria-label={t("sidebar.searchAria")}
-        title={`${t("sidebar.search")} (${mod}K)`}
-        className={buttonClass}
-      >
-        <NavigationIcon name="search" />
-      </button>
+    <div data-sidebar-nav-top="" className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center px-3 pb-1">
+      <div className={cn("flex w-11", settings && "justify-center")}>
+        {settings ? <SettingsCloseButton onClose={props.onCloseSettings} /> : (
+          <button
+            type="button"
+            data-sidebar-search-item=""
+            aria-haspopup="dialog"
+            aria-expanded={props.searchOpen ?? false}
+            onClick={props.onSearch}
+            aria-label={t("sidebar.searchAria")}
+            title={`${t("sidebar.search")} (${mod}K)`}
+            className={buttonClass}
+          >
+            <NavigationIcon name="search" />
+          </button>
+        )}
+      </div>
       <SidebarBrandHeader className="[&_[data-sidebar-brand-smile]]:absolute [&_[data-sidebar-brand-smile]]:top-full" />
-      <button
-        type="button"
-        data-sidebar-new-item=""
-        aria-haspopup="dialog"
-        aria-expanded={createOpen}
-        onClick={onCreate}
-        aria-label={t("sidebar.newAction")}
-        title={`${t("sidebar.newAction")} (${mod}N)`}
-        className={buttonClass}
-      >
-        <NavigationIcon name="create" />
-      </button>
+      <div className="flex w-11 justify-end">
+        {!settings && (
+          <button
+            type="button"
+            data-sidebar-new-item=""
+            aria-haspopup="dialog"
+            aria-expanded={props.createOpen ?? false}
+            onClick={props.onCreate}
+            aria-label={t("sidebar.newAction")}
+            title={`${t("sidebar.newAction")} (${mod}N)`}
+            className={buttonClass}
+          >
+            <NavigationIcon name="create" />
+          </button>
+        )}
+      </div>
     </div>
   );
 }

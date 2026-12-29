@@ -14,6 +14,7 @@ import { AppMessageRate, appContextBlock, prepareAppMessage } from "../chat-apps
 import { prepareWidgetPress, reopenCancelledPress } from "../chat-widgets.ts";
 import type { ModelSelection, RequestOutcome, SteerOutcome } from "../contracts.ts";
 import { parseDataContext, type DataContext } from "../data-context.ts";
+import { prepareWebsite, websiteBuilderFor, websitePrompt } from "../local-apps/website.ts";
 import { OPEN_PAGE_BAD, openPageBlock } from "../open-page.ts";
 import { preparePointed } from "../pointed.ts";
 import type { Handoffs } from "../delta-context.ts";
@@ -61,6 +62,7 @@ type CardAnswer = { botId: string; botName?: string; threadId: string; requestId
 type Behavior = "allow" | "deny" | "answer";
 
 export interface BotMessageRouteDeps {
+  websites?(): Pick<import("../local-apps/service.ts").LocalApps, "get">;
   companionQuestions?: import("./suggested-reply.ts").CompanionQuestions;
   store: Pick<Store,
     | "activeLeaf" | "activePath" | "appendMessage" | "bot" | "botByThread" | "bots" | "groupByThread" | "messagesFor"
@@ -243,6 +245,18 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const notYours = cloudGuestSendRefusal(auth, threadId);
       if (notYours) return json(res, 403, { error: notYours });
       if (body.mode !== undefined && body.mode !== "chat" && body.mode !== "goal") return json(res, 400, { error: "mode must be chat or goal" });
+      const wantsWebsite = body.website !== undefined;
+      if (wantsWebsite && (guarded || pressed || fromAnApp || body.mode === "goal" || pageOpen || store.groupByThread(threadId))) {
+        return json(res, 400, userError("serverError.website.direct"));
+      }
+      if (wantsWebsite) {
+        if (websiteBuilderFor(auth, store.bots) !== bot.id) return json(res, 403, userError("serverError.website.primary"));
+        if (bot.toolsOff?.includes("pages")) return json(res, 409, userError("serverError.website.off"));
+        const task = store.projectBotForTask(bot.id, threadId);
+        if (!task || !registry.get(task.modelSelection.instanceId)?.adapter.capabilities.agentsMcp) return json(res, 409, userError("serverError.website.model"));
+      }
+      const website = wantsWebsite ? prepareWebsite(body.website, auth, bot.id, threadId, deps.websites?.()) : null;
+      if (wantsWebsite && !website) return json(res, 404, userError("serverError.website.missing"));
       if (body.mode === "goal") {
         if (guarded || pressed || fromAnApp || pointing) return json(res, 400, { error: "a goal is a plain typed message" });
         if (!store.taskByThread(bot.id, threadId)) return json(res, 404, userError("serverError.chat.missingConversation"));
@@ -281,9 +295,9 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const text = press ? press.text : appSent ? appSent.text : typed;
       const target = resolveReplyTarget(threadId, press ? press.messageId : appSent ? appSent.messageId : body.replyToId);
       if (relayed && target?.role !== "bot") return json(res, 400, { error: "a relayed reaction answers a bot's message" });
-      const passedBack = !guarded && !press && !appSent && !pointed && target ? deps.inboxReply?.(auth, threadId, target.id, text, { sendId, sender: messageSender(auth) }) : null;
+      const passedBack = !website && !guarded && !press && !appSent && !pointed && target ? deps.inboxReply?.(auth, threadId, target.id, text, { sendId, sender: messageSender(auth) }) : null;
       const queuedAgain = Boolean(sendId && queuedSteeredMessage(bot.id, threadId, sendId));
-      const typedAnswer = passedBack || guarded || press || appSent || pointed || queuedAgain ? null : await deps.typedCardAnswer?.(auth, threadId, text, target, { sendId, sender: messageSender(auth) });
+      const typedAnswer = website || passedBack || guarded || press || appSent || pointed || queuedAgain ? null : await deps.typedCardAnswer?.(auth, threadId, text, target, { sendId, sender: messageSender(auth) });
       const answeredBack = passedBack ?? typedAnswer;
       if (answeredBack) return json(res, answeredBack.status, answeredBack.message ? { ok: true, threadId, message: answeredBack.message } : refusalText(answeredBack.error ?? ""));
       // Only a real press or reaction, or an app's own words, marks the reply; a typed reply to the same row never does, whatever its words.
@@ -304,10 +318,11 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const question = !guarded && !retried && !replyTo && !queuedAgain && typeof body.questionId === "string"
         ? deps.companionQuestions?.context(body.questionId, bot.id, threadId, store.activePath(threadId))
         : undefined;
-      const context = `${appContext?.block ?? ""}${openPage ?? ""}${pointed?.block ?? ""}${question ?? ""}`;
+      const context = `${appContext?.block ?? ""}${openPage ?? ""}${pointed?.block ?? ""}${question ?? ""}${website ? websitePrompt(website) : ""}`;
       const app = context || appSent || pointed
         ? {
             ...(context ? { context } : {}),
+            ...(website ? { website } : {}),
             ...(appSent ? { fromApp: { messageId: appSent.messageId, title: appSent.title } } : {}),
             ...(pointed ? { pointed: pointed.refs } : {}),
           }
@@ -353,7 +368,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       try {
         const receipt = await acceptDirectSend({
           botId: bot.id, threadId, text, sendId, replyTo, sender, trigger, dataContext, ...(app ? { app } : {}),
-          personPresent, admin: owners.admin(auth), ...(followUp ? { followUp } : {}),
+          personPresent, admin: owners.admin(auth), ...(website ? { followUp: "queue" as const } : followUp ? { followUp } : {}),
           ...(mentions?.length && !press && !appSent ? { mentions } : {}),
         }, guardedStart);
         ownWindowSettled?.(true);
@@ -397,6 +412,10 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       // Hold the whole queue atomically: a racing settle drains it or this request steers it, never both.
       const held = holdSteeredQueue(bot.id, bot.threadId, m[2]);
       if (!held) return json(res, 404, { error: "no such queued message" });
+      if (held.items.some((item) => item.website)) {
+        restoreHeldSteeredQueue(held);
+        return json(res, 200, { ok: true, queued: true, threadId: bot.threadId });
+      }
       const waitsItsTurn = owners.joinRefusal(auth, bot.threadId, held.items.map((item) => item.sender));
       if (waitsItsTurn) {
         restoreHeldSteeredQueue(held);

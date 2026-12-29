@@ -1,7 +1,7 @@
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ExternalLink, MoreHorizontal, UserRound, X } from "lucide-react";
 import type { InboxRow, InboxView } from "../../../shared/inbox";
 import { t } from "@/lib/i18n";
-import { readInboxLine } from "@/state/inbox";
+import { readInboxLine, useInboxPanel } from "@/state/inbox";
 import { ChatMarkdown } from "../ChatMarkdown";
 import { InboxSender } from "../InboxLine";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "../SidebarPopoverMenu";
@@ -44,6 +44,7 @@ export function InboxReading({ view, row, now, position, onStep, closeOnOpen = f
   closeOnOpen?: boolean;
 }) {
   const { answer, openInChat, run } = useInboxActions(view, { closeOnOpen });
+  const { tab } = useInboxPanel();
   const asker = useInboxAsker(row);
   const context = useAskContext(row);
   const kind = answerKindOf(row);
@@ -58,10 +59,10 @@ export function InboxReading({ view, row, now, position, onStep, closeOnOpen = f
   const place = row.origin?.title && row.origin.title !== headline ? row.origin.title : senderLabel(row);
   return (
     <article data-inbox-reading={row.id} aria-label={`${senderLabel(row)} · ${headline}`} className="flex min-h-0 flex-1 flex-col">
-      <header className="flex items-center gap-1 px-2 py-1.5">
+      <header className={closeOnOpen ? "flex min-h-10 items-center gap-1 max-md:ps-10" : "flex items-center gap-1 px-2 py-1.5"}>
         <button type="button" onClick={() => readInboxLine(null)} aria-label={t("inbox.action.back")} title={t("inbox.action.back")}
           className="flex h-7 shrink-0 items-center gap-0.5 rounded-md pe-2 ps-1 text-[13px] font-medium text-ink hover:bg-raised pointer-coarse:h-9">
-          <ChevronLeft size={16} aria-hidden="true" className="rtl:rotate-180" />{t(closeOnOpen ? "home.tab.activity" : "inbox.panel.title")}
+          <ChevronLeft size={16} aria-hidden="true" className="rtl:rotate-180" />{t(tab === "activity" ? "home.tab.activity" : "inbox.panel.title")}
         </button>
         <span className="flex-1" />
         {position && <span data-inbox-position className="px-1 text-[12px] tabular-nums text-ink-tertiary">{t("inbox.position", { index: position.index + 1, count: position.count })}</span>}

@@ -55,6 +55,9 @@ it("previews a Domi avatar only after confirmation and keeps the scene", () => {
   const options = () => [...document.querySelectorAll<HTMLButtonElement>("[data-settings-dialog] [aria-pressed]")];
   act(() => open.click());
   expect(options()).toHaveLength(12);
+  const portraits = options().map((button) => button.querySelector("img")!.getAttribute("src"));
+  expect(new Set(portraits).size).toBe(12);
+  for (const portrait of portraits) expect(portrait).toMatch(/\/portraits\/\w+\.webp$/);
   expect(new Set(options().map((button) => button.getAttribute("aria-label"))).size).toBe(12);
   expect(options()[0].getAttribute("aria-pressed")).toBe("true");
   act(() => options()[2].click());

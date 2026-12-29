@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setLocale } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import type { ApiProviderStatus } from "@/state/config-status";
 
 const fx = vi.hoisted(() => ({
@@ -24,7 +24,6 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  setLocale("en");
   fx.dispatch.mockReset();
   fx.status = { configured: true, last4: "3456" };
   fx.savedKey = "sk-saved-123456";
@@ -75,7 +74,7 @@ it("shows the saved key masked, reveals it with the eye, and has no enable switc
   expect(host.querySelector("[data-api-remove-key]")).toBeNull();
   expect(keyInput().placeholder).toBe("");
 
-  flushSync(() => host.querySelector<HTMLButtonElement>(`[aria-label="Show API key"]`)!.click());
+  flushSync(() => host.querySelector<HTMLButtonElement>(`[aria-label="${t("apiProviders.showKey")}"]`)!.click());
   expect(keyInput().type).toBe("text");
   expect(keyInput().value).toBe("sk-saved-123456");
 });

@@ -87,6 +87,7 @@ export const TriggersPage = pureScreen(lazyScreen("TriggersPage", async () => (a
 export const SettingsModal = pureScreen(lazyScreen("SettingsModal", async () => (await import("./SettingsModal")).SettingsModal));
 export const SkillBurgersPage = lazyScreen("SkillBurgersPage", async () => (await import("./skill-burger/SkillBurgersPage")).SkillBurgersPage);
 export const InboxPanel = lazyScreen("InboxPanel", async () => (await import("./inbox/InboxPanel")).InboxPanel);
+export const WebsitesPage = lazyScreen("WebsitesPage", async () => (await import("./published-apps/PublishedAppsPage")).WebsitesPage);
 export const TodosPage = lazyScreen("TodosPage", async () => (await import("./todos/TodosPage")).TodosPage);
 const assistantWorkspaceScreens = {
   media: lazyScreen("MediaLibraryPage", async () => (await import("./assistant-workspaces/media/MediaLibraryPage")).MediaLibraryPage),
@@ -108,8 +109,6 @@ export const ForkPanel = lazyScreen("ForkPanel", async () => (await import("./Fo
 export const WebPanelPage = lazyScreen("WebPanelPage", async () => (await import("./WebPanelPage")).WebPanelPage);
 export const AppPreviewPanel = lazyScreen("AppPreviewPanel", async () => (await import("./published-apps/AppPreviewPanel")).AppPreviewPanel);
 export const FilePreviewPanel = lazyScreen("FilePreviewPanel", async () => (await import("./FilePreviewPanel")).FilePreviewPanel);
-export const NotificationsPanel = lazyScreen("NotificationsPanel", async () => (await import("./NotificationsPanel")).NotificationsPanel);
-export const NotificationRail = lazyScreen("NotificationRail", async () => (await import("./NotificationsPanel")).NotificationRail);
 export const NoEngines = lazyScreen("NoEngines", async () => (await import("./NoEngines")).NoEngines);
 export const EngineSetup = lazyScreen("EngineSetup", async () => (await import("./EngineSetup")).EngineSetup);
 export const EmptyChatShell = lazyScreen("EmptyChatShell", async () => (await import("./onboarding/EmptyChatShell")).EmptyChatShell);

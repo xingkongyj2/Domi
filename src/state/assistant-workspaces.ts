@@ -12,10 +12,10 @@ export function onAssistantWorkspaceChanged(listener: (botId: string) => void) {
   return () => { listeners.delete(listener); };
 }
 
-type UtilityViewAction = Extract<Action, { type: "showAssistantWorkspace" | "showWebPanel" | "showSkillBurgers" | "showNotes" | "showTodos" }>;
+type UtilityViewAction = Extract<Action, { type: "showAssistantWorkspace" | "showWebPanel" | "showSkillBurgers" | "showNotes" | "showTodos" | "showWebsites" }>;
 
 const utilityViews = {
-  showAssistantWorkspace: "assistant-workspace", showWebPanel: "web-panel", showSkillBurgers: "skill-burgers", showNotes: "notes", showTodos: "todos",
+  showAssistantWorkspace: "assistant-workspace", showWebPanel: "web-panel", showSkillBurgers: "skill-burgers", showNotes: "notes", showTodos: "todos", showWebsites: "websites",
 } as const;
 
 export function openUtilityView(state: AppState, action: UtilityViewAction): AppState {
@@ -26,6 +26,7 @@ export function openUtilityView(state: AppState, action: UtilityViewAction): App
   return {
     ...state, activeView, selectedId,
     ...(parkDraft ? { newChat: null, parkedNewChat: state.newChat } : {}),
+    websiteId: action.type === "showWebsites" ? action.id : undefined,
     webPanelId: action.type === "showWebPanel" ? action.id : state.webPanelId,
     forkPanel: activeView === "web-panel" || activeView === "skill-burgers" ? state.forkPanel : null,
     settingsOpen: false, settingsBotId: null, computerOpen: false, inspectorOpen: false, activityOpen: false,

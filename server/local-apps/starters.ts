@@ -13,14 +13,14 @@ export interface StarterApp {
   name: string;
   /** The page, a file in the starters folder. */
   file: string;
+  keepState?: boolean;
 }
 
 export const STARTER_APPS: readonly StarterApp[] = [
-  { id: "la_starter_ledger__", name: "Ledger · household & studio accounts", file: "ledger.html" },
-  { id: "la_starter_cohorts_", name: "Cohorts · Q3 activation review", file: "cohorts.html" },
-  { id: "la_starter_fleet___", name: "Corridor · Fleet control", file: "fleet.html" },
-  { id: "la_starter_bigtable", name: "Rowfall · orders", file: "bigtable.html" },
+  { id: "la_starter_kamakura", name: "沿途 · 镰仓夏日散步手帖", file: "kamakura.html", keepState: true },
 ];
+
+const RETIRED_STARTERS = new Set(["la_starter_ledger__", "la_starter_cohorts_", "la_starter_fleet___", "la_starter_bigtable"]);
 
 export interface StarterSource {
   apps: readonly StarterApp[];
@@ -80,12 +80,15 @@ export function seedStarterApps(args: { store: LocalAppsStore; docs: AppDocs; da
   if (!store.readable) return;
   const removed = readRemovedStarters(args.dataDir);
   if (!removed) return;
+  for (const record of store.list()) {
+    if (record.sample && RETIRED_STARTERS.has(record.id)) store.remove(record.id);
+  }
   const added: LocalAppRecord[] = [];
   for (const app of source.apps) {
     if (removed.has(app.id) || !LOCAL_APP_ID.test(app.id)) continue;
     const html = source.html(app);
     if (html === null) continue;
-    const put = docs.put({ source: "html", html });
+    const put = docs.put({ source: "html", html, ...(app.keepState ? { data: { uses: ["state"] } } : {}) });
     if (!put.ok) continue;
     const kept = store.get(app.id);
     if (!kept) {

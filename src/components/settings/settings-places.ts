@@ -62,7 +62,7 @@ export function buildSettingsPlaces(labels: Readonly<Record<string, string>>): S
   places.push(
     { id: "sidebar", path: "侧边栏", words: ["sidebar", "order", "pin", "group", "archive"] },
     { id: "show-helper", path: "侧边栏的助手菜单", words: [] },
-    { id: "domain", path: "自托管服务器配置", words: [] },
+    { id: "server-config", path: "自托管服务器配置", words: [] },
     { id: "tianshu-backdrop", path: "多米的聊天背景（app_settings）", words: [] },
     { id: "other-assistant-backdrop", path: "助手的聊天背景（app_settings）", words: [] },
   );

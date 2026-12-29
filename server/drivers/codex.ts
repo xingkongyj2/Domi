@@ -1,6 +1,7 @@
 import { decodeRoutedCodexConfig, managedCodexArgs, endpointCodexArgs, type CodexEndpointConfig } from "./codex-endpoint-config.ts";
 export { managedCodexArgs, endpointCodexArgs } from "./codex-endpoint-config.ts";
 import { codexActionFailure } from "./codex-action-notice.ts";
+import { placePath } from "../app-settings/places.ts";
 import { codexToolSurfaceArgs } from "./codex-tool-surface.ts";
 import { codexShellDisabled, codexTurnConfigArgs } from "./codex-guest.ts"; import { shellOff } from "./shell-off.ts";
 import { TEAM_TOOLS_FAILED, teamToolsFailed } from "./team-tools.ts";
@@ -1487,7 +1488,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       providerArgs = managedCodexArgs(config.managed);
     }
     const route = codexBackgroundRoute(models, smallModelsUsable(), options.fallback, openaiUnreachable);
-    if (!route) { authBridge?.close(); throw new Error("Codex lists no model for background calls. Refresh models in Settings → AI → Providers, on Codex."); }
+    if (!route) { authBridge?.close(); throw new Error(`Codex lists no model for background calls. Refresh models in ${placePath(plan ? "providers" : "cli-providers")}.`); }
     try { return await runCodexBackgroundRoute(route, (id) => {
       const selection = planAuth || routed ? { model: id, modelProvider: null } : decodeCodexSelection(id);
       return runCodexOneShot({

@@ -15,7 +15,8 @@ import { appendComposerDraft, appendDraftAttachments } from "@/lib/drafts";
 import { returnFocusToComposer } from "../AskCard";
 import { CHAT_CARD_WIDTH } from "../chat-card";
 import { closePage, onPageOpened, openPage, openPageFor } from "@/lib/open-page";
-import { useSaveAsApp } from "./SaveAsApp";
+import { isWebsiteBuilder } from "../../../shared/default-bot";
+import { SaveAsAppButton, useSaveAsApp } from "./SaveAsApp";
 import { PAGE_HEIGHT, PAGE_PREVIEW_HEIGHT, PageFullScreen, PageNotes, PagePaneContext, PageToolbar, usePagePin, usePagePoint, usePageSave, usePageVersion } from "./PageTools";
 
 const CARD_TITLE = "truncate px-5 pt-5 text-[17px] font-semibold leading-6 text-ink";
@@ -98,7 +99,7 @@ function AppRow({ botId, botName, threadId, message, payload, pool, room }: {
   pool?: AppPool;
   room?: boolean;
 }) {
-  const { dispatch } = useStore();
+  const { state: appState, dispatch } = useStore();
   const uid = useId();
   const page = payload.source === "html";
   const version = usePageVersion(payload);
@@ -207,7 +208,8 @@ function AppRow({ botId, botName, threadId, message, payload, pool, room }: {
   const onDraft = page && !room ? { onDraft: draft } : {};
   const save = usePageSave(threadId, message.id, payload.title);
   const pin = usePagePin({ botId, threadId, messageId: message.id }, payload.title);
-  const saveApp = useSaveAsApp({ botId, threadId, messageId: message.id }, room || !page || !payload.doc);
+  const savable = page && payload.doc && !room && isWebsiteBuilder(appState.bots?.find((bot) => bot.id === botId));
+  const saveApp = useSaveAsApp({ botId, threadId, messageId: message.id }, !savable);
   const tools = { version, point, save, room, pin, saveApp, ready: Boolean(current), fullScreen: { open: fullScreen, pane: Boolean(pane), toggle: () => { point.stop(); setFullScreen((open) => !open); } } };
 
   const reloadNow = () => {
@@ -326,7 +328,7 @@ function AppRow({ botId, botName, threadId, message, payload, pool, room }: {
       <AppOpenButton label={t("app.openAgain")} onClick={reloadNow} />
     </div>
   );
-  const kind = t("chat.preview.kind");
+  const kind = t(saveApp.saved ? "websites.kind" : "chat.preview.kind");
 
   return (
     <div
@@ -361,6 +363,7 @@ function AppRow({ botId, botName, threadId, message, payload, pool, room }: {
                 className="absolute inset-0 cursor-pointer rounded-2xl transition-colors duration-[120ms] hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none" />
             )}
           </div>
+          {saveApp.saved && <div className="flex justify-end px-4 pb-3"><SaveAsAppButton app={saveApp} /></div>}
           {info}
           {payload.done && <AppDone done={payload.done} bordered />}
           {strip && <AppStrip text={strip.text} action={strip.action} bordered />}

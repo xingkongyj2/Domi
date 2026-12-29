@@ -2,14 +2,14 @@ import { workspaceAssistantFor } from "../../shared/assistant-workspaces";
 import { useCallback, useEffect, useRef, useSyncExternalStore, type Dispatch } from "react";
 
 import type { RoutineRunStatusFilter } from "@/lib/routines";
-import { closeInbox, openInbox } from "@/state/inbox";
+import { closeInbox, openInbox, type InboxPage } from "@/state/inbox";
 import type { Action, AppState, SettingsPageId } from "@/state/store";
 
 type SettingsLocation = { page: SettingsPageId; anchor?: string };
 
 export type NavEntry =
   | ({ kind: "settings" } & SettingsLocation)
-  | { kind: "inbox"; reading: string | null }
+  | { kind: "inbox"; tab: InboxPage; reading: string | null }
   | {
       kind: "routines";
       section?: "schedule" | "logs";
@@ -21,6 +21,7 @@ export type NavEntry =
   | { kind: "skill-burgers" }
   | { kind: "notes" }
   | { kind: "todos" }
+  | { kind: "websites"; id?: string }
   | { kind: "assistant-workspace"; botId: string }
   | { kind: "web-panel"; webPanelId: string }
   | { kind: "group"; groupId: string; threadId?: string }
@@ -41,7 +42,7 @@ export const EMPTY_HISTORY: HistoryState = { entries: [], index: -1 };
 
 export type HistorySourceState = Pick<
   AppState,
-  "hydrated" | "activeView" | "selectedId" | "bots" | "groups" | "newChat" | "routinesFocus" | "webPanelId"
+  "hydrated" | "activeView" | "selectedId" | "bots" | "groups" | "newChat" | "routinesFocus" | "webPanelId" | "websiteId"
 >;
 
 export function snapshotFromApp({
@@ -51,7 +52,7 @@ export function snapshotFromApp({
   settings,
 }: {
   state: HistorySourceState;
-  inboxFullPage: boolean;
+  inboxFullPage: InboxPage | false;
   inboxReading: string | null;
   settings?: SettingsLocation;
 }): NavSnapshot | null {
@@ -66,8 +67,8 @@ export function snapshotFromApp({
 
   if (inboxFullPage) {
     return {
-      key: `inbox:${inboxReading ?? ""}`,
-      entry: { kind: "inbox", reading: inboxReading },
+      key: `inbox:${inboxFullPage}:${inboxReading ?? ""}`,
+      entry: { kind: "inbox", tab: inboxFullPage, reading: inboxReading },
     };
   }
 
@@ -94,6 +95,10 @@ export function snapshotFromApp({
   if (state.activeView === "assistant-workspace") {
     const bot = state.bots.find((candidate) => candidate.id === state.selectedId);
     return bot && workspaceAssistantFor(bot) ? { key: `assistant-workspace:${bot.id}`, entry: { kind: "assistant-workspace", botId: bot.id } } : null;
+  }
+
+  if (state.activeView === "websites") {
+    return { key: `websites:${state.websiteId ?? ""}`, entry: { kind: "websites", id: state.websiteId } };
   }
 
   if (state.activeView === "todos") {
@@ -210,7 +215,7 @@ export function applyNavEntry(
     state: Pick<AppState, "bots" | "groups">;
     inboxOpen: boolean;
     dispatch: Dispatch<Action>;
-    openInboxPage?: (at?: { reading?: string }) => void;
+    openInboxPage?: typeof openInbox;
     closeInboxPage?: () => void;
   },
 ): void {
@@ -220,8 +225,8 @@ export function applyNavEntry(
   }
 
   if (target.kind === "inbox") {
-    dispatch({ type: "showChat" });
-    openInboxPage(target.reading ? { reading: target.reading } : {});
+    if (!inboxOpen) dispatch({ type: "showChat" });
+    openInboxPage({ tab: target.tab, reading: target.reading ?? undefined });
     return;
   }
 
@@ -247,6 +252,11 @@ export function applyNavEntry(
 
   if (target.kind === "assistant-workspace") {
     dispatch({ type: "showAssistantWorkspace", botId: target.botId });
+    return;
+  }
+
+  if (target.kind === "websites") {
+    dispatch({ type: "showWebsites", id: target.id });
     return;
   }
 
@@ -366,7 +376,7 @@ export function useNavigationHistoryTracker({
   dispatch,
 }: {
   state: HistorySourceState;
-  inboxFullPage: boolean;
+  inboxFullPage: InboxPage | false;
   inboxReading: string | null;
   settings?: SettingsLocation;
   dispatch: Dispatch<Action>;
@@ -431,7 +441,7 @@ export function useNavigationHistoryTracker({
       }
       applyNavEntry(stepped.target.entry, {
         state: currentState,
-        inboxOpen: current.inboxFullPage,
+        inboxOpen: !!current.inboxFullPage,
         dispatch: currentDispatch,
       });
     };

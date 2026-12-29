@@ -418,7 +418,7 @@ export interface WireMessage extends ServerTextLine, HelperIntroField, SetupCard
    * bots' work) rather than the bot: replayed to the bot only as labelled
    * data, never as its own words, and never edited by a bot. */
   serverCard?: true;
-  /** A setup suggestion the device renders in its own words (server/host/helper-suggestion.ts); `text` is the English. */
+  /** Identifies a saved setup suggestion as app-authored when replaying the transcript. */
   setupSuggestion?: { kind: "helperKey"; answer?: "notNow" };
   /** A setting's own control, drawn in chat by a device that has it (app_settings show_card); `text` is the English for
    * every other client. */
@@ -865,7 +865,7 @@ export interface RoomHeldMessage {
 export type SteerQueueReason = "capacity" | "group-turn";
 
 /** Pending steer-queue chips, as `queuedSteerSnapshot` emits them and the `bot.queued` frame carries them: threadId → queued items. */
-export type BotQueuedMessages = Record<string, Array<{ queueId: string; text: string; reason?: SteerQueueReason; /** The reason in plain words, shown as it is. */ why?: string;
+export type BotQueuedMessages = Record<string, Array<{ queueId: string; text: string; website?: string; reason?: SteerQueueReason; /** The reason in plain words, shown as it is. */ why?: string;
   /** Team Cloud, where several people write: whose line waits; only they remove it, and it runs after as their own turn. */ sender?: ResolvedSender }>>;
 
 /** Skills library browse surface: one row per library entry, with the bots

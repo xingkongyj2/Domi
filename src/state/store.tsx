@@ -5,6 +5,7 @@ import { currentInbox, refreshInbox, refreshInboxLive } from "./inbox";
 import { cancelGroupQueued, steerGroupQueued } from "./group-queue-actions";
 import { capHeldInBackground, loadOlderPage, MESSAGE_PAGE_SIZE, olderThanHeld, reduceOlderMessages, reduceTrimHeldMessages } from "./message-history";
 import { readChatSnapshot } from "./chat-snapshot";
+import { refreshWebsites } from "@/lib/local-apps";
 import { followHeldTails, noteAppPagePatch } from "./held-tails";
 export { MESSAGE_PAGE_SIZE } from "./message-history";
 import { addForkOptimistic, reduceForkPanel, removeForkOptimistic, runForkEffect, type ForkPanelAction, type ForkPanelState } from "./fork-panel";
@@ -15,10 +16,8 @@ import type { InstanceEndpointInfo } from "../../shared/claude-endpoint";
 import { movesThreadToTop } from "../../shared/wire"; import type { DefaultBotFields } from "../../shared/default-bot";
 import { reorderIfMoved, reorderNamesIfMoved } from "../../shared/bot-order";
 import { DATA_ROUTES, type DataSheet } from "../../shared/data-surface";
-import type { NotificationLogEntry } from "../../shared/notification";
-import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
 import { bumpThreadUpdatedAt, mergeTaskStamps, rewindThreadUpdatedAt } from "./thread-stamps";
-import { closeTrayUnlessShown, closeUnpinnedTray, openThread, visibleNotificationThread, withRememberedTrayPin } from "./thread-navigation";
+import { openThread, visibleNotificationThread } from "./thread-navigation";
 import { patchGroupTask } from "./thread-edits"; import { unreadBeyondFrame, wholeBotFrame } from "./bot-thread-frame";
 import type { EngineInstall } from "./engine-install"; import { holdRestoredUnread } from "./read-visible";
 import { optimisticMessageId, optimisticUserMessage, sendArrived, sendReconciled } from "./optimistic-send";
@@ -59,6 +58,7 @@ import { answerResponse, dismissResponse } from "@/lib/card-answer";
 import { forgetLiveTurns, noteRuntimeTurn, sendStop } from "@/lib/stop-turn";
 import { readLastConversation, rememberConversation } from "@/lib/last-conversation";
 import { readLastBotSection, rememberBotSection } from "@/lib/last-bot-section";
+import { readSettingsPosition, type SettingsPageId } from "@/lib/settings-position";
 import { showNotification } from "@/lib/notify";
 import { randomUuid } from "@/lib/random-uuid";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -454,10 +454,9 @@ export interface InstanceInfo extends InstanceEndpointInfo {
 export type AppSettingsSection = SettingsPageId
   | "overview"
   | "desktopWorkspaces" | "experimental" | "connections" | "decisionModel" | "imageGeneration"
-  | "engines" | "companion" | "remote" | "computer" | "logins" | "activity" | "backups"
+  | "engines" | "companion" | "remote" | "logins" | "activity" | "backups"
   | "skills" | "import" | "phone";
-export type SettingsPageId = "ai" | "assistants" | "skillMarket" | "bots" | "desktops" | "transfer" | "data"
-  | "app" | "general" | "appearance" | "features" | "publishedApps";
+export type { SettingsPageId };
 
 export type BotSettingsSection =
   | "overview"
@@ -491,8 +490,9 @@ export interface AppState {
   modelVariantSessions: Record<string, ModelVariantSession>;
   config: ConfigStatus | null;
   selectedId: string;
-  activeView: "chat" | "routines" | "web-panel" | "skill-burgers" | "notes" | "todos" | "assistant-workspace";
+  activeView: "chat" | "routines" | "web-panel" | "skill-burgers" | "notes" | "todos" | "websites" | "assistant-workspace";
   webPanelId?: string;
+  websiteId?: string;
   routines: Routine[]; routineRunLimits?: RoutineRunLimits;
   routineRuns: RoutineRun[];
   routinesLoadState: "loading" | "ready" | "error"; routineRunsSince: number | null;
@@ -506,10 +506,6 @@ export interface AppState {
   inspectorOpen: boolean;
   forkPanel: ForkPanelState | null;
   activityOpen: boolean;
-  /** Shared across bots. Unpinned, it closes on a chat switch and when another side panel opens; pinned, it stays open. */
-  notificationsOpen: boolean;
-  notificationsPinned: boolean;
-  notifications: NotificationLogEntry[];
   appSettingsOpen: boolean;
   appSettingsSection: AppSettingsSection;
   appSettingsAnchor: string | null;
@@ -543,7 +539,7 @@ export interface AppState {
     nonce: number;
     kind: Exclude<MausMotion, "none">;
   } | null;
-  pendingQueued: Record<string, Array<{ queueId: string; text: string; reason?: SteerQueueReason; sender?: ResolvedSender }>>;
+  pendingQueued: Record<string, Array<{ queueId: string; text: string; website?: string; reason?: SteerQueueReason; sender?: ResolvedSender }>>;
   consumedQueueIds: Record<string, true>;
   backgroundThreadEvents: Record<string, Array<Extract<Action, { type: "messageAdded" | "messagePatched" | "threadActive" | "optimisticMessageRemoved" }>>>;
   loadingOlder: Record<string, true>;
@@ -572,16 +568,13 @@ export type Action =
   | { type: "sectionDeleted"; section: string; sections: string[] }
   | { type: "showRoutines"; section?: "schedule" | "logs"; view?: "calendar" | "list"; botId?: string; routineId?: string; runStatus?: RoutineRunStatusFilter }
   | { type: "showAssistantWorkspace"; botId: string }
-  | { type: "showSkillBurgers" } | { type: "showWebPanel"; id: string } | { type: "showNotes" } | { type: "showTodos" }
+  | { type: "showSkillBurgers" } | { type: "showWebPanel"; id: string } | { type: "showNotes" } | { type: "showTodos" } | { type: "showWebsites"; id?: string }
   | { type: "showChat" }
   | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number; runLimits?: RoutineRunLimits }
   | { type: "routinesLoadFailed" } | { type: "routineRunsLoaded"; runs: RoutineRun[]; from?: number; to?: number }
   | { type: "routinePatched"; routine: Routine }
   | { type: "routineDeleted"; routineId: string }
   | { type: "routineRunPatched"; run: RoutineRun }
-  | NotificationFeedAction
-  | { type: "toggleNotifications"; open?: boolean }
-  | { type: "toggleNotificationsPinned"; pinned?: boolean }
   | { type: "createRoutine"; input: RoutineInput }
   | { type: "updateRoutine"; routineId: string; patch: Partial<RoutineInput> }
   | { type: "deleteRoutine"; routineId: string }
@@ -637,10 +630,10 @@ export type Action =
       replyToId?: string;
       questionId?: string;
       threadId?: string;
-      dataContext?: import("../../shared/data-context").DataContext; pointed?: import("../../shared/app-frame/point").PointedElement[]; openPage?: import("../lib/open-page").OpenPage; mode?: "chat" | "goal";
+      dataContext?: import("../../shared/data-context").DataContext; pointed?: import("../../shared/app-frame/point").PointedElement[]; openPage?: import("../lib/open-page").OpenPage; website?: string; mode?: "chat" | "goal";
       followUp?: import("../../shared/follow-up").FollowUp; mentions?: string[]; onError?: () => void;
     }
-  | { type: "pendingQueued"; threadId: string; queueId: string; text: string; reason?: SteerQueueReason }
+  | { type: "pendingQueued"; threadId: string; queueId: string; text: string; website?: string; reason?: SteerQueueReason }
   | { type: "consumePendingQueued"; threadId: string; queueId: string }
   | { type: "cancelQueued"; botId: string; queueId: string; threadId?: string; onCancelled?: () => void }
   | { type: "steerQueued"; botId: string; queueId: string; threadId?: string; onError?: () => void; onSettled?: () => void }
@@ -843,7 +836,6 @@ function reduceApp(state: AppState, action: Action): AppState {
         : action.type === "messageAdded" ? bumpThreadUpdatedAt(buffered, action.threadId, action.message.at) : buffered;
     }
   }
-  if (isNotificationFeedAction(action)) return { ...state, notifications: reduceNotificationFeed(state.notifications, action) };
   switch (action.type) {
     case "hydrate": {
       const selectedId = hydratedSelectedId(state.selectedId, action.bots, action.groups, action.resumeId);
@@ -907,7 +899,6 @@ function reduceApp(state: AppState, action: Action): AppState {
         computerOpen: false,
         inspectorOpen: false,
         activityOpen: false,
-        notificationsOpen: false,
         appSettingsOpen: false,
         mcpServersOpen: false,
       };
@@ -916,7 +907,7 @@ function reduceApp(state: AppState, action: Action): AppState {
     case "forkMessage": case "openForkPanel": case "forkPanelLoaded": case "forkPanelLoadFailed":
     case "forkPanelMessage": case "forkPanelActive": case "closeForkPanel":
       return reduceForkPanel(state, action);
-    case "showAssistantWorkspace": case "showWebPanel": case "showSkillBurgers": case "showNotes": case "showTodos":
+    case "showAssistantWorkspace": case "showWebPanel": case "showSkillBurgers": case "showNotes": case "showTodos": case "showWebsites":
       return openUtilityView(state, action);
     case "routinesHydrated":
       return { ...state, routines: action.routines, routineRuns: trimRoutineRuns(action.runs), routineRunsSince: action.since ?? null, routinesLoadState: "ready", routineRunLimits: action.runLimits };
@@ -972,7 +963,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       if (room) {
         const switching = action.id !== state.selectedId;
         return {
-          ...(action.id === state.selectedId && state.activeView === "chat" ? state : closeUnpinnedTray(state)),
+          ...state,
           unreadDivider: openedUnreadDivider(state, room.threadId,
             room.tasks?.find((task) => task.threadId === room.threadId)?.unread ?? room.unread,
             room.messages, room.lastReadMessageId, room.hasMore),
@@ -992,7 +983,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       return updateBot(
         withMascotMotion(
           {
-            ...(action.id === state.selectedId && state.activeView === "chat" ? state : closeUnpinnedTray(state)),
+            ...state,
             unreadDivider: opened
               ? openedUnreadDivider(state, opened.threadId, threadOpensUnread(opened), visibleMessages(opened), threadReadCursor(opened), opened.hasMore)
               : state.unreadDivider,
@@ -1049,7 +1040,7 @@ function reduceApp(state: AppState, action: Action): AppState {
         ...(sseAlreadyFinished ? { busy: existing.busy, activity: existing.activity } : {}),
       };
       return withMascotMotion({
-        ...(action.preserveSelection || action.bot.id === state.selectedId ? state : closeUnpinnedTray(state)),
+        ...state,
         // The HTTP response and its SSE broadcast race; fold both without showing the bot twice.
         bots: [mergedBot, ...state.bots.filter((bot) => bot.id !== action.bot.id)],
         ...(action.preserveSelection ? {} : { activeView: "chat" as const, selectedId: action.bot.id }),
@@ -1344,7 +1335,6 @@ function reduceApp(state: AppState, action: Action): AppState {
         activityOpen: open ? false : state.activityOpen,
         forkPanel: open ? null : state.forkPanel,
         mcpServersOpen: open ? false : state.mcpServersOpen,
-        notificationsOpen: open && !state.notificationsPinned ? false : state.notificationsOpen,
         botSettingsSection: action.section ?? state.botSettingsSection,
         botSettingsExpandAccordion: open ? named || (freshOpen && state.botSettingsSectionStored) : false,
         botSettingsExpandRemembered: open ? !named && freshOpen && state.botSettingsSectionStored : false,
@@ -1411,7 +1401,6 @@ function reduceApp(state: AppState, action: Action): AppState {
         forkPanel: open ? null : state.forkPanel,
         mcpServersOpen: open ? false : state.mcpServersOpen,
         appSettingsOpen: open ? false : state.appSettingsOpen,
-        notificationsOpen: open && !state.notificationsPinned ? false : state.notificationsOpen,
       };
     }
     case "toggleInspector": {
@@ -1426,7 +1415,6 @@ function reduceApp(state: AppState, action: Action): AppState {
         forkPanel: open ? null : state.forkPanel,
         mcpServersOpen: open ? false : state.mcpServersOpen,
         appSettingsOpen: open ? false : state.appSettingsOpen,
-        notificationsOpen: open && !state.notificationsPinned ? false : state.notificationsOpen,
       };
     }
     case "toggleActivity": {
@@ -1441,32 +1429,14 @@ function reduceApp(state: AppState, action: Action): AppState {
         forkPanel: open ? null : state.forkPanel,
         mcpServersOpen: open ? false : state.mcpServersOpen,
         appSettingsOpen: open ? false : state.appSettingsOpen,
-        notificationsOpen: open && !state.notificationsPinned ? false : state.notificationsOpen,
       };
     }
-    case "toggleNotifications": {
-      const open = action.open ?? !state.notificationsOpen;
-      return {
-        ...state,
-        notificationsOpen: open,
-        settingsOpen: open ? false : state.settingsOpen,
-        settingsBotId: open ? null : state.settingsBotId,
-        computerOpen: open ? false : state.computerOpen,
-        inspectorOpen: open ? false : state.inspectorOpen,
-        activityOpen: open ? false : state.activityOpen,
-        forkPanel: open ? null : state.forkPanel,
-        mcpServersOpen: open ? false : state.mcpServersOpen,
-        appSettingsOpen: open ? false : state.appSettingsOpen,
-      };
-    }
-    case "toggleNotificationsPinned":
-      return { ...state, notificationsPinned: action.pinned ?? !state.notificationsPinned };
     case "toggleAppSettings": {
       const open = action.open ?? !state.appSettingsOpen;
       return {
         ...state,
         appSettingsOpen: open,
-        appSettingsSection: action.section ?? (open ? "overview" : state.appSettingsSection),
+        appSettingsSection: action.section ?? state.appSettingsSection,
         appSettingsAnchor: open ? action.anchor ?? null : null,
         appSettingsPhonePairing: action.phonePairing && open ? state.appSettingsPhonePairing + 1 : 0,
       };
@@ -1544,7 +1514,7 @@ function reduceApp(state: AppState, action: Action): AppState {
         ...state,
         pendingQueued: {
           ...state.pendingQueued,
-          [action.threadId]: [...prev, { queueId: action.queueId, text: action.text, ...(action.reason ? { reason: action.reason } : {}) }],
+          [action.threadId]: [...prev, { queueId: action.queueId, text: action.text, ...(action.website ? { website: action.website } : {}), ...(action.reason ? { reason: action.reason } : {}) }],
         },
       };
     }
@@ -1627,15 +1597,14 @@ function reduceApp(state: AppState, action: Action): AppState {
       })), threadId, message.at, true);
     }
     case "switchGroupTask":
-      return state.selectedId === action.groupId && state.activeView === "chat" ? { ...closeTrayUnlessShown(state, action.groupId, action.threadId), forkPanel: null } : state;
+      return state.selectedId === action.groupId && state.activeView === "chat" ? { ...state, forkPanel: null } : state;
     case "newGroupTask":
-      return state.selectedId === action.groupId && state.activeView === "chat" ? closeUnpinnedTray(state) : state;
     case "deleteTask":
     case "deleteGroupTask":
     case "regenerateTaskTitle":
       return state;
     case "newTask":
-      return action.cwd !== undefined ? state : { ...closeUnpinnedTray(state), selectedId: action.botId, activeView: "chat" };
+      return action.cwd !== undefined ? state : { ...state, selectedId: action.botId, activeView: "chat" };
     case "switchTask": {
       const { [action.threadId]: _old, ...backgroundThreadEvents } = state.backgroundThreadEvents;
       const leaving = state.bots.find((candidate) => candidate.id === action.botId);
@@ -1644,7 +1613,7 @@ function reduceApp(state: AppState, action: Action): AppState {
           messages: leaving.messages, hasMore: leaving.hasMore, activeLeafId: leaving.activeLeafId, pinnedMessageId: leaving.pinnedMessageId,
         });
       }
-      return updateBot({ ...closeTrayUnlessShown(state, action.botId, action.threadId), backgroundThreadEvents, selectedId: action.botId, forkPanel: null, activeView: "chat", revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } }, action.botId,
+      return updateBot({ ...state, backgroundThreadEvents, selectedId: action.botId, forkPanel: null, activeView: "chat", revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } }, action.botId,
         (bot) => ({ ...bot, switchingTo: action.threadId }));
     }
     case "switchTaskFailed":
@@ -1786,9 +1755,6 @@ export const initialState: AppState = {
   inspectorOpen: false,
   forkPanel: null,
   activityOpen: false,
-  notificationsOpen: false,
-  notificationsPinned: false,
-  notifications: [],
   appSettingsOpen: false,
   appSettingsSection: "overview",
   appSettingsAnchor: null,
@@ -2024,7 +1990,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ...bot,
     tasks: bot.tasks?.map((task) => ({ ...task, ...taskPatchFields(taskWrites.get(task.threadId)?.patch ?? {}) })),
   });
-  const [store] = useState(() => createAppStore<AppState, Action, ServerFrame>(reducer, withRememberedTrayPin(restoreBotSettingsSection(initialState))));
+  const [store] = useState(() => createAppStore<AppState, Action, ServerFrame>(reducer, restoreBotSettingsSection(initialState)));
   const rawDispatch = store.dispatch;
   const stateRef = useRef(store.getState()), selectionRevision = useRef(0);
   stateRef.current = store.getState();
@@ -2172,10 +2138,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
 
     const wrapped: React.Dispatch<Action> = (action) => {
-      store.flushFrames(); if (["select", "newTask", "switchTask", "newGroupTask", "switchGroupTask", "showChat", "showRoutines", "showWebPanel", "showSkillBurgers", "showNotes", "showTodos", "showAssistantWorkspace"].includes(action.type)) selectionRevision.current++;
+      store.flushFrames(); if (["select", "newTask", "switchTask", "newGroupTask", "switchGroupTask", "showChat", "showRoutines", "showWebPanel", "showSkillBurgers", "showNotes", "showTodos", "showWebsites", "showAssistantWorkspace"].includes(action.type)) selectionRevision.current++;
       // Pin before any await or optimistic state change.
       action = pinBotThreadAction(action, stateRef.current.bots); holdMarkedUnread(action, stateRef.current); const fed = feedThreadAction(action, stateRef.current); if (!fed) return; action = fed;
       if (runNewChat(action)) return;
+      if (action.type === "toggleAppSettings" && action.open !== false && !stateRef.current.appSettingsOpen
+        && !action.anchor && (!action.section || action.section === "overview")) {
+        const saved = readSettingsPosition();
+        if (saved) action = { ...action, section: saved.page, anchor: saved.tab };
+      }
       if (action.type === "taskSwitched") action = { ...action, bot: withTaskWrites(action.bot) as Bot };
       if (action.type === "botPatched") action = { ...action, bot: withTaskWrites(action.bot) };
       if (action.type === "openForkPanel" && !action.loadId) action = { ...action, loadId: randomUuid() };
@@ -2319,7 +2290,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           void waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
             .then(() => sendReconciled(() => api(`/api/bots/${action.botId}/messages`, {
                 method: "POST",
-                body: JSON.stringify({ text: action.text, replyToId: action.replyToId, questionId: action.questionId, threadId, sendId, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}) }),
+                body: JSON.stringify({ text: action.text, replyToId: action.replyToId, questionId: action.questionId, website: action.website, threadId, sendId, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}) }),
               }), arrived))
             .then((sent) => {
               if (!("body" in sent)) return;
@@ -2331,19 +2302,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               if (body?.queued && typeof body.threadId === "string" && typeof body.queueId === "string") {
                 rawDispatch({ type: "optimisticMessageRemoved", threadId: body.threadId, sendId });
                 rawDispatch({
-                  type: "pendingQueued",
-                  threadId: body.threadId,
-                  queueId: body.queueId,
-                  text: action.text,
+                  type: "pendingQueued", threadId: body.threadId, queueId: body.queueId, text: action.text, website: action.website,
                   reason: body.reason === "capacity" || body.reason === "group-turn" ? body.reason : undefined,
                 });
                 if (body.blockedBy === "images") wrapped({ type: "notice", notice: { kind: "steer-images", botName: null, threadId: body.threadId } });
               }
             })
             .catch((error) => {
-              if (threadId) {
-                rawDispatch({ type: "optimisticMessageRemoved", threadId, sendId });
-              }
+              if (threadId) rawDispatch({ type: "optimisticMessageRemoved", threadId, sendId });
               showError(error);
               action.onError?.();
             });
@@ -2838,7 +2804,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let alive = true;
-    type PeripheralKey = "instances" | "config" | "routines" | "notifications";
+    type PeripheralKey = "instances" | "config" | "routines";
     type PeripheralPart = {
       key: PeripheralKey;
       request: () => Promise<() => void>;
@@ -2878,13 +2844,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         request: async () => {
           const since = Date.now() - ROUTINE_RUNS_WINDOW_MS, answer = await api(`/api/routines?since=${since}`), { routines, runs } = snapshotArrays(answer, "routines", "runs");
           return () => rawDispatch({ type: "routinesHydrated", routines, runs, since, runLimits: answer.runLimits });
-        },
-      },
-      {
-        key: "notifications",
-        request: async () => {
-          const { notifications } = await api("/api/notifications");
-          return () => rawDispatch({ type: "notificationsHydrated", notifications: Array.isArray(notifications) ? notifications : [] });
         },
       },
     ];
@@ -3009,9 +2968,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const stopFrames = store.handleFrames((frame) => { handleFrame(frame); stateRef.current = store.getState(); });
     handleFrame = (frame) => {
       if (frame.kind === "config") bumpPeripheralVersion("config", "instances");
-      else if (frame.kind === "routine" || frame.kind === "routine.deleted" || frame.kind === "routine.run") {
-        bumpPeripheralVersion("routines");
-      }
+      else if (frame.kind === "routine" || frame.kind === "routine.deleted" || frame.kind === "routine.run") bumpPeripheralVersion("routines");
+      else if ((frame.kind === "message" || frame.kind === "message.patch") && frame.message?.app?.source === "html") refreshWebsites();
       switch (frame.kind) {
         case "sections":
           rawDispatch({ type: "sections", sections: frame.sections });
@@ -3069,12 +3027,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             stateRef.current.bots.find((bot) => bot.id === frame.notification.botId)?.avatarUrl,
             visibleNotificationThread(stateRef.current, frame.notification.threadId),
           );
-          rawDispatch({ type: "notificationReceived", entry: frame.notification });
           refreshInboxLive();
-          break;
-        case "notifications.read":
-          bumpPeripheralVersion("notifications");
-          rawDispatch({ type: "notificationsRead", ids: frame.ids });
           break;
         case "group.deleted":
           rawDispatch({ type: "groupDeleted", groupId: frame.groupId });

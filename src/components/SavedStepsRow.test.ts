@@ -1,6 +1,7 @@
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "@/lib/i18n";
 import { SavedStepsRow } from "./SavedStepsRow";
 
 const fixture = vi.hoisted(() => ({ values: [] as unknown[], index: 0, api: vi.fn(), dispatch: vi.fn(), config: {} as unknown }));
@@ -22,7 +23,7 @@ function render() {
   let tree: ReactNode = null;
   function Capture() { fixture.index = 0; tree = SavedStepsRow(); return tree; }
   const html = renderToStaticMarkup(createElement(Capture));
-  return { html, toggle: nodes(tree).find((node) => node.props.role === "switch" || node.props["aria-label"] === "Repeat computer tasks without AI"), tree };
+  return { html, toggle: nodes(tree).find((node) => node.props["aria-label"] === t("settings.savedSteps.aria")), tree };
 }
 
 const HERE = { savedStepsHere: true };
@@ -31,7 +32,7 @@ beforeEach(() => { fixture.values = []; fixture.config = { features: HERE }; fix
 describe("the saved-steps setting", () => {
   it("is on when the config does not mention it, and titled in plain words", () => {
     const view = render();
-    expect(view.html).toContain("Repeat computer tasks without AI");
+    expect(view.html).toContain(t("settings.savedSteps.title"));
     expect(view.html).toContain('aria-checked="true"');
   });
 
@@ -60,6 +61,6 @@ describe("the saved-steps setting", () => {
     fixture.api.mockRejectedValue("nope");
     (render().toggle!.props.onClick as () => void)();
     await flush();
-    expect(render().html).toContain("Couldn&#x27;t change this setting. Try again.");
+    expect(render().html).toContain(t("settings.savedSteps.error"));
   });
 });

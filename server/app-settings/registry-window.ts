@@ -32,8 +32,6 @@ export function windowEntries(windowPref: WindowPref): SettingEntry[] {
       { says: (choice: "steer" | "queue") => (choice === "steer" ? "Send follow-ups into the bot's current run" : "Queue follow-ups until the bot's run ends") }),
     flag("general.finishedNotifications", "Notifications on this device", "A system notification when a bot finishes or needs you; turning it on asks the system first.", "notifications", ["notify", "system notifications", "desktop notifications"],
       "Show a system notification when a bot finishes or needs you", "Stop system notifications from bots"),
-    flag("general.notificationFeed", "Notification feed", "Keep a feed of what bots did in the notifications panel.", "notifications", ["feed", "notification feed", "inbox"],
-      "Keep a feed of bot updates", "Turn off the feed of bot updates"),
     flag("general.openAtLogin", "Open at login", "Start MausBot when you log in to this computer (desktop app).", "startup", ["startup", "launch", "login", "open at login"],
       "Open MausBot when you log in", "Don't open MausBot at login"),
     flag("remote.keepAwake", "Keep awake", "Keep this computer awake so scheduled routines can run on time; it holds the computer awake the hour before one is due, plugged in only.", "keep-awake", ["sleep", "awake", "overnight", "scheduled"],

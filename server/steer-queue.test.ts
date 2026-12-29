@@ -71,6 +71,20 @@ function fakeStore(bots: BotRecord[]): SteerStore & { messages: Message[] } {
 }
 
 describe("steer-queue module", () => {
+  it("sends each queued website separately and keeps ordinary follow-ups out of website mode", () => {
+    const bot = fakeBot("bot-website", "thread-website", false);
+    const store = fakeStore([bot]);
+    const run = vi.fn();
+    const website = { target: "new", owner: "session:ann" };
+    queueSteeredMessage(bot.id, bot.threadId, "first", { website });
+    queueSteeredMessage(bot.id, bot.threadId, "second", { website });
+    queueSteeredMessage(bot.id, bot.threadId, "chat");
+    for (let i = 0; i < 3; i++) drainSteeredMessages(store, run);
+    expect(run.mock.calls.map((args) => [args[2], args[6].website])).toEqual([
+      ["first", website], ["second", website], ["chat", undefined],
+    ]);
+  });
+
   it("keeps readable citation prompts byte-for-byte through queue, hold, and drain", () => {
     const bot = fakeBot("bot-citation-queue", "thread-citation-queue", true);
     const store = fakeStore([bot]);

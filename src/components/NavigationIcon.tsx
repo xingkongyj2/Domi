@@ -1,6 +1,6 @@
 import {
-  ChevronLeft, ChevronRight, CircleCheckBig, CirclePlus, Feather, House,
-  Inbox, Layers2, MessageCircle, Plug, Search, Settings, StickyNote, Workflow,
+  Bell, ChevronLeft, ChevronRight, CircleCheckBig, CirclePlus, Feather, Globe, House,
+  Layers2, MessageCircle, Plug, Search, Settings, StickyNote, Workflow,
 } from "lucide-react";
 
 const icons = {
@@ -11,11 +11,12 @@ const icons = {
   conversation: MessageCircle,
   home: House,
   notes: Feather,
+  website: Globe,
   note: StickyNote,
   todos: CircleCheckBig,
   automations: Workflow,
   workspace: Layers2,
-  activity: Inbox,
+  activity: Bell,
   settings: Settings,
   customApi: Plug,
 };

@@ -1,3 +1,4 @@
+import type { SidebarMenuItem } from "./SidebarPopoverMenu";
 import { Square } from "lucide-react";
 import type { CSSProperties } from "react";
 
@@ -28,6 +29,7 @@ export function ComposerTianshuBar({
   followUpMenu,
   goal,
   teach,
+  extraItems,
   approvalChoice,
   onAttach,
   onInterrupt,
@@ -48,6 +50,7 @@ export function ComposerTianshuBar({
   followUpMenu?: FollowUpMenu;
   goal?: { on: boolean; onToggle: () => void; solo?: boolean };
   teach?: () => void;
+  extraItems?: SidebarMenuItem[];
   approvalChoice?: ApprovalChoice;
   onAttach: () => void;
   onInterrupt: () => void;
@@ -56,7 +59,7 @@ export function ComposerTianshuBar({
 }) {
   return (
     <div data-tianshu-composer-bar="" className="flex flex-wrap items-center gap-1.5 px-3.5 pb-3 pt-1">
-      {!locked && <ComposerPlusMenu card onAttach={onAttach} goal={goal} teach={teach} />}
+      {!locked && <ComposerPlusMenu card extraItems={extraItems} onAttach={onAttach} goal={goal} teach={teach} />}
       {!locked && goal?.on && <GoalToggle {...goal} />}
       {!locked && approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && (
         <ApprovalChip choice={approvalChoice} quiet />

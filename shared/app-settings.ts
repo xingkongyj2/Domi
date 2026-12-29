@@ -61,7 +61,6 @@ export const WINDOW_PREFS = {
   "appearance.otherAssistantBackdrop": z.enum(ASSISTANT_BACKDROP_STYLES),
   "general.followUp": z.enum(["steer", "queue"]),
   "general.finishedNotifications": z.boolean(),
-  "general.notificationFeed": z.boolean(),
   "general.openAtLogin": z.boolean(),
   "remote.wifi": z.boolean(),
   "remote.relay": z.boolean(),

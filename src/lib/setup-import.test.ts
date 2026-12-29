@@ -1,7 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/state/store", () => ({ api: vi.fn() }));
-import { setLocale } from "@/lib/i18n";
 import type { SetupDetection } from "../../shared/setup-import";
 import { detectSetupWithin, importOutcome, localSetupImport, skillsSummary, toolsSummary, type SetupImportClient } from "./setup-import";
 
@@ -14,7 +13,6 @@ function client(detect: SetupImportClient["detect"]): SetupImportClient {
   return { detect, apply: vi.fn() };
 }
 
-beforeEach(() => setLocale("en"));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -78,21 +76,21 @@ describe("looking for another AI tool's setup without holding up the welcome flo
 
 describe("what the step says", () => {
   it("counts each kind and names where it came from", () => {
-    expect(skillsSummary(FOUND)).toBe("2 from Claude Code and Codex");
-    expect(toolsSummary(FOUND)).toBe("1 MCP server from Cursor");
+    expect(skillsSummary(FOUND)).toBe("2 项，来自 Claude Code和Codex");
+    expect(toolsSummary(FOUND)).toBe("1 台 MCP 服务器，来自 Cursor");
     expect(toolsSummary({ ...FOUND, tools: [
       { name: "a", source: "claudeCode" }, { name: "b", source: "claudeCode" }, { name: "c", source: "claudeDesktop" }, { name: "d", source: "gemini" },
-    ] })).toBe("4 MCP servers from Claude Code, Claude Desktop, and Gemini CLI");
-    expect(skillsSummary({ ...FOUND, skills: [{ name: "a", source: "hermes" }, { name: "b", source: "openclaw" }] })).toBe("2 from Hermes Agent and OpenClaw");
+    ] })).toBe("4 台 MCP 服务器，来自 Claude Code、Claude Desktop和Gemini CLI");
+    expect(skillsSummary({ ...FOUND, skills: [{ name: "a", source: "hermes" }, { name: "b", source: "openclaw" }] })).toBe("2 项，来自 Hermes Agent和OpenClaw");
   });
 
   it("sums up in one line, with a note only for what was left out", () => {
     expect(importOutcome({
       skills: { added: ["pdf", "review"], present: [], skipped: [], filesLeftOut: 0, review: [] },
       tools: { added: ["notion"], present: [], skipped: [] },
-    })).toEqual({ line: "Added 2 skills and 1 tool.", notes: [], done: true });
-    expect(importOutcome({ skills: { added: ["pdf"], present: [], skipped: [], filesLeftOut: 0, review: [] } }).line).toBe("Added 1 skill.");
-    expect(importOutcome({ tools: { added: [], present: ["notion"], skipped: [] } })).toEqual({ line: "All of it was already here.", notes: [], done: true });
+    })).toEqual({ line: "已添加 2 个技能和1 个工具。", notes: [], done: true });
+    expect(importOutcome({ skills: { added: ["pdf"], present: [], skipped: [], filesLeftOut: 0, review: [] } }).line).toBe("已添加 1 个技能。");
+    expect(importOutcome({ tools: { added: [], present: ["notion"], skipped: [] } })).toEqual({ line: "这些内容这里本来都有。", notes: [], done: true });
     expect(importOutcome({
       skills: { added: ["pdf", "deploy"], present: [], skipped: [{ name: "review", reason: "conflict" }, { name: "lint", reason: "failed" }], filesLeftOut: 2, review: ["deploy"] },
       tools: { added: ["a", "b", "c", "d"], present: [], skipped: [
@@ -100,17 +98,17 @@ describe("what the step says", () => {
         { name: "github", reason: "conflict" }, { name: "sentry", reason: "failed" },
       ] },
     })).toEqual({
-      line: "Added 2 skills and 4 tools.",
+      line: "已添加 2 个技能和4 个工具。",
       done: true,
       notes: [
-        "deploy: switched off until you check what the scan found, in a bot's Skills settings.",
-        "Skipped review: a different skill with that name is already here.",
-        "Skipped github: a different MCP server with that name is already here.",
-        "Couldn't bring in lint and sentry. Try again later from Settings → Import & export → Bring things in → From your AI apps.",
-        "Large or non-text files in skill folders were left out.",
-        "e and f didn't fit: your list of MCP servers is full.",
-        "Your organization doesn't allow g.",
-        "Your MCP servers were being changed. Add h later in Apps → MCP servers.",
+        "deploy：保持关闭，直到你在机器人的「技能」设置中查看过扫描结果。",
+        "已跳过 review：这里已有同名的其他技能。",
+        "已跳过 github：这里已有同名的其他 MCP 服务器。",
+        "无法导入 lint和sentry。你可以稍后在「设置 → 数据 → 导入内容 → 从你的 AI 应用导入」中重试。",
+        "技能文件夹中的大文件和非文本文件已略过。",
+        "e和f 未能添加：你的 MCP 服务器列表已满。",
+        "你的组织不允许 g。",
+        "你的 MCP 服务器正在被更改。请稍后在「应用 → MCP 服务器」中添加 h。",
       ],
     });
   });
@@ -119,6 +117,6 @@ describe("what the step says", () => {
     expect(importOutcome({
       skills: { added: [], present: [], skipped: [{ name: "pdf", reason: "failed" }], filesLeftOut: 0, review: [] },
       tools: { added: [], present: ["notion"], skipped: [{ name: "linear", reason: "busy" }] },
-    })).toMatchObject({ line: "Nothing new was added.", done: false });
+    })).toMatchObject({ line: "没有添加新内容。", done: false });
   });
 });

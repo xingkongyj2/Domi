@@ -70,6 +70,7 @@ import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
+import { SidebarWebsitesRow } from "./published-apps/SidebarWebsitesRow";
 import { SidebarTodosRow } from "./todos/SidebarTodosRow";
 import { SidebarNotesRow } from "./notes/SidebarNotesRow";
 import { NavigationIcon } from "./NavigationIcon";
@@ -895,7 +896,7 @@ export const BotListItem = memo(function BotListItem({ hero = false, ...props }:
   );
 }, sameBotRowProps);
 
-export type SidebarNavigationSlot = { node: HTMLDivElement; compact: boolean };
+export type SidebarNavigationSlot = { node: HTMLDivElement; compact: boolean; hasHeader: boolean };
 
 export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = false, topBar = false, searchOpen = false, inboxPage = false, covered = false, onNavigationSlot }: {
   open: boolean;
@@ -939,6 +940,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   const simple = !advanced && density !== "icons";
   const simpleDesk = simple && !phone;
   const unifiedDesk = !phone && density !== "icons";
+  const showNavTop = topBar && unifiedDesk;
   const rail = !advanced && density === "icons";
   const sidePanelOpen = state.computerOpen || state.inspectorOpen || besidePanel;
   const sizing = useSidebarWidth({ simple: !advanced, sidePanelOpen, sidebarRef });
@@ -1080,8 +1082,8 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
   const macChatRail = compactNavigation && topBar && capabilities.windowChrome === "mac-inset"
     && state.activeView === "chat" && !selectedGroup && !inboxPage && !covered;
   const navigationRef = useCallback((node: HTMLDivElement | null) => {
-    onNavigationSlot?.(node ? { node, compact: compactNavigation } : null);
-  }, [onNavigationSlot, compactNavigation]);
+    onNavigationSlot?.(node ? { node, compact: compactNavigation, hasHeader: showNavTop } : null);
+  }, [onNavigationSlot, compactNavigation, showNavTop]);
   const railBots = useMemo(() => {
     if (!rail) return [];
     const ordered = [...managerBots, ...(unsectionedChief ? [unsectionedChief] : []), ...unsectionedBots, ...sectionChiefs, ...sectionedBots];
@@ -1193,7 +1195,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
         if (!(event.target instanceof Element) || event.target instanceof HTMLInputElement) return;
         if (inboxPage && event.target.closest("[data-sidebar-bot-row], [data-sidebar-group-row], [data-sidebar-thread-row], [data-sidebar-chat-row], [data-sidebar-hero]")) closeInbox();
         // The phone's list covers the whole screen: choosing the bot that is already open has to dismiss it too.
-        if (phone && open && event.target.closest("[data-sidebar-bot-row], [data-sidebar-hero], [data-assistant-workspace-link]")) onClose();
+        if (phone && open && event.target.closest("[data-sidebar-bot-row], [data-sidebar-hero], [data-assistant-workspace-link], [data-sidebar-activity]")) onClose();
       }}
       style={{ "--sidebar-width": `${sizing.width}px`, "--sidebar-max": sidePanelOpen ? (studioOpen ? "316px" : "280px") : "calc(100vw - 320px)" } as CSSProperties}
       className={cn(
@@ -1211,6 +1213,9 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
         covered && !onNavigationSlot && "hidden",
       )}
     >
+      {showNavTop && <SidebarSimpleNavTop {...(onNavigationSlot
+        ? { onCloseSettings: () => dispatch({ type: "toggleAppSettings", open: false }) }
+        : { searchOpen, createOpen: createHubOpen, onSearch: openCommandPalette, onCreate: openCreateModal })} />}
       {onNavigationSlot && (
         <>
           <div ref={navigationRef} className="contents" />
@@ -1232,10 +1237,8 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
       ) : (
       <GlassScrollFrame className="flex-1" fade>
       <GlassBar edge="top" className="z-20">
-      {simpleDesk || (topBar && !phone && density !== "icons") ? (
-        topBar
-          ? <SidebarSimpleNavTop searchOpen={searchOpen} createOpen={createHubOpen} onSearch={openCommandPalette} onCreate={openCreateModal} />
-          : <SidebarSimpleTopBar lights={lights} framed={framed} query={query} onQuery={setQuery} inputRef={searchInputRef} plusControl={plusControl} onToggleMode={toggleCollapsed} windowDragStyle={windowDragStyle} windowNoDragStyle={windowNoDragStyle} />
+      {showNavTop ? null : simpleDesk ? (
+        <SidebarSimpleTopBar lights={lights} framed={framed} query={query} onQuery={setQuery} inputRef={searchInputRef} plusControl={plusControl} onToggleMode={toggleCollapsed} windowDragStyle={windowDragStyle} windowNoDragStyle={windowNoDragStyle} />
       ) : topBar && !phone && density === "icons" ? (
         <SidebarRailTopBar lights={lights} phone={phone} framed={framed} topBar searchOpen={searchOpen} createOpen={createHubOpen} inboxRunning={inboxRunning} onSearch={openCommandPalette} onCreate={openCreateModal} windowDragStyle={windowDragStyle} windowNoDragStyle={windowNoDragStyle} />
       ) : (
@@ -1295,6 +1298,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, besidePanel = fals
         <div className={density === "icons" ? "space-y-1 pb-1" : "space-y-1 px-3 pb-1"}>
           <SidebarNotesRow iconsOnly={density === "icons"} onOpened={phone ? onClose : undefined} />
           <SidebarTodosRow iconsOnly={density === "icons"} onOpened={phone ? onClose : undefined} />
+          <SidebarWebsitesRow iconsOnly={density === "icons"} onOpened={phone ? onClose : undefined} />
           <SidebarAutomationsRow iconsOnly={density === "icons"} onOpened={phone ? onClose : undefined} />
         </div>
       )}

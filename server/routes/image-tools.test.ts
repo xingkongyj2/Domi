@@ -11,8 +11,7 @@ import { createImageToolRoutes, generateImageForTurn, IMAGE_MESSAGES } from "./i
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 const CFG = {
-  imageGen: { key: "openai-secret", primary: { provider: "openai" as const }, fallback: { provider: "xai" as const } },
-  xai: { key: "xai-secret" },
+  imageGen: { key: "openai-secret", xaiKey: "xai-secret", primary: { provider: "openai" as const }, fallback: { provider: "xai" as const } },
 };
 
 function okFetch(): typeof fetch {
@@ -86,10 +85,11 @@ describe("generate_image for a turn", () => {
     expect(attached).toEqual([]);
   });
 
-  it("points the person to Settings when nothing is set up", async () => {
+  it("reports an unavailable provider without pointing to removed settings", async () => {
     const { deps: d } = deps({ cfg: { imageGen: {} } });
     const result = await generateImageForTurn({ prompt: "owl" }, d);
     expect(result).toEqual({ status: 409, body: { error: IMAGE_MESSAGES.notSetUp } });
+    expect(IMAGE_MESSAGES.notSetUp).not.toMatch(/Settings|设置/);
   });
 
   it("stops at the turn's image limit without calling a provider", async () => {

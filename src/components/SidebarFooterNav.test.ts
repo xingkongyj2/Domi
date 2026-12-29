@@ -1,6 +1,7 @@
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "@/lib/i18n";
 import type { SidebarDensity, SidebarToolsLayout } from "@/lib/sidebar-preferences";
 import { closeInbox, openInbox } from "@/state/inbox";
 import { SidebarAutomationsRow } from "./SidebarAutomationsRow";
@@ -58,7 +59,8 @@ describe("the Automations row", () => {
   });
 
   it("keeps the same label in the compact sidebar", () => {
-    expect(renderAutomations(true)).toContain('aria-label="Automations" title="Automations"');
+    const label = t("sidebar.nav.automations");
+    expect(renderAutomations(true)).toContain(`aria-label="${label}" title="${label}"`);
   });
 
   it("marks a failed run until it has been seen or its bot is gone", () => {
@@ -100,5 +102,7 @@ describe("pinned tools in the footer", () => {
     expect(html).toContain('aria-label="Fleet board"');
     expect(html).toContain('aria-current="page"');
     expect(renderFooter("icons")).toContain('aria-label="Fleet board"');
+    openInbox({ tab: "activity" });
+    expect(renderFooter("icons")).not.toContain('aria-current="page"');
   });
 });

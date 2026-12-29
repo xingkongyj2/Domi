@@ -46,12 +46,6 @@ const SLOTS: Record<ApiProviderId, "deepseekApiKey" | "qwenApiKey" | "openaiComp
 const INPUT_CLS =
   `h-9 w-full min-w-0 rounded-lg ${FIELD_EDGE} bg-app px-3 text-[13px] leading-5 text-ink placeholder:text-ink-tertiary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus disabled:opacity-50`;
 
-export function isApiProviderSetUp(id: ApiProviderId, status: ApiProviderStatus | undefined): boolean {
-  const configured = status?.configured === true;
-  if (id === "openaiCompat") return configured || Boolean(status?.url?.trim()) || status?.enabled === false;
-  return configured || status?.enabled === false;
-}
-
 export function isApiProviderReady(id: ApiProviderId, status: ApiProviderStatus | undefined): boolean {
   const configured = status?.configured === true;
   const savedUrl = status?.url?.trim() ?? "";
@@ -89,7 +83,6 @@ export function apiProviderStatus(
   return { ready: false, tone: null, text: t("settings.ai.notSetUp") };
 }
 
-/** One API provider's key form: the body of its vendor dialog, and the whole setup for an API-only vendor. */
 export function ApiProviderSetup({
   id,
   status,

@@ -11,6 +11,7 @@ import { DATA_DIR } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import { json, readBody } from "../harness/http.ts";
 import { createLocalApps, type LocalApps } from "../local-apps/service.ts";
+import { createWebsiteCard, prepareWebsite } from "../local-apps/website.ts";
 import { readRemovedStarters, type StarterSource } from "../local-apps/starters.ts";
 import { localAppDocRefs, localAppsFile } from "../local-apps/store.ts";
 import { appDocRefs } from "../message-db.ts";
@@ -31,7 +32,7 @@ afterEach(async () => {
 
 async function fixture(options: { live?: (person: string) => boolean; starters?: StarterSource } = {}) {
   const store = new Store(() => sonnet);
-  const bot = store.createBot({ name: "Scout" });
+  const bot = store.patchBot(store.createBot({ name: "Scout" }).id, { defaultBot: {} })!;
   const other = store.createBot({ name: "Other" });
   const chatApps: ChatApps = createChatApps({ store, dataDir: DATA_DIR, sweeps: false, references: () => [...appDocRefs(), ...localAppDocRefs(DATA_DIR)] });
   const localApps: LocalApps = createLocalApps({ chat: store, docs: chatApps.docs, dataDir: DATA_DIR, ...(options.starters ? { starters: options.starters } : {}) });
@@ -85,6 +86,53 @@ async function fixture(options: { live?: (person: string) => boolean; starters?:
 }
 
 describe("local apps", () => {
+  it("saves a website without a client and confines further writes to the selected site", async () => {
+    const { store, bot, chatApps, localApps, call, page } = await fixture();
+    const auth = { kind: "loopback", scopes: ["admin"] } as RequestAuth;
+    const { threadId } = bot;
+    const args = { store, bot, threadId, apps: chatApps };
+    const site = prepareWebsite("new", auth, bot.id, threadId, localApps)!;
+    const show = (html: string) => ({ ...args, input: { tool: "show_html", title: "Studio", html } });
+    const otherPage = page();
+    const other = { ...args, input: { tool: "update_html", app_id: otherPage, html: "<p>no</p>" } };
+    expect(await createWebsiteCard(site, localApps, other)).toMatchObject({ ok: false, status: 409 });
+    expect(await createWebsiteCard(site, localApps, show("<p>one</p>"))).toMatchObject({ ok: true });
+    const path = `/api/local-apps/${site.target}`;
+    expect((await call("GET", path + "/app")).body.srcdoc).toContain("one");
+    expect(prepareWebsite(site.target, auth, bot.id, "different", localApps)).toBeNull();
+    const edit = prepareWebsite(site.target, auth, bot.id, threadId, localApps)!;
+    expect(await createWebsiteCard(edit, localApps, other)).toMatchObject({ ok: false, status: 409 });
+    expect(await createWebsiteCard(edit, localApps, show("<p>two</p>"))).toMatchObject({ ok: true, messageId: site.messageId });
+    expect((await call("GET", path + "/app")).body.srcdoc).toContain("two");
+    expect(localApps.list()).toHaveLength(1);
+    await call("DELETE", path);
+    expect(await createWebsiteCard(edit, localApps, show("<p>three</p>"))).toMatchObject({ ok: false, status: 404 });
+  });
+
+  it("prevents a specialist from creating or saving a website even without the mode flag", async () => {
+    const { store, other, chatApps, localApps, page, save } = await fixture();
+    const { threadId } = other;
+    const args = { store, bot: other, threadId, apps: chatApps };
+    const id = page("<p>Existing</p>", "Old page", threadId, other);
+    expect((await save(id, undefined, threadId, other.id)).status).toBe(403);
+    for (const tool of ["show_html", "update_html"]) {
+      const input = { tool, title: "Shop", html: "<p>shop</p>", app_id: id };
+      expect(await createWebsiteCard(undefined, localApps, { ...args, input })).toMatchObject({ ok: false, status: 403 });
+    }
+    expect(localApps.list()).toEqual([]);
+  });
+
+  it("keeps personal websites out of other sessions' lists and access links", async () => {
+    const { call, page, save } = await fixture();
+    const id = (await save(page(), "ann")).body.app.id;
+    const path = `/api/local-apps/${id}`;
+    expect((await call("GET", "/api/local-apps", undefined, "bob")).body.apps).toEqual([]);
+    expect((await call("GET", path + "/app", undefined, "bob")).status).toBe(404);
+    expect((await call("PATCH", path, { name: "Mine" }, "bob")).status).toBe(404);
+    expect((await call("DELETE", path, undefined, "bob")).status).toBe(404);
+    expect((await call("GET", path + "/app", undefined, "ann")).status).toBe(200);
+  });
+
   it("saves a page as an app with its title, and saving it again answers with the same app", async () => {
     const { page, save, call } = await fixture();
     const messageId = page();
@@ -177,7 +225,7 @@ describe("local apps", () => {
     const { store, bot, other, chatApps, page, save } = await fixture();
     const mine = page();
     expect((await save(mine, undefined, bot.threadId, other.id)).status).toBe(404);
-    expect((await save(mine, undefined, other.threadId, other.id)).status).toBe(404);
+    expect((await save(mine, undefined, other.threadId, other.id)).status).toBe(403);
     const theirs = page("<p>theirs</p>", "Theirs", other.threadId, other);
     expect((await save(theirs, undefined, other.threadId, bot.id)).status).toBe(404);
     const stored = chatApps.docs.put({ source: "mcp", html: "<p>view</p>", data: { tool: { name: "get-time" }, network: { connect: [], resources: [] } } });

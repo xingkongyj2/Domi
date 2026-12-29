@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Grid2x2Plus } from "lucide-react";
+import { TOOL_PAGE_SECTION, ToolPageSearch } from "../ToolPageShell";
 import { CONTENT_CARD } from "../elevated";
 import { cn } from "@/lib/cn";
 
 import type { LocalApp } from "../../../shared/local-apps";
+import { myDefaultBot, useViewerEmail } from "@/lib/default-bot";
+import { startWebsiteDraft } from "@/lib/drafts";
+import { closeInbox } from "@/state/inbox";
+import { websiteUrl } from "./WebsiteLink";
+import { canBuildWebsite } from "./WebsiteComposer";
 import { t } from "@/lib/i18n";
 import { changeLocalApp, hideLocalApp, loadLocalApps, removeLocalApp, useLocalApps } from "@/lib/local-apps";
 import { addLocalAppToDesktop, installLocalApp, removeLocalAppFromDesktop, uninstallLocalApp, useAppInstall } from "@/lib/local-app-install";
@@ -12,40 +18,65 @@ import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { desktopFailedText, LocalAppCard, type InstallActions } from "./LocalAppCard";
 
 export const REMOVE_UNDO_MS = 6_000;
-export const SECTION_TITLE = "text-[17px] font-semibold text-ink";
-export const APP_GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-4";
+export const APP_GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(248px,100%),1fr))] gap-4";
 
-/** The page's empty state: an icon tile, a title and one line. `big` when nothing at all is on the page yet. */
-export function AppsEmpty({ title, hint, big = false, data }: { title: string; hint: string; big?: boolean; data: string }) {
+export function AppsEmpty() {
   return (
-    <div {...{ [`data-${data}`]: "" }} className={cn("px-6 text-center", big ? "py-16" : "py-10")}>
+    <div data-apps-empty="" className="px-6 py-10 text-center">
       <div aria-hidden="true" className={cn(CONTENT_CARD, "mx-auto mb-4 flex size-12 items-center justify-center text-ink-secondary")}><Grid2x2Plus size={22} /></div>
-      <h3 className="text-[17px] font-semibold text-ink">{title}</h3>
-      <p className="mx-auto mt-2 max-w-md text-balance text-[14px] leading-relaxed text-ink-secondary">{hint}</p>
+      <h3 className="text-[17px] font-semibold text-ink">{t("localApps.emptyAll.title")}</h3>
     </div>
   );
 }
 
-/** The chat a saved app came from, while its bot still has it; else the bot's own chat; null once the bot is gone. */
 export function chatOfApp(app: LocalApp, state: Pick<AppState, "bots">): Action | null {
   const bot = state.bots.find((candidate) => candidate.id === app.botId);
-  if (!bot) return null;
+  if (!bot || !app.chat || bot.hidden) return null;
   const holds = bot.threadId === app.threadId || (bot.tasks ?? []).some((task) => task.threadId === app.threadId);
-  return app.chat && holds ? { type: "switchTask", botId: bot.id, threadId: app.threadId } : { type: "select", id: bot.id };
+  return holds ? { type: "switchTask", botId: bot.id, threadId: app.threadId } : null;
 }
 
-export function openAppWindow(id: string): (() => void) | undefined {
+export function useWebsiteBuilder() {
+  const bots = useStoreSelector((state) => state.bots);
+  const instances = useStoreSelector((state) => state.instances);
+  const viewer = useViewerEmail();
+  const primary = myDefaultBot(bots, viewer);
+  const available = !!primary && canBuildWebsite(primary, instances ?? []);
+  const notice = viewer === undefined || available ? null : t(primary ? "websites.unavailable" : "websites.noBot");
+  return { bots, primary, available, notice };
+}
+
+export function useWebsiteChat({ bots, primary, available }: ReturnType<typeof useWebsiteBuilder>, onLeave?: () => void) {
+  const dispatch = useStoreDispatch();
+  return (app: LocalApp) => {
+    const action = chatOfApp(app, { bots });
+    const bot = bots.find((one) => one.id === app.botId);
+    if (!action || !bot) return undefined;
+    const edit = bot.id === primary?.id && available;
+    return {
+      edit,
+      run: () => {
+        if (edit) startWebsiteDraft(`bot:${app.botId}:${app.threadId}`, { website: app.id, name: app.name });
+        closeInbox();
+        onLeave?.();
+        dispatch(action);
+      },
+    };
+  };
+}
+
+export async function openAppWindow(id: string): Promise<boolean> {
   const bridge = window.ogb?.localApps;
-  return bridge ? () => void bridge.openWindow(id).catch(() => undefined) : undefined;
+  if (bridge) return bridge.openWindow(id).catch(() => false);
+  window.open(websiteUrl(id), "_blank", "noopener,noreferrer");
+  return true;
 }
 
 type Line = { kind: "removed"; app: LocalApp; undo(): void } | { kind: "failed"; text: string };
 
-/** "On this computer" (or "In this Cloud"): the apps saved here, as tiles, each opening in its own view. */
-/** `alone`: the published list is empty too, so an empty section speaks for the whole page. */
-export function LocalAppsSection({ place, alone = false, onOpen, onLeave }: { place: "computer" | "cloud"; alone?: boolean; onOpen: (id: string) => void; onLeave?: () => void }) {
+export function LocalAppsSection({ onOpen, chat }: { onOpen: (id: string) => void; chat: ReturnType<typeof useWebsiteChat> }) {
   const bots = useStoreSelector((state) => state.bots);
-  const dispatch = useStoreDispatch();
+  const [query, setQuery] = useState("");
   const { apps, status } = useLocalApps();
   const [line, setLine] = useState<Line | null>(null);
   const pending = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -93,15 +124,28 @@ export function LocalAppsSection({ place, alone = false, onOpen, onLeave }: { pl
         .catch((error: unknown) => setLine({ kind: "failed", text: desktopFailedText(error, onDesktop, app.name) })) } } : {}),
     };
   };
-  const goToChat = (app: LocalApp) => {
-    const action = chatOfApp(app, { bots });
-    return action ? () => { onLeave?.(); dispatch(action); } : undefined;
-  };
-
-  const title = t(place === "cloud" ? "localApps.section.cloud" : "localApps.section.computer");
+  const search = query.trim().toLocaleLowerCase();
+  const matches = apps?.filter((app) => !search || [app.name, app.bot?.name].some((name) => name?.toLocaleLowerCase().includes(search)));
+  const sites = matches?.filter((app) => !app.sample).sort((a, b) => b.updatedAt - a.updatedAt) ?? [];
+  const examples = matches?.filter((app) => app.sample) ?? [];
+  const grid = (items: LocalApp[], title: string) => (
+    <ul aria-label={title} className={cn("mt-3", APP_GRID)}>
+      {items.map((app) => (
+        <LocalAppCard key={app.id} app={app} bot={bots.find((bot) => bot.id === app.botId)}
+          onOpen={() => onOpen(app.id)} onOpenWindow={() => void openAppWindow(app.id).then((opened) => {
+            if (!opened) setLine({ kind: "failed", text: t("websites.windowFailed") });
+          })} onRename={(name) => rename(app, name)}
+          chat={chat(app)} onRemove={() => remove(app)} install={installOf(app)} />
+      ))}
+    </ul>
+  );
+  const heading = sites.length || !examples.length ? t("websites.recent") : t("websites.examples");
   return (
     <section aria-labelledby="local-apps-title" data-local-apps={apps ? apps.length : status}>
-      <h2 id="local-apps-title" className={cn(SECTION_TITLE, alone && apps?.length === 0 && "sr-only")}>{title}</h2>
+      <div className="flex min-h-9 items-center justify-between gap-2">
+        <h2 id="local-apps-title" className={cn(TOOL_PAGE_SECTION, "shrink-0")}>{heading}</h2>
+        {(query || (apps && apps.length > 1)) && <ToolPageSearch label={t("websites.search")} value={query} onChange={setQuery} />}
+      </div>
       <div role="status" aria-live="polite" className="empty:hidden mt-3">
         {line?.kind === "removed" && (
           <p className={cn(CONTENT_CARD, "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-[13px] text-ink-secondary")}>
@@ -111,24 +155,22 @@ export function LocalAppsSection({ place, alone = false, onOpen, onLeave }: { pl
         )}
         {line?.kind === "failed" && <p role="alert" className={cn(CONTENT_CARD, "px-4 py-3 text-[13px] text-danger")}>{line.text}</p>}
       </div>
-      {status === "failed" && !apps ? (
+      {status === "failed" && (
         <p role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-[13px] text-ink-secondary">
           {t("localApps.loadFailed")}
           <button type="button" className="ui-button ui-button-md" onClick={() => void loadLocalApps()}>{t("common.tryAgain")}</button>
         </p>
-      ) : apps && apps.length === 0 ? (
-        alone
-          ? <AppsEmpty data="apps-empty" title={t("localApps.emptyAll.title")} hint={t("localApps.emptyAll.body")} big />
-          : <AppsEmpty data="local-apps-empty" title={t("localApps.emptyTitle")} hint={t("localApps.empty")} />
-      ) : apps ? (
-        <ul aria-label={title} className={`mt-3 ${APP_GRID}`}>
-          {apps.map((app) => (
-            <LocalAppCard key={app.id} app={app} bot={bots.find((bot) => bot.id === app.botId)}
-              onOpen={() => onOpen(app.id)} onOpenWindow={openAppWindow(app.id)} onRename={(name) => rename(app, name)}
-              onGoToChat={goToChat(app)} onRemove={() => remove(app)} install={installOf(app)} />
-          ))}
-        </ul>
-      ) : <div aria-hidden="true" className="mt-3 h-24" />}
+      )}
+      {!apps ? <div aria-hidden="true" className="mt-3 h-24" /> : !matches?.length ? (
+        search ? <p role="status" className="py-8 text-center text-[13px] text-ink-secondary">{t("websites.noResults")}</p>
+          : <AppsEmpty />
+      ) : <>
+        {sites.length > 0 && grid(sites, t("websites.recent"))}
+        {examples.length > 0 && <>
+          {sites.length > 0 && <h2 className={cn(TOOL_PAGE_SECTION, "mt-6")}>{t("websites.examples")}</h2>}
+          {grid(examples, t("websites.examples"))}
+        </>}
+      </>}
     </section>
   );
 }

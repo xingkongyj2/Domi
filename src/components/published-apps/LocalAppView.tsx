@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AppWindow, AppWindowMac, Check, ChevronDown, Loader2, MessageSquare, MoreHorizontal } from "lucide-react";
+import { AppWindow, AppWindowMac, Check, ChevronDown, Download, Loader2, MessageSquare, MoreHorizontal } from "lucide-react";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 
 import type { AppDocument } from "../../../shared/app";
@@ -7,6 +7,8 @@ import type { LocalApp } from "../../../shared/local-apps";
 import { t } from "@/lib/i18n";
 import { changeLocalApp, fetchLocalAppDocument, loadLocalApps, useLocalApps } from "@/lib/local-apps";
 import type { Bot } from "@/state/store";
+import { usePageSave } from "../app/PageTools";
+import { WebsiteLink } from "./WebsiteLink";
 import { AppFrame, type AppFrameHandle, type AppFrameProblem } from "../app/AppFrame";
 import { desktopFailedText, InstalledMark, installItems, LocalAppMark, type InstallActions } from "./LocalAppCard";
 import { addLocalAppToDesktop, installLocalApp, readInstalled, removeLocalAppFromDesktop, uninstallLocalApp, useAppInstall } from "@/lib/local-app-install";
@@ -17,11 +19,14 @@ import { TOOL_PAGE_TITLE, ToolPage, ToolPageActions, ToolPageHeader } from "../T
 const FOLLOW_MS = 15_000;
 const HEADER_BUTTON = "ui-button ui-button-md";
 
-function VersionMenu({ app }: { app: LocalApp }) {
+function VersionMenu({ app, onError }: { app: LocalApp; onError(message: string | null): void }) {
   const newest = app.versions.at(-1)?.rev ?? app.rev;
   const label = t("localApps.view.version", { n: app.rev + 1 });
   if (app.versions.length < 2) return <span data-local-app-version className="text-[13px] text-ink-tertiary tabular-nums">{label}</span>;
-  const pin = (rev: number | null) => void changeLocalApp(app.id, { pinnedRev: rev }).catch(() => undefined);
+  const pin = (rev: number | null) => {
+    onError(null);
+    void changeLocalApp(app.id, { pinnedRev: rev }).catch(() => onError(t("websites.versionFailed")));
+  };
   const mark = (on: boolean) => (on ? <Check size={14} aria-hidden="true" className="text-ink" /> : undefined);
   const items: SidebarMenuItem[] = [
     { key: "newest", label: t("localApps.view.newest"), subtitle: t("localApps.view.newestDetail"), checked: app.pinnedRev === undefined,
@@ -44,14 +49,15 @@ function VersionMenu({ app }: { app: LocalApp }) {
 type Loaded = { key: string; doc: AppDocument } | { key: string; failed: true };
 
 /** One saved app filling the content area: the same frame, policy and bridge as the page in its chat, under a slim header. */
-export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow, embedded }: {
+export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow, embedded, reserveCaption }: {
   id: string;
   botOf?: (botId: string) => Bot | undefined;
   /** Absent in the app's own window, which has nothing to go back to. */
   onBack?: () => void;
-  onGoToChat?: (app: LocalApp) => (() => void) | undefined;
-  onOpenWindow?: () => void;
+  onGoToChat?: (app: LocalApp) => { edit: boolean; run(): void } | undefined;
+  onOpenWindow?: () => Promise<boolean>;
   embedded?: boolean;
+  reserveCaption?: boolean;
 }) {
   const { apps, status } = useLocalApps();
   const app = apps?.find((one) => one.id === id);
@@ -61,10 +67,10 @@ export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow, embe
   const handle = useRef<AppFrameHandle | null>(null);
   const back = useRef<HTMLButtonElement>(null);
   const install = useAppInstall();
-  const [installFailed, setInstallFailed] = useState<string | null>(null);
+  const [actionFailed, setActionFailed] = useState<string | null>(null);
   useEffect(() => { if (!install) void readInstalled(); }, [install]);
 
-  useEffect(() => { if (!apps) void loadLocalApps(); }, [apps]);
+  useEffect(() => { void loadLocalApps(); }, [id]);
   useEffect(() => {
     const look = () => { if (document.visibilityState !== "hidden") void loadLocalApps(); };
     const timer = setInterval(look, FOLLOW_MS);
@@ -90,21 +96,29 @@ export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow, embe
   const failed = loaded && loaded.key === key && "failed" in loaded;
   const goToChat = app ? onGoToChat?.(app) : undefined;
   const title = app?.name ?? "";
+  const chatLabel = t(goToChat?.edit ? "websites.edit" : "localApps.card.goToChat");
+  const download = usePageSave(app?.threadId ?? "", app?.messageId ?? "", title);
   const installed = Boolean(app && install?.ids.has(app.id));
   const onDesktop = Boolean(app && install?.desktop?.has(app.id));
   const installOne: InstallActions | undefined = app && install?.available ? { installed, run: () => {
-    setInstallFailed(null);
+    setActionFailed(null);
     void (installed ? uninstallLocalApp(app.id) : installLocalApp(app))
-      .catch(() => setInstallFailed(t(installed ? "localApps.install.uninstallFailed" : "localApps.install.failed", { name: app.name })));
+      .catch(() => setActionFailed(t(installed ? "localApps.install.uninstallFailed" : "localApps.install.failed", { name: app.name })));
   }, ...(install.canDesktop ? { desktop: { on: onDesktop, run: () => {
-    setInstallFailed(null);
+    setActionFailed(null);
     void (onDesktop ? removeLocalAppFromDesktop(app.id) : addLocalAppToDesktop(app))
-      .catch((error: unknown) => setInstallFailed(desktopFailedText(error, onDesktop, app.name)));
+      .catch((error: unknown) => setActionFailed(desktopFailedText(error, onDesktop, app.name)));
   } } } : {}) } : undefined;
+
+  const more: SidebarMenuItem[] = [
+    ...(app?.chat ? [{ key: "download", label: t("websites.download"), icon: <Download size={16} aria-hidden="true" />,
+      disabled: download.busy, onSelect: () => void download.run(app.rev) }] : []),
+    ...installItems(installOne),
+  ];
 
   const header = (
     <>
-      <div className="flex min-w-0 flex-1 basis-0 items-center gap-2.5">
+      <div className="flex min-w-0 flex-1 basis-40 items-center gap-2">
         {app && <LocalAppMark app={app} bot={app ? botOf?.(app.botId) : undefined} size="sm" />}
         <h1 dir="auto" className={TOOL_PAGE_TITLE} title={title}>{title}</h1>
         {app?.sample ? <span className="shrink-0 truncate text-[13px] text-ink-tertiary max-sm:hidden">{t("localApps.card.sample")}</span>
@@ -113,20 +127,24 @@ export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow, embe
       </div>
       {app && (
         <ToolPageActions>
-          <span className="flex items-center gap-1.5">
-            <VersionMenu app={app} />
+          <span className="flex flex-wrap items-center gap-1">
+            <VersionMenu app={app} onError={setActionFailed} />
+            <WebsiteLink id={app.id} />
             {goToChat && (
-              <button type="button" className={HEADER_BUTTON} onClick={goToChat} title={t("localApps.card.goToChat")}>
-                <MessageSquare size={14} aria-hidden="true" /><span className="max-sm:sr-only">{t("localApps.card.goToChat")}</span>
+              <button type="button" className={HEADER_BUTTON} onClick={goToChat.run} title={chatLabel}>
+                <MessageSquare size={16} aria-hidden="true" /><span className="max-sm:sr-only">{chatLabel}</span>
               </button>
             )}
             {!goToChat && !app.chat && !app.sample && <span className="sr-only">{t("localApps.view.chatGone")}</span>}
             {onOpenWindow && (
-              <button type="button" className="ui-icon-button hover:bg-ink/[0.06] hover:text-ink" onClick={onOpenWindow}
+              <button type="button" className="ui-icon-button hover:bg-ink/[0.06] hover:text-ink" onClick={() => {
+                setActionFailed(null);
+                void onOpenWindow().then((opened) => { if (!opened) setActionFailed(t("websites.windowFailed")); });
+              }}
                 aria-label={t("localApps.card.openWindow")} title={t("localApps.card.openWindow")}>{isMacPlatform() ? <AppWindowMac size={16} /> : <AppWindow size={16} />}</button>
             )}
-            {installOne && (
-              <SidebarPopoverMenu items={installItems(installOne)} ariaLabel={t("localApps.card.more", { name: app.name })} placement="below" align="end"
+            {more.length > 0 && (
+              <SidebarPopoverMenu items={more} ariaLabel={t("localApps.card.more", { name: app.name })} placement="below" align="end"
                 triggerTitle={t("localApps.card.more", { name: app.name })} triggerClassName="ui-icon-button hover:bg-ink/[0.06] hover:text-ink aria-expanded:bg-ink/[0.06]"
                 renderTrigger={() => <MoreHorizontal size={16} aria-hidden="true" />} />
             )}
@@ -147,6 +165,7 @@ export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow, embe
   ) : current ? (
     <AppFrame key={key} doc={current} botId={app.botId} threadId={app.threadId} title={app.name} height={600} handle={handle}
       onHeight={() => {}} onProblem={setProblem} onTeardownRequested={() => onBack?.()} fill
+      starterId={app.sample ? app.id : undefined}
       {...(app.chat ? {} : { pageRefusal: t("localApps.view.chatGoneData") })} />
   ) : (
     <Centered><Loader2 size={18} className="animate-spin text-ink-tertiary motion-reduce:animate-none" aria-hidden="true" /></Centered>
@@ -155,14 +174,15 @@ export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow, embe
   return (
     <ToolPage label={title || t("localApps.view.back")} embedded={embedded}>
       {onBack ? (
-        <ToolPageHeader backLabel={t("localApps.view.back")} onBack={onBack} backRef={back}>{header}</ToolPageHeader>
+        <ToolPageHeader reserveCaption={reserveCaption} backLabel={t("localApps.view.back")} onBack={onBack} backRef={back}>{header}</ToolPageHeader>
       ) : (
         <header className="shrink-0 px-4 py-3"><div className="flex flex-wrap items-center gap-2">{header}</div></header>
       )}
-      {app && !app.chat && app.manifest.uses?.length ? (
+      {app && !app.sample && !app.chat && app.manifest.uses?.length ? (
         <p role="status" data-local-app-chat-gone="" className="shrink-0 border-b border-ink/[0.06] px-4 py-2 text-[13px] text-ink-secondary">{t("localApps.view.chatGoneData")}</p>
       ) : null}
-      {installFailed && <p role="alert" className="shrink-0 border-b border-ink/[0.06] px-4 py-2 text-[13px] text-danger">{installFailed}</p>}
+      {download.reason && <p role="alert" className="px-4 py-2 text-[13px] text-danger">{download.reason}</p>}
+      {actionFailed && <p role="alert" className="shrink-0 border-b border-ink/[0.06] px-4 py-2 text-[13px] text-danger">{actionFailed}</p>}
       <div data-local-app-view={id} data-local-app-state={current ? "live" : failed ? "failed" : app ? "loading" : "absent"} className="relative min-h-0 flex-1 bg-app">
         {body}
       </div>

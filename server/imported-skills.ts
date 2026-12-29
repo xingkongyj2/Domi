@@ -19,6 +19,7 @@ import { z } from "zod";
 
 import { rankSkills } from "../shared/skill-fit.ts";
 import { isSkillName } from "../shared/skill-md.ts";
+import { placePath } from "./app-settings/places.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { directoryEntryState, entryExistsWithoutFollowing } from "./skill-storage.ts";
@@ -339,7 +340,7 @@ export function importedSkillsFor(botId: string, shadowed: ReadonlySet<string>, 
   });
 }
 
-export const IMPORTED_CHANGED_WARNING = "its files changed after it was brought in — bring it in again from Settings → Import & export → Bring things in → From your AI apps";
+export const IMPORTED_CHANGED_WARNING = `its files changed after it was brought in — bring it in again from ${placePath("ai-apps")}`;
 
 export type ImportedSkillListing = SkillListing & { origin: "imported"; listed: boolean; file?: string };
 

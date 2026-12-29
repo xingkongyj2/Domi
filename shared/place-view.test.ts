@@ -20,6 +20,11 @@ const facts = (patch: Partial<PlaceFacts> = {}): PlaceFacts => ({
 });
 
 describe("U1: one line and at most one action for every state", () => {
+  it.each(["vm", "cc-at-once", "cc-needs-key"] as const)("keeps %s informative without offering a missing settings destination", (state) => {
+    expect(placeViewOf(state, PARAMS, { role: "admin", mode: "advanced" }).action).toBeNull();
+    expect(placeRowText({ state, params: PARAMS, source: "works-on" })).not.toContain("设置 → 桌面");
+  });
+
   it("words every state whole, for an Admin and for a User", () => {
     for (const state of PLACE_STATES) {
       for (const role of ["admin", "user"] as const) {
@@ -72,7 +77,7 @@ describe("U1: one line and at most one action for every state", () => {
     }
     for (const [id, sentence] of Object.entries(PLACE_WORDS)) {
       expect(sentence, id).not.toMatch(/\bbox\b|OMB|Hosted desktop|Cloud box|Works on to Auto|\btools?\b/i);
-      if (id !== "add-boat-key") expect(sentence, id).not.toMatch(/Boat/);
+      expect(sentence, id).not.toMatch(/Boat/);
     }
   });
 

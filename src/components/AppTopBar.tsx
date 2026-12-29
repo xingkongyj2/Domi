@@ -1,4 +1,4 @@
-import { Users, X } from "lucide-react";
+import { Users } from "lucide-react";
 import { useEffect, useMemo } from "react";
 
 import { sayFrameDrawn } from "@/lib/chrome-rail";
@@ -17,7 +17,6 @@ import { rememberComputerPanelOpen } from "@/lib/computer-panel-focus";
 import { captionChrome, useDesktopCapabilities, windowFrameable, windowFramed } from "./DesktopCapabilities";
 import { HeaderThreadTabs } from "./HeaderThreadTabs";
 import { NavHistoryButtons } from "./NavHistoryButtons";
-import { NotificationBell } from "./NotificationsPanel";
 import { SidePanelIcon, SidebarModeIcon, type SidebarMode } from "./SidePanelIcon";
 
 const TOP_BAR_ICON_BUTTON =
@@ -37,18 +36,14 @@ export function AppTopBar({
   activeView,
   inboxOpen = false,
   roomPanelOpen,
-  notifications = false,
   sidebarOnly = false,
-  page,
 }: {
   bot?: Bot;
   group?: Group;
   activeView: string;
   inboxOpen?: boolean;
   roomPanelOpen: boolean;
-  notifications?: boolean;
   sidebarOnly?: boolean;
-  page?: { title: string; closeLabel: string; onClose: () => void };
 }) {
   const dispatch = useStoreDispatch();
   const advanced = useAdvancedMode();
@@ -108,7 +103,7 @@ export function AppTopBar({
   const liveTools = useLiveToolIds(botMessages, taskBot ?? {});
   const liveSurface = taskBot ? liveScreenSurface(botMessages, liveTools, place) : null;
   const groupThreadTitle = group ? groupConversationTitle(group) : null;
-  const showTopTabs = !page && !inboxOpen && activeView === "chat" && Boolean(bot);
+  const showTopTabs = !sidebarOnly && !inboxOpen && activeView === "chat" && Boolean(bot);
 
   const activeWebPanel = activeView === "web-panel" && webPanelId
     ? webPanels.find((panel) => panel.id === webPanelId)
@@ -146,16 +141,12 @@ export function AppTopBar({
         {toolRail ? (
           <div className="flex flex-col items-center gap-0.5" style={noDragStyle}>
             <NavHistoryButtons buttonClassName={sidebarButtonClass} />
-            <div className="flex items-center gap-0.5">
-              {sidebarModeButton}
-              {notifications && <NotificationBell bar={sidebarButtonClass} />}
-            </div>
+            {sidebarModeButton}
           </div>
         ) : !railOnly && (
-          <div className="relative flex items-center gap-0.5" style={noDragStyle}>
+          <div className="flex items-center gap-0.5" style={noDragStyle}>
             <NavHistoryButtons buttonClassName={sidebarButtonClass} />
             {sidebarModeButton}
-            {sidebarOnly && notifications && <NotificationBell bar={cn(TOP_BAR_ICON_BUTTON, "absolute start-full ms-1.5")} />}
           </div>
         )}
       </div>
@@ -183,9 +174,7 @@ export function AppTopBar({
           className="col-start-2 flex min-w-0 max-w-full items-center justify-self-center"
           style={noDragStyle}
         >
-          {page ? (
-            <span data-top-bar-title="" className="truncate px-2 text-[13.5px] font-medium leading-5 text-ink">{page.title}</span>
-          ) : activeView === "chat" && group ? (
+          {activeView === "chat" && group ? (
             advancedGroup ? (
               <span data-top-bar-title="" className="flex min-w-0 max-w-full items-center gap-1.5 px-2.5 py-0.5 text-ink">
                 <Users size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
@@ -251,13 +240,7 @@ export function AppTopBar({
             <NavHistoryButtons buttonClassName={TOP_BAR_ICON_BUTTON} />
             {sidebarModeButton}
           </>}
-          {page && (
-            <button type="button" aria-label={page.closeLabel} title={page.closeLabel} onClick={page.onClose} className={TOP_BAR_ICON_BUTTON}>
-              <X size={16} aria-hidden="true" />
-            </button>
-          )}
-          {notifications && <NotificationBell bar={TOP_BAR_ICON_BUTTON} />}
-          {!page && !inboxOpen && activeView === "chat" && bot && (
+          {!inboxOpen && activeView === "chat" && bot && (
             <button
               type="button"
               data-tour="computer"
@@ -283,7 +266,7 @@ export function AppTopBar({
               )}
             </button>
           )}
-          {!page && !advancedGroup && !inboxOpen && activeView === "chat" && group && !group.dm && (
+          {!advancedGroup && !inboxOpen && activeView === "chat" && group && !group.dm && (
             <button
               type="button"
               data-top-bar-panel=""

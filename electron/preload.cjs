@@ -35,8 +35,8 @@ ipcRenderer.on("desktop-notifications:open", (_event, target) => {
 
 // Only fixed actions are retained, never a destination supplied by a renderer.
 const FIXED_SETTINGS_ACTIONS = new Set([
-  "overview", "ai", "assistants", "skillMarket", "bots", "desktops", "transfer", "storage", "data",
-  "app", "general", "appearance", "features",
+  "overview", "ai", "assistants", "skillMarket", "publishedApps", "bots", "storage", "data",
+  "app", "general", "appearance",
 ]);
 let pendingSettingsAction = null;
 const appSettingsListeners = new Set();

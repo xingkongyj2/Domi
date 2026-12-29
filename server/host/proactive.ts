@@ -10,7 +10,6 @@ import { z } from "zod";
 import type { NeedsYouItem } from "../../shared/today.ts";
 import type { RuntimeEvent } from "../../shared/runtime-events.ts";
 import type { Notification } from "../../shared/notification.ts";
-import type { RequestAuth } from "../request-auth.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import type { AppConfig } from "../config.ts";
 import type { ConnectedReads, ReadApp, ReadSession } from "./check-types.ts";
@@ -19,10 +18,9 @@ import type { ProviderAdapter } from "../contracts.ts";
 import { createReadAndDraft, type ReadAndDraftDeps } from "../read-and-draft.ts";
 import type { Routine, RoutineChecks, RoutineManager, RoutineRun } from "../routines.ts";
 import type { BotRecord, Store } from "../store.ts";
-import { deciderEnabled, type Decider } from "../decider/index.ts";
+import type { Decider } from "../decider/index.ts";
 import type { Extractor } from "../extractor/index.ts";
 import { createBrief, type BriefDeps, type MorningDeps } from "./brief.ts";
-import { createHelperSuggestion } from "./helper-suggestion.ts";
 import { createInboxTriage } from "./inbox-triage.ts";
 import { mainChief, proactiveOwner } from "./proactive-owner.ts";
 import { createRoutineChecks } from "./routine-checks.ts";
@@ -108,16 +106,9 @@ export function createProactive(deps: ProactiveDeps) {
     ...(deps.morning ? { morning: deps.morning } : {}),
   });
   const inbox = deps.helpers ? createInboxTriage({ ...deps.helpers, config: () => cfg }) : undefined;
-  const suggestion = createHelperSuggestion({
-    store, dataDir: deps.dataDir, cloud: false, owner, mainThread: deps.mainThread, threadBusy: deps.threadBusy,
-    settled: () => deciderEnabled(cfg) || cfg.decider?.enabled === false || cfg.decider?.provider === "off",
-  });
   const checks = createRoutineChecks({
     dataDir: deps.dataDir, reads, mayRead, fenced, runs, timeZone: brief.timeZone, dismissedFrom: brief.dismissedFrom,
-    report: async (found) => {
-      await brief.report(found);
-      if (found.gmail) suggestion.consider({ gmailConnected: found.gmail.connected, ...(found.gmail.address ? { inbox: found.gmail.address } : {}) });
-    },
+    report: (found) => brief.report(found),
     ...(inbox ? { inbox } : {}),
   });
   const routineChecks: RoutineChecks = {
@@ -201,10 +192,6 @@ export function createProactive(deps: ProactiveDeps) {
     checks: routineChecks, fence, brief,
     briefOn: watching,
     dreamer: (): string | undefined => (watching() ? owner()?.id : undefined),
-    suggestionNotNow: (threadId: string, messageId: string, auth: RequestAuth) => {
-      const address = checks.address();
-      return suggestion.notNow(threadId, messageId, auth, address ? [address] : []);
-    },
     ensureWatch,
     runSettled: (run: RoutineRun, turnId: string | undefined): void => void brief.consume(run, turnId).catch((error: unknown) => console.warn("brief: a run's answer was not kept", error)),
     start(): void {

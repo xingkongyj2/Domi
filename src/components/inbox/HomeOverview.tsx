@@ -210,8 +210,7 @@ export function HomeOverview({ now, entries, rows, onJump, onOpen }: {
   };
 
   return (
-    <section className="flex min-w-0 flex-col gap-4" aria-labelledby="home-workspace-title">
-      <h1 id="home-workspace-title" className="sr-only">{t("home.workspace")}</h1>
+    <section className="flex min-w-0 flex-col gap-4" aria-label={t("home.workspace")}>
       <div className="grid gap-4 @lg:grid-cols-12">
         <GreetingCard
           now={now}

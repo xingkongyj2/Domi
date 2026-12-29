@@ -61,7 +61,7 @@ describe("app_settings show_card", () => {
     const answer = await show("ai-sign-in");
     expect(messages).toEqual([{ id: "m1", threadId: "t-kiwi", role: "bot", kind: "text", text: SETTINGS_CARDS["ai-sign-in"].text, settingsCard: { id: "ai-sign-in" } }]);
     expect(answer.body.text).toBe("Card shown: AI sign-in. Only the user can change it; you cannot, and you never see what the card shows. " + SETTINGS_CARDS["ai-sign-in"].guide);
-    expect(String((await fixture({ group: true }).show("ai-sign-in")).body.text)).toContain("open Settings → AI → Providers in MausBot");
+    expect(String((await fixture({ group: true }).show("ai-sign-in")).body.text)).toContain("open 设置 → 大模型 in MausBot");
   });
 
   it("never puts a code, a link or an address in the reply, the row or the transcript the engine reads", async () => {
@@ -86,7 +86,7 @@ describe("app_settings show_card", () => {
     for (const options of [{ here: false }, { cards: false as const }]) {
       const { show, messages } = fixture(options);
       const answer = await show("ai-sign-in");
-      expect(answer).toEqual({ status: 200, body: { text: "No card shown: AI sign-in is set in the MausBot desktop app on the computer itself, in Settings → AI. Tell the user that in one line." } });
+      expect(answer).toEqual({ status: 200, body: { text: "No card shown: AI sign-in is set in the MausBot desktop app on the computer itself, in 设置 → 大模型. Tell the user that in one line." } });
       expect(messages).toEqual([]);
     }
   });

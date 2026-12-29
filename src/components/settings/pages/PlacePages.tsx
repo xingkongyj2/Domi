@@ -2,36 +2,19 @@ import { t } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
 import { skillsLibraryEnabled } from "@/lib/feature-flags";
 import { useStoreSelector } from "@/state/store-select";
-import { AutomaticRecoverySettings } from "../../AutomaticRecoverySettings";
 import { AiProvidersPanel } from "../../AiProvidersPanel";
 import { CacheKeepWarmSettings } from "../../CacheKeepWarmSettings";
-import { DecisionModelSettings } from "../../DecisionModelSettings";
-import { ImageGenerationSettings } from "../../ImageGenerationSettings";
 import { DefaultBotSettings } from "../../NewBotDialog";
-import { PlanUsage } from "../../PlanUsage";
 import { ProfileFields } from "../../ProfileSettings";
 import { RoomTurnTimeoutSettings } from "../../RoomTurnTimeoutSettings";
-import { SavedStepsRow } from "../../SavedStepsRow";
 import { Card, SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
 import { SkillsSection } from "../../SkillsSection";
 import { ThreadConcurrencySettings } from "../../ThreadConcurrencySettings";
-import { KeysPage } from "../../keys/KeysPage";
 import { ExperimentalFeaturesRow, NewBotEffortRow } from "../../AppSettingsRows";
 import { useSettingsShell } from "../settings-shell";
 
 export function AiPage() {
-  return <>
-    <div data-settings-block="providers" className="scroll-mt-4">
-      <AiProvidersPanel />
-    </div>
-    <PlanUsage />
-    <SettingsGroup label={t("keys.section.helpers")} block="ai-keys">
-      <KeysPage bare flat only={["helpers"]} />
-    </SettingsGroup>
-    <SettingsGroup label={t("settings.ai.backupModel")} block="backup-model"><AutomaticRecoverySettings /></SettingsGroup>
-    <DecisionModelSettings />
-    <ImageGenerationSettings />
-  </>;
+  return <AiProvidersPanel />;
 }
 
 export function BotsPage() {
@@ -54,12 +37,5 @@ export function BotsPage() {
     </SettingsGroup>
     {skillsLibraryEnabled(config) && <div data-settings-block="skills"><SkillsSection /></div>}
     <div data-settings-block="early"><ExperimentalFeaturesRow /></div>
-  </>;
-}
-
-export function DesktopsPage() {
-  const { ctx } = useSettingsShell();
-  return <>
-    {ctx.savedSteps && <SettingsGroup label={t("settings.desktops.automation")} block="automation"><SettingsRows><SavedStepsRow /></SettingsRows></SettingsGroup>}
   </>;
 }

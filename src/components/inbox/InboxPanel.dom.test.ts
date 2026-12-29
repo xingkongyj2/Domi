@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement, type ReactElement } from "react";
+import { act, createElement, Fragment, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -31,6 +31,7 @@ import { BOT_BUTTON, botButtonTone } from "@/lib/bot-button";
 import { closeInbox, currentInbox, currentInboxPanel, inboxVersion, openInbox, setInboxView, useInboxLoader } from "@/state/inbox";
 import { approvalRow, INBOX_NOW, inboxView, messageRow, questionRow, reportRow, settledRow } from "@/testing/inbox-fixture";
 import type { InboxRow, InboxView } from "../../../shared/inbox";
+import { SidebarActivityButton, SidebarInboxRow } from "../SidebarInboxRow";
 import { InboxCardSlot } from "./InboxCard";
 import { InboxPanel } from "./InboxPanel";
 
@@ -363,7 +364,7 @@ describe("the inbox's bot and status filters", () => {
     shown(inboxView([]));
     openInbox({ tab: "activity" });
     await mount(createElement(InboxPanel, { fullPage: true }), [team]);
-    expect(document.querySelector("[data-inbox-list], [data-home-tab-badge]")).toBeNull();
+    expect(document.querySelector("[data-inbox-list]")).toBeNull();
     expect(document.querySelector('[data-inbox-active] [data-workbench-thread="team"]')?.textContent).toContain("等其他人回复");
     await click("[data-inbox-filter-trigger]");
     await click('[data-inbox-filter-popover] input[type="checkbox"]');
@@ -540,39 +541,35 @@ describe("the inbox's bot and status filters", () => {
     expect(emptySource.querySelector("svg")).not.toBeNull();
   });
 
-  it("keeps both Home labels and distinct mascots visible with an accessible activity alert", async () => {
+  it("opens Activity independently of Home, including from a reading view", async () => {
     shown(inboxView([questionRow]));
     openInbox();
-    await mount(createElement(InboxPanel, { fullPage: true }), [ben]);
-    const workspace = document.querySelector<HTMLButtonElement>('[data-home-tab="workspace"]')!;
-    const activity = document.querySelector<HTMLButtonElement>('[data-home-tab="activity"]')!;
-    expect([workspace, activity].map(tab => tab.querySelector("[data-home-tab-label]")?.textContent)).toEqual(["工作台", "动态"]);
-    expect([workspace, activity].map(tab => tab.querySelector("[data-tuanzi-shape]")?.getAttribute("data-tuanzi-shape"))).toEqual(["mochi", "bell"]);
-    for (const tab of [workspace, activity]) expect(tab.querySelector('[data-tuanzi-material="fur"][data-tuanzi-charm="plain"]')).not.toBeNull();
-    const selectedLabel = () => document.querySelector('[data-home-tab][aria-selected="true"] [data-home-tab-label]')?.textContent;
-    expect(selectedLabel()).toBe("工作台");
-    expect(activity.getAttribute("aria-label")).toBe("动态 (1)");
-    expect(activity.querySelector("[data-home-tab-badge]")).not.toBeNull();
+    await mount(createElement(Fragment, null,
+      createElement(SidebarInboxRow, { icons: false, large: false, running: false }),
+      createElement(SidebarActivityButton),
+      createElement(InboxPanel, { fullPage: true })), [ben]);
+    const home = document.querySelector<HTMLButtonElement>("[data-sidebar-inbox]")!;
+    const activity = document.querySelector<HTMLButtonElement>("[data-sidebar-activity]")!;
+    expect(document.querySelector("[data-home-top-tabs], [data-home-tab]")).toBeNull();
+    expect(home.getAttribute("aria-current")).toBe("page");
+    expect(activity.hasAttribute("aria-current")).toBe(false);
+    expect(activity.querySelector("[data-inbox-activity]")).not.toBeNull();
     expect(document.querySelector("[data-home-greeting]")).not.toBeNull();
     expect(document.querySelector("[data-home-activity-panel]")).toBeNull();
 
     await act(async () => activity.click());
-    expect(selectedLabel()).toBe("动态");
-    expect([workspace.tabIndex, activity.tabIndex]).toEqual([-1, 0]);
+    expect(activity.getAttribute("aria-current")).toBe("page");
+    expect(home.hasAttribute("aria-current")).toBe(false);
+    expect(document.querySelector("main h1")?.textContent).toBe("动态");
     expect(document.querySelector("[data-home-greeting]")).toBeNull();
-    expect(document.querySelector("[data-home-activity-panel]")).not.toBeNull();
-
-    await act(async () => {
-      activity.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
-    });
-    expect(document.activeElement).toBe(workspace);
-    expect(selectedLabel()).toBe("工作台");
-    expect([workspace.tabIndex, activity.tabIndex]).toEqual([0, -1]);
+    await click('[data-inbox-row="line-question"] button');
+    expect(document.querySelector("[data-inbox-reading]")).not.toBeNull();
+    await act(async () => home.click());
+    expect(document.querySelector("[data-inbox-reading]")).toBeNull();
     expect(document.querySelector("[data-home-greeting]")).not.toBeNull();
-    expect(document.querySelector("[data-home-activity-panel]")).toBeNull();
-
+    expect(home.getAttribute("aria-current")).toBe("page");
     await act(async () => shown(inboxView([])));
     expect(activity.getAttribute("aria-label")).toBe("动态");
-    expect(activity.querySelector("[data-home-tab-badge]")).toBeNull();
+    expect(activity.querySelector("[data-inbox-activity]")).toBeNull();
   });
 });

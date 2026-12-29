@@ -1,11 +1,12 @@
 import { Ellipsis, FolderPlus, LayoutGrid, List, PanelLeft, Plus, Upload } from "lucide-react";
 import { NavigationIcon } from "../NavigationIcon";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ToolPage } from "@/components/ToolPageShell";
+import { TOOL_PAGE_TITLE, ToolPage } from "@/components/ToolPageShell";
+import { useCaptionChrome } from "@/components/DesktopCapabilities";
 import { t } from "@/lib/i18n";
 import { MAX_NOTE_BYTES, MAX_NOTE_FOLDER_DEPTH, type NoteFolderPath } from "../../../shared/notes";
 import { NewNoteFolder } from "./NewNoteFolder";
-import domiFolder from "./domi-folder.webp";
+import { NotesMascot } from "./NotesMascot";
 import { NoteWorkspace } from "./NoteWorkspace";
 import { NoteNavigation } from "./NoteLinks";
 import { NoteSearch } from "./NoteSearch";
@@ -43,6 +44,7 @@ function NoteSaveError({ draft, creating, onCopy }: { draft: NoteDraft; creating
 }
 
 export function NotesPage({ visible }: { visible: boolean }) {
+  const { dragProps } = useCaptionChrome();
   const notes = useNotes(visible);
   const { listing, folder, openFolder, createFolder, listStatus, selection, creating, createFailed, select, create, clearSelection, retryList, actions } = notes;
   const { notes: items, folders } = listing;
@@ -118,7 +120,8 @@ export function NotesPage({ visible }: { visible: boolean }) {
   };
   const backLabel = t(atRoot ? "notes.title" : selection ? "notes.list" : "notes.parent");
   const header = (tools?: ReactNode) => (
-    <div className="notes-document-header">
+    <div className="notes-document-header tool-page-heading" {...dragProps}>
+      {atRoot && !selection && <h1 className={TOOL_PAGE_TITLE} title={title}>{title}</h1>}
       {canPick && <button ref={openList} type="button" className="ui-icon-button notes-mobile-toggle"
         aria-label={t("notes.expand")} title={t("notes.expand")} aria-expanded={mobileList} aria-controls={listId}
         onClick={() => setMobileList(true)}>
@@ -157,18 +160,18 @@ export function NotesPage({ visible }: { visible: boolean }) {
   );
 
   return <ToolPage label={title}>
-    <div className="notes-page" data-collapsed={collapsed || undefined} data-note-open={selection ? "" : undefined}
+    <div className="notes-page tool-page-column" data-collapsed={collapsed || undefined} data-note-open={selection ? "" : undefined}
       data-mobile-list={mobileList && canPick ? "" : undefined}
       inert={actions.changing || importing || folderForm}>
       <div id={listId} className="notes-list" onKeyDown={(event) => {
         if (mobileList && event.key === "Escape" && !event.defaultPrevented) dismissList();
       }}>
-        <div className="notes-list-header">
+        <div className="notes-list-header tool-page-heading" {...dragProps}>
           <button ref={closeList} type="button" className="ui-icon-button notes-mobile-toggle"
             aria-label={t("notes.collapse")} onClick={dismissList}>
             <NavigationIcon name="back" className="rtl:rotate-180" />
           </button>
-          <span className="notes-mobile-title">{title}</span>
+          <h1 className={TOOL_PAGE_TITLE} title={title}>{title}</h1>
           <button type="button" className="ui-icon-button" aria-haspopup="dialog" aria-label={t("notes.newFolder")}
             title={t("notes.newFolder")} disabled={folderDisabled} onClick={() => setFolderForm(true)}>
             <FolderPlus size={16} aria-hidden="true" />
@@ -176,7 +179,7 @@ export function NotesPage({ visible }: { visible: boolean }) {
           <button type="button" className="ui-icon-button notes-hide-sidebar" aria-label={t("notes.collapse")} aria-expanded={true} aria-controls={listId}
             title={t("notes.collapse")} onClick={() => setCollapsed(true)}><PanelLeft size={16} aria-hidden="true" /></button>
         </div>
-        <div className="min-h-0 overflow-y-auto px-3 pb-3">
+        <div className="min-h-0 overflow-y-auto pb-3 pe-3">
           <NoteTree notes={notes} disabled={list.disabled} onOpen={open} />
         </div>
         <NoteDivider controls={listId} />
@@ -209,7 +212,7 @@ export function NotesPage({ visible }: { visible: boolean }) {
             <NoteList {...list} view={gallery ? "gallery" : "list"} />
           </div> : listStatus === "ready" && (
             <div className="notes-empty-state notes-idle" role="status">
-              <img src={domiFolder} width={672} height={448} alt="" draggable={false} />
+              <NotesMascot />
               <p>{t(!atRoot ? "notes.emptyFolder" : empty ? "notes.empty" : "notes.noFileOpen")}</p>
             </div>
           )}

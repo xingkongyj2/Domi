@@ -3,6 +3,9 @@ import { z } from "zod";
 import { LOCAL_APP_NAME_MAX, type LocalAppsList } from "../../shared/local-apps.ts";
 import { webOrigin } from "../../shared/app-frame/csp.ts";
 import type { LocalApps } from "../local-apps/service.ts";
+import { userError } from "../user-errors.ts";
+import type { Store } from "../store.ts";
+import { canAccessWebsite, websiteBuilderFor, websiteOwner } from "../local-apps/website.ts";
 import { nameOf } from "../local-apps/service.ts";
 import type { LocalAppRecord } from "../local-apps/store.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -10,12 +13,7 @@ import { PASS, type RouteHandler } from "./table.ts";
 
 export interface LocalAppsRouteDeps {
   apps: LocalApps;
-  store: {
-    bot(id: string): unknown;
-    botByThread(threadId: string): { id: string } | null;
-    groupByThread(threadId: string): unknown;
-    taskByThread(botId: string, threadId: string): unknown;
-  };
+  store: Pick<Store, "bots" | "bot" | "groupByThread" | "taskByThread">;
   /** False once a session has ended: a folder app's files stop answering it. */
   live?(auth: RequestAuth): boolean;
 }
@@ -27,8 +25,6 @@ const ID = /^[\w-]{1,128}$/;
 const saveBody = z.object({ botId: z.string().regex(ID), threadId: z.string().regex(ID), messageId: z.string().regex(ID) }).strict();
 const patchBody = z.object({ name: z.string().max(LOCAL_APP_NAME_MAX * 4).optional(), pinnedRev: z.number().int().min(0).max(999_999).nullable().optional() }).strict();
 
-const ownerOf = (auth: RequestAuth) => (auth.kind === "session" ? `session:${auth.session.id}` : undefined);
-
 export function createLocalAppsRoutes(deps: LocalAppsRouteDeps): RouteHandler {
   const { apps, store } = deps;
 
@@ -36,7 +32,7 @@ export function createLocalAppsRoutes(deps: LocalAppsRouteDeps): RouteHandler {
     if (path === LIST) {
       if (method === "GET") {
         res.setHeader("cache-control", "private, no-store");
-        return json(res, 200, { apps: apps.list().map(apps.view) } satisfies LocalAppsList);
+        return json(res, 200, { apps: apps.list().filter((app) => canAccessWebsite(auth, app)).map(apps.view) } satisfies LocalAppsList);
       }
       if (method !== "POST") return PASS;
       const body = saveBody.safeParse(await readBody(req, 4_096));
@@ -44,7 +40,8 @@ export function createLocalAppsRoutes(deps: LocalAppsRouteDeps): RouteHandler {
       const { botId, threadId, messageId } = body.data;
       if (store.groupByThread(threadId)) return json(res, 409, { error: "A page in a room can't be saved as an app." });
       if (!store.bot(botId) || !store.taskByThread(botId, threadId)) return json(res, 404, { error: "no such conversation" });
-      const saved = apps.save({ botId, threadId, messageId, owner: ownerOf(auth) });
+      if (websiteBuilderFor(auth, store.bots) !== botId) return json(res, 403, userError("serverError.website.primary"));
+      const saved = apps.save({ botId, threadId, messageId, owner: websiteOwner(auth) });
       if (!saved.ok) return json(res, saved.status, { error: saved.error });
       return json(res, saved.created ? 201 : 200, { app: apps.view(saved.app) });
     }
@@ -52,7 +49,7 @@ export function createLocalAppsRoutes(deps: LocalAppsRouteDeps): RouteHandler {
     const m = ONE.exec(path);
     if (!m) return PASS;
     const record = apps.get(m[1]!);
-    if (!record) return json(res, 404, { error: "No such app." });
+    if (!record || !canAccessWebsite(auth, record)) return json(res, 404, { error: "No such app." });
 
     if (m[2]) {
       if (method !== "GET") return PASS;

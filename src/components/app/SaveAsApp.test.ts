@@ -22,7 +22,7 @@ const SAVED: LocalApp = { id: "la_board0000000000000", name: "Sales board", botI
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const fetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 const dispatch = vi.fn();
-const store = { state: {}, dispatch, flushBotPatches: vi.fn(async () => null) } as unknown as ReturnType<typeof useStore>;
+const store = { state: { bots: [{ id: "pepper", defaultBot: {} }] }, dispatch, flushBotPatches: vi.fn(async () => null) } as unknown as ReturnType<typeof useStore>;
 let listed: LocalApp[];
 let saveAnswer: () => Response;
 let host: HTMLDivElement;
@@ -67,22 +67,22 @@ afterEach(() => {
 describe("Save as app", () => {
   it("saves the page with no questions, then reads Saved · Open and opens the app", async () => {
     await render(row());
-    expect(saveButton()?.textContent).toBe("Save as app");
+    expect(saveButton()?.textContent).toBe("保存到我的网站");
     await act(async () => saveButton()!.click());
     await settle();
     const post = fetchMock.mock.calls.find(([path, init]) => path.endsWith("/api/local-apps") && init?.method === "POST")!;
     expect(JSON.parse(String(post[1]!.body))).toEqual({ botId: "pepper", threadId: "t1", messageId: "a1" });
-    expect(saveButton()?.textContent).toBe("Saved · Open");
+    expect(saveButton()?.textContent).toBe("打开网站");
     expect(document.querySelector("[role=dialog], [role=alertdialog]")).toBeNull();
     await act(async () => saveButton()!.click());
-    expect(dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "publishedApps", anchor: `local-app:${SAVED.id}` });
+    expect(dispatch).toHaveBeenCalledWith({ type: "showWebsites", id: SAVED.id });
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
   });
 
   it("knows a page that is already saved", async () => {
     resetLocalApps([SAVED]);
     await render(row());
-    expect(saveButton()?.textContent).toBe("Saved · Open");
+    expect(saveButton()?.textContent).toBe("打开网站");
   });
 
   it("says so when the page couldn't be saved", async () => {
@@ -90,8 +90,8 @@ describe("Save as app", () => {
     await render(row());
     await act(async () => saveButton()!.click());
     await settle();
-    expect(host.querySelector("[data-page-save-app-failed]")?.textContent).toBe("This page couldn't be saved as an app. Try again.");
-    expect(saveButton()?.textContent).toBe("Save as app");
+    expect(host.querySelector("[data-page-save-app-failed]")?.textContent).toBe("无法保存网站，请重试。");
+    expect(saveButton()?.textContent).toBe("保存到我的网站");
   });
 
   it("is not offered in a room or for an app from an MCP server", async () => {

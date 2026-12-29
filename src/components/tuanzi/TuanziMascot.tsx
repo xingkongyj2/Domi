@@ -3,11 +3,15 @@ import type { CursorAvatarHandle, CursorState } from "@/lib/mascot";
 import { usePrefersReducedMotion } from "../mascot-clock";
 import { mascotStyle, tuanziStyleForColor } from "./mascots";
 import type { TuanziColor, TuanziShape } from "../../../shared/tuanzi-bodies";
-import { pigments } from "./artwork";
+import { furTones } from "./artwork";
 import { Expression, Ornament, placement } from "./TuanziDetails";
 import { useGlobalPointer } from "./useGlobalPointer";
 import type { MausColor } from "../../../shared/wire";
 import type { MascotFaceColor } from "../../../shared/bot-avatar";
+import mochi from "../onboarding/art/mochi.webp";
+import spark from "../onboarding/art/star.webp";
+import square from "../onboarding/art/square.webp";
+import bloom from "../onboarding/art/bloom.webp";
 
 export type TuanziMood = "idle" | "thinking" | "happy" | "working" | "sleep";
 
@@ -74,6 +78,12 @@ function darkFill(hex: string) {
 }
 
 const skins = import.meta.glob<string>("./skins/*-{fur,scene}.webp", { eager: true, import: "default" });
+const originalFur: Partial<Record<TuanziShape, [TuanziColor, string]>> = {
+  mochi: ["yellow", mochi],
+  spark: ["blue", spark],
+  square: ["green", square],
+  bloom: ["pink", bloom],
+};
 
 function PlushBody({ id, color, shape, fill, size }: {
   id: string;
@@ -82,7 +92,10 @@ function PlushBody({ id, color, shape, fill, size }: {
   size: number;
   fill?: string;
 }) {
-  const palette = pigments[color];
+  const original = originalFur[shape];
+  if (!fill && size >= 64 && original?.[0] === color) {
+    return <image href={original[1]} x="-132" y="-132" width="264" height="264" />;
+  }
   const texture = size > 112 ? "scene" : "fur";
   function channel(offset: number) {
     const read = (hex: string) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
@@ -90,7 +103,7 @@ function PlushBody({ id, color, shape, fill, size }: {
       const value = read(fill.slice(1));
       return [value * .35, value * .72, value, value + (1 - value) * .5, 1].join(" ");
     }
-    return [4, 3, 2, 1, 0].map(index => read(palette[index])).join(" ");
+    return furTones[color].map(read).join(" ");
   }
   return (
     <>
@@ -154,7 +167,7 @@ export const TuanziMascot = forwardRef<CursorAvatarHandle, TuanziMascotProps>(fu
       ? "#ffffff"
       : faceColor === "black"
         ? "#111113"
-        : "#14101f";
+        : "#251622";
   const effectiveMood: TuanziMood = explicitMood ?? moodFromState(state);
   const canAnimate = animated && !reduced;
   const pointer = useGlobalPointer(trackPointer && canAnimate);

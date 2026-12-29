@@ -130,7 +130,6 @@ describe("chat width", () => {
       "StatusActivityRow",
       "FirstReplyRescueRow",
       "PartlyDoneRow",
-      "HelperKeySuggestion",
       "TemplateCard",
       "SettingsCard",
       "inbox/InboxCard",

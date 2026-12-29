@@ -95,7 +95,7 @@ const PROVIDERS: Record<ImageProvider, {
 }> = {
   aliyun: {
     name: "阿里云百炼",
-    missing: "请先在「设置 → 大模型 → 小助手与图片」配置阿里云百炼 API 密钥",
+    missing: "未配置阿里云百炼 API 密钥",
     key: (cfg) => cfg.imageGen?.aliyunKey?.trim() || cfg.qwenApi?.key?.trim(),
     url: (cfg) => `${aliyunImageUrl(cfg).replace(/\/api\/v1.*$/u, "")}/api/v1/services/aigc/multimodal-generation/generation`,
     body: (request) => ({

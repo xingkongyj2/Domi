@@ -1,5 +1,3 @@
-// Settings → Features → Skill Burger, as the server sees it: off unless config.json says true, and off it takes the run
-// and edit tools out of every conversation's list.
 import { describe, expect, it } from "vitest";
 
 import { agentsServerEnv, type AgentsConversation } from "../agents-turn.ts";

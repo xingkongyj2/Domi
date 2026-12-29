@@ -10,7 +10,7 @@ import { preloadSettingsPage } from "./pages/SettingsPageBody";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "../GlassScrollFrame";
 import { SIDEBAR_NAV_HOVER, SIDEBAR_NAV_SHAPE, SidebarNavRow } from "../SidebarNavRow";
 import { NavigationIcon } from "../NavigationIcon";
-import { SidebarNavHeader, SidebarSimpleSearchBar } from "../SidebarSimpleTop";
+import { SettingsCloseButton, SidebarSimpleNavTop, SidebarSimpleSearchBar } from "../SidebarSimpleTop";
 
 export function ownerLabel(owner: SettingsOwner, place: SettingsPlace, desktop: boolean): string {
   if (owner === "place") return place.name;
@@ -57,6 +57,7 @@ export interface NavProps {
   onKey: (entry: KeyEntry) => void;
   onClose: () => void;
   narrow: boolean;
+  hasHeader?: boolean;
   compact?: boolean;
   onSearch?: () => void;
   searchOnly?: boolean;
@@ -65,7 +66,7 @@ export interface NavProps {
 
 export function SettingsSearchField({ query, onQuery, onClose, onFirst }: { query: string; onQuery: (query: string) => void; onClose: () => void; onFirst: () => void }) {
   return <SidebarSimpleSearchBar
-    className={cn(SIDEBAR_NAV_SHAPE, "gap-2.5 [&>svg]:mx-0.5 [&>svg]:size-4")}
+    className={cn(SIDEBAR_NAV_SHAPE, "gap-2.5 hover:focus-within:bg-composer [&>svg]:mx-0.5 [&>svg]:size-4")}
     inputData={{ "data-settings-search": "" }}
     query={query}
     onQuery={onQuery}
@@ -92,7 +93,7 @@ function moveFocus(event: ReactKeyboardEvent<HTMLElement>) {
   items[next]?.focus();
 }
 
-export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, onKey, onQuery, onOpen, onHit, onClose, narrow, compact = false, onSearch, searchOnly = false, searchOpen = false }: NavProps) {
+export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, onKey, onQuery, onOpen, onHit, onClose, narrow, hasHeader, compact = false, onSearch, searchOnly = false, searchOpen = false }: NavProps) {
   const navRef = useRef<HTMLElement>(null);
   const currentPage = searchOpen ? null : current;
   const searchField = <SettingsSearchField query={query} onQuery={onQuery} onClose={onClose}
@@ -102,10 +103,16 @@ export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, 
       <GlassScrollFrame className="flex-1" fade>
         <GlassBar edge="top" className="z-20">
           {compact && onSearch ? (
-            <SidebarNavRow label={t("settings.searchAria")} iconsOnly icon={() => <NavigationIcon name="search" />}
-              active={searchOpen} aria-current={undefined} aria-expanded={searchOpen} onClick={onSearch} />
+            <div className="flex flex-col items-center gap-0.5">
+              <SettingsCloseButton onClose={onClose} />
+              <SidebarNavRow label={t("settings.searchAria")} iconsOnly icon={() => <NavigationIcon name="search" />}
+                active={searchOpen} aria-current={undefined} aria-expanded={searchOpen} onClick={onSearch} />
+            </div>
           ) : narrow || searchOnly ? <div className="px-3 py-2">{searchField}</div> : (
-            <SidebarNavHeader><div className="flex py-1">{searchField}</div></SidebarNavHeader>
+            <>
+              {!hasHeader && <SidebarSimpleNavTop onCloseSettings={onClose} />}
+              <div className="flex px-3 pb-1.5 pt-1">{searchField}</div>
+            </>
           )}
         </GlassBar>
         <GlassScroller onKeyDown={moveFocus} className={compact ? "px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "ps-3 pe-1 [scrollbar-gutter:stable]"}>
@@ -199,25 +206,14 @@ function HitRow({ ctx, place, hit, query, onHit }: { ctx: SettingsContext; place
   );
 }
 
-const PAGE_OWNER: Record<SettingsPageId, SettingsOwner> = {
-  ai: "place", assistants: "place", skillMarket: "place", publishedApps: "place", bots: "place", desktops: "place", transfer: "place",
-  data: "place", app: "app", general: "app", appearance: "app", features: "place",
-};
-
-const PAGE_KEY: Partial<Record<SettingsPageId, Parameters<typeof t>[0]>> = {
-  ai: "settings.group.ai", assistants: "settings.page.assistants", skillMarket: "settings.page.skillMarket", publishedApps: "publishedApps.title", bots: "settings.page.bots", desktops: "settings.page.desktops",
-  transfer: "settings.page.importExport", data: "settings.page.data",
-  general: "settings.section.general", appearance: "settings.section.appearance", features: "settings.page.features",
-};
-
 /** A result's second line: its owner and its page ("This computer › Devices"), or what a jump opens. */
 export function searchWhere(hit: SearchHit, place: SettingsPlace, ctx: SettingsContext): { owner: string; page?: string } | null {
   const entry = hit.entry;
   if (entry.jump) return { owner: searchLocation(hit, place, ctx) };
   if (entry.id.startsWith("page:") && entry.page === "app") return null;
-  const owner = PAGE_OWNER[entry.page];
-  const ownerName = hit.elsewhere ? t("rail.thisComputer") : owner === "place" ? place.name : ownerLabel(owner, place, ctx.desktop);
-  const pageKey = PAGE_KEY[entry.page];
+  const page = pageById(entry.page);
+  const ownerName = hit.elsewhere ? t("rail.thisComputer") : ownerLabel(page.owner, place, ctx.desktop);
+  const pageKey = page.id === "app" ? null : page.labelKey;
   return { owner: ownerName, ...(pageKey && !entry.id.startsWith("page:") ? { page: t(pageKey) } : {}) };
 }
 
@@ -227,9 +223,9 @@ export function searchLocation(hit: SearchHit, place: SettingsPlace, ctx: Settin
   if (entry.jump === "bot") return t("settings.search.onEachBot");
   if (entry.jump === "automations") return t("settings.search.opensAutomations");
   if (entry.jump === "shortcuts") return t("settings.search.opensShortcuts");
-  const owner = PAGE_OWNER[entry.page];
-  const ownerName = hit.elsewhere ? t("rail.thisComputer") : owner === "place" ? place.name : ownerLabel(owner, place, ctx.desktop);
-  const pageKey = PAGE_KEY[entry.page];
+  const page = pageById(entry.page);
+  const ownerName = hit.elsewhere ? t("rail.thisComputer") : ownerLabel(page.owner, place, ctx.desktop);
+  const pageKey = page.id === "app" ? null : page.labelKey;
   const parts: string[] = [ownerName];
   if (pageKey && !entry.id.startsWith("page:")) parts.push(t(pageKey));
   const label = hitLabel(hit, ctx.desktop);

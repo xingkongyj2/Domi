@@ -4,7 +4,7 @@ import { SettingRow, Switch } from "./SettingsPrimitives";
 
 type OpenAtLogin = { available: boolean; on: boolean };
 
-export function OpenAtLoginRow({ simple = false }: { simple?: boolean }) {
+export function OpenAtLoginRow({ simple = false, autoStart }: { simple?: boolean; autoStart?: boolean }) {
   const bridge = window.ogb?.openAtLogin;
   const [state, setState] = useState<OpenAtLogin | null>(null);
   const [busy, setBusy] = useState(false);
@@ -13,7 +13,7 @@ export function OpenAtLoginRow({ simple = false }: { simple?: boolean }) {
     let alive = true;
     void bridge?.state().then((next) => { if (alive) setState(next); }).catch(() => {});
     return () => { alive = false; };
-  }, [bridge]);
+  }, [bridge, autoStart]);
   if (!bridge || !state?.available) return null;
   const set = (on: boolean) => {
     setBusy(true); setFailed(false);

@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { TUANZI_PRESETS, TUANZI_SHAPES, tuanziBodyId } from "../../shared/tuanzi-bodies";
 
 import {
   BotAvatar,
@@ -42,6 +43,29 @@ describe("MausAvatar body", () => {
       expect(markup).not.toContain("cat.webp");
     },
   );
+
+  it.each([
+    [TUANZI_PRESETS.sun, "mochi"],
+    [TUANZI_PRESETS.travel, "star"],
+    [TUANZI_PRESETS.writing, "bloom"],
+    [TUANZI_PRESETS.sheets, "square"],
+  ] as const)("uses the first-meet artwork for %s at scene size", (preset, file) => {
+    const markup = render({ bodyId: tuanziBodyId(preset), size: 80 });
+    expect(markup).toContain(`/onboarding/art/${file}.webp`);
+    expect(markup).toContain("tuanzi-expression");
+  });
+
+  it.each(TUANZI_SHAPES)("uses fur on %s in the picker and in custom colours", (shape) => {
+    const bodyId = tuanziBodyId(`mix-purple-${shape}-plain-fur`);
+    expect(render({ bodyId, size: 32 })).toContain(`${shape}-fur.webp`);
+    expect(render({ bodyId, size: 160 })).toContain(`${shape}-scene.webp`);
+  });
+
+  it("keeps a custom tint when enlarging an onboarding shape", () => {
+    const custom = render({ color: "yellow", bodyColor: "#34126a", size: 160 });
+    expect(custom).toContain("mochi-scene.webp");
+    expect(custom).toContain("<feComponentTransfer");
+  });
 
   it("keeps legacy shape IDs and uses matching Domi silhouettes", () => {
     expect(render({ bodyId: "star" })).toContain('data-object-body="star"');

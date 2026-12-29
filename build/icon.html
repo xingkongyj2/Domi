@@ -1,1 +1,31 @@
-<!doctype html><style>html,body{margin:0;background:transparent}</style><img src="icon.svg" width="1024" height="1024">
+<!doctype html>
+<meta charset="utf-8">
+<title>Domi</title>
+<style>
+  body { margin: 0; background: transparent; }
+  svg { display: block; width: 100vmin; height: 100vmin; }
+</style>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-114 -114 228 228" role="img" aria-label="Domi">
+  <defs>
+    <radialGradient id="blush">
+      <stop stop-color="#ff6049" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#ff5749" stop-opacity="0"/>
+    </radialGradient>
+    <g id="eye">
+      <ellipse rx="11.5" ry="20.5"/>
+      <circle cx="3.3" cy="-10.6" r="1.2" fill="#fffdfb"/>
+    </g>
+  </defs>
+  <g transform="translate(0 -2) rotate(-8)">
+    <image href="../src/components/onboarding/art/mochi.webp" x="-132" y="-132" width="264" height="264"/>
+    <g transform="translate(3 -4) scale(1.07)" fill="#251622">
+      <ellipse cx="-45" cy="10" rx="20" ry="13" fill="url(#blush)"/>
+      <ellipse cx="45" cy="10" rx="20" ry="13" fill="url(#blush)"/>
+      <use href="#eye" x="-25" y="-8"/>
+      <use href="#eye" x="25" y="-8"/>
+      <ellipse cx="-28" cy="-15.5" rx="3.6" ry="4.5" fill="#fffdfb"/>
+      <path transform="translate(22 -15)" d="M0 -7 Q1 -1 6 0 Q1 1 0 7 Q-1 1 -6 0 Q-1 -1 0 -7Z" fill="#fffdfb"/>
+      <path d="M-17 16Q-1 40 19 15" fill="none" stroke="#251622" stroke-width="7" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

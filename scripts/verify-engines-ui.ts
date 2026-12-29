@@ -89,6 +89,21 @@ try {
         const path = req.url?.split("?")[0];
         const json = (value: unknown, status = 200) => { res.statusCode = status; res.setHeader("content-type", "application/json"); res.end(JSON.stringify(value)); };
         if (path === "/api/instances" && req.method === "GET") return json({ instances });
+        if (path === "/api/plan-usage") {
+          const now = Date.now();
+          const window = (usedPercent: number, minutes: number) => ({
+            available: true, usedPercent, remainingPercent: 100 - usedPercent, resetsAt: new Date(now + minutes * 60_000).toISOString(),
+          });
+          return json({ fetchedAt: new Date(now).toISOString(), providers: [
+            { id: "claude", name: "Claude", driver: "claude", plan: "Pro", ok: true, error: null,
+              fiveHour: window(32, 133), weekly: window(61, 4860), extra: [],
+              models: [{ name: "Sonnet", windows: [{ label: "Weekly", ...window(76, 4860) }] }] },
+            { id: "codex", name: "Codex", driver: "codex", plan: "Plus", ok: true, error: null,
+              fiveHour: window(17, 52), weekly: window(82, 6420), extra: [] },
+            { id: "antigravity", name: "Antigravity", driver: "antigravity", plan: null, ok: true, error: null,
+              fiveHour: window(49, 35), weekly: window(92, 2160), extra: [] },
+          ] });
+        }
         const iconPatch = /^\/api\/instances\/([\w.-]+)\/icon$/.exec(path ?? "");
         if (iconPatch && req.method === "PATCH") {
           void requestJson(req).then((value) => {

@@ -6,6 +6,7 @@ import { useStore } from "@/state/store";
 import { FLOAT_SURFACE } from "./elevated";
 import { NavigationIcon } from "./NavigationIcon";
 import { SettingsModal } from "./lazy-screens";
+import { SidebarActivityButton } from "./SidebarInboxRow";
 import { SidebarFooterNav } from "./SidebarFooterNav";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
 import { SidebarUpdateButton } from "./SidebarUpdateButton";
@@ -60,6 +61,14 @@ export function SidebarSettingsButton({ variant = "simple" }: { variant?: "simpl
   );
 }
 
+export function SidebarFooterActions({ variant }: { variant: "rail" | "simple" }) {
+  return <>
+    <SidebarUpdateButton variant={variant} />
+    <SidebarActivityButton />
+    <SidebarSettingsButton variant={variant} />
+  </>;
+}
+
 function SimpleSidebarFooter({ archived }: { archived?: ArchivedBots }) {
   const place = useSimplePlace();
   const account = useSimpleAccount(place, archived);
@@ -73,8 +82,7 @@ function SimpleSidebarFooter({ archived }: { archived?: ArchivedBots }) {
         <div className="min-w-0 flex-1">
           <SidebarProfileMenu simple={account} />
         </div>
-        <SidebarUpdateButton variant="simple" />
-        <SidebarSettingsButton variant="simple" />
+        <SidebarFooterActions variant="simple" />
       </div>
     </div>
   );
@@ -93,8 +101,7 @@ export function SidebarFooter({ density, simple = false, archived, toolsCollapse
       <SidebarFooterNav density={density} collapsed={toolsCollapsed} onToggleCollapsed={onToggleTools} />
       {density === "icons" ? (
         <div data-sidebar-footer-dock="" className={cn(FLOAT_SURFACE, "flex flex-col items-center gap-1 rounded-2xl p-1")}>
-          <SidebarUpdateButton variant="rail" />
-          <SidebarSettingsButton variant="rail" />
+          <SidebarFooterActions variant="rail" />
           <SidebarProfileMenu iconOnly rail />
         </div>
       ) : (
@@ -105,8 +112,7 @@ export function SidebarFooter({ density, simple = false, archived, toolsCollapse
           <div className="min-w-0 flex-1">
             <SidebarProfileMenu />
           </div>
-          <SidebarUpdateButton variant="simple" />
-          <SidebarSettingsButton variant="simple" />
+          <SidebarFooterActions variant="simple" />
         </div>
       )}
     </div>

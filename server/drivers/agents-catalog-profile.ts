@@ -6,6 +6,7 @@ import { toolsOffFromEnv, type ToolGroup } from "../../shared/tool-groups.ts";
  * authenticates and scopes every call. */
 export interface CatalogProfile {
   assistantWorkspace?: "media";
+  websiteBuilder?: boolean;
   skillAuthoring: boolean;
   /** Skill Burgers are on here: run_workflow and workflow_edit are mounted. Absent means on. */
   skillBurger?: boolean;
@@ -49,6 +50,7 @@ export interface CatalogProfile {
 /** Everything is off unless the harness says "1". */
 export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
   return {
+    websiteBuilder: env.OMB_WEBSITE_BUILDER !== "0",
     skillAuthoring: env.OMB_SKILL_AUTHORING_ENABLED === "1",
     skillBurger: env.OMB_SKILL_BURGER !== "0",
     sharedComputers: env.OMB_SHARED_COMPUTERS_ENABLED === "1",
