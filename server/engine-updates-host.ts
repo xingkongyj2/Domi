@@ -75,6 +75,16 @@ export function antigravityManagedRuntime(
   };
 }
 
+export function needsDefaultClaude(instances: Readonly<Record<string, { driver: string; config?: unknown }>>, selections: Iterable<Selection>): boolean {
+  for (const selection of selections) {
+    const instance = selection?.instanceId && instances[selection.instanceId];
+    if (!instance || instance.driver !== "claudeAgent") continue;
+    const cli = (instance.config as { cli?: unknown } | undefined)?.cli;
+    if (cli === undefined || (typeof cli === "string" && (!cli.trim() || cli.trim() === "claude"))) return true;
+  }
+  return false;
+}
+
 function managedRuntimes(configuredClis: () => readonly string[], wanted: () => boolean, changed: () => void): Record<string, ManagedRuntime> {
   if (!antigravityManagedInstallAvailable()) return {};
   return { antigravityAgent: antigravityManagedRuntime(configuredClis, { wanted, changed }) };
@@ -87,10 +97,14 @@ export function engineUpdatesFor(deps: {
   configuredClis(): readonly string[];
   /** Antigravity is in use on this server (antigravityInUse). */
   antigravityWanted?(): boolean;
+  claudeWanted?(): boolean;
   updated(): void;
 }): EngineUpdater {
+  const plans = enginePlans(deps.drivers, managedRuntimes(deps.configuredClis, () => deps.antigravityWanted?.() === true, deps.updated));
+  const claude = plans.find(plan => plan.driverKind === "claudeAgent");
+  if (claude && deps.claudeWanted) claude.firstInstall = deps.claudeWanted;
   return createEngineUpdater({
-    plans: enginePlans(deps.drivers, managedRuntimes(deps.configuredClis, () => deps.antigravityWanted?.() === true, deps.updated)),
+    plans,
     statePath: join(DATA_DIR, "providers", "engine-updates.json"),
     turnRunning: deps.turnRunning,
     configuredClis: deps.configuredClis,

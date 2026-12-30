@@ -139,3 +139,26 @@ describe("the MCP servers of a turn whose model reads text only", () => {
     }
   });
 });
+
+describe.each(["kimiAgent", "qwenAgent", "antigravityAgent"])("Ego on %s", engine => {
+  const ego = { command: "/bin/ego-browser", args: ["mcp", "serve"], env: {} };
+  const servers = (extra: Partial<SendTurnInput> = {}) => acpMcpServers(turn({ integrations: { ego }, ...extra }), { http: true, engine });
+
+  it("keeps the browser tools and the engine schema profile through the MCP gate", () => {
+    const [server] = servers({ toolScope: { deny: ["mcp:ego:code_kill"] } });
+    expect(server).toMatchObject({ name: "ego", args: [SPAWNED_PROXIES.mcpGate] });
+    if (!server || !("env" in server)) throw new Error("Expected Ego stdio mount");
+    const env = Object.fromEntries(server.env.map(({ name, value }) => [name, value]));
+    expect(JSON.parse(env.OMB_GATE_UPSTREAM!)).toEqual(ego);
+    expect(JSON.parse(env.OMB_GATE_TOOL_SCOPE!)).toEqual({ allow: ["mcp:ego:space_open", "mcp:ego:code_run", "mcp:ego:code_poll", "mcp:ego:device_skill"] });
+    if (engine === "kimiAgent") expect(env[TOOL_SCHEMA_PROFILE_ENV]).toBe("moonshot");
+  });
+
+  it("omits Ego when disabled, confined or missing either required tool", () => {
+    expect(servers({ integrations: {} })).toEqual([]);
+    expect(servers({ guestConfined: true })).toEqual([]);
+    expect(servers({ linkLimited: true })).toEqual([]);
+    expect(servers({ toolScope: { deny: ["mcp:ego:code_run"] } })).toEqual([]);
+    expect(servers({ toolScope: { deny: ["mcp:ego:space_open"] } })).toEqual([]);
+  });
+});

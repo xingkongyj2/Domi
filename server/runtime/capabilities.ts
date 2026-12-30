@@ -18,6 +18,7 @@ const ENGINES: Readonly<Record<string, EngineRow>> = {
   antigravityAgent: { resume: true },
   kimiAgent: { resume: true },
   qwenAgent: { resume: true },
+  deepseekHarness: { resume: true },
   "openai-compat": CHAT_ROW,
 };
 

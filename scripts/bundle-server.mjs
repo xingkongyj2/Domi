@@ -47,6 +47,7 @@ const SHARED_ENTRY_POINTS = [
   "hooks/domi-hook.ts",
   "permission-proxy.ts",
   "harness-mcp-proxy.ts",
+  "mcp-gate.ts",
   "drivers/agents-proxy.ts",
   "drivers/dweb-proxy.ts",
   "drivers/chatgpt-plan-token-command.ts",

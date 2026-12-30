@@ -10,6 +10,7 @@ import { toolListShare } from "../tool-list-budget.ts";
 import { TOOL_SCHEMA_PROFILE_ENV, toolSchemaProfileFor, type ToolSchemaProfileId } from "../tool-schema-profile.ts";
 import { AGENTS_MCP_ENV } from "./agents-mcp-env.ts";
 import { shareToolBudget, TOOL_LIMIT_ENV, TOOL_LIMIT_HEADER } from "../tool-count-limit.ts";
+import { egoCliServer } from "./ego-mcp.ts";
 import { agentsToolList } from "./agents-mcp.ts";
 
 export interface TurnStdioMcpServer {
@@ -30,6 +31,8 @@ export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfil
     if (server) servers.push({ name, command: server.command, args: server.args, env: server.env ?? {} });
   };
   add("agents", turn.integrations?.agents);
+  const ego = egoCliServer(turn);
+  if (ego) add("ego", ego);
   add("composio", turn.integrations?.composio);
   add("data", turn.integrations?.data);
   add("email", turn.integrations?.email);
@@ -51,6 +54,7 @@ export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfil
   const profiled = (server: TurnStdioMcpServer) =>
     schemaProfile ? { ...server, env: { ...server.env, [TOOL_SCHEMA_PROFILE_ENV]: schemaProfile } } : server;
   const fitted = turn.toolScope === undefined ? servers.map(profiled) : servers.filter((server) => canUseMcpServer(turn.toolScope, server.name)).map((server) => {
+    if (ego && server.name === "ego") return profiled(server);
     const apps = observedCommands.get(server.name);
     const gated = gateServer({ name: server.name, server: { command: server.command, args: server.args, env: server.env },
       threadId: turn.threadId, budget: 0, toolScope: turn.toolScope, nodeEnv: { ELECTRON_RUN_AS_NODE: "1" }, ...(apps ? { apps } : {}), schemaProfile });

@@ -37,6 +37,8 @@ import type {
   SteerOutcome,
   TextGenerationOptions,
 } from "../contracts.ts";
+import { isAppInstalledClaude } from "../claude-update.ts";
+import { egoCliServer } from "./ego-mcp.ts";
 import { appMountFor, customServerGate, gateQueryTools, gateServer, limitUngatedOutput } from "../mcp-gate-config.ts";
 import { canUseMcpServer } from "../../shared/tool-scope.ts";
 import { assertToolScopeSupported } from "../../shared/tool-scope-support.ts";
@@ -638,8 +640,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
   async create(input: DriverCreateInput<ClaudeConfig>): Promise<ProviderInstance> {
     const { instanceId, config } = input;
     const isLocalTerminal = !config.configDir?.trim() && !config.endpointModels && !config.bedrock && !config.requireApiKey && !config.managed;
-    const environment = (model?: string | null) =>
-      claudeEnvironment(
+    const environment = (model?: string | null) => {
+      const env = claudeEnvironment(
         config.managed ? undefined : model,
         { ...process.env, ...input.environment },
         config.configDir,
@@ -649,6 +651,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         config.managed === true,
         config.requireApiKey === true,
       );
+      if (isAppInstalledClaude(config.cli)) env.DISABLE_AUTOUPDATER = "1";
+      return env;
+    };
     const catalogEnv = () => environment();
     if (inheritsUserConfig(catalogEnv())) {
       console.error(`claude (${instanceId}): OMB_CLAUDE_INHERIT_USER_CONFIG=1 — bots inherit this machine's Claude Code MCP servers, skills, hooks and CLAUDE.md on every turn; remove it unless a bot needs a user-scope server`);
@@ -1036,6 +1041,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         const gated = gateServer({ name, server: mcpServers[name], threadId, nodeEnv: NODE_ENV_FLAG, toolScope: turn.toolScope, ...customServerGate(name, botOwned.has(name), turn.integrations?.customResultBudgets, turnEnvironment), apps: appMountFor(name, turn) });
         if (gated) mcpServers[name] = { ...gated, ...((mcpServers[name] as { alwaysLoad?: unknown })?.alwaysLoad === true ? { alwaysLoad: true } : {}) };
       }
+      const ego = egoCliServer(turn);
+      if (ego) mcpServers.ego = { ...ego, alwaysLoad: true };
       allowed.splice(0, allowed.length, ...allowed.filter((name) => Object.hasOwn(mcpServers, name.slice("mcp__".length).split("__")[0]!)));
       const ownHttp = claudeOwnMcpOverHttp(mcpServers); // OpenMausBot's own servers by URL where that setting is on: no proxy process each
       // Full access keeps ask_user: native bypass skips permission prompts, not questions.

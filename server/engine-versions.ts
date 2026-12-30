@@ -12,7 +12,11 @@ export interface EngineVersionPin {
   formerNpm?: readonly string[];
 }
 
+export const DSH_VERSION = "0.4.0-rc.2";
+export const DSH_ARGS = ["--profile", "acp"] as const;
+
 export const ENGINE_VERSIONS: Readonly<Record<string, EngineVersionPin>> = {
+  deepseekHarness: { target: DSH_VERSION, minimum: DSH_VERSION, acp: DSH_ARGS },
   claudeAgent: { target: LATEST, minimum: "2.1.267" },
   codex: { target: "0.167.0", minimum: "0.146.0" },
   kimiAgent: { target: "2.5.2", minimum: "2.4.1", acp: ["acp"] },

@@ -47,6 +47,7 @@ export interface EnginePlan {
   pin: EngineVersionPin;
   cli?: string;
   npm?: string;
+  firstInstall?: () => boolean;
   /** Only when it has a build for this computer. */
   standalone?: StandaloneRelease;
   managed?: ManagedRuntime;
@@ -126,6 +127,7 @@ interface EngineState {
 }
 
 interface UpdaterState {
+  provisioned?: Record<string, true>;
   checkedAt: number | null;
   engines: Record<string, EngineState>;
 }
@@ -157,6 +159,7 @@ function readState(path: string): UpdaterState {
   try {
     const raw = JSON.parse(readFileSync(path, "utf8")) as Partial<UpdaterState>;
     return {
+      ...(raw.provisioned && typeof raw.provisioned === "object" && !Array.isArray(raw.provisioned) ? { provisioned: raw.provisioned } : {}),
       checkedAt: typeof raw.checkedAt === "number" ? raw.checkedAt : null,
       engines: raw.engines && typeof raw.engines === "object" ? raw.engines : {},
     };
@@ -268,8 +271,10 @@ export function createEngineUpdater(options: EngineUpdaterOptions): EngineUpdate
   }
 
   async function updateNpm(plan: EnginePlan, pkg: string): Promise<Outcome> {
-    const current = steps.npmVersion(pkg, baseDir);
-    if (current === null) return { kind: "absent" };
+    const installed = steps.npmVersion(pkg, baseDir);
+    if (installed === null && (state.provisioned?.[plan.driverKind] || !plan.firstInstall?.())) return { kind: "absent" };
+    if (installed !== null && plan.firstInstall) (state.provisioned ??= {})[plan.driverKind] = true;
+    const current = installed ?? "0.0.0";
     // The image's copy runs instead of one here no newer than it: nothing to download, unless the driver needs a newer
     // one than the image carries, or a saved CLI path runs this copy.
     const image = steps.imageVersion(pkg, baseDir);
@@ -283,6 +288,9 @@ export function createEngineUpdater(options: EngineUpdaterOptions): EngineUpdate
         return { kind: "failed", from: current, to: LATEST, reason: error instanceof Error ? error.message : String(error) };
       }
     }
+    if (plan.firstInstall && isNewerVersion(plan.pin.minimum, target)) {
+      return { kind: "failed", from: current, to: target, reason: "The registry version is below the engine minimum." };
+    }
     if (!isNewerVersion(target, current)) return { kind: "current" };
     const aborted = { busy: false };
     try {
@@ -292,6 +300,10 @@ export function createEngineUpdater(options: EngineUpdaterOptions): EngineUpdate
       return { kind: "failed", from: current, to: target, reason: error instanceof Error ? error.message : String(error) };
     }
     steps.orderPath(baseDir);
+    if (installed === null) {
+      (state.provisioned ??= {})[plan.driverKind] = true;
+      return { kind: "updated", from: current, to: target, moves: [{ from: current, to: target, first: true }] };
+    }
     return { kind: "updated", from: current, to: target };
   }
 

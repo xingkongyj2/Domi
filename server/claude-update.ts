@@ -1,7 +1,10 @@
 import type { ExecFileOptions } from "node:child_process";
 import { dirname } from "node:path";
 
-import { enginesBinDir, installNpmEngine } from "./engine-install.ts";
+import { enginesBinDir, npmCopyVersion, npmLatestVersion } from "./engine-install.ts";
+import { updateNpmEngineStaged } from "./engine-npm-update.ts";
+import { ENGINE_VERSIONS } from "./engine-versions.ts";
+import { isNewerVersion } from "./image-engines.ts";
 import { findCliCandidates, sameDir } from "./env-path.ts";
 import { describeSpawnFailure, execCli } from "./procs.ts";
 
@@ -31,7 +34,13 @@ export interface AppCopy {
 
 const appCopy: AppCopy = {
   owns: (cli) => isAppInstalledClaude(cli),
-  reinstall: (cli, env) => installNpmEngine(CLAUDE_CODE_PACKAGE, { cli, env }),
+  async reinstall(_cli, env) {
+    const version = await npmLatestVersion(CLAUDE_CODE_PACKAGE);
+    const current = npmCopyVersion(CLAUDE_CODE_PACKAGE);
+    if (current && isNewerVersion(current, version)) return;
+    if (isNewerVersion(ENGINE_VERSIONS.claudeAgent!.minimum, version)) throw new Error("The mirror does not have a compatible Claude Code version yet.");
+    await updateNpmEngineStaged({ pkg: CLAUDE_CODE_PACKAGE, cli: "claude", version, env });
+  },
 };
 
 function stderrOf(error: unknown): string {

@@ -7,6 +7,7 @@ export const TOOL_SCOPE_SUPPORT = {
   codex: "mcp",
   kimiAgent: "mcp",
   qwenAgent: "mcp",
+  deepseekHarness: "mcp",
   antigravityAgent: "mcp",
 } as const;
 

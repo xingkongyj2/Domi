@@ -9,7 +9,8 @@ import type { StandaloneRelease } from "./contracts.ts";
 import { BUILT_IN_DRIVERS } from "./drivers/builtIn.ts";
 import { enginesBinDir, enginesPrefix, installNpmEngine, npmCopyVersion, npmModulesIn, npmPackageOf } from "./engine-install.ts";
 import { acpHandshake } from "./engine-handshake.ts";
-import { EngineInUse, updateNpmEngineStaged } from "./engine-npm-update.ts";
+import { needsDefaultClaude } from "./engine-updates-host.ts";
+import { EngineInUse, removeNpmCopy, updateNpmEngineStaged } from "./engine-npm-update.ts";
 import { installStandaloneEngine, resetStandaloneStateForTests, standaloneCurrentVersion, standalonePlatformKey } from "./engine-standalone.ts";
 import { createEngineUpdater, ENGINE_UPDATE_BUSY_RETRY_MS, ENGINE_UPDATE_EVERY_MS, ENGINE_UPDATE_START_DELAY_MS, enginePlans, type EnginePlan, type EngineUpdaterOptions } from "./engine-updates.ts";
 import { ENGINE_VERSIONS, LATEST } from "./engine-versions.ts";
@@ -161,6 +162,44 @@ describe.skipIf(process.platform === "win32")("updating the app's engine copies"
   });
   const runsFakebin = () => readFileSync(join(npmModulesIn(enginesPrefix(base)), "fake-engine", "cli.js"), "utf8");
   const leftovers = () => readdirSync(join(base, "tools")).filter((name) => name.startsWith("."));
+
+  it("provisions a selected default Claude once when idle, then updates it and respects removal", async () => {
+    const instances = { claude: { driver: "claudeAgent" }, other: { driver: "claudeAgent", config: { cli: "/custom/claude" } }, deepseek: { driver: "openai-compat" } };
+    let selected = "deepseek";
+    const firstInstall = () => needsDefaultClaude(instances, [{ instanceId: selected }]);
+    const plans = [plan({ target: LATEST }, { firstInstall })];
+    process.env.FAKE_NPM_LATEST = "2.2.5";
+    const engines = updater(plans);
+    await engines.check();
+    selected = "other";
+    await engines.check();
+    selected = "claude";
+    turn = true;
+    await engines.check();
+    expect(npmRuns()).toEqual([]);
+    turn = false;
+    await engines.check();
+    expect(npmCopyVersion("fake-engine", base)).toBe("2.2.5");
+    expect(engines.shown("fakeEngine")).toEqual({});
+    process.env.FAKE_NPM_LATEST = "2.2.6";
+    await updater(plans).check();
+    expect(npmCopyVersion("fake-engine", base)).toBe("2.2.6");
+    await removeNpmCopy("fake-engine", base);
+    await updater(plans).check();
+    expect(npmCopyVersion("fake-engine", base)).toBeNull();
+    expect(installs()).toHaveLength(2);
+  });
+
+  it("retries a failed initial download and never activates a registry version below the minimum", async () => {
+    const plans = [plan({ target: LATEST }, { firstInstall: () => true })];
+    process.env.FAKE_NPM_LATEST = "1.0.0";
+    const engines = updater(plans);
+    await engines.check();
+    expect(installs()).toHaveLength(0);
+    process.env.FAKE_NPM_LATEST = "2.3.0";
+    await updater(plans, { now: () => Date.now() + ENGINE_UPDATE_EVERY_MS }).check();
+    expect(npmCopyVersion("fake-engine", base)).toBe("2.3.0");
+  });
 
   it("moves an old copy up to the target beside it, and says so once on the engine's row", async () => {
     await installNpmEngine("fake-engine", { baseDir: base, cli: "fakebin", version: "1.19.4" });

@@ -117,7 +117,7 @@ const APPLIES_OUTCOME = APPLIES_AT_ONCE + " It never raises another bot's execut
 const TOOL_DEFINITIONS = [
   {
     name: REQUEST_EGO_BROWSER_TOOL,
-    description: "Check Ego Lite installation or request setup consent. For all browsing, read the ego-browser SKILL.md and run ego-browser skill in the local shell.",
+    description: "Check Ego Lite installation or request setup consent. For browsing use the ego MCP server’s space_open for its guide and code_run for actions. If unavailable, follow the ego-browser skill with a local shell.",
     inputSchema: {
       type: "object", additionalProperties: false,
       properties: {

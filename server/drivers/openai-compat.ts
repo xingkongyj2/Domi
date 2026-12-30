@@ -201,6 +201,10 @@ function initialCatalog(config: OpenAICompatConfig): ModelCatalog {
   return NO_MODELS;
 }
 
+export function compatKey(config: OpenAICompatConfig, environment: Record<string, string>): string {
+  return config.key ?? environment[config.apiKeyEnv] ?? operatorEnvKey(config.apiKeyEnv) ?? "";
+}
+
 export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
   driverKind: DRIVER_KIND,
   metadata: {
@@ -219,14 +223,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
   async create(input) {
     const { config } = input;
     const ownKeyVariable = config.apiKeyEnv !== DEFAULT_KEY_ENV;
-    const savedKey =
-      config.key ??
-      input.environment[config.apiKeyEnv] ??
-      (ownKeyVariable ? undefined : input.environment[DEFAULT_KEY_ENV]) ??
-      operatorEnvKey(config.apiKeyEnv) ??
-      (ownKeyVariable ? undefined : operatorEnvKey(DEFAULT_KEY_ENV)) ??
-      "";
-    const apiKey = savedKey;
+    const apiKey = compatKey(config, input.environment);
     const missingConfig = !config.url
       ? "Enter an API Base URL in Settings → AI → API."
       : !ownKeyVariable || OWN_KEY_ENVS.has(config.apiKeyEnv)

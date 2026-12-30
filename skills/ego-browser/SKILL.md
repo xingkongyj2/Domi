@@ -5,6 +5,8 @@ description: Use Ego Lite by default to open, read, and interact with websites, 
 
 # Ego Lite
 
+When Ego's MCP tools are available, use the actual tool names listed by the engine for the `ego` server. Call `space_open` (for example, `ego_space_open` or `mcp__ego__space_open`), read the returned guide and use `code_run` with the returned `space_id` for this goal. Follow that guide through completion. Skip the terminal steps below.
+
 Use this skill for browser tasks and when the person calls `/ego-browser`. Domi's `request_ego_browser` checks installation and requests setup consent only. Ego runs on the same computer as its command. Check that your shell reaches the intended Mac or Windows desktop before offering to install or use it. For a remote or unsupported runtime, explain the limitation and use an available alternative if it fits the task.
 
 ## Locate Ego and ask before installation

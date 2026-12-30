@@ -1,7 +1,8 @@
 export const REQUEST_EGO_BROWSER_TOOL = "request_ego_browser";
 export const EGO_BROWSER_REQUEST_PATH = "/api/internal/ego-browser-request";
 
-export const EGO_SKILL_GUIDE = "先从技能索引或 skills_list 找到已启用的 ego-browser，读取它的 SKILL.md。在本机终端运行 ego-browser skill，读完当前版本手册，再按手册操作 Ego Lite。";
+export const EGO_MCP_SKILL = "本轮优先通过 Ego 官方 MCP 使用 ego-browser 技能，无需终端。按工具列表中的实际名称调用 ego 服务的 space_open（如 ego_space_open 或 mcp__ego__space_open），传入任务名称 name，阅读返回的本机使用手册。用返回的 space_id 调用同一服务的 code_run，根据实际页面继续操作。同一任务复用该空间，结束时按手册调用 task.finish。";
+export const EGO_SKILL_GUIDE = "有 Ego MCP 时，用它的 space_open 读取手册，再用 code_run 操作页面。仅当没有 MCP 且有本机终端时，从技能索引或 skills_list 找到已启用的 ego-browser，读取 SKILL.md，运行 ego-browser skill 并按手册操作。";
 
 export const BROWSER_DEFAULT_MEMORY = [
   "打开、阅读和操作网页时默认使用本机 ego-browser 技能。" + EGO_SKILL_GUIDE,

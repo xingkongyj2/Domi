@@ -131,7 +131,7 @@ import {
 import { serveStatic } from "./static-files.ts";
 import { startUpkeep } from "./host/start-upkeep.ts";
 import { resetPathCache } from "./env-path.ts";
-import { registerEnginesBinDir } from "./engine-install.ts"; import { keepsLoadedEngine } from "./engine-entry.ts"; import { antigravityInUse, engineUpdatesFor } from "./engine-updates-host.ts";
+import { registerEnginesBinDir } from "./engine-install.ts"; import { keepsLoadedEngine } from "./engine-entry.ts"; import { antigravityInUse, engineUpdatesFor, needsDefaultClaude } from "./engine-updates-host.ts";
 import { appendUsage, flushUsageLedger, queuedTurnTrigger, usageTriggerFor, type UsageRow, type UsageTrigger } from "./usage-ledger.ts";
 import { ledgerCost } from "./model-prices.ts";
 import type { RequestAuth } from "./request-auth.ts";
@@ -212,7 +212,7 @@ import { mcpReconnectLine, retryBrokeredMcp } from "./bot-box/broker-mcp.ts"; im
 import { engineHomes } from "./engine-homes/engine-homes.ts"; import { createPersonRooms } from "./host/room-reads.ts";
 import { RESTART_EXIT_CODE } from "./restart.ts"; import { installCrashGuard, SERVER_ERROR_CAUSE } from "./crash-guard.ts"; import { markRequestArrival } from "./perf/loop-stalls.ts"; import { createThreadMaps, keepThreadEntry } from "./host/thread-maps.ts"; import { botLimitRefusal } from "./bot-limit.ts";
 import { tellTurnedBackOn } from "./host/routines-turned-back-on.ts";
-import type { ProviderInstance } from "./contracts.ts";
+import type { ProviderInstance, SendTurnInput } from "./contracts.ts";
 import { readyToRun, selectDefaultModelSelection, withInstanceConfig, withNewBotEffort, type SelectableInstance } from "./default-model-selection.ts"; import { configIdentity, createTestedAi } from "./tested-ai.ts"; import { instanceLook } from "./provider-icon.ts";
 import { threadModelFallback, type ThreadEngine } from "./thread-model.ts";
 import { peerDeliveryReceipt, refusalsOnlyInstructions, type PeerDeliveryReceipt } from "./peer-delivery.ts";
@@ -430,8 +430,9 @@ import { createTodoRoutes } from "./routes/todos.ts";
 import { createNotesRoutes } from "./routes/notes.ts";
 import { createMediaService } from "./assistant-workspaces/media-service.ts";
 import { createMediaResourceSearch } from "./assistant-workspaces/media-resources.ts";
-import { EGO_BROWSER_REQUEST_PATH } from "../shared/ego-browser.ts";
-import { egoBrowserStatus } from "./ego-browser-status.ts";
+import { EGO_BROWSER_REQUEST_PATH, EGO_MCP_SKILL } from "../shared/ego-browser.ts";
+import { canUseEgo } from "./drivers/ego-mcp.ts";
+import { egoBrowserStatus, egoBrowserServer } from "./ego-browser-status.ts";
 import { createTmdbProvider } from "./assistant-workspaces/tmdb.ts";
 import { sharedTmdbToken } from "./assistant-workspaces/tmdb-credentials.ts";
 import { MOVIE_ASSISTANT_ID, workspaceAssistantFor } from "../shared/assistant-workspaces.ts";
@@ -545,7 +546,19 @@ function customDomainStatus() {
 }
 const registry = new ProviderRegistry(BUILT_IN_DRIVERS, { statusFile: join(DATA_DIR, "providers", "engine-status.json"), ...probeGate() });
 const supportsApprovalMode = createApprovalModeSupport(registry);
-registerEnginesBinDir(); const engineUpdates = engineUpdatesFor({ drivers: BUILT_IN_DRIVERS, turnRunning: () => store.bots.some((bot) => botHasActiveTurn(bot.id)) || store.groups.some(groupIsWorking) || Boolean(routines?.hasActiveRuns()), configuredClis: () => Object.values(providerConfigs()).flatMap((entry) => { const cli = (entry.config as { cli?: unknown } | undefined)?.cli; return typeof cli === "string" && cli ? [cli] : []; }), antigravityWanted: () => antigravityInUse(providerConfigs(), [cfg.defaultModelSelection, ...store.bots.flatMap((bot) => [bot.modelSelection, ...(bot.tasks ?? []).map((task) => task.modelSelection)])]), updated: () => { registry.forgetSnapshots(); broadcast({ kind: "config", ...configStatus() }); } });
+registerEnginesBinDir();
+const engineSelections = () => [cfg.defaultModelSelection, ...store.bots.flatMap(bot => [bot.modelSelection, ...(bot.tasks ?? []).map(task => task.modelSelection)])];
+const engineUpdates = engineUpdatesFor({
+  drivers: BUILT_IN_DRIVERS,
+  claudeWanted: () => DESKTOP_MANAGED && needsDefaultClaude(providerConfigs(), engineSelections()),
+  turnRunning: () => store.bots.some((bot) => botHasActiveTurn(bot.id)) || store.groups.some(groupIsWorking) || Boolean(routines?.hasActiveRuns()),
+  configuredClis: () => Object.values(providerConfigs()).flatMap((entry) => {
+    const cli = (entry.config as { cli?: unknown } | undefined)?.cli;
+    return typeof cli === "string" && cli ? [cli] : [];
+  }),
+  antigravityWanted: () => antigravityInUse(providerConfigs(), engineSelections()),
+  updated: () => { registry.forgetSnapshots(); broadcast({ kind: "config", ...configStatus() }); },
+});
 
 // Set only when a turn is admitted, never on queue or steer, so a second person's words cannot re-book the first person's turn.
 const threadMaps = createThreadMaps(); const turnTriggers = threadMaps.track(new Map<string, UsageTrigger>());
@@ -1832,6 +1845,17 @@ function toolScopeForTurn(botId: string) {
   if (!parsed.ok) throw Object.assign(new Error("This bot's tool selection is invalid. Open Access settings and save a valid selection before starting a turn."), { status: 409, code: "tool_scope" });
   return parsed.scope;
 }
+
+function mountEgoBrowser(integrations: NonNullable<SendTurnInput["integrations"]>, bot: BotRecord, threadId: string, scope: SendTurnInput["toolScope"]) {
+  if (!integrations.agents || !canUseEgo(scope) || outsideDrivenThread(threadId) || outsideWorkStaysHere(threadId)) return;
+  if (!listBotSkills(bot, threadId).some(skill => skill.name === "ego-browser" && skill.enabled)) return;
+  const server = egoBrowserServer();
+  if (server) integrations.ego = server;
+}
+
+const egoBrowserPart = (integrations: SendTurnInput["integrations"]) => ({
+  id: "ego-browser", label: "Ego Lite", text: integrations?.ego ? "\n\n" + EGO_MCP_SKILL : "",
+});
 
 const wireTrustedApprovalBot = (bot: NonNullable<ReturnType<typeof store.bot>>) => {
   const { resumeCursors: _resumeCursors, tasks, approvalGrant: _approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, assignedSkills: _assignedSkills, mainThreadChoice: _mainThreadChoice, mainThreadKept: _mainThreadKept, home: _home, ...rest } = bot;
@@ -5871,6 +5895,9 @@ async function beginTurn(
       // The tool bridge is decided here: the folder the turn is launched in is known, and the prompt is not built yet.
       applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, providerConfigs(), registry.lastSnapshot(instance.instanceId), cwd));
       const confined = proactive.fence.confines(threadId), apiFenced = botApiThread(threadId); if (confined || apiFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(apiFenced ? BOT_API_TOOLS : READ_AND_DRAFT_TOOLS).has(key)) delete integrations[key];
+      if (!confined && !apiFenced && !guestConfined && requestOrigin.kind === "user" && !commsDepth && !opts?.coordination && !opts?.unattended) {
+        mountEgoBrowser(integrations, liveBot ?? bot, threadId, toolScope);
+      }
       const memoryOpts = { managedWrites: Boolean(integrations.agents), fileTools: worksInWorkspace && !apiFenced, enabled: bot.memoryEnabled !== false, writesRefused: false };
       setup.lap("sync"); const prompt = buildSystemPrompt(persona, integrations.agents && !confined && !apiFenced ? assistantWorkspaceSoul(liveBot ?? bot) : (liveBot ?? bot).soul ?? "", [
         { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
@@ -5909,6 +5936,7 @@ async function beginTurn(
         { id: "memory-rules", label: "How memory works", text: memoryRulesPrompt(bot.id, memoryOpts) }, { id: "memory", label: "Memory", text: memoryNotesPrompt(bot.id, memoryOpts) + threadNotesPrompt(bot.id, threadId, { ...memoryOpts, scoped: threadScoped(bot.id, threadId) }) },
         // liveBot predates awaited setup work; an assignment PUT in that window must still reach this prompt.
         { id: "skills", label: "Skills index", text: privateWorkspace ? skillsHost.skillsIndex(store.bot(bot.id) ?? bot, threadId, instance, cwd ?? null) : "" },
+        egoBrowserPart(integrations),
         { id: "skill-instructions", label: "Skill instructions", text: skillInstructions },
         { id: "playbooks", label: "Playbooks", text: packagePlaybooks },
         { id: "webhook", label: "Webhook provenance", text: opts?.automationSource === "webhook" ? WEBHOOK_PROMPT : opts?.automationSource === "api" ? (botApiThread(threadId) ? BOT_API_PROMPT : BOT_API_OWNER_PROMPT) : "" },
@@ -7016,7 +7044,7 @@ async function runClaimedGroupMemberTurn(
   // Re-check right before the synchronous claim, so one bot can never own two provider processes.
   const readyBot = store.bot(bot.id);
   if (!readyBot) return false;
-  toolScopeForTurn(readyBot.id);
+  const preparedRoomScope = toolScopeForTurn(readyBot.id);
   const readyGroup = store.group(group.id);
   const stillOwnsThread = readyGroup?.dm
     ? readyGroup.threadId === threadId
@@ -7216,6 +7244,9 @@ async function runClaimedGroupMemberTurn(
   // The start-up probe of this engine is part of setup, and the bridge decision needs the engine's version.
   const engineRead = registry.engineRead(instance.instanceId); if (engineRead) await engineRead;
   applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, providerConfigs(), registry.lastSnapshot(instance.instanceId), cwd));
+  if (operation?.personStarted && !hop && !orchestration?.roomHandoffId && !roomGuestConfined && !isUnattended(bot.id, threadId)) {
+    mountEgoBrowser(integrations, store.bot(bot.id) ?? readyBot, threadId, preparedRoomScope);
+  }
   const roomSystem = buildSystemPrompt(system, store.bot(bot.id)?.soul ?? bot.soul ?? "", [
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(cfg.profile) },
     replyLanguagePart(),
@@ -7232,6 +7263,7 @@ async function runClaimedGroupMemberTurn(
     { id: "team-memory", label: "Team memory", text: teamMemory.systemPrompt(bot.section) + (integrations.agents ? TEAM_MEMORY_PROMPT : "") },
     { id: "memory-rules", label: "How memory works", text: memoryRulesPrompt(bot.id, roomMemoryOpts) }, { id: "memory", label: "Memory", text: roomMemory ? `\n${roomMemory.trim()}` : "" },
     { id: "skills", label: "Skills index", text: workspace ? skillsHost.skillsIndex(bot, threadId, instance, cwd ?? null) : "" },
+    egoBrowserPart(integrations),
     { id: "skill-instructions", label: "Skill instructions", text: renderSkillInstructions(selectedSkills, { includeRoot: Boolean(workspace) }) },
     { id: "playbooks", label: "Playbooks", text: installedPlaybookInstructions(text, bot.playbooks) },
   ], integrations.agents, { rules: cfg.everyBotRules, pagesOff: !bot.defaultBot || (store.bot(bot.id) ?? bot).toolsOff?.includes("pages") });

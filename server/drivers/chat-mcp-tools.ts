@@ -17,6 +17,7 @@ import { bridgedCallTarget, unbridgedServer } from "./agents-bridge.ts";
 import { chatImage, type ChatImagePart } from "./chat-images.ts";
 import { CALL_TOOL, DESCRIBE_TOOL, SEARCH_TOOL, ToolDirectory, directoryCallTarget, isDirectoryTool, type CatalogTool, type DirectoryResult } from "../mcp-directory.ts";
 import { AppObserver, modelVisible, withUiExtension } from "../mcp-app-observer.ts";
+import { canUseEgo, EGO_BROWSER_TOOLS } from "./ego-mcp.ts";
 import { appMountFor, mcpStdioServer } from "../mcp-gate-config.ts";
 import { REMOTE_MCP_STARTUP_MS, remoteMcpSpec } from "../mcp-http.ts";
 import { compileToolSchema, schemaProblems, serverToolValidator, type ServerToolCheck } from "../mcp-schema-validator.ts";
@@ -80,7 +81,7 @@ const REQUEST_TIMED_OUT = "MCP request timed out; execution outcome may be uncer
 const STDERR_TAIL_CHARS = 4_000, STDERR_LINE_CHARS = 300;
 /** Built-ins a turn can go on without, saying so. A turn can't run without the agents server, nor without a Local VM it
  * was given (mountChatTools `mustHave`). */
-const OPTIONAL_BUILT_INS: ReadonlySet<string> = new Set(["computer", "data", "email", "device"]);
+const OPTIONAL_BUILT_INS: ReadonlySet<string> = new Set(["computer", "data", "email", "device", "ego"]);
 
 /** How long a server that runs a command gets to start here: one of the app's own (`builtIn`) or one the person configured. */
 export function mcpStartupMs(env: Record<string, string | undefined> = process.env, platform: NodeJS.Platform = process.platform, builtIn = true): number {
@@ -498,6 +499,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   // Security: a selection matches the name in the call, so with one the agents server is never bridged.
   const agentsServer = integrations?.agents && scope !== undefined ? unbridgedServer(integrations.agents) : integrations?.agents;
   if (agentsServer && eligible("agents")) servers.push(["agents", agentsServer]);
+  if (integrations?.ego && canUseEgo(scope)) servers.push(["ego", integrations.ego]);
   if (integrations?.composio && eligible("composio")) servers.push(["composio", integrations.composio]);
   if (integrations?.data && eligible("data")) servers.push(["data", integrations.data]);
   if (integrations?.email && eligible("email")) servers.push(["email", integrations.email]);
@@ -702,8 +704,11 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       clients.push(client);
       started.set(name, client);
       startedAt[index] = client;
-      const include = (tool: unknown) => scope === undefined || (object(tool) && typeof tool.name === "string"
-        && ((searchable.has(name) && isDirectoryTool(tool.name)) || allowsTool(scope, { kind: "mcp", server: name, name: tool.name })));
+      const include = (tool: unknown) => {
+        if (descriptor === integrations?.ego && (!object(tool) || typeof tool.name !== "string" || !EGO_BROWSER_TOOLS.has(tool.name))) return false;
+        return scope === undefined || (object(tool) && typeof tool.name === "string"
+          && ((searchable.has(name) && isDirectoryTool(tool.name)) || allowsTool(scope, { kind: "mcp", server: name, name: tool.name })));
+      };
       const hostComputer = false;
       const budgetMs = searchable.has(name) ? REMOTE_MCP_STARTUP_MS : index < builtIns ? (descriptor === agentsServer ? agentsMs : startupMs) : configuredStartupMs;
       const tools = await client.tools(signal, include, Math.max(budgetMs, hostComputerMs), observers.get(name));
@@ -720,7 +725,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     // through from its first step, and a server sharing its name with another, whose tools' names depend on the order.
     const waited = (index: number) => {
       const [name, descriptor] = servers[index]!;
-      return (index < builtIns && (mustHave(descriptor) || !OPTIONAL_BUILT_INS.has(name) || descriptor === integrations?.localComputer))
+      return (index < builtIns && (mustHave(descriptor) || !OPTIONAL_BUILT_INS.has(name) || descriptor === integrations?.localComputer || descriptor === integrations?.ego))
         || servers.filter(([other]) => other === name).length > 1;
     };
     const waitAll = !options.background || !servers.some(([, descriptor]) => descriptor === agentsServer);

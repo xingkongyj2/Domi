@@ -20,6 +20,7 @@ const EXPECTED: Record<string, EngineCapabilities> = {
   grokAgent: { resume: true, nativeReviewer: true, full: true, edits: true, subagents: false },
   geminiAgent: { resume: true, nativeReviewer: false, full: true, edits: true, subagents: false },
   kimiAgent: bare,
+  deepseekHarness: bare,
   droidAgent: bare,
   cursorAgent: { resume: true, nativeReviewer: true, full: true, edits: false, subagents: false },
   museCode: { resume: true, nativeReviewer: false, full: true, edits: false, subagents: false },
